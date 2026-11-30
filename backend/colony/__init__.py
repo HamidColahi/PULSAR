@@ -1,6 +1,6 @@
 """Colony development workflow services."""
 
-from colony.development_guidance_service import (
+from .development_guidance_service import (
     ColonyDevelopmentGuidanceError,
     ColonyDevelopmentGuidanceService,
 )
