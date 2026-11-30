@@ -1,0 +1,108 @@
+# ===============================================
+# File: Pulsar/backend/colony/api_registry.py
+#
+# Description:
+# Central registry for Colony development APIs
+#
+# Change Date: 2026-12-01 (Asia/Baku)
+# In collaboration with GPT4 Chat Assistant: Bahram
+# ===============================================
+
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Mapping
+
+from fastapi import APIRouter
+from fastapi.routing import APIRoute
+
+
+@dataclass(frozen=True, slots=True)
+class APIEndpointDefinition:
+    api_code: str
+    http_method: str
+    path: str
+    handler_name: str
+    description: str
+
+
+_ENDPOINTS = (
+    APIEndpointDefinition(
+        api_code="COLONY_PROJECT_DEVELOPMENT_OPTIONS",
+        http_method="GET",
+        path="/colony/projects/{project_id}/development-options",
+        handler_name="get_project_development_options",
+        description="Evaluate Colony Table 1 and project backlog state to return deterministic development options.",
+    ),
+)
+
+
+def _build_registry(
+    endpoints: tuple[APIEndpointDefinition, ...],
+) -> Mapping[str, APIEndpointDefinition]:
+    registry: dict[str, APIEndpointDefinition] = {}
+    route_keys: set[tuple[str, str]] = set()
+
+    for endpoint in endpoints:
+        api_code = endpoint.api_code.strip()
+        method = endpoint.http_method.strip().upper()
+        path = endpoint.path.strip()
+        handler_name = endpoint.handler_name.strip()
+
+        if not api_code or api_code in registry:
+            raise ValueError(f"Invalid or duplicate Colony API code: {api_code}")
+        if not method or not path.startswith("/") or not handler_name:
+            raise ValueError(f"Invalid Colony API definition: {api_code}")
+        if not endpoint.description.strip():
+            raise ValueError(f"Colony API description is required: {api_code}")
+
+        route_key = (method, path)
+        if route_key in route_keys:
+            raise ValueError(f"Duplicate Colony API route: {method} {path}")
+
+        route_keys.add(route_key)
+        registry[api_code] = APIEndpointDefinition(
+            api_code=api_code,
+            http_method=method,
+            path=path,
+            handler_name=handler_name,
+            description=endpoint.description.strip(),
+        )
+
+    return MappingProxyType(registry)
+
+
+API_REGISTRY = _build_registry(_ENDPOINTS)
+
+
+def validate_api_registry(router: APIRouter) -> None:
+    actual_routes: dict[tuple[str, str], list[APIRoute]] = {}
+
+    for route in router.routes:
+        if not isinstance(route, APIRoute):
+            continue
+        for method in route.methods or set():
+            actual_routes.setdefault((method.upper(), route.path), []).append(route)
+
+    expected_routes = {
+        (definition.http_method, definition.path): definition
+        for definition in API_REGISTRY.values()
+    }
+
+    for route_key, definition in expected_routes.items():
+        matches = actual_routes.get(route_key, [])
+        if len(matches) != 1:
+            raise RuntimeError(
+                f"Colony API registry mismatch for {definition.api_code}: "
+                f"expected one route, found {len(matches)}."
+            )
+        if matches[0].endpoint.__name__ != definition.handler_name:
+            raise RuntimeError(
+                f"Colony API handler mismatch for {definition.api_code}."
+            )
+
+    for route_key, routes in actual_routes.items():
+        if route_key not in expected_routes:
+            names = ", ".join(route.endpoint.__name__ for route in routes)
+            raise RuntimeError(
+                f"Unregistered Colony API route {route_key[0]} {route_key[1]}: {names}."
+            )
