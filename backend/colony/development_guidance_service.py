@@ -163,6 +163,17 @@ class ColonyDevelopmentGuidanceService:
                 409,
             )
 
+        row_one_is_supported = (
+            cls._normalize(row_one.get("backlog")) == "pb"
+            and cls._normalize(row_one.get("event")) == "colony inception"
+            and cls._normalize(row_one.get("reaction")) == "start"
+        )
+        if not row_one_is_supported:
+            raise ColonyDevelopmentGuidanceError(
+                "Colony Table 1 row 1 does not match the supported Inception rule.",
+                409,
+            )
+
         if not product_backlog and not sprint_backlog:
             options = [{
                 "option_code": "RUN_COLONY_INCEPTION",
@@ -197,6 +208,8 @@ class ColonyDevelopmentGuidanceService:
                 and cls._normalize(row_two.get("start_state")) == "null"
                 and cls._normalize(row_two.get("reaction")) == "request"
                 and cls._normalize(row_two.get("inquiry")) == "usecase"
+                and cls._normalize(row_two.get("event")) == "deriving usecase"
+                and cls._normalize(row_two.get("pbi_sbi")) == "primary usecase"
             )
             if not row_two_is_supported:
                 options = []
