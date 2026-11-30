@@ -17,6 +17,7 @@ from core.database import get_async_session
 from general.auth.dependencies import get_current_user
 from general.permissions.service import require_page_view_access
 from general.user.schemas.user import UserProfileResponse
+from colony.api_registry import API_REGISTRY, validate_api_registry
 from colony.development_guidance_service import (
     ColonyDevelopmentGuidanceError,
     ColonyDevelopmentGuidanceService,
@@ -30,7 +31,7 @@ router = APIRouter(
 )
 
 
-@router.get("/projects/{project_id}/development-options")
+@router.get(API_REGISTRY["COLONY_PROJECT_DEVELOPMENT_OPTIONS"].path)
 async def get_project_development_options(
     project_id: int,
     current_user: UserProfileResponse = Depends(get_current_user),
@@ -69,3 +70,6 @@ async def get_project_development_options(
             status_code=500,
             detail="Colony development options could not be evaluated.",
         ) from exc
+
+
+validate_api_registry(router)
