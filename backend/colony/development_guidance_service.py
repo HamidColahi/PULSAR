@@ -172,7 +172,7 @@ class ColonyDevelopmentGuidanceService:
                 "project_id_required": True,
                 "table_1_row_no": 1,
                 "rule": row_one,
-                "reason": "The project has no active PB/SB records; Table 1 row 1 defines Inception.",
+                "reason": "The project has no PB/SB records; Table 1 row 1 defines Inception.",
             }]
             evaluation_status = "INCEPTION_REQUIRED"
         elif len(matched.get(1, [])) == 0:
