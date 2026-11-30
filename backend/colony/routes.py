@@ -26,7 +26,6 @@ from colony.development_guidance_service import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter(
-    prefix="/colony",
     tags=["Colony Development"],
 )
 
