@@ -1,0 +1,71 @@
+# ===============================================
+# File: Pulsar/backend/colony/routes.py
+#
+# Description:
+# Read-only Colony development guidance API
+#
+# Change Date: 2026-12-01 (Asia/Baku)
+# In collaboration with GPT4 Chat Assistant: Bahram
+# ===============================================
+
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.database import get_async_session
+from general.auth.dependencies import get_current_user
+from general.permissions.service import require_page_view_access
+from general.user.schemas.user import UserProfileResponse
+from colony.development_guidance_service import (
+    ColonyDevelopmentGuidanceError,
+    ColonyDevelopmentGuidanceService,
+)
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(
+    prefix="/colony",
+    tags=["Colony Development"],
+)
+
+
+@router.get("/projects/{project_id}/development-options")
+async def get_project_development_options(
+    project_id: int,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_async_session),
+):
+    """Return deterministic, read-only development options for one project."""
+
+    if not current_user.is_active:
+        raise HTTPException(
+            status_code=403,
+            detail="Your account is inactive.",
+        )
+
+    await require_page_view_access(
+        session=session,
+        user_id=str(current_user.id),
+        page_key="page_t_cln_project_grid",
+    )
+
+    service = ColonyDevelopmentGuidanceService(session)
+
+    try:
+        return await service.evaluate_project(project_id)
+    except ColonyDevelopmentGuidanceError as exc:
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail=exc.message,
+        ) from exc
+    except Exception as exc:
+        logger.exception(
+            "Colony development guidance failed for project %s and user %s.",
+            project_id,
+            current_user.id,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="Colony development options could not be evaluated.",
+        ) from exc
