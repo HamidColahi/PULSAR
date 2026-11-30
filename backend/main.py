@@ -63,6 +63,9 @@ from general.permissions.routes import (
 from reporting.routes import (
     router as report_router
 )
+from colony.routes import (
+    router as colony_router
+)
 
 
 # -----------------------------------------------
@@ -268,6 +271,10 @@ app.include_router(
 
 app.include_router(
     report_router
+)
+
+app.include_router(
+    colony_router
 )
 
 
