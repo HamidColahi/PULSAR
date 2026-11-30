@@ -60,10 +60,10 @@ class ColonyDevelopmentGuidanceService:
             c_pb_colony_backlog,
             c_pb_colony_inquiry,
             c_pb_colony_event,
-            c_pb_colony_reaction
+            c_pb_colony_reaction,
+            c_pb_is_active
         FROM pulsar.t_cln_product_backlog
         WHERE c_project_id = :project_id
-          AND c_pb_is_active = TRUE
         ORDER BY c_pb_id
     """
 
@@ -78,13 +78,12 @@ class ColonyDevelopmentGuidanceService:
             sb.c_sb_colony_backlog,
             sb.c_sb_colony_inquiry,
             sb.c_sb_colony_event,
-            sb.c_sb_colony_reaction
+            sb.c_sb_colony_reaction,
+            sb.c_sb_is_active
         FROM pulsar.t_cln_sprint_backlog AS sb
         JOIN pulsar.t_cln_product_backlog AS pb
           ON pb.c_pb_id = sb.c_pb_id
         WHERE pb.c_project_id = :project_id
-          AND pb.c_pb_is_active = TRUE
-          AND sb.c_sb_is_active = TRUE
         ORDER BY sb.c_sb_id
     """
 
@@ -152,6 +151,7 @@ class ColonyDevelopmentGuidanceService:
                     "type": record.get("c_pb_type") or record.get("c_sb_type"),
                     "status": record.get("c_pb_status") or record.get("c_sb_status"),
                     "parent_pb_id": record.get("c_pb_id") if backlog_code == "SB" else None,
+                    "is_active": record.get("c_pb_is_active") if backlog_code == "PB" else record.get("c_sb_is_active"),
                 })
 
         row_one = rules_by_number.get(1)
