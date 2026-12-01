@@ -13,6 +13,19 @@
 - Implementation status must be evidence-based. Proposed, partially implemented, and verified capabilities must be clearly distinguished.
 - Documentation changes are part of the corresponding engineering work, not an optional final activity.
 
+
+## Current documents
+
+### Foundation
+- [PULSAR Development Manifest](./01-FOUNDATION/PULSAR-DEVELOPMENT-MANIFEST.md) — engineering commitments and governance.
+- [Golden Basics for PULSAR](./01-FOUNDATION/GOLDEN-BASICS.md) — PULSAR-focused application of GB-01 through GB-24.
+
+### Methodology
+- [Colony Methodology Implementation Master Plan](./03-METHODOLOGY/COLONY-METHODOLOGY-IMPLEMENTATION-MASTER-PLAN.md) — curated copy of the approved implementation plan from PULSAR-COLONY.
+
+### Implementation
+- [Colony Intelligent Development Guidance](./04-IMPLEMENTATION/COLONY-INTELLIGENT-DEVELOPMENT-GUIDANCE.md) — curated target workflow specification.
+
 ## Structure
 
 | Directory | Responsibility |
