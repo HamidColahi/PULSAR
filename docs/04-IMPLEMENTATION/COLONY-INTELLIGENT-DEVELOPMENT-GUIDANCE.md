@@ -384,3 +384,31 @@ This document applies the Golden Basics (GB) principles as follows:
 ---
 
 **Document control:** COL-ARCH-WF-001 · Version 1.0 · 2026-11-30 · Target workflow specification
+
+
+## 9. Implementation status — 2026-12-02
+
+The first implementation increment connects the PULSAR backend to the authoritative
+`pulsar.fn_colony_guidance(bigint, bigint)` function. The previous Python-side
+Table 1 evaluator is no longer used by the runtime guidance endpoint.
+
+The project page now hosts a developer guidance panel. It displays the
+`recommended_actions` returned by the database function and requires explicit
+developer confirmation before submitting a selected action.
+
+The selection endpoint re-runs the guidance function immediately before execution.
+It accepts only an action code that is still present in the current result. The
+initially executable action is `RUN_COLONY_INCEPTION`; it invokes
+`pulsar.fn_colony_inception(bigint)` and commits through the caller's transaction.
+Other actions, including `REVIEW_PRIMARY_USECASE_DERIVATION`, remain review-only
+and are rejected for record creation until the authoritative methodology function
+exposes a concrete, validated creation action and its required data contract.
+
+The transaction-control `COMMIT` previously embedded in
+`pulsar.fn_colony_inception` was removed in PULSAR-COLONY. PostgreSQL functions
+must leave transaction ownership to the caller; PULSAR now commits only after
+the function returns successfully.
+
+This increment does not implement the subsequent question-and-answer completion
+cycle. Database installation, integration execution, and end-to-end UI verification
+remain pending in the target environment.
