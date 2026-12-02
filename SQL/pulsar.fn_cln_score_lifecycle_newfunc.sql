@@ -1,0 +1,172 @@
+-- NewFunc registration for Colony score lifecycle functions.
+-- Version: 1.0 | Date: 2026-12-02
+-- Run after pulsar.fn_cln_score_lifecycle.sql has been installed.
+-- Installed source is captured from pg_proc; source changes require explicit versioning.
+
+BEGIN;
+
+DO $newfunc$
+DECLARE
+    r record;
+    v_oid oid;
+    v_source text;
+    v_return_type text;
+    v_existing_source text;
+    v_existing_version integer;
+    v_existing_state varchar(20);
+    v_existing_active boolean;
+BEGIN
+    FOR r IN
+        SELECT *
+        FROM (VALUES
+            (
+                'fn_cln_score_resolve_table1',
+                'pulsar.fn_cln_score_resolve_table1(text,text,text,text)',
+                'SELECT * FROM pulsar.fn_cln_score_resolve_table1(:backlog, :inquiry, :event, :reaction);',
+                'Resolve a Table_1 record mapping to its active versioned Colony score definition.',
+                'Looks up the exact backlog, inquiry, event, and reaction tuple in pulsar.table_1; derives the stable score code; validates an active score definition for the requested backlog; and returns score ID, code, value, and Table_1 action.',
+                '[{"name":"p_backlog","type":"text","mode":"IN"},{"name":"p_inquiry","type":"text","mode":"IN"},{"name":"p_event","type":"text","mode":"IN"},{"name":"p_reaction","type":"text","mode":"IN"}]'::jsonb,
+                '{"columns":[{"name":"c_score_id","type":"bigint"},{"name":"c_score_code","type":"varchar(80)"},{"name":"c_score_value","type":"numeric(12,2)"},{"name":"c_score_action","type":"text"}]}'::jsonb
+            ),
+            (
+                'fn_cln_score_assign_pb_base',
+                'pulsar.fn_cln_score_assign_pb_base()',
+                'TRIGGER: BEFORE INSERT ON pulsar.t_cln_product_backlog',
+                'Assign the active Table_1 score definition to a new Product Backlog record.',
+                'Trigger function that resolves the PB record Table_1 mapping, accepts only Insert or (Create) actions, and assigns c_pb_score and c_pb_score_definition_id before insertion.',
+                '[]'::jsonb,
+                '{"trigger_table":"pulsar.t_cln_product_backlog","timing":"BEFORE INSERT","level":"ROW","returns":"trigger"}'::jsonb
+            ),
+            (
+                'fn_cln_score_assign_sb_base',
+                'pulsar.fn_cln_score_assign_sb_base()',
+                'TRIGGER: BEFORE INSERT ON pulsar.t_cln_sprint_backlog',
+                'Assign the active Table_1 score definition to a new Sprint Backlog record.',
+                'Trigger function that resolves the SB record Table_1 mapping, accepts only Insert actions, and assigns c_sb_score and c_sb_score_definition_id before insertion.',
+                '[]'::jsonb,
+                '{"trigger_table":"pulsar.t_cln_sprint_backlog","timing":"BEFORE INSERT","level":"ROW","returns":"trigger"}'::jsonb
+            ),
+            (
+                'fn_cln_score_post_pb_ownership',
+                'pulsar.fn_cln_score_post_pb_ownership()',
+                'TRIGGER: AFTER INSERT OR UPDATE OF c_pb_owner_id ON pulsar.t_cln_product_backlog',
+                'Post PB ownership contribution and attribute existing eligible SB contributions to the PB owner.',
+                'Trigger function that posts the PB base contribution and eligible existing SB contributions to the first PB owner, updates the PB aggregate snapshot, and blocks ownership release or reassignment until a dedicated reversal workflow exists. Ledger posting is idempotent and transactional.',
+                '[]'::jsonb,
+                '{"trigger_table":"pulsar.t_cln_product_backlog","timing":"AFTER INSERT OR UPDATE OF c_pb_owner_id","level":"ROW","returns":"trigger","ledger_event_types":["OWNERSHIP_CLAIM"]}'::jsonb
+            ),
+            (
+                'fn_cln_score_post_sb_creation',
+                'pulsar.fn_cln_score_post_sb_creation()',
+                'TRIGGER: AFTER INSERT ON pulsar.t_cln_sprint_backlog',
+                'Update the parent PB score and credit a newly created SB contribution to its PB owner.',
+                'Trigger function that locks the parent PB, recomputes its aggregate score from the PB base and child SB snapshots, and posts the new SB contribution to the parent PB owner when one exists. The ledger write shares the source transaction.',
+                '[]'::jsonb,
+                '{"trigger_table":"pulsar.t_cln_sprint_backlog","timing":"AFTER INSERT","level":"ROW","returns":"trigger","ledger_event_types":["SB_ITEM_CREATED"]}'::jsonb
+            )
+        ) AS x(function_name, function_signature, call_template, description, documentation, parameter_definition, output_definition)
+    LOOP
+        v_oid := to_regprocedure(r.function_signature);
+
+        IF v_oid IS NULL THEN
+            RAISE EXCEPTION 'NewFunc cannot register missing installed function: %', r.function_signature;
+        END IF;
+
+        v_source := pg_get_functiondef(v_oid);
+        SELECT pg_get_function_result(v_oid)
+        INTO v_return_type;
+
+        SELECT source_code, version, state, is_active
+        INTO v_existing_source, v_existing_version, v_existing_state, v_existing_active
+        FROM pulsar.t_function_definition
+        WHERE function_name = r.function_name
+        FOR UPDATE;
+
+        IF FOUND THEN
+            IF v_existing_source IS DISTINCT FROM v_source THEN
+                RAISE EXCEPTION
+                    'Installed source for % differs from its catalog record (version %). Explicit versioning is required; no overwrite performed.',
+                    r.function_name, v_existing_version;
+            END IF;
+
+            UPDATE pulsar.t_function_definition
+            SET schema_name = 'pulsar',
+                call_template = r.call_template,
+                description = r.description,
+                documentation = r.documentation,
+                return_type = v_return_type,
+                parameter_definition = r.parameter_definition,
+                output_definition = r.output_definition,
+                updated_by = 'PULSAR-COLONY',
+                updated_at = CURRENT_TIMESTAMP
+            WHERE function_name = r.function_name;
+        ELSE
+            INSERT INTO pulsar.t_function_definition
+            (
+                function_name, schema_name, source_code, call_template,
+                description, documentation, return_type, state, version,
+                is_active, created_by, created_at, updated_by, updated_at,
+                parameter_definition, output_definition
+            )
+            VALUES
+            (
+                r.function_name, 'pulsar', v_source, r.call_template,
+                r.description, r.documentation, v_return_type, 'TEST', 1,
+                false, 'PULSAR-COLONY', CURRENT_TIMESTAMP,
+                'PULSAR-COLONY', CURRENT_TIMESTAMP,
+                r.parameter_definition, r.output_definition
+            );
+        END IF;
+    END LOOP;
+END;
+$newfunc$;
+
+-- Register bilingual function titles.
+INSERT INTO pulsar.translation_dictionary
+    (item_code, language_code, translated_text, context_type, owner_column_table, form_name)
+VALUES
+    ('pulsar.fn_cln_score_resolve_table1', 'en', 'Resolve Colony Table_1 Score Rule', 'FUNCTION', 't_function_definition', 'fn_cln_score_resolve_table1'),
+    ('pulsar.fn_cln_score_resolve_table1', 'fa', 'بازیابی قاعده امتیازدهی از جدول یک کلونی', 'FUNCTION', 't_function_definition', 'fn_cln_score_resolve_table1'),
+    ('pulsar.fn_cln_score_assign_pb_base', 'en', 'Assign Product Backlog Base Score', 'FUNCTION', 't_function_definition', 'fn_cln_score_assign_pb_base'),
+    ('pulsar.fn_cln_score_assign_pb_base', 'fa', 'تخصیص امتیاز پایه به رکورد بک‌لاگ محصول', 'FUNCTION', 't_function_definition', 'fn_cln_score_assign_pb_base'),
+    ('pulsar.fn_cln_score_assign_sb_base', 'en', 'Assign Sprint Backlog Base Score', 'FUNCTION', 't_function_definition', 'fn_cln_score_assign_sb_base'),
+    ('pulsar.fn_cln_score_assign_sb_base', 'fa', 'تخصیص امتیاز پایه به رکورد بک‌لاگ اسپرینت', 'FUNCTION', 't_function_definition', 'fn_cln_score_assign_sb_base'),
+    ('pulsar.fn_cln_score_post_pb_ownership', 'en', 'Post Product Backlog Ownership Score', 'FUNCTION', 't_function_definition', 'fn_cln_score_post_pb_ownership'),
+    ('pulsar.fn_cln_score_post_pb_ownership', 'fa', 'ثبت امتیاز مالکیت بک‌لاگ محصول', 'FUNCTION', 't_function_definition', 'fn_cln_score_post_pb_ownership'),
+    ('pulsar.fn_cln_score_post_sb_creation', 'en', 'Post Sprint Backlog Creation Score', 'FUNCTION', 't_function_definition', 'fn_cln_score_post_sb_creation'),
+    ('pulsar.fn_cln_score_post_sb_creation', 'fa', 'ثبت امتیاز ایجاد آیتم بک‌لاگ اسپرینت', 'FUNCTION', 't_function_definition', 'fn_cln_score_post_sb_creation')
+ON CONFLICT (item_code, language_code)
+DO UPDATE SET
+    translated_text = EXCLUDED.translated_text,
+    context_type = EXCLUDED.context_type,
+    owner_column_table = EXCLUDED.owner_column_table,
+    form_name = EXCLUDED.form_name;
+
+COMMIT;
+
+-- Verification: all five installed functions must be registered with TEST/DRAFT lifecycle state.
+SELECT
+    function_name, schema_name, return_type, state, version, is_active,
+    parameter_definition, output_definition
+FROM pulsar.t_function_definition
+WHERE schema_name = 'pulsar'
+  AND function_name IN (
+      'fn_cln_score_resolve_table1',
+      'fn_cln_score_assign_pb_base',
+      'fn_cln_score_assign_sb_base',
+      'fn_cln_score_post_pb_ownership',
+      'fn_cln_score_post_sb_creation'
+  )
+ORDER BY function_name;
+
+-- Verification: each function must have both EN and FA titles.
+SELECT item_code, language_code, translated_text
+FROM pulsar.translation_dictionary
+WHERE item_code IN (
+    'pulsar.fn_cln_score_resolve_table1',
+    'pulsar.fn_cln_score_assign_pb_base',
+    'pulsar.fn_cln_score_assign_sb_base',
+    'pulsar.fn_cln_score_post_pb_ownership',
+    'pulsar.fn_cln_score_post_sb_creation'
+)
+ORDER BY item_code, language_code;
