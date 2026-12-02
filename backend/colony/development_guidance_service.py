@@ -59,6 +59,66 @@ class ColonyDevelopmentGuidanceService:
             502,
         )
 
+    async def select_option(
+        self,
+        project_id: int,
+        action_code: str,
+    ) -> dict[str, Any]:
+        """Re-evaluate guidance and execute only a currently offered safe action."""
+
+        if not isinstance(action_code, str) or not action_code.strip():
+            raise ColonyDevelopmentGuidanceError(
+                "A valid guidance action code is required.",
+                422,
+            )
+
+        guidance = await self.evaluate_project(project_id)
+        actions = guidance.get("recommended_actions") or []
+        selected = next(
+            (
+                action for action in actions
+                if action.get("action_code") == action_code
+            ),
+            None,
+        )
+        if selected is None:
+            raise ColonyDevelopmentGuidanceError(
+                "The selected action is no longer available. Refresh Colony guidance.",
+                409,
+            )
+
+        if action_code != "RUN_COLONY_INCEPTION":
+            raise ColonyDevelopmentGuidanceError(
+                "This guidance action is review-only and does not authorize record creation.",
+                409,
+            )
+
+        try:
+            result = await self.session.execute(
+                text(
+                    """
+                    SELECT pulsar.fn_colony_inception(
+                        CAST(:project_id AS bigint)
+                    ) AS result
+                    """
+                ),
+                {"project_id": project_id},
+            )
+            payload = self._normalize_result(result.scalar_one_or_none())
+            await self.session.commit()
+            return {
+                "status": payload.get("status", "UNKNOWN"),
+                "action_code": action_code,
+                "result": payload,
+                "mutation_performed": payload.get("status") == "CREATED",
+            }
+        except Exception as exc:
+            await self.session.rollback()
+            raise ColonyDevelopmentGuidanceError(
+                "Colony Inception failed. No creation was confirmed.",
+                409,
+            ) from exc
+
     async def evaluate_project(
         self,
         project_id: int,
