@@ -11,6 +11,7 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_async_session
@@ -24,6 +25,11 @@ from colony.development_guidance_service import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+class ColonyOptionSelection(BaseModel):
+    action_code: str
+
 
 router = APIRouter(
     tags=["Colony Development"],
@@ -69,6 +75,41 @@ async def get_project_development_options(
         raise HTTPException(
             status_code=500,
             detail="Colony development options could not be evaluated.",
+        ) from exc
+
+
+@router.post(API_REGISTRY["COLONY_PROJECT_DEVELOPMENT_OPTION_SELECT"].path)
+async def select_project_development_option(
+    project_id: int,
+    selection: ColonyOptionSelection,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_async_session),
+):
+    """Revalidate the selected action and execute its supported operation."""
+
+    if not current_user.is_active:
+        raise HTTPException(status_code=403, detail="Your account is inactive.")
+
+    await require_page_view_access(
+        session=session,
+        user_id=str(current_user.id),
+        page_key="page_t_cln_project_grid",
+    )
+
+    service = ColonyDevelopmentGuidanceService(session)
+    try:
+        return await service.select_option(project_id, selection.action_code)
+    except ColonyDevelopmentGuidanceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    except Exception as exc:
+        logger.exception(
+            "Colony option selection failed for project %s and user %s.",
+            project_id,
+            current_user.id,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="The selected Colony action could not be completed.",
         ) from exc
 
 
