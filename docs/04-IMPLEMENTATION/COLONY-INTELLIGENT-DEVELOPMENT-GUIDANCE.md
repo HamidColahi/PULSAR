@@ -420,6 +420,15 @@ assigned by this action.
 
 Both creation functions leave transaction ownership to the caller. PULSAR commits
 only after the selected database function returns successfully.
+
+### Deployment prerequisites
+
+1. In PULSAR-COLONY, apply the current `SQL/pulsar.fn_colony_guidance.sql`.
+2. In PULSAR-COLONY, apply `SQL/pulsar.fn_colony_create_primary_usecase.sql`.
+3. Ensure the current `pulsar.fn_colony_inception(bigint)` is installed.
+4. In PULSAR, apply `SQL/colony_guidance_translation.sql`.
+5. Pull the matching PULSAR branch and restart the backend/frontend services.
+
 This increment does not implement the subsequent question-and-answer completion
 cycle. Database installation, integration execution, and end-to-end UI verification
 remain pending in the target environment.
