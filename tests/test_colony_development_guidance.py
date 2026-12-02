@@ -146,3 +146,52 @@ async def test_stale_selected_action_is_rejected_without_mutation():
     assert error.value.status_code == 409
     session.execute.assert_awaited_once()
     session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_selected_inception_action_executes_and_commits():
+    session = MagicMock()
+    guidance_result = MagicMock()
+    guidance_result.scalar_one_or_none.return_value = {
+        "status": "SUCCESS",
+        "mode": "PROJECT_BACKLOG_EMPTY",
+        "recommended_actions": [{"action_code": "RUN_COLONY_INCEPTION"}],
+    }
+    creation_result = MagicMock()
+    creation_result.scalar_one_or_none.return_value = {
+        "status": "CREATED",
+        "c_pb_id": 88,
+        "c_pb_code": "PB-12-INIT",
+    }
+    session.execute = AsyncMock(side_effect=[guidance_result, creation_result])
+    session.commit = AsyncMock()
+
+    payload = await ColonyDevelopmentGuidanceService(session).select_option(
+        12, "RUN_COLONY_INCEPTION"
+    )
+
+    assert "fn_colony_inception" in str(session.execute.await_args_list[1].args[0])
+    session.commit.assert_awaited_once()
+    assert payload["mutation_performed"] is True
+
+
+@pytest.mark.asyncio
+async def test_selected_action_failure_rolls_back():
+    session = MagicMock()
+    guidance_result = MagicMock()
+    guidance_result.scalar_one_or_none.return_value = {
+        "status": "SUCCESS",
+        "recommended_actions": [{"action_code": "RUN_COLONY_INCEPTION"}],
+    }
+    session.execute = AsyncMock(
+        side_effect=[guidance_result, RuntimeError("database failure")]
+    )
+    session.rollback = AsyncMock()
+
+    with pytest.raises(ColonyDevelopmentGuidanceError) as error:
+        await ColonyDevelopmentGuidanceService(session).select_option(
+            12, "RUN_COLONY_INCEPTION"
+        )
+
+    assert error.value.status_code == 409
+    session.rollback.assert_awaited_once()
