@@ -82,6 +82,6 @@ The SQL scripts have been committed to the PULSAR-COLONY feature branch but have
 - Source scoring model: 02-ARCHITECTURE/03-COLONY-SCORING/001-COLONY-SCORING-MODEL-EN.md, Version 1.2
 - Source lifecycle SQL: SQL/pulsar.fn_cln_score_lifecycle.sql
 - Source historical bootstrap: SQL/pulsar.t_cln_score_ledger_table1_bootstrap.sql
-- Source branch commit at this documentation update: 4e13e47466bb0ec473e2206565fb1b8393647d96
+- Source branch commit at this documentation update: e4a0b97ad53326fb1c07936a7dfe8e2f4c670436
 
 This PULSAR document is a curated implementation snapshot. PULSAR-COLONY remains authoritative for the score model and source SQL.
