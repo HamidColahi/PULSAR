@@ -87,3 +87,62 @@ def test_invalid_json_result_is_rejected():
         ColonyDevelopmentGuidanceService._normalize_result("{broken")
 
     assert error.value.status_code == 502
+
+
+@pytest.mark.asyncio
+async def test_selected_primary_usecase_action_is_revalidated_and_executed():
+    session = MagicMock()
+    guidance_result = MagicMock()
+    guidance_result.scalar_one_or_none.return_value = {
+        "status": "SUCCESS",
+        "mode": "SELECTED_BACKLOG_ITEM",
+        "recommended_actions": [
+            {"action_code": "CREATE_PRIMARY_USECASE", "rule_row_no": 2}
+        ],
+    }
+    creation_result = MagicMock()
+    creation_result.scalar_one_or_none.return_value = {
+        "status": "CREATED",
+        "c_pb_id": 91,
+        "c_pb_code": "PB-12-PUC",
+    }
+    session.execute = AsyncMock(side_effect=[guidance_result, creation_result])
+    session.commit = AsyncMock()
+
+    payload = await ColonyDevelopmentGuidanceService(session).select_option(
+        12, "CREATE_PRIMARY_USECASE", 45
+    )
+
+    assert session.execute.await_count == 2
+    assert session.execute.await_args_list[0].kwargs["params"] == {
+        "project_id": 12,
+        "pb_id": 45,
+    }
+    assert "fn_colony_create_primary_usecase" in str(
+        session.execute.await_args_list[1].args[0]
+    )
+    session.commit.assert_awaited_once()
+    assert payload["mutation_performed"] is True
+    assert payload["result"]["c_pb_id"] == 91
+
+
+@pytest.mark.asyncio
+async def test_stale_selected_action_is_rejected_without_mutation():
+    session = MagicMock()
+    guidance_result = MagicMock()
+    guidance_result.scalar_one_or_none.return_value = {
+        "status": "SUCCESS",
+        "mode": "SELECTED_BACKLOG_ITEM",
+        "recommended_actions": [],
+    }
+    session.execute = AsyncMock(return_value=guidance_result)
+    session.commit = AsyncMock()
+
+    with pytest.raises(ColonyDevelopmentGuidanceError) as error:
+        await ColonyDevelopmentGuidanceService(session).select_option(
+            12, "CREATE_PRIMARY_USECASE", 45
+        )
+
+    assert error.value.status_code == 409
+    session.execute.assert_awaited_once()
+    session.commit.assert_not_awaited()
