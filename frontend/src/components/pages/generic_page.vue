@@ -4,7 +4,7 @@
  Description: Dynamic page runtime resolver with metadata-driven Panel Function and file handling
  Author: MHKolahi@gmail.com
  In collaboration with GPT4 Chat Assistant: Bahram
- Last Modified: 2026-11-26 12:25 (Asia/Baku)
+ Last Modified: 2026-12-02 (Asia/Baku)
 -->
 <template>
   <div
@@ -77,6 +77,12 @@
             class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-2.5 sm:p-3"
             :class="languageMeta?.is_rtl === true ? 'order-2' : 'order-1'"
           >
+            <ColonyGuidancePanel
+              v-if="props.pageTitleKey === 'page_t_cln_project_grid' && colonyProjectId"
+              :project-id="colonyProjectId"
+              @completed="handleColonyActionCompleted"
+            />
+
             <!-- Parent Record Context -->
             <div
               v-if="parentRecordContext.length > 0"
@@ -268,7 +274,7 @@ import TopControls from '@/components/top_controls.vue'
 import dw_toolbar from '@/components/dw_toolbar.vue'
 import ContextPanel from '@/components/panels/context_panel.vue'
 import FunctionResultViewer from '@/components/common/function_result_viewer.vue'
-import ReportGenerator from '@/components/reporting/ReportGenerator.vue'
+import ReportGenerator from '@/components/reporting/ReportGenerator.vue'\nimport ColonyGuidancePanel from '@/components/colony/ColonyGuidancePanel.vue'
 
 import {
   useTranslation
@@ -382,6 +388,23 @@ function resetPanelFunction() {
 }
 
 const navigationRecord = ref(null)
+
+const colonyProjectId = computed(() => {
+  if (props.pageTitleKey !== 'page_t_cln_project_grid') return null
+
+  const candidate =
+    props.runtimeContext?.project_id ||
+    route.params?.project_id ||
+    navigationRecord.value?.c_project_id ||
+    selectedRecord.value?.c_project_id
+
+  const projectId = Number(candidate)
+  return Number.isInteger(projectId) && projectId > 0 ? projectId : null
+})
+
+async function handleColonyActionCompleted() {
+  await loadRecords()
+}
 const parentRecordContext = ref([])
 
 const parentSourceComponent = computed(() => {
