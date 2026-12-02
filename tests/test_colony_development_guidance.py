@@ -1,146 +1,89 @@
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
 from backend.colony.development_guidance_service import (
     ColonyDevelopmentGuidanceError,
     ColonyDevelopmentGuidanceService,
 )
 
 
-def make_rules():
-    return [
-        {
-            "row_no": 1,
-            "pbi_sbi": "(Product Backlog)",
-            "rp": None,
-            "backlog": "PB",
-            "final_state": "Ready",
-            "start_state": "If it doesn't exist",
-            "action": "(Create)",
-            "inquiry": "Product Backlog",
-            "reaction": "Start",
-            "event": "Colony Inception",
-        },
-        {
-            "row_no": 2,
-            "pbi_sbi": "Primary Usecase",
-            "rp": "X=owner +1",
-            "backlog": "PB",
-            "final_state": "Create",
-            "start_state": "Null",
-            "action": "Insert",
-            "inquiry": "Usecase",
-            "reaction": "Request",
-            "event": "Deriving Usecase",
-        },
-        {
-            "row_no": 3,
-            "pbi_sbi": "Usecase Definition",
-            "rp": "X",
-            "backlog": "SB",
-            "final_state": "Ready",
-            "start_state": "Create",
-            "action": "Update",
-            "inquiry": "Usecase",
-            "reaction": "Start",
-            "event": "Usecase Definition",
-        },
-    ]
+@pytest.mark.asyncio
+async def test_guidance_calls_authoritative_database_function():
+    session = MagicMock()
+    result = MagicMock()
+    result.scalar_one_or_none.return_value = {
+        "status": "SUCCESS",
+        "mode": "PROJECT_BACKLOG_EMPTY",
+        "recommended_actions": [
+            {
+                "action_code": "RUN_COLONY_INCEPTION",
+                "rule_row_no": 1,
+                "function_name": "fn_colony_inception",
+            }
+        ],
+        "mutation_performed": False,
+    }
+    session.execute = AsyncMock(return_value=result)
+
+    payload = await ColonyDevelopmentGuidanceService(session).evaluate_project(12)
+
+    session.execute.assert_awaited_once()
+    statement = str(session.execute.await_args.args[0])
+    assert "pulsar.fn_colony_guidance" in statement
+    assert session.execute.await_args.kwargs["params"] == {
+        "project_id": 12,
+        "pb_id": None,
+    }
+    assert payload["guidance_source"] == "pulsar.fn_colony_guidance(bigint, bigint)"
+    assert payload["recommended_actions"][0]["action_code"] == "RUN_COLONY_INCEPTION"
+    assert payload["mutation_performed"] is False
 
 
-def inception_record():
-    return {
-        "c_pb_id": 10,
-        "c_pb_code": "PB-10-INIT",
-        "c_pb_title": "(Product Backlog)",
-        "c_pb_type": "PRODUCT_BACKLOG",
-        "c_pb_status": "READY",
-        "c_pb_colony_backlog": "PB",
-        "c_pb_colony_inquiry": "Product Backlog",
-        "c_pb_colony_event": "Colony Inception",
-        "c_pb_colony_reaction": "Start",
-        "c_pb_is_active": True,
+@pytest.mark.asyncio
+async def test_guidance_passes_selected_pb_id():
+    session = MagicMock()
+    result = MagicMock()
+    result.scalar_one_or_none.return_value = {
+        "status": "SUCCESS",
+        "mode": "SELECTED_BACKLOG_ITEM",
+        "recommended_actions": [],
+    }
+    session.execute = AsyncMock(return_value=result)
+
+    await ColonyDevelopmentGuidanceService(session).evaluate_project(12, 45)
+
+    assert session.execute.await_args.kwargs["params"] == {
+        "project_id": 12,
+        "pb_id": 45,
     }
 
 
-def primary_usecase_record():
-    return {
-        "c_pb_id": 11,
-        "c_pb_code": "PB-10-001",
-        "c_pb_title": "Primary Usecase",
-        "c_pb_type": "USECASE",
-        "c_pb_status": "CREATE",
-        "c_pb_colony_backlog": "PB",
-        "c_pb_colony_inquiry": "Usecase",
-        "c_pb_colony_event": "Deriving Usecase",
-        "c_pb_colony_reaction": "Request",
-        "c_pb_is_active": True,
-    }
+@pytest.mark.asyncio
+@pytest.mark.parametrize("project_id,pb_id", [(0, None), (1, 0), (True, None)])
+async def test_invalid_identifiers_are_rejected(project_id, pb_id):
+    service = ColonyDevelopmentGuidanceService(MagicMock())
+
+    with pytest.raises(ColonyDevelopmentGuidanceError) as error:
+        await service.evaluate_project(project_id, pb_id)
+
+    assert error.value.status_code == 422
 
 
-def test_empty_project_offers_only_colony_inception():
-    result = ColonyDevelopmentGuidanceService.evaluate_snapshot(
-        make_rules(), [], []
-    )
+@pytest.mark.asyncio
+async def test_database_function_failure_is_reported_as_unavailable():
+    session = MagicMock()
+    session.execute = AsyncMock(side_effect=RuntimeError("function missing"))
 
-    assert result["evaluation_status"] == "INCEPTION_REQUIRED"
-    assert [item["option_code"] for item in result["options"]] == [
-        "RUN_COLONY_INCEPTION"
-    ]
-    assert result["mutation_performed"] is False
+    with pytest.raises(ColonyDevelopmentGuidanceError) as error:
+        await ColonyDevelopmentGuidanceService(session).evaluate_project(12)
 
-
-def test_inception_without_primary_usecase_offers_row_two():
-    result = ColonyDevelopmentGuidanceService.evaluate_snapshot(
-        make_rules(), [inception_record()], []
-    )
-
-    assert result["evaluation_status"] == "DEVELOPMENT_OPTIONS_AVAILABLE"
-    assert [item["option_code"] for item in result["options"]] == [
-        "CREATE_PRIMARY_USECASE"
-    ]
-    assert result["options"][0]["table_1_row_no"] == 2
+    assert error.value.status_code == 503
+    assert "fn_colony_guidance" in error.value.message
 
 
-def test_existing_primary_usecase_does_not_infer_later_transition():
-    result = ColonyDevelopmentGuidanceService.evaluate_snapshot(
-        make_rules(),
-        [inception_record(), primary_usecase_record()],
-        [],
-    )
+def test_invalid_json_result_is_rejected():
+    with pytest.raises(ColonyDevelopmentGuidanceError) as error:
+        ColonyDevelopmentGuidanceService._normalize_result("{broken")
 
-    assert result["evaluation_status"] == "TRANSITION_RULE_SUPPORT_REQUIRED"
-    assert result["options"] == []
-    assert result["project_state"]["rule_state"][1]["evaluation"] == "MATCHED"
-
-
-def test_project_backlog_without_inception_is_a_conflict():
-    unrelated = dict(primary_usecase_record())
-    unrelated["c_pb_colony_event"] = "Unmapped Event"
-
-    result = ColonyDevelopmentGuidanceService.evaluate_snapshot(
-        make_rules(), [unrelated], []
-    )
-
-    assert result["evaluation_status"] == "STATE_CONFLICT"
-    assert result["options"] == []
-    assert result["project_state"]["unmatched_record_count"] == 1
-
-
-def test_duplicate_inception_is_reported_as_conflict():
-    result = ColonyDevelopmentGuidanceService.evaluate_snapshot(
-        make_rules(),
-        [inception_record(), {**inception_record(), "c_pb_id": 12}],
-        [],
-    )
-
-    assert result["evaluation_status"] == "DUPLICATE_INCEPTION"
-    assert result["options"] == []
-
-
-def test_missing_inception_rule_is_rejected():
-    try:
-        ColonyDevelopmentGuidanceService.evaluate_snapshot(
-            make_rules()[1:], [], []
-        )
-    except ColonyDevelopmentGuidanceError as exc:
-        assert exc.status_code == 409
-    else:
-        raise AssertionError("Missing Inception rule must be rejected.")
+    assert error.value.status_code == 502
