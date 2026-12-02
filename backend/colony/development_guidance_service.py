@@ -87,17 +87,22 @@ class ColonyDevelopmentGuidanceService:
                 409,
             )
 
-        if action_code != "RUN_COLONY_INCEPTION":
+        action_functions = {
+            "RUN_COLONY_INCEPTION": "pulsar.fn_colony_inception",
+            "CREATE_PRIMARY_USECASE": "pulsar.fn_colony_create_primary_usecase",
+        }
+        function_name = action_functions.get(action_code)
+        if function_name is None:
             raise ColonyDevelopmentGuidanceError(
-                "This guidance action is review-only and does not authorize record creation.",
+                "The selected guidance action is not executable.",
                 409,
             )
 
         try:
             result = await self.session.execute(
                 text(
-                    """
-                    SELECT pulsar.fn_colony_inception(
+                    f"""
+                    SELECT {function_name}(
                         CAST(:project_id AS bigint)
                     ) AS result
                     """
