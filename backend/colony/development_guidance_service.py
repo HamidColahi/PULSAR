@@ -31,8 +31,8 @@ class ColonyDevelopmentGuidanceService:
     ENGINE_VERSION = "DATABASE_FUNCTION"
     GUIDANCE_QUERY = """
         SELECT pulsar.fn_colony_guidance(
-            :project_id::bigint,
-            :pb_id::bigint
+            CAST(:project_id AS bigint),
+            CAST(:pb_id AS bigint)
         ) AS guidance
     """
 
