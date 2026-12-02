@@ -22,6 +22,7 @@
 
 ### Methodology
 - [Colony Methodology Implementation Master Plan](./03-METHODOLOGY/COLONY-METHODOLOGY-IMPLEMENTATION-MASTER-PLAN.md) — curated copy of the approved implementation plan from PULSAR-COLONY.
+- [Colony Scoring Model](./03-METHODOLOGY/COLONY-SCORING-MODEL.md) — canonical scoring concepts, provisional values, Table_1 mapping coverage, and scoring governance curated from PULSAR-COLONY.
 
 ### Implementation
 - [Colony Intelligent Development Guidance](./04-IMPLEMENTATION/COLONY-INTELLIGENT-DEVELOPMENT-GUIDANCE.md) — curated target workflow specification.
