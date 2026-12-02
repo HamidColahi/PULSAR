@@ -7,7 +7,10 @@
 <template>
   <section class="mb-3 rounded-xl border border-border bg-panel p-3" dir="auto">
     <header class="mb-2 flex items-center justify-between gap-2">
-      <h2 class="text-sm font-semibold">{{ labels.title }}</h2>
+      <div>
+        <h2 class="text-sm font-semibold">{{ labels.title }}</h2>
+        <p class="mt-1 text-xs text-muted">{{ labels.subtitle }}</p>
+      </div>
       <button
         type="button"
         class="rounded-md border border-border px-3 py-1.5 text-xs disabled:opacity-50"
@@ -112,6 +115,7 @@ const result = ref(null)
 
 const LABEL_CODES = {
   title: 'pulsar.colony.guidance.title',
+  subtitle: 'pulsar.colony.guidance.subtitle',
   refresh: 'pulsar.colony.guidance.refresh',
   loading: 'pulsar.colony.guidance.loading',
   selectPb: 'pulsar.colony.guidance.select_pb',
