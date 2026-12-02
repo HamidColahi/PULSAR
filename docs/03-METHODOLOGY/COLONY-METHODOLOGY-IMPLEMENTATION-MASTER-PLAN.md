@@ -1,4 +1,4 @@
-<!-- Curated source copy. Original: HamidColahi/PULSAR-COLONY/02-ARCHITECTURE/02-COLONY-METHODOLOGY/001-COLONY-METHODOLOGY-IMPLEMENTATION-MASTER-PLAN-EN.md | Source commit: d612052d5e69298772093ce508a008a99a772005. Keep PULSAR-specific implementation updates here synchronized with the authoritative source where applicable. -->
+<!-- Curated source copy. Original: HamidColahi/PULSAR-COLONY/02-ARCHITECTURE/02-COLONY-METHODOLOGY/001-COLONY-METHODOLOGY-IMPLEMENTATION-MASTER-PLAN-EN.md | Source commit: 5f9ffab4f8b287bf10db7d298086ab964b8ddda4. Keep PULSAR-specific implementation updates here synchronized with the authoritative source where applicable. -->
 
 # Colony Methodology: Analysis and Implementation Master Plan for PULSAR
 
