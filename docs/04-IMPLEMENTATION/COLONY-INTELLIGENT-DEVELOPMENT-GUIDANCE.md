@@ -1,4 +1,4 @@
-<!-- Curated source copy. Original: HamidColahi/PULSAR-COLONY/02-ARCHITECTURE/01-DEVELOPMENT-WORKFLOW/001-COLONY-INTELLIGENT-DEVELOPMENT-GUIDANCE-EN.md | Source commit: b163b0c7e7a3d5652fef1cdc63d4f997688201f6. Keep PULSAR-specific implementation updates here synchronized with the authoritative source where applicable. -->
+<!-- Curated source copy. Original: HamidColahi/PULSAR-COLONY/02-ARCHITECTURE/01-DEVELOPMENT-WORKFLOW/001-COLONY-INTELLIGENT-DEVELOPMENT-GUIDANCE-EN.md | Source commit: 5f9ffab4f8b287bf10db7d298086ab964b8ddda4. Keep PULSAR-specific implementation updates here synchronized with the authoritative source where applicable. -->
 
 # 001 — Colony Intelligent Development Guidance Workflow
 
@@ -432,3 +432,20 @@ only after the selected database function returns successfully.
 This increment does not implement the subsequent question-and-answer completion
 cycle. Database installation, integration execution, and end-to-end UI verification
 remain pending in the target environment.
+
+## 10. Selected-action execution contract — 2026-12-02
+
+The read-only database guidance function is the authority for current action availability. PULSAR re-evaluates guidance immediately before executing a developer selection and accepts only an action code that remains present in the fresh result. The client cannot supply a database function name or SQL statement.
+
+| Action code | Table_1 row | Target | Execution function |
+|---|---:|---|---|
+| `RUN_COLONY_INCEPTION` | 1 | PB | `pulsar.fn_colony_inception(bigint)` |
+| `CREATE_PRIMARY_USECASE` | 2 | PB | `pulsar.fn_colony_create_primary_usecase(bigint)` |
+
+Primary Usecase creation is offered only after the developer selects the Inception PB record and the current Table_1 row 2 conditions are satisfied. The creation function locks the project, revalidates the exact Table_1 mapping, checks for an existing matching record, and creates at most one Primary Usecase PB item.
+
+The action does not infer a PB owner, assign a parent relationship, or translate RP into PB priority. The score lifecycle trigger remains responsible for applicable score assignment.
+
+Both database creation functions are transaction-neutral. PULSAR owns commit and rollback and commits only after the selected function returns successfully.
+
+The SQL implementation remains maintained in PULSAR-COLONY. Installation and live database verification are separate deployment prerequisites; passing PULSAR unit tests does not establish that the database functions are installed or operational.
