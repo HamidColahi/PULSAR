@@ -7,18 +7,18 @@
 <template>
   <section class="mb-3 rounded-xl border border-border bg-panel p-3" dir="auto">
     <header class="mb-2 flex items-center justify-between gap-2">
-      <h2 class="text-sm font-semibold">Colony Development Guidance</h2>
+      <h2 class="text-sm font-semibold">{{ labels.title }}</h2>
       <button
         type="button"
         class="rounded-md border border-border px-3 py-1.5 text-xs disabled:opacity-50"
         :disabled="loading || executing"
         @click="loadGuidance"
       >
-        Refresh
+        {{ labels.refresh }}
       </button>
     </header>
 
-    <p v-if="loading" class="text-sm text-muted" role="status">Evaluating Colony guidance...</p>
+    <p v-if="loading" class="text-sm text-muted" role="status">{{ labels.loading }}</p>
     <p v-else-if="error" class="text-sm text-red-600" role="alert">{{ error }}</p>
 
     <template v-else-if="guidance">
@@ -27,7 +27,7 @@
       </p>
 
       <div v-if="guidance.backlog_items?.length" class="mt-3 space-y-2">
-        <h3 class="text-xs font-semibold">Select a Product Backlog item to inspect its Colony rule</h3>
+        <h3 class="text-xs font-semibold">{{ labels.selectPb }}</h3>
         <button
           v-for="item in guidance.backlog_items"
           :key="item.c_pb_id"
@@ -41,7 +41,7 @@
             <span class="block truncate font-medium">{{ item.c_pb_title || item.c_pb_code }}</span>
             <span class="mt-0.5 block text-xs text-muted">{{ item.c_pb_code }} · {{ item.c_pb_status }}</span>
           </span>
-          <span class="shrink-0 text-xs">{{ selectedPbId === item.c_pb_id ? 'Selected' : 'Review' }}</span>
+          <span class="shrink-0 text-xs">{{ selectedPbId === item.c_pb_id ? labels.selected : labels.review }}</span>
         </button>
       </div>
 
@@ -52,7 +52,7 @@
       >
         <div class="text-sm font-medium">{{ action.label || action.action_code }}</div>
         <div class="mt-1 text-xs text-muted">
-          Table 1 · Row {{ action.rule_row_no }}
+          {{ labels.ruleRow }} {{ action.rule_row_no }}
           <span v-if="action.work_product"> · {{ action.work_product }}</span>
         </div>
         <button
@@ -62,10 +62,10 @@
           :disabled="executing"
           @click="selectAction(action)"
         >
-          {{ executing ? 'Processing...' : 'Select and create record' }}
+          {{ executing ? labels.processing : labels.selectExecute }}
         </button>
         <span v-else class="mt-3 inline-block rounded-md border border-border px-3 py-2 text-xs text-muted">
-          Review only — no record creation action is defined.
+          {{ labels.reviewOnly }}
         </span>
       </div>
 
@@ -73,13 +73,13 @@
         v-if="!(activeGuidance?.recommended_actions || []).length && !guidance.backlog_items?.length"
         class="mt-2 text-xs text-muted"
       >
-        No actionable option is currently proposed by the Colony guidance function.
+        {{ labels.noAction }}
       </p>
       <p
         v-else-if="guidance.backlog_items?.length && !selectedGuidance"
         class="mt-2 text-xs text-muted"
       >
-        Select the Inception PB item above to evaluate its next Table 1 transition.
+        {{ labels.selectInception }}
       </p>
 
       <p v-if="result" class="mt-3 rounded-lg border border-border p-3 text-sm" role="status">
@@ -92,12 +92,15 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import axios from '@/utils/axiosInstance'
+import { useTranslation } from '@/composables/useTranslation'
 
 const props = defineProps({
   projectId: { type: [Number, String], required: true }
 })
 
 const emit = defineEmits(['completed'])
+const { translate, currentLanguage } = useTranslation()
+const labels = ref({})
 const guidance = ref(null)
 const selectedGuidance = ref(null)
 const selectedPbId = ref(null)
@@ -106,6 +109,32 @@ const loading = ref(false)
 const executing = ref(false)
 const error = ref(null)
 const result = ref(null)
+
+const LABEL_CODES = {
+  title: 'pulsar.colony.guidance.title',
+  refresh: 'pulsar.colony.guidance.refresh',
+  loading: 'pulsar.colony.guidance.loading',
+  selectPb: 'pulsar.colony.guidance.select_pb',
+  selected: 'pulsar.colony.guidance.selected',
+  review: 'pulsar.colony.guidance.review',
+  ruleRow: 'pulsar.colony.guidance.rule_row',
+  processing: 'pulsar.colony.guidance.processing',
+  selectExecute: 'pulsar.colony.guidance.select_execute',
+  reviewOnly: 'pulsar.colony.guidance.review_only',
+  noAction: 'pulsar.colony.guidance.no_action',
+  selectInception: 'pulsar.colony.guidance.select_inception',
+  confirm: 'pulsar.colony.guidance.confirm'
+}
+
+async function loadLabels() {
+  const entries = await Promise.all(
+    Object.entries(LABEL_CODES).map(async ([key, code]) => [
+      key,
+      await translate(code, currentLanguage.value)
+    ])
+  )
+  labels.value = Object.fromEntries(entries)
+}
 
 async function loadGuidance() {
   const projectId = Number(props.projectId)
@@ -149,8 +178,9 @@ async function selectPb(pbId) {
 
 async function selectAction(action) {
   if (!action?.action_code || executing.value) return
+  const confirmPrefix = labels.value.confirm || 'Execute the selected Colony action:'
   const confirmed = window.confirm(
-    `Execute the selected Colony action: ${action.label || action.action_code}?`
+    `${confirmPrefix} ${action.label || action.action_code}?`
   )
   if (!confirmed) return
 
@@ -174,5 +204,8 @@ async function selectAction(action) {
 }
 
 watch(() => props.projectId, loadGuidance)
-onMounted(loadGuidance)
+onMounted(async () => {
+  await loadLabels()
+  await loadGuidance()
+})
 </script>
