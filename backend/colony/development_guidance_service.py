@@ -121,7 +121,7 @@ class ColonyDevelopmentGuidanceService:
         except Exception as exc:
             await self.session.rollback()
             raise ColonyDevelopmentGuidanceError(
-                "Colony Inception failed. No creation was confirmed.",
+                "The selected Colony action failed. No creation was confirmed.",
                 409,
             ) from exc
 
