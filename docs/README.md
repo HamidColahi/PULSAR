@@ -25,6 +25,7 @@
 
 ### Implementation
 - [Colony Intelligent Development Guidance](./04-IMPLEMENTATION/COLONY-INTELLIGENT-DEVELOPMENT-GUIDANCE.md) — curated target workflow specification.
+- [Colony Scoring Lifecycle Integration](./04-IMPLEMENTATION/COLONY-SCORING-LIFECYCLE.md) — transactional PB/SB score lifecycle, database trigger behavior, and verification boundaries.
 
 ## Structure
 
