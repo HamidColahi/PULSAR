@@ -2,9 +2,9 @@
 # File: Pulsar/backend/colony/routes.py
 #
 # Description:
-# Read-only Colony development guidance API
+# Authoritative Colony development guidance API
 #
-# Change Date: 2026-12-01 (Asia/Baku)
+# Change Date: 2026-12-02 (Asia/Baku)
 # In collaboration with GPT4 Chat Assistant: Bahram
 # ===============================================
 
@@ -33,6 +33,7 @@ router = APIRouter(
 @router.get(API_REGISTRY["COLONY_PROJECT_DEVELOPMENT_OPTIONS"].path)
 async def get_project_development_options(
     project_id: int,
+    pb_id: int | None = None,
     current_user: UserProfileResponse = Depends(get_current_user),
     session: AsyncSession = Depends(get_async_session),
 ):
@@ -53,7 +54,7 @@ async def get_project_development_options(
     service = ColonyDevelopmentGuidanceService(session)
 
     try:
-        return await service.evaluate_project(project_id)
+        return await service.evaluate_project(project_id, pb_id)
     except ColonyDevelopmentGuidanceError as exc:
         raise HTTPException(
             status_code=exc.status_code,
