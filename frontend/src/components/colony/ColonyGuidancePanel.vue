@@ -22,7 +22,7 @@
     <p v-else-if="error" class="text-sm text-red-600" role="alert">{{ error }}</p>
 
     <template v-else-if="guidance">
-      <p v-for="(line, index) in guidance.guidance || []" :key="index" class="mb-1 text-sm text-muted">
+      <p v-for="(line, index) in activeGuidance?.guidance || []" :key="index" class="mb-1 text-sm text-muted">
         {{ line }}
       </p>
 
@@ -158,9 +158,10 @@ async function selectAction(action) {
       `/colony/projects/${Number(props.projectId)}/development-options/select`,
       { action_code: action.action_code, pb_id: selectedPbId.value }
     )
-    result.value = response.data
+    const actionResult = response.data
     await loadGuidance()
-    emit('completed', response.data)
+    result.value = actionResult
+    emit('completed', actionResult)
   } catch (err) {
     error.value = err?.response?.data?.detail || err?.message || 'Colony action failed.'
   } finally {
