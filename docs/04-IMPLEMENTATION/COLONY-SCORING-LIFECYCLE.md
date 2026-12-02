@@ -1,7 +1,7 @@
 # Colony Scoring Lifecycle Integration
 
 - Document ID: PULSAR-IMPL-COLONY-SCORE-001
-- Version: 1.0
+- Version: 1.1
 - Date: 2026-12-02
 - Status: SQL implementation authored; database verification pending
 
@@ -66,8 +66,10 @@ The authoritative scripts are maintained in PULSAR-COLONY/SQL:
 2. pulsar.t_cln_sprint_backlog.sql
 3. pulsar.t_cln_score_definition.sql
 4. pulsar.t_cln_score_ledger.sql
-5. pulsar.fn_cln_score_lifecycle.sql
-6. pulsar.t_cln_score_ledger_table1_bootstrap.sql
+5. pulsar.t_cln_score_dictionary.sql (bilingual titles for the two new scoring tables)
+6. pulsar.fn_cln_score_lifecycle.sql
+7. pulsar.fn_cln_score_lifecycle_newfunc.sql (NewFunc registration and bilingual function titles)
+8. pulsar.t_cln_score_ledger_table1_bootstrap.sql
 
 Review the Table_1 mapping verification and unresolved-record report before relying on historical totals.
 
@@ -79,9 +81,11 @@ The SQL scripts have been committed to the PULSAR-COLONY feature branch but have
 
 - Authoritative repository: https://github.com/HamidColahi/PULSAR-COLONY
 - Source branch: feature/colony-score-system
-- Source scoring model: 02-ARCHITECTURE/03-COLONY-SCORING/001-COLONY-SCORING-MODEL-EN.md, Version 1.2
+- Source scoring model: 02-ARCHITECTURE/03-COLONY-SCORING/001-COLONY-SCORING-MODEL-EN.md, Version 1.3
 - Source lifecycle SQL: SQL/pulsar.fn_cln_score_lifecycle.sql
+- Source NewFunc registration: SQL/pulsar.fn_cln_score_lifecycle_newfunc.sql
+- Source scoring table dictionary: SQL/pulsar.t_cln_score_dictionary.sql
 - Source historical bootstrap: SQL/pulsar.t_cln_score_ledger_table1_bootstrap.sql
-- Source branch commit at this documentation update: a8f304e34f54d4c48af62b34cdc3e80078d40749
+- Source branch commit at this documentation update: 7d2350b5d088c378ccf73c324a90e3b0d3b12ca8
 
 This PULSAR document is a curated implementation snapshot. PULSAR-COLONY remains authoritative for the score model and source SQL.
