@@ -397,18 +397,29 @@ The project page now hosts a developer guidance panel. It displays the
 developer confirmation before submitting a selected action.
 
 The selection endpoint re-runs the guidance function immediately before execution.
-It accepts only an action code that is still present in the current result. The
-initially executable action is `RUN_COLONY_INCEPTION`; it invokes
-`pulsar.fn_colony_inception(bigint)` and commits through the caller's transaction.
-Other actions, including `REVIEW_PRIMARY_USECASE_DERIVATION`, remain review-only
-and are rejected for record creation until the authoritative methodology function
-exposes a concrete, validated creation action and its required data contract.
+For Primary Usecase creation, the developer must first select the Inception PB
+record; the selected PB ID is included in the request and is revalidated by
+`fn_colony_guidance`. The endpoint accepts only an action code that is still
+present in that exact current result.
 
-The transaction-control `COMMIT` previously embedded in
-`pulsar.fn_colony_inception` was removed in PULSAR-COLONY. PostgreSQL functions
-must leave transaction ownership to the caller; PULSAR now commits only after
-the function returns successfully.
+The executable actions in this increment are:
 
+- `RUN_COLONY_INCEPTION` invokes `pulsar.fn_colony_inception(bigint)`.
+- `CREATE_PRIMARY_USECASE` is proposed only when the developer selects the
+  Inception PB record and the current Table 1 row 2 conditions are satisfied.
+  It invokes `pulsar.fn_colony_create_primary_usecase(bigint)`.
+
+The Primary Usecase creation function is maintained in PULSAR-COLONY under
+`SQL/pulsar.fn_colony_create_primary_usecase.sql`. It locks the project row,
+re-reads Table 1 row 1 and row 2, validates the exact PB/Insert/Usecase/
+Deriving Usecase/Request/Primary Usecase mapping and the Null → Create state
+semantics, checks for an existing matching record, and inserts at most one
+Primary Usecase PB record. The PB score lifecycle trigger remains responsible
+for assigning the applicable score definition. No PB owner is inferred or
+assigned by this action.
+
+Both creation functions leave transaction ownership to the caller. PULSAR commits
+only after the selected database function returns successfully.
 This increment does not implement the subsequent question-and-answer completion
 cycle. Database installation, integration execution, and end-to-end UI verification
 remain pending in the target environment.
