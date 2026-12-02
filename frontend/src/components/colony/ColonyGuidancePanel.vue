@@ -56,13 +56,17 @@
           <span v-if="action.work_product"> · {{ action.work_product }}</span>
         </div>
         <button
+          v-if="['RUN_COLONY_INCEPTION', 'CREATE_PRIMARY_USECASE'].includes(action.action_code)"
           type="button"
           class="mt-3 rounded-md bg-primary px-3 py-2 text-sm text-white disabled:opacity-50"
           :disabled="executing"
           @click="selectAction(action)"
         >
-          {{ executing ? 'Processing...' : 'Select and execute' }}
+          {{ executing ? 'Processing...' : 'Select and create record' }}
         </button>
+        <span v-else class="mt-3 inline-block rounded-md border border-border px-3 py-2 text-xs text-muted">
+          Review only — no record creation action is defined.
+        </span>
       </div>
 
       <p
