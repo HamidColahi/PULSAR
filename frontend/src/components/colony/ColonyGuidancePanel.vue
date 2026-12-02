@@ -208,6 +208,7 @@ async function selectAction(action) {
 }
 
 watch(() => props.projectId, loadGuidance)
+watch(currentLanguage, loadLabels)
 onMounted(async () => {
   await loadLabels()
   await loadGuidance()
