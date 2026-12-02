@@ -33,6 +33,13 @@ _ENDPOINTS = (
         handler_name="get_project_development_options",
         description="Evaluate Colony Table 1 and project backlog state to return deterministic development options.",
     ),
+    APIEndpointDefinition(
+        api_code="COLONY_PROJECT_DEVELOPMENT_OPTION_SELECT",
+        http_method="POST",
+        path="/colony/projects/{project_id}/development-options/select",
+        handler_name="select_project_development_option",
+        description="Revalidate and execute one developer-selected Colony guidance action.",
+    ),
 )
 
 
