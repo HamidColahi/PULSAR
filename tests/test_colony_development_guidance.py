@@ -31,7 +31,7 @@ async def test_guidance_calls_authoritative_database_function():
     session.execute.assert_awaited_once()
     statement = str(session.execute.await_args.args[0])
     assert "pulsar.fn_colony_guidance" in statement
-    assert session.execute.await_args.kwargs["params"] == {
+    assert session.execute.await_args.args[1] == {
         "project_id": 12,
         "pb_id": None,
     }
@@ -54,7 +54,7 @@ async def test_guidance_passes_selected_pb_id():
 
     await ColonyDevelopmentGuidanceService(session).evaluate_project(12, 45)
 
-    assert session.execute.await_args.kwargs["params"] == {
+    assert session.execute.await_args.args[1] == {
         "project_id": 12,
         "pb_id": 45,
     }
@@ -115,7 +115,7 @@ async def test_selected_primary_usecase_action_is_revalidated_and_executed():
     )
 
     assert session.execute.await_count == 2
-    assert session.execute.await_args_list[0].kwargs["params"] == {
+    assert session.execute.await_args_list[0].args[1] == {
         "project_id": 12,
         "pb_id": 45,
     }
