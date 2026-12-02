@@ -26,8 +26,27 @@
         {{ line }}
       </p>
 
+      <div v-if="guidance.backlog_items?.length" class="mt-3 space-y-2">
+        <h3 class="text-xs font-semibold">Select a Product Backlog item to inspect its Colony rule</h3>
+        <button
+          v-for="item in guidance.backlog_items"
+          :key="item.c_pb_id"
+          type="button"
+          class="flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-start text-sm hover:border-primary"
+          :class="selectedPbId === item.c_pb_id ? 'border-primary bg-primary/5' : 'border-border'"
+          :disabled="loading || executing"
+          @click="selectPb(item.c_pb_id)"
+        >
+          <span class="min-w-0">
+            <span class="block truncate font-medium">{{ item.c_pb_title || item.c_pb_code }}</span>
+            <span class="mt-0.5 block text-xs text-muted">{{ item.c_pb_code }} · {{ item.c_pb_status }}</span>
+          </span>
+          <span class="shrink-0 text-xs">{{ selectedPbId === item.c_pb_id ? 'Selected' : 'Review' }}</span>
+        </button>
+      </div>
+
       <div
-        v-for="action in guidance.recommended_actions || []"
+        v-for="action in activeGuidance?.recommended_actions || []"
         :key="action.action_code"
         class="mt-3 rounded-lg border border-border p-3"
       >
@@ -46,8 +65,17 @@
         </button>
       </div>
 
-      <p v-if="!(guidance.recommended_actions || []).length" class="mt-2 text-xs text-muted">
+      <p
+        v-if="!(activeGuidance?.recommended_actions || []).length && !guidance.backlog_items?.length"
+        class="mt-2 text-xs text-muted"
+      >
         No actionable option is currently proposed by the Colony guidance function.
+      </p>
+      <p
+        v-else-if="guidance.backlog_items?.length && !selectedGuidance"
+        class="mt-2 text-xs text-muted"
+      >
+        Select the Inception PB item above to evaluate its next Table 1 transition.
       </p>
 
       <p v-if="result" class="mt-3 rounded-lg border border-border p-3 text-sm" role="status">
@@ -58,7 +86,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import axios from '@/utils/axiosInstance'
 
 const props = defineProps({
@@ -67,6 +95,9 @@ const props = defineProps({
 
 const emit = defineEmits(['completed'])
 const guidance = ref(null)
+const selectedGuidance = ref(null)
+const selectedPbId = ref(null)
+const activeGuidance = computed(() => selectedGuidance.value || guidance.value)
 const loading = ref(false)
 const executing = ref(false)
 const error = ref(null)
@@ -79,6 +110,8 @@ async function loadGuidance() {
   loading.value = true
   error.value = null
   result.value = null
+  selectedGuidance.value = null
+  selectedPbId.value = null
   try {
     const response = await axios.get(
       `/colony/projects/${projectId}/development-options`
@@ -86,6 +119,25 @@ async function loadGuidance() {
     guidance.value = response.data
   } catch (err) {
     error.value = err?.response?.data?.detail || err?.message || 'Colony guidance request failed.'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function selectPb(pbId) {
+  if (loading.value || executing.value || !pbId) return
+  loading.value = true
+  error.value = null
+  selectedPbId.value = pbId
+  selectedGuidance.value = null
+  try {
+    const response = await axios.get(
+      `/colony/projects/${Number(props.projectId)}/development-options`,
+      { params: { pb_id: pbId } }
+    )
+    selectedGuidance.value = response.data
+  } catch (err) {
+    error.value = err?.response?.data?.detail || err?.message || 'Selected PB guidance request failed.'
   } finally {
     loading.value = false
   }
@@ -104,7 +156,7 @@ async function selectAction(action) {
   try {
     const response = await axios.post(
       `/colony/projects/${Number(props.projectId)}/development-options/select`,
-      { action_code: action.action_code }
+      { action_code: action.action_code, pb_id: selectedPbId.value }
     )
     result.value = response.data
     await loadGuidance()
