@@ -163,5 +163,12 @@ class ColonyDevelopmentGuidanceService:
         payload["guidance_source"] = "pulsar.fn_colony_guidance(bigint, bigint)"
         payload["evaluation_mode"] = "READ_ONLY"
         payload["mutation_performed"] = payload.get("mutation_performed") is True
-        payload["selection_supported"] = bool(payload.get("recommended_actions"))
+        executable_action_codes = {
+            "RUN_COLONY_INCEPTION",
+            "CREATE_PRIMARY_USECASE",
+        }
+        payload["selection_supported"] = any(
+            action.get("action_code") in executable_action_codes
+            for action in (payload.get("recommended_actions") or [])
+        )
         return payload
