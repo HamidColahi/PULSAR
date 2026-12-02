@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 
 class ColonyOptionSelection(BaseModel):
     action_code: str
+    pb_id: int | None = None
 
 
 router = APIRouter(
@@ -103,7 +104,11 @@ async def select_project_development_option(
 
     service = ColonyDevelopmentGuidanceService(session)
     try:
-        return await service.select_option(project_id, selection.action_code)
+        return await service.select_option(
+            project_id,
+            selection.action_code,
+            selection.pb_id,
+        )
     except ColonyDevelopmentGuidanceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
     except Exception as exc:
