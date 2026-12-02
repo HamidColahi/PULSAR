@@ -274,7 +274,8 @@ import TopControls from '@/components/top_controls.vue'
 import dw_toolbar from '@/components/dw_toolbar.vue'
 import ContextPanel from '@/components/panels/context_panel.vue'
 import FunctionResultViewer from '@/components/common/function_result_viewer.vue'
-import ReportGenerator from '@/components/reporting/ReportGenerator.vue'\nimport ColonyGuidancePanel from '@/components/colony/ColonyGuidancePanel.vue'
+import ReportGenerator from '@/components/reporting/ReportGenerator.vue'
+import ColonyGuidancePanel from '@/components/colony/ColonyGuidancePanel.vue'
 
 import {
   useTranslation
