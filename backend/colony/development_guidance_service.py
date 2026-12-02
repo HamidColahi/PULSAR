@@ -63,6 +63,7 @@ class ColonyDevelopmentGuidanceService:
         self,
         project_id: int,
         action_code: str,
+        pb_id: int | None = None,
     ) -> dict[str, Any]:
         """Re-evaluate guidance and execute only a currently offered safe action."""
 
@@ -72,7 +73,7 @@ class ColonyDevelopmentGuidanceService:
                 422,
             )
 
-        guidance = await self.evaluate_project(project_id)
+        guidance = await self.evaluate_project(project_id, pb_id)
         actions = guidance.get("recommended_actions") or []
         selected = next(
             (
