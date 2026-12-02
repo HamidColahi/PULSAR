@@ -38,6 +38,7 @@ async def test_guidance_calls_authoritative_database_function():
     assert payload["guidance_source"] == "pulsar.fn_colony_guidance(bigint, bigint)"
     assert payload["recommended_actions"][0]["action_code"] == "RUN_COLONY_INCEPTION"
     assert payload["mutation_performed"] is False
+    assert payload["selection_supported"] is True
 
 
 @pytest.mark.asyncio
@@ -195,3 +196,26 @@ async def test_selected_action_failure_rolls_back():
 
     assert error.value.status_code == 409
     session.rollback.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_review_only_action_cannot_be_executed():
+    session = MagicMock()
+    result = MagicMock()
+    result.scalar_one_or_none.return_value = {
+        "status": "SUCCESS",
+        "recommended_actions": [
+            {"action_code": "REVIEW_EXISTING_PRIMARY_USECASE"}
+        ],
+    }
+    session.execute = AsyncMock(return_value=result)
+    session.commit = AsyncMock()
+
+    with pytest.raises(ColonyDevelopmentGuidanceError) as error:
+        await ColonyDevelopmentGuidanceService(session).select_option(
+            12, "REVIEW_EXISTING_PRIMARY_USECASE", 45
+        )
+
+    assert error.value.status_code == 409
+    session.execute.assert_awaited_once()
+    session.commit.assert_not_awaited()
