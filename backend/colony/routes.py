@@ -90,11 +90,16 @@ async def select_project_development_option(
     if not current_user.is_active:
         raise HTTPException(status_code=403, detail="Your account is inactive.")
 
-    await require_page_view_access(
+    access = await require_page_view_access(
         session=session,
         user_id=str(current_user.id),
         page_key="page_t_cln_project_grid",
     )
+    if not access.get("c_page_insert"):
+        raise HTTPException(
+            status_code=403,
+            detail="You do not have active insert access to this page.",
+        )
 
     service = ColonyDevelopmentGuidanceService(session)
     try:
