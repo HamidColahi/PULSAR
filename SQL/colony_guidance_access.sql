@@ -5,6 +5,9 @@ Change Date: 2026-12-03 (Asia/Baku)
 In collaboration with GPT4 Chat Assistant: Bahram
 */
 
+SET pulsar.log_user = '50b693d7-c4a6-4a77-8b40-482651930f2a';
+SET pulsar.log_ip = '127.0.0.1';
+
 BEGIN;
 
 INSERT INTO pulsar.t_permission (
