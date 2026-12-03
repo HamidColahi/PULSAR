@@ -226,6 +226,7 @@ async def read_unread_support_count(
     session: AsyncSession = Depends(get_audited_session),
 ):
     """Return the caller's unanswered-to-them response count for a quiet toolbar badge."""
+    await _require_active_user(current_user)
     result = await session.execute(
         text("""
             SELECT COUNT(*)
@@ -448,6 +449,7 @@ async def mark_support_request_seen(
     session: AsyncSession = Depends(get_audited_session),
 ):
     """Record that the report owner has read the support response."""
+    await _require_active_user(current_user)
     result = await session.execute(
         text("""
             SELECT request_id
@@ -480,6 +482,7 @@ async def archive_support_request(
     session: AsyncSession = Depends(get_audited_session),
 ):
     """Archive a report for its owner without deleting its history."""
+    await _require_active_user(current_user)
     result = await session.execute(
         text("""
             SELECT request_id
@@ -512,6 +515,7 @@ async def read_support_attachment(
     session: AsyncSession = Depends(get_audited_session),
 ):
     """Stream an image only to its report owner or an authorized support operator."""
+    await _require_active_user(current_user)
     result = await session.execute(
         text("""
             SELECT
