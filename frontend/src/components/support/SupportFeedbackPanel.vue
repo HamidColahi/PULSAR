@@ -206,7 +206,11 @@ async function loadAttachmentUrls(items = []) {
   }
 }
 async function capturePageScreenshot() {
-  if (isInbox.value || imageFile.value || !document.querySelector('.pulsar-shell')) return
+  if (isInbox.value || imageFile.value) return
+  if (!document.querySelector('.pulsar-shell')) {
+    captureStatus.value = 'Automatic screenshot is unavailable. You can paste an image with Ctrl+V / Cmd+V.'
+    return
+  }
   captureStatus.value = 'Preparing a page screenshot…'
   try {
     await nextTick()
@@ -267,7 +271,7 @@ async function submitReport() {
     form.append('page_title', props.pageTitle)
     form.append('page_context', JSON.stringify(props.pageContext || {}))
     if (imageFile.value) form.append('image', imageFile.value, imageFile.value.name || 'pasted-image.png')
-    await axios.post('/support/requests', form, { headers: { 'Content-Type': 'multipart/form-data' } })
+    await axios.post('/support/requests', form)
     reportText.value = ''
     clearImage()
     activeTab.value = 'mine'
@@ -344,7 +348,7 @@ async function submitResponse() {
     const form = new FormData()
     form.append('response_text', responseText.value.trim())
     if (imageFile.value) form.append('image', imageFile.value, imageFile.value.name || 'support-image.png')
-    await axios.post(`/support/requests/${selectedReport.value.request_id}/response`, form, { headers: { 'Content-Type': 'multipart/form-data' } })
+    await axios.post(`/support/requests/${selectedReport.value.request_id}/response`, form)
     responseText.value = ''
     clearImage()
     await openInboxReport(selectedReport.value)
@@ -369,6 +373,7 @@ watch(() => props.modelValue, open => {
     selectedReport.value = null
     errorMessage.value = ''
     clearImage()
+    clearAttachmentUrls()
     return
   }
   if (isInbox.value) loadInbox()
