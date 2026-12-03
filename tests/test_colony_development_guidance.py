@@ -219,3 +219,80 @@ async def test_review_only_action_cannot_be_executed():
     assert error.value.status_code == 409
     session.execute.assert_awaited_once()
     session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_pb_context_uses_exact_parent_project_and_pb():
+    session = MagicMock()
+    result = MagicMock()
+    result.scalar_one_or_none.return_value = {
+        "status": "SUCCESS",
+        "mode": "SELECTED_BACKLOG_ITEM",
+        "recommended_actions": [],
+    }
+    session.execute = AsyncMock(return_value=result)
+
+    payload = await ColonyDevelopmentGuidanceService(session).evaluate_context(
+        project_id=12,
+        context_type="PB",
+        pb_id=45,
+    )
+
+    assert session.execute.await_args.args[1] == {
+        "project_id": 12,
+        "pb_id": 45,
+    }
+    assert payload["context"] == {"context_type": "PB", "pb_id": 45}
+
+
+@pytest.mark.asyncio
+async def test_sb_context_validates_parent_relationship_and_discloses_scope():
+    session = MagicMock()
+    validation = MagicMock()
+    validation.scalar.return_value = True
+    guidance = MagicMock()
+    guidance.scalar_one_or_none.return_value = {
+        "status": "SUCCESS",
+        "mode": "SELECTED_BACKLOG_ITEM",
+        "recommended_actions": [],
+    }
+    session.execute = AsyncMock(side_effect=[validation, guidance])
+
+    payload = await ColonyDevelopmentGuidanceService(session).evaluate_context(
+        project_id=12,
+        context_type="SB",
+        pb_id=45,
+        sb_id=78,
+    )
+
+    assert session.execute.await_count == 2
+    assert session.execute.await_args_list[0].args[1] == {
+        "sb_id": 78,
+        "pb_id": 45,
+        "project_id": 12,
+    }
+    assert payload["context"] == {
+        "context_type": "SB",
+        "pb_id": 45,
+        "sb_id": 78,
+    }
+    assert "inherited from its verified parent PB" in payload["scope_note"]
+
+
+@pytest.mark.asyncio
+async def test_sb_context_rejects_unrelated_sprint_backlog_item():
+    session = MagicMock()
+    validation = MagicMock()
+    validation.scalar.return_value = False
+    session.execute = AsyncMock(return_value=validation)
+
+    with pytest.raises(ColonyDevelopmentGuidanceError) as error:
+        await ColonyDevelopmentGuidanceService(session).evaluate_context(
+            project_id=12,
+            context_type="SB",
+            pb_id=45,
+            sb_id=78,
+        )
+
+    assert error.value.status_code == 404
+    session.execute.assert_awaited_once()
