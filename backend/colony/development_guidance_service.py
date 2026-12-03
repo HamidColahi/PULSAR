@@ -59,6 +59,97 @@ class ColonyDevelopmentGuidanceService:
             502,
         )
 
+    async def evaluate_context(
+        self,
+        project_id: int,
+        context_type: str = "PROJECT",
+        pb_id: int | None = None,
+        sb_id: int | None = None,
+    ) -> dict[str, Any]:
+        """Evaluate the supported Colony rule at the requested record context."""
+        normalized_type = (context_type or "PROJECT").strip().upper()
+        if normalized_type not in {"PROJECT", "PB", "SB"}:
+            raise ColonyDevelopmentGuidanceError(
+                "Unsupported Colony guidance context type.",
+                422,
+            )
+        if normalized_type == "PROJECT":
+            if pb_id is not None or sb_id is not None:
+                raise ColonyDevelopmentGuidanceError(
+                    "Project guidance cannot include PB or SB identifiers.",
+                    422,
+                )
+            return await self.evaluate_project(project_id)
+
+        if pb_id is None:
+            raise ColonyDevelopmentGuidanceError(
+                "A parent Product Backlog identifier is required.",
+                422,
+            )
+
+        if normalized_type == "PB":
+            if sb_id is not None:
+                raise ColonyDevelopmentGuidanceError(
+                    "PB guidance cannot include an SB identifier.",
+                    422,
+                )
+            payload = await self.evaluate_project(project_id, pb_id)
+            payload["context"] = {"context_type": "PB", "pb_id": pb_id}
+            return payload
+
+        if type(sb_id) is not int or sb_id < 1:
+            raise ColonyDevelopmentGuidanceError(
+                "A valid Sprint Backlog identifier is required.",
+                422,
+            )
+
+        try:
+            result = await self.session.execute(
+                text(
+                    """
+                    SELECT EXISTS (
+                        SELECT 1
+                        FROM pulsar.t_cln_sprint_backlog AS sb
+                        INNER JOIN pulsar.t_cln_product_backlog AS pb
+                            ON pb.c_pb_id = sb.c_pb_id
+                        WHERE sb.c_sb_id = :sb_id
+                          AND sb.c_pb_id = :pb_id
+                          AND pb.c_project_id = :project_id
+                    )
+                    """
+                ),
+                {
+                    "sb_id": sb_id,
+                    "pb_id": pb_id,
+                    "project_id": project_id,
+                },
+            )
+            belongs_to_context = bool(result.scalar())
+        except Exception as exc:
+            raise ColonyDevelopmentGuidanceError(
+                "Sprint Backlog context could not be validated.",
+                503,
+            ) from exc
+
+        if not belongs_to_context:
+            raise ColonyDevelopmentGuidanceError(
+                "The selected Sprint Backlog item does not belong to the supplied project and PB context.",
+                404,
+            )
+
+        payload = await self.evaluate_project(project_id, pb_id)
+        payload["context"] = {
+            "context_type": "SB",
+            "pb_id": pb_id,
+            "sb_id": sb_id,
+        }
+        payload["scope_note"] = (
+            "The current deterministic Colony rule evaluator supports Project and PB rule mapping. "
+            "For this SB selection, the displayed rule assessment is inherited from its verified parent PB; "
+            "no SB-specific lifecycle transition or recommendation is inferred."
+        )
+        return payload
+
     async def select_option(
         self,
         project_id: int,
