@@ -48,7 +48,8 @@ export function usePanelFunction() {
           function_name: payload.functionName,
           cartable_key: payload.cartableKey,
           context: payload.context || {},
-          selected_record: payload.selectedRecord
+          selected_record: payload.selectedRecord,
+          parameters: payload.parameters || {}
         },
         {
           timeout: REQUEST_TIMEOUT
