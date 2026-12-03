@@ -137,6 +137,6 @@ COMMENT ON TABLE pulsar.t_support_attachment IS
 COMMENT ON TABLE pulsar.t_support_user_state IS
     'Per-user seen and archive state; state changes never affect other users.';
 COMMENT ON TABLE pulsar.t_support_event IS
-    'Append-only application history of support report lifecycle events.';
+    'Application history of support report lifecycle events.';
 
 COMMIT;
