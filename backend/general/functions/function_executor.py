@@ -109,6 +109,101 @@ def _resolve_parameter(
     return False, None
 
 
+
+def _read_binding_path(source: Any, path: str) -> tuple[bool, Any]:
+    current = source
+    for part in path.split(".") if path else []:
+        if isinstance(current, dict) and part in current:
+            current = current[part]
+        elif isinstance(current, list) and part.isdigit():
+            index = int(part)
+            if index >= len(current):
+                return False, None
+            current = current[index]
+        else:
+            return False, None
+    return (bool(path), current)
+
+
+def _resolve_panel_binding(
+    binding: dict[str, Any],
+    parameter_name: str,
+    request: PanelFunctionRequest,
+    current_user: Any,
+) -> tuple[bool, Any]:
+    source_type = str(binding.get("source_type") or "").upper()
+    source_path = binding.get("source_path") or ""
+
+    if source_type == "STATIC":
+        return True, binding.get("static_value")
+    if source_type == "USER_INPUT":
+        return (
+            (True, request.parameters[parameter_name])
+            if parameter_name in request.parameters
+            else (False, None)
+        )
+    if source_type == "SELECTED_RECORD":
+        return _read_binding_path(request.selected_record or {}, source_path)
+    if source_type == "RUNTIME_CONTEXT":
+        return _read_binding_path(request.context or {}, source_path)
+    if source_type == "PROFILE":
+        profile = {
+            "user_id": getattr(current_user, "id", None),
+            "email": getattr(current_user, "email", None),
+            "profile_id": getattr(current_user, "profile_id", None),
+        }
+        return _read_binding_path(profile, source_path)
+    if source_type == "PARENT_RECORD":
+        parents = (request.context or {}).get("parent_record_context", [])
+        if not isinstance(parents, list):
+            return False, None
+        parts = source_path.split(".", 1)
+        if len(parts) == 2:
+            component_name, field_name = parts
+            for parent in parents:
+                if parent.get("component_name") == component_name:
+                    return _read_binding_path(parent.get("values", {}), field_name)
+            return False, None
+        for parent in parents:
+            found, value = _read_binding_path(parent.get("values", {}), source_path)
+            if found:
+                return True, value
+        return False, None
+    raise HTTPException(
+        status_code=500,
+        detail=f"Unsupported Panel binding source '{source_type}'.",
+    )
+
+
+async def _load_panel_parameter_bindings(
+    session: AsyncSession,
+    cartable_key: str,
+    function_name: str,
+) -> dict[str, dict[str, Any]]:
+    result = await session.execute(
+        text("""
+            SELECT parameter_name, source_type, source_path,
+                   static_value, binding_options
+            FROM pulsar.t_cartable_panel_function_parameter
+            WHERE c_cartable_key = :cartable_key
+              AND c_panel_key = :function_name
+              AND is_active IS TRUE
+            ORDER BY parameter_name
+        """),
+        {"cartable_key": cartable_key, "function_name": function_name},
+    )
+    bindings: dict[str, dict[str, Any]] = {}
+    for row in result.mappings().all():
+        name = row["parameter_name"]
+        if name in bindings:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Duplicate active binding for parameter '{name}'.",
+            )
+        bindings[name] = dict(row)
+    return bindings
+
+
 def _returns_rows(return_type: str | None) -> bool:
     normalized_type = (return_type or "").strip().lower()
 
@@ -411,12 +506,16 @@ async def execute_panel_function(
                 detail="Invalid function parameter metadata.",
             )
 
-        sources = _parameter_sources(request)
+
+        bindings = await _load_panel_parameter_bindings(
+            session,
+            request.cartable_key,
+            function_name,
+        )
         call_arguments: list[str] = []
         bind_values: dict[str, Any] = {}
         parameter_names: set[str] = set()
         variadic_seen = False
-        optional_omitted = False
 
         for parameter in parameter_definition:
             if not isinstance(parameter, dict):
@@ -424,84 +523,62 @@ async def execute_panel_function(
                     status_code=500,
                     detail="Invalid parameter entry in function metadata.",
                 )
-
             parameter_name = _validate_identifier(
                 parameter.get("name", ""),
                 "parameter name",
             )
-
             if parameter_name in parameter_names:
                 raise HTTPException(
                     status_code=500,
                     detail="Duplicate parameter name in function metadata.",
                 )
-
             parameter_names.add(parameter_name)
 
-            parameter_mode = str(
-                parameter.get("mode", "IN")
-            ).upper()
-
+            parameter_mode = str(parameter.get("mode", "IN")).upper()
+            if parameter_mode == "OUT":
+                continue
             if parameter_mode not in ("IN", "VARIADIC"):
                 raise HTTPException(
-                    status_code=400,
-                    detail=(
-                        "Only IN and VARIADIC function parameters "
-                        "are supported."
-                    ),
+                    status_code=422,
+                    detail=f"Unsupported parameter mode '{parameter_mode}'.",
                 )
-
             if variadic_seen:
                 raise HTTPException(
                     status_code=500,
-                    detail=(
-                        "A VARIADIC parameter must be the final "
-                        "parameter in function metadata."
-                    ),
+                    detail="A VARIADIC parameter must be the final parameter.",
                 )
 
-            found, value = _resolve_parameter(
-                parameter_name,
-                request,
-                sources,
-            )
-
-            if not found:
+            binding = bindings.get(parameter_name)
+            if binding is None:
                 if parameter.get("required", True):
                     raise HTTPException(
                         status_code=422,
-                        detail=(
-                            f"Required parameter '{parameter_name}' "
-                            "was not supplied by the request context."
-                        ),
+                        detail=f"No active Panel binding exists for required parameter '{parameter_name}'.",
                     )
-
-                if parameter_mode == "VARIADIC":
-                    raise HTTPException(
-                        status_code=422,
-                        detail=(
-                            "A VARIADIC parameter must be supplied "
-                            "explicitly."
-                        ),
-                    )
-
-                optional_omitted = True
                 continue
 
-            if optional_omitted:
+            found, value = _resolve_panel_binding(
+                binding,
+                parameter_name,
+                request,
+                current_user,
+            )
+            if not found or (
+                value is None and parameter.get("required", True)
+            ):
                 raise HTTPException(
                     status_code=422,
-                    detail=(
-                        "An optional parameter was omitted before a "
-                        "later parameter. Supply all preceding optional "
-                        "parameters explicitly."
-                    ),
+                    detail=f"Value for parameter '{parameter_name}' was not supplied by its configured source.",
                 )
 
             bind_key = f"arg_{len(bind_values)}"
             bind_values[bind_key] = value
-
             if parameter_mode == "VARIADIC":
+                if parameter is not parameter_definition[-1]:
+                    raise HTTPException(
+                        status_code=500,
+                        detail="A VARIADIC parameter must be the final parameter.",
+                    )
                 call_arguments.append(f"VARIADIC :{bind_key}")
                 variadic_seen = True
             else:
