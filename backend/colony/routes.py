@@ -148,6 +148,8 @@ async def select_project_development_option(
             selection.action_code,
             selection.pb_id,
         )
+    except HTTPException:
+        raise
     except ColonyDevelopmentGuidanceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
     except Exception as exc:
