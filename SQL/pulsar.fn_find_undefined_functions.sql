@@ -23,7 +23,6 @@ RETURNS TABLE
 )
 LANGUAGE plpgsql
 STABLE
-PARALLEL SAFE
 AS $function$
 BEGIN
     IF NULLIF(BTRIM(p_schema_name), '') IS NULL THEN
@@ -70,7 +69,7 @@ ALTER FUNCTION pulsar.fn_find_undefined_functions(TEXT)
     OWNER TO postgres;
 
 COMMENT ON FUNCTION pulsar.fn_find_undefined_functions(TEXT)
-IS 'Lists user-defined PostgreSQL functions in the requested schema that do not have a matching schema_name and function_name entry in the PULSAR function definition repository. Returns each function identity signature, return type, and complete installed source without modifying database metadata.';
+IS 'Lists user-defined PostgreSQL functions in the requested schema that do not have a matching schema_name and function_name entry in the PULSAR function definition repository. Returns each function identity signature, return type, and complete installed source without modifying database metadata. Overload-level registration cannot be distinguished until the function repository adopts a signature-based identity.';
 
 -- ============================================================
 -- NewFunc registration
@@ -89,7 +88,7 @@ DECLARE
     v_description CONSTANT TEXT :=
         'Find PostgreSQL functions in a schema that are not registered in the PULSAR function repository.';
     v_documentation CONSTANT TEXT :=
-        'Read-only diagnostic function. Scans pg_proc and pg_namespace for ordinary PostgreSQL functions in the requested schema, then checks pulsar.t_function_definition by schema_name and function_name. Returns the function identity arguments, return type, and installed source code for missing repository entries. Does not include procedures or aggregates and does not modify repository data.';
+        'Read-only diagnostic function. Scans pg_proc and pg_namespace for ordinary PostgreSQL functions in the requested schema, then checks pulsar.t_function_definition by schema_name and function_name. Returns the function identity arguments, return type, and installed source code for missing repository entries. The current repository primary key is function_name, so this check does not establish independent registration of individual overloads. Does not include procedures or aggregates and does not modify repository data.';
     v_parameter_definition CONSTANT JSONB :=
         '[{"name":"p_schema_name","type":"text","mode":"IN","required":true}]'::JSONB;
     v_output_definition CONSTANT JSONB :=
