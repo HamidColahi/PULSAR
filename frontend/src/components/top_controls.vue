@@ -259,6 +259,36 @@ In collaboration with GPT4 Chat Assistant: Bahram
           </svg>
         </button>
 
+        <!-- Support & Feedback -->
+        <button
+          v-if="isAuthenticated"
+          type="button"
+          class="pulsar-icon-button"
+          aria-label="Support & Feedback"
+          title="Support & Feedback"
+          @click="supportPanelOpen = true"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+            <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.5A2.5 2.5 0 0 1 4 14V5.5Z" />
+            <path d="M8 8h8M8 12h5" />
+          </svg>
+        </button>
+
+        <!-- Support Inbox -->
+        <button
+          v-if="isAuthenticated && canViewSupportInbox"
+          type="button"
+          class="pulsar-icon-button"
+          aria-label="Support Inbox"
+          title="Support Inbox"
+          @click="supportInboxOpen = true"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+            <path d="M4 4h16v13H4z" />
+            <path d="M4 13h4l2 3h4l2-3h4M8 8h8" />
+          </svg>
+        </button>
+
         <!-- Dark / Light Mode -->
         <button
           type="button"
@@ -338,6 +368,17 @@ In collaboration with GPT4 Chat Assistant: Bahram
 
   <SourceTracePanel v-model="sourceTraceOpen" />
   <PermissionManager v-model="permissionManagerOpen" />
+  <SupportFeedbackPanel
+    v-model="supportPanelOpen"
+    mode="user"
+    :page-key="supportPageKey"
+    :page-title="translatedPageTitle"
+    :page-context="supportPageContext"
+  />
+  <SupportFeedbackPanel
+    v-model="supportInboxOpen"
+    mode="inbox"
+  />
 </template>
 
 <script setup>
@@ -356,6 +397,7 @@ import { useRoute } from 'vue-router'
 
 import SourceTracePanel from '@/components/tools/source_trace_panel.vue'
 import PermissionManager from '@/components/security/PermissionManager.vue'
+import SupportFeedbackPanel from '@/components/support/SupportFeedbackPanel.vue'
 import axios from '@/utils/axiosInstance'
 import { useSystemMetrics } from '@/composables/useSystemMetrics'
 
@@ -459,6 +501,9 @@ const translatedPageTitle = ref('')
 const aiAvatarTitle = ref('AI Avatar')
 const sourceTraceOpen = ref(false)
 const permissionManagerOpen = ref(false)
+const supportPanelOpen = ref(false)
+const supportInboxOpen = ref(false)
+const canViewSupportInbox = ref(false)
 const canManagePermissions = ref(false)
 const canViewSourceTrace = ref(false)
 const permissionManagerTitle = ref('')
@@ -472,6 +517,25 @@ const colorIntensity = ref(
 // =================================================
 // Computed Properties
 // =================================================
+
+const supportPageKey = computed(() => {
+  const page = props.aiAvatarContextVariables?.page || {}
+  return String(
+    page.page_key ||
+    page.technical_key ||
+    route.meta?.pageKey ||
+    route.params?.pageKey ||
+    ''
+  ).trim()
+})
+
+const supportPageContext = computed(() => ({
+  route_name: String(route.name || ''),
+  route_path: String(route.path || ''),
+  page_key: supportPageKey.value || null,
+  page_title: translatedPageTitle.value || null,
+  language: language.value || null
+}))
 
 const userEmail = computed(() => {
   return userIdentity.value?.email || 'userid'
@@ -510,6 +574,7 @@ async function loadUserPermissions() {
   if (!isAuthenticated.value) {
     canManagePermissions.value = false
     canViewSourceTrace.value = false
+    canViewSupportInbox.value = false
     return
   }
 
@@ -527,9 +592,13 @@ async function loadUserPermissions() {
     canViewSourceTrace.value = effectivePermissions.has(
       'SOURCE_TRACE.VIEW'
     )
+    canViewSupportInbox.value = effectivePermissions.has(
+      'SUPPORT.INBOX.VIEW'
+    )
   } catch {
     canManagePermissions.value = false
     canViewSourceTrace.value = false
+    canViewSupportInbox.value = false
   }
 }
 
