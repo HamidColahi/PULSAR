@@ -36,24 +36,42 @@
       </div>
 
       <template v-else>
-        <dw_toolbar
-          class="mb-2.5"
-          :style="themeStyle"
-          :disabled="gridLoading || !!gridError"
-          :translations="gridConfig?.translations || {}"
-          :hasSelection="hasSelection"
-          :c_page_view="props.c_page_view"
-          :c_page_insert="reportGeneratorEnabled ? false : props.c_page_insert"
-          :c_page_update="reportGeneratorEnabled ? false : props.c_page_update"
-          :c_page_delete="reportGeneratorEnabled ? false : props.c_page_delete"
-          :c_page_renderer="reportGeneratorEnabled ? false : props.c_page_renderer"
-          @insert="handleInsert"
-          @update="handleUpdate"
-          @view="handleView"
-          @delete="handleDelete"
-          @renderer="handleRenderer"
-          @refresh="handleRefresh"
-        />
+        <div class="mb-2.5 flex items-center justify-between gap-2">
+          <dw_toolbar
+            :style="themeStyle"
+            :disabled="gridLoading || !!gridError"
+            :translations="gridConfig?.translations || {}"
+            :hasSelection="hasSelection"
+            :c_page_view="props.c_page_view"
+            :c_page_insert="reportGeneratorEnabled ? false : props.c_page_insert"
+            :c_page_update="reportGeneratorEnabled ? false : props.c_page_update"
+            :c_page_delete="reportGeneratorEnabled ? false : props.c_page_delete"
+            :c_page_renderer="reportGeneratorEnabled ? false : props.c_page_renderer"
+            @insert="handleInsert"
+            @update="handleUpdate"
+            @view="handleView"
+            @delete="handleDelete"
+            @renderer="handleRenderer"
+            @refresh="handleRefresh"
+          />
+          <button
+            v-if="canViewColonyGuidance && colonyGuidanceContext"
+            type="button"
+            class="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-border bg-panel px-3 text-xs font-semibold text-label shadow-sm transition hover:border-primary hover:text-primary"
+            :class="{ 'border-primary text-primary': colonyGuidanceOpen }"
+            :aria-label="colonyGuidanceTitle"
+            :title="colonyGuidanceTitle"
+            :aria-expanded="colonyGuidanceOpen"
+            @click="colonyGuidanceOpen = !colonyGuidanceOpen"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4">
+              <path d="M12 3v2m0 14v2M3 12h2m14 0h2" />
+              <circle cx="12" cy="12" r="7" />
+              <path d="M9.5 10h.01M14.5 10h.01M9 14c1.8 1.4 4.2 1.4 6 0" />
+            </svg>
+            <span class="hidden sm:inline">{{ colonyGuidanceTitle }}</span>
+          </button>
+        </div>
 
         <div
           class="flex min-h-[calc(100vh-550px)] overflow-hidden rounded-[14px] border bg-panel shadow-sm"
@@ -77,12 +95,6 @@
             class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-2.5 sm:p-3"
             :class="languageMeta?.is_rtl === true ? 'order-2' : 'order-1'"
           >
-            <ColonyGuidancePanel
-              v-if="props.pageTitleKey === 'page_t_cln_project_grid' && colonyProjectId"
-              :project-id="colonyProjectId"
-              @completed="handleColonyActionCompleted"
-            />
-
             <!-- Parent Record Context -->
             <div
               v-if="parentRecordContext.length > 0"
@@ -152,6 +164,13 @@
         </div>
       </template>
     </div>
+
+    <ColonyGuidancePanel
+      v-if="colonyGuidanceOpen && canViewColonyGuidance && colonyGuidanceContext"
+      :context="colonyGuidanceContext"
+      @close="colonyGuidanceOpen = false"
+      @completed="handleColonyActionCompleted"
+    />
 
     <Teleport to="body">
       <div
@@ -389,23 +408,82 @@ function resetPanelFunction() {
 }
 
 const navigationRecord = ref(null)
+const canViewColonyGuidance = ref(false)
+const colonyGuidanceOpen = ref(false)
+const colonyGuidanceTitle = ref('Colony Guidance')
 
-const colonyProjectId = computed(() => {
-  if (props.pageTitleKey !== 'page_t_cln_project_grid') return null
+const colonyGuidanceContext = computed(() => {
+  if (!String(props.pageTitleKey || '').startsWith('page_t_cln_')) return null
 
-  const candidate =
-    props.runtimeContext?.project_id ||
-    route.params?.project_id ||
-    navigationRecord.value?.c_project_id ||
-    selectedRecord.value?.c_project_id
+  const record = selectedRecord.value || navigationRecord.value || {}
+  const runtime = props.runtimeContext || {}
+  const parentValues = parentRecordContext.value
+    .map(parent => parent.values || {})
+    .reduce((merged, values) => ({ ...merged, ...values }), {})
 
-  const projectId = Number(candidate)
-  return Number.isInteger(projectId) && projectId > 0 ? projectId : null
+  const toId = value => {
+    const id = Number(value)
+    return Number.isInteger(id) && id > 0 ? id : null
+  }
+
+  const projectId = toId(
+    record.c_project_id || runtime.project_id ||
+    route.params?.project_id || parentValues.c_project_id
+  )
+  const sbId = toId(record.c_sb_id || runtime.sb_id)
+  const pbId = toId(
+    record.c_pb_id || runtime.pb_id ||
+    (sbId ? parentValues.c_pb_id : null)
+  )
+
+  if (!projectId) return null
+  const contextType = sbId ? 'SB' : pbId ? 'PB' : 'PROJECT'
+  if (contextType === 'SB' && !pbId) return null
+
+  return {
+    context_type: contextType,
+    project_id: projectId,
+    pb_id: pbId,
+    sb_id: sbId,
+    page_key: props.pageTitleKey,
+    project_name: record.c_project_name || parentValues.c_project_name || null,
+    project_code: record.c_project_code || parentValues.c_project_code || null,
+    pb_code: record.c_pb_code || parentValues.c_pb_code || null,
+    sb_code: record.c_sb_code || null,
+    context_label: contextType === 'SB' ? 'Sprint Backlog' : contextType === 'PB' ? 'Product Backlog' : 'Project'
+  }
 })
+
+async function loadColonyGuidanceAccess() {
+  canViewColonyGuidance.value = false
+  if (!String(props.pageTitleKey || '').startsWith('page_t_cln_')) return
+  try {
+    const response = await axios.get('/permissions/me')
+    canViewColonyGuidance.value = (response.data || []).some(grant =>
+      grant.permission_code === 'COLONY.GUIDANCE.VIEW' && grant.is_effective === true
+    )
+  } catch (err) {
+    canViewColonyGuidance.value = false
+    console.warn('generic_page: Colony Guidance permission could not be resolved', err)
+  }
+}
+
+async function loadColonyGuidanceTitle() {
+  colonyGuidanceTitle.value = await translate('pulsar.colony.guidance.open', language.value)
+}
 
 async function handleColonyActionCompleted() {
   await loadRecords()
 }
+
+watch(() => props.pageTitleKey, async () => {
+  colonyGuidanceOpen.value = false
+  await loadColonyGuidanceAccess()
+  await loadColonyGuidanceTitle()
+})
+watch(colonyGuidanceContext, context => {
+  if (!context) colonyGuidanceOpen.value = false
+})
 const parentRecordContext = ref([])
 
 const parentSourceComponent = computed(() => {
@@ -1070,6 +1148,8 @@ async function initializePage() {
     restoreParentRecordContext()
     await appendCurrentParentRecord()
     await translateParentRecordContext()
+    await loadColonyGuidanceAccess()
+    await loadColonyGuidanceTitle()
 
     selectedRecord.value = null
     selectedId.value = null
