@@ -37,7 +37,8 @@
 <script setup>
 import {
   computed,
-  watch
+  watch,
+  onUnmounted
 } from 'vue'
 import {
   useRoute
@@ -97,7 +98,8 @@ const pageAccess = computed(() => {
 // usePageNavigation is the single source of
 // navigation-depth information for the runtime.
 const {
-  registerPage
+  registerPage,
+  resetNavigation
 } = usePageNavigation()
 
 // =================================================
@@ -306,6 +308,11 @@ watch(
     await refreshPageRuntime()
   }
 )
+
+// Clear dynamic-page navigation state when leaving the dynamic-page route.
+onUnmounted(() => {
+  resetNavigation()
+})
 
 // Important Learning Points:
 // 1. Dynamic pages remain fully metadata-driven.
