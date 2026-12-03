@@ -2,21 +2,24 @@
 # File: Pulsar/backend/colony/routes.py
 #
 # Description:
-# Authoritative Colony development guidance API
+# Permission-protected, context-aware Colony development guidance API
 #
-# Change Date: 2026-12-02 (Asia/Baku)
+# Change Date: 2026-12-03 (Asia/Baku)
 # In collaboration with GPT4 Chat Assistant: Bahram
 # ===============================================
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_async_session
 from general.auth.dependencies import get_current_user
-from general.permissions.service import require_page_view_access
+from general.permissions.service import (
+    require_page_view_access,
+    require_permission,
+)
 from general.user.schemas.user import UserProfileResponse
 from colony.api_registry import API_REGISTRY, validate_api_registry
 from colony.development_guidance_service import (
@@ -25,51 +28,78 @@ from colony.development_guidance_service import (
 )
 
 logger = logging.getLogger(__name__)
+GUIDANCE_PERMISSION = "COLONY.GUIDANCE.VIEW"
 
 
 class ColonyOptionSelection(BaseModel):
-    action_code: str
-    pb_id: int | None = None
+    action_code: str = Field(min_length=1, max_length=100)
+    pb_id: int | None = Field(default=None, ge=1)
+    sb_id: int | None = Field(default=None, ge=1)
+    context_type: str = Field(default="PROJECT", max_length=20)
+    page_key: str = Field(min_length=1, max_length=128)
 
 
-router = APIRouter(
-    tags=["Colony Development"],
-)
+router = APIRouter(tags=["Colony Development"])
+
+
+def _validate_colony_page_key(page_key: str) -> str:
+    normalized = (page_key or "").strip()
+    if not normalized.startswith("page_t_cln_"):
+        raise HTTPException(
+            status_code=422,
+            detail="Colony guidance requires a Colony page context.",
+        )
+    return normalized
+
+
+async def _require_guidance_access(
+    session: AsyncSession,
+    current_user: UserProfileResponse,
+    page_key: str,
+) -> None:
+    if not current_user.is_active:
+        raise HTTPException(status_code=403, detail="Your account is inactive.")
+
+    await require_page_view_access(
+        session=session,
+        user_id=str(current_user.id),
+        page_key=page_key,
+    )
+    await require_permission(
+        session=session,
+        user_id=str(current_user.id),
+        permission_code=GUIDANCE_PERMISSION,
+        page_key=page_key,
+    )
 
 
 @router.get(API_REGISTRY["COLONY_PROJECT_DEVELOPMENT_OPTIONS"].path)
 async def get_project_development_options(
     project_id: int,
-    pb_id: int | None = None,
+    pb_id: int | None = Query(default=None, ge=1),
+    sb_id: int | None = Query(default=None, ge=1),
+    context_type: str = Query(default="PROJECT", max_length=20),
+    page_key: str = Query(default="page_t_cln_project_grid", min_length=1, max_length=128),
     current_user: UserProfileResponse = Depends(get_current_user),
     session: AsyncSession = Depends(get_async_session),
 ):
-    """Return deterministic, read-only development options for one project."""
-
-    if not current_user.is_active:
-        raise HTTPException(
-            status_code=403,
-            detail="Your account is inactive.",
-        )
-
-    await require_page_view_access(
-        session=session,
-        user_id=str(current_user.id),
-        page_key="page_t_cln_project_grid",
-    )
+    """Return read-only Colony guidance for a validated Project, PB, or SB context."""
+    page_key = _validate_colony_page_key(page_key)
+    await _require_guidance_access(session, current_user, page_key)
 
     service = ColonyDevelopmentGuidanceService(session)
-
     try:
-        return await service.evaluate_project(project_id, pb_id)
+        return await service.evaluate_context(
+            project_id=project_id,
+            context_type=context_type,
+            pb_id=pb_id,
+            sb_id=sb_id,
+        )
     except ColonyDevelopmentGuidanceError as exc:
-        raise HTTPException(
-            status_code=exc.status_code,
-            detail=exc.message,
-        ) from exc
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
     except Exception as exc:
         logger.exception(
-            "Colony development guidance failed for project %s and user %s.",
+            "Colony guidance failed for project %s and user %s.",
             project_id,
             current_user.id,
         )
@@ -86,15 +116,14 @@ async def select_project_development_option(
     current_user: UserProfileResponse = Depends(get_current_user),
     session: AsyncSession = Depends(get_async_session),
 ):
-    """Revalidate the selected action and execute its supported operation."""
-
-    if not current_user.is_active:
-        raise HTTPException(status_code=403, detail="Your account is inactive.")
+    """Revalidate the current guidance and execute only an explicitly selected action."""
+    page_key = _validate_colony_page_key(selection.page_key)
+    await _require_guidance_access(session, current_user, page_key)
 
     access = await require_page_view_access(
         session=session,
         user_id=str(current_user.id),
-        page_key="page_t_cln_project_grid",
+        page_key=page_key,
     )
     if not access.get("c_page_insert"):
         raise HTTPException(
@@ -104,6 +133,12 @@ async def select_project_development_option(
 
     service = ColonyDevelopmentGuidanceService(session)
     try:
+        await service.evaluate_context(
+            project_id=project_id,
+            context_type=selection.context_type,
+            pb_id=selection.pb_id,
+            sb_id=selection.sb_id,
+        )
         return await service.select_option(
             project_id,
             selection.action_code,
