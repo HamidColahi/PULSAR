@@ -1,4 +1,4 @@
-<!-- Curated source copy. Original: HamidColahi/PULSAR-COLONY/02-ARCHITECTURE/01-DEVELOPMENT-WORKFLOW/001-COLONY-INTELLIGENT-DEVELOPMENT-GUIDANCE-EN.md | Source commit: 5f9ffab4f8b287bf10db7d298086ab964b8ddda4. Keep PULSAR-specific implementation updates here synchronized with the authoritative source where applicable. -->
+<!-- Historical provenance: originally curated from PULSAR-COLONY/02-ARCHITECTURE/01-DEVELOPMENT-WORKFLOW/001-COLONY-INTELLIGENT-DEVELOPMENT-GUIDANCE-EN.md (source commit 5f9ffab4f8b287bf10db7d298086ab964b8ddda4). PULSAR is now the sole active repository and this document is the maintained implementation reference; the former repository is archived. -->
 
 # 001 — Colony Intelligent Development Guidance Workflow
 
