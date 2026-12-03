@@ -10,6 +10,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from starlette.datastructures import UploadFile
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.audit_context import get_audited_session
@@ -211,6 +212,7 @@ async def list_my_support_requests(
             LEFT JOIN pulsar.t_support_user_state state
               ON state.request_id = r.request_id AND state.user_id = :user_id
             WHERE r.owner_user_id = :user_id
+              AND state.archived_at IS NULL
             ORDER BY r.created_at DESC, r.request_no DESC
         """),
         {"user_id": str(current_user.id)},
@@ -374,7 +376,7 @@ async def create_support_response(
                 "response_text": response_text,
             },
         )
-    except Exception as exc:
+    except IntegrityError as exc:
         await session.rollback()
         raise HTTPException(status_code=409, detail="A support response has already been recorded.") from exc
 
