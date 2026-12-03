@@ -11,6 +11,7 @@
 # Modified: 2026-12-03 (Asia/Baku)
 # =================================================
 
+import json
 import logging
 import re
 from typing import Any
@@ -611,6 +612,8 @@ async def execute_panel_function(
                 )
 
             bind_key = f"arg_{len(bind_values)}"
+            if parameter_type.lower() in ("json", "jsonb") and not isinstance(value, str):
+                value = json.dumps(value, ensure_ascii=False)
             bind_values[bind_key] = value
             typed_value = f"CAST(:{bind_key} AS {parameter_type})"
             if parameter_mode == "VARIADIC":
