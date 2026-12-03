@@ -42,7 +42,7 @@
 - [Colony Scoring Lifecycle Integration](./04-IMPLEMENTATION/COLONY-SCORING-LIFECYCLE.md)
 - [Panel Function User Guide](./04-IMPLEMENTATION/PANEL-FUNCTION-USER-GUIDE.md)
 - [Panel Function Parameter Binding Design](./04-IMPLEMENTATION/PANEL-FUNCTION-PARAMETER-BINDING-DESIGN.md)
-- [Support and Feedback Inbox](./04-IMPLEMENTATION/SUPPORT-AND-FEEDBACK-INBOX.md) — asynchronous user reports, support responses, attachments, permissions, and lifecycle.
+- [Support and Feedback Inbox](./04-IMPLEMENTATION/SUPPORT-AND-FEEDBACK-INBOX.md) — asynchronous reports, formal support responses, image/screenshot attachments, permissions, lifecycle, unread badge, and page-specific status indicator.
 
 ### Verification
 - [Testing and Verification](./05-VERIFICATION/TESTING-AND-VERIFICATION.md)
