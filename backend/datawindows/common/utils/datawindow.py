@@ -332,7 +332,7 @@ async def get_cartable_panels(
                     )
                 )
         )
-        ORDER BY cp.c_panel_key;
+        ORDER BY cp.c_order;
         """
     )
 

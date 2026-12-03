@@ -140,7 +140,7 @@ async def _load_panel_parameter_bindings(
             WHERE c_cartable_key = :cartable_key
               AND c_panel_key = :function_name
               AND is_active IS TRUE
-            ORDER BY parameter_name
+            ORDER BY c_order
         """),
         {"cartable_key": cartable_key, "function_name": function_name},
     )
