@@ -56,7 +56,7 @@ async def _require_guidance_access(
     session: AsyncSession,
     current_user: UserProfileResponse,
     page_key: str,
- ) -> dict:
+) -> dict:
     if not current_user.is_active:
         raise HTTPException(status_code=403, detail="Your account is inactive.")
 
