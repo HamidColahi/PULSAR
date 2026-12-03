@@ -226,7 +226,9 @@ function requestParams(pbId = null) {
   return {
     pb_id: pbId || props.context.pb_id || undefined,
     sb_id: props.context.sb_id || undefined,
-    context_type: props.context.context_type,
+    context_type: props.context.context_type === 'SB'
+      ? 'SB'
+      : (pbId || props.context.pb_id) ? 'PB' : props.context.context_type,
     page_key: props.context.page_key
   }
 }
@@ -305,7 +307,9 @@ async function selectAction(action) {
         action_code: action.action_code,
         pb_id: selectedPbId.value,
         sb_id: props.context.sb_id || null,
-        context_type: props.context.context_type,
+        context_type: props.context.context_type === 'SB'
+          ? 'SB'
+          : selectedPbId.value ? 'PB' : props.context.context_type,
         page_key: props.context.page_key
       }
     )
