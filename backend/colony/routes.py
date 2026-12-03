@@ -128,12 +128,21 @@ async def select_project_development_option(
 
     service = ColonyDevelopmentGuidanceService(session)
     try:
-        await service.evaluate_context(
+        context_payload = await service.evaluate_context(
             project_id=project_id,
             context_type=selection.context_type,
             pb_id=selection.pb_id,
             sb_id=selection.sb_id,
         )
+        available_actions = {
+            action.get("action_code")
+            for action in (context_payload.get("recommended_actions") or [])
+        }
+        if selection.action_code not in available_actions:
+            raise HTTPException(
+                status_code=409,
+                detail="The selected action is not currently offered for this Colony context.",
+            )
         return await service.select_option(
             project_id,
             selection.action_code,
