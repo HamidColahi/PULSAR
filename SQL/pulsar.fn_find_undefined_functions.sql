@@ -9,6 +9,7 @@
 -- through NewFunc, and add bilingual function-title translations.
 -- The function performs read-only catalog/repository inspection.
 -- ============================================================
+drop function pulsar.fn_find_undefined_functions;
 
 CREATE OR REPLACE FUNCTION pulsar.fn_find_undefined_functions
 (
