@@ -56,11 +56,11 @@ async def _require_guidance_access(
     session: AsyncSession,
     current_user: UserProfileResponse,
     page_key: str,
-) -> None:
+ ) -> dict:
     if not current_user.is_active:
         raise HTTPException(status_code=403, detail="Your account is inactive.")
 
-    await require_page_view_access(
+    access = await require_page_view_access(
         session=session,
         user_id=str(current_user.id),
         page_key=page_key,
@@ -71,6 +71,7 @@ async def _require_guidance_access(
         permission_code=GUIDANCE_PERMISSION,
         page_key=page_key,
     )
+    return access
 
 
 @router.get(API_REGISTRY["COLONY_PROJECT_DEVELOPMENT_OPTIONS"].path)
@@ -118,13 +119,7 @@ async def select_project_development_option(
 ):
     """Revalidate the current guidance and execute only an explicitly selected action."""
     page_key = _validate_colony_page_key(selection.page_key)
-    await _require_guidance_access(session, current_user, page_key)
-
-    access = await require_page_view_access(
-        session=session,
-        user_id=str(current_user.id),
-        page_key=page_key,
-    )
+    access = await _require_guidance_access(session, current_user, page_key)
     if not access.get("c_page_insert"):
         raise HTTPException(
             status_code=403,
