@@ -307,32 +307,6 @@
             :title="panelFunctionResult?.display?.title || 'Panel Function Result'"
           />
         </div>
-          <div
-            v-if="panelFunctionLoading"
-            class="rounded-lg border border-border bg-panel px-3 py-4 text-sm text-muted"
-            role="status"
-            aria-live="polite"
-          >
-            Executing Panel Function...
-          </div>
-
-          <div
-            v-else-if="panelFunctionError"
-            class="rounded-lg border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-600 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400"
-            role="alert"
-          >
-            {{ panelFunctionError }}
-          </div>
-
-          <FunctionResultViewer
-            v-else-if="panelFunctionResult !== null"
-            :result="panelFunctionResult?.result ?? null"
-            :display="panelFunctionResult?.display ?? null"
-            :loading="false"
-            :error="null"
-            :title="panelFunctionResult?.display?.title || 'Panel Function Result'"
-          />
-        </div>
       </section>
     </div>
   </Teleport>
