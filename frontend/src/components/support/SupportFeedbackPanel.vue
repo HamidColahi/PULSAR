@@ -41,9 +41,10 @@ In collaboration with GPT4 Chat Assistant: Bahram
           @paste="handlePaste"
         ></textarea>
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="text-xs text-muted">You can paste an image here with Ctrl+V / Cmd+V.</div>
+          <div class="text-xs text-muted">Paste an image with Ctrl+V / Cmd+V. A page screenshot may be prepared automatically.</div>
           <span class="text-xs text-muted">{{ reportText.length }}/12000</span>
         </div>
+        <div v-if="captureStatus" class="text-xs text-muted">{{ captureStatus }}</div>
         <div v-if="imagePreview" class="relative inline-block max-w-full">
           <img :src="imagePreview" alt="Attachment preview" class="max-h-56 max-w-full rounded-lg border border-border object-contain" />
           <button type="button" class="support-remove-image" aria-label="Remove image" @click="clearImage">×</button>
@@ -81,9 +82,15 @@ In collaboration with GPT4 Chat Assistant: Bahram
           <button class="text-xs text-muted underline" @click="selectedReport = null">Close details</button>
         </div>
         <p class="whitespace-pre-wrap text-sm text-label">{{ selectedReport.report_text }}</p>
+        <div v-for="item in attachmentUrls" :key="item.attachment_id" class="mt-3">
+          <img :src="item.url" alt="Report attachment" class="max-h-56 max-w-full rounded-lg border border-border object-contain" />
+        </div>
         <div v-if="selectedReport.response_text" class="mt-4 rounded-lg bg-surface p-3">
           <strong class="text-xs text-label">Support response</strong>
           <p class="mt-2 whitespace-pre-wrap text-sm text-label">{{ selectedReport.response_text }}</p>
+          <div v-for="item in attachmentUrls" :key="item.attachment_id" class="mt-3">
+            <img :src="item.url" alt="Support attachment" class="max-h-56 max-w-full rounded-lg border border-border object-contain" />
+          </div>
         </div>
         <div v-if="selectedReport.request_status === 'ANSWERED'" class="mt-3 flex justify-end">
           <button class="support-primary" @click="archiveReport">Archive report</button>
@@ -108,9 +115,15 @@ In collaboration with GPT4 Chat Assistant: Bahram
               <p class="mt-1 text-xs text-muted">{{ selectedReport.owner_email }} · {{ selectedReport.page_key || 'No page context' }}</p>
             </div>
             <p class="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg bg-surface p-3 text-sm text-label">{{ selectedReport.report_text }}</p>
+            <div v-for="item in attachmentUrls" :key="item.attachment_id">
+              <img :src="item.url" alt="Report attachment" class="max-h-40 max-w-full rounded-lg border border-border object-contain" />
+            </div>
             <div v-if="selectedReport.response_text" class="rounded-lg border border-border p-3">
               <strong class="text-xs text-label">Response already recorded</strong>
               <p class="mt-2 whitespace-pre-wrap text-sm text-label">{{ selectedReport.response_text }}</p>
+              <div v-for="item in attachmentUrls" :key="item.attachment_id" class="mt-2">
+                <img :src="item.url" alt="Support attachment" class="max-h-40 max-w-full rounded-lg border border-border object-contain" />
+              </div>
             </div>
             <template v-else>
               <textarea v-model="responseText" rows="4" class="support-textarea" placeholder="Write the support result..." @paste="handlePaste"></textarea>
@@ -137,7 +150,8 @@ In collaboration with GPT4 Chat Assistant: Bahram
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import html2canvas from 'html2canvas'
 import axios from '@/utils/axiosInstance'
 
 const props = defineProps({
@@ -161,6 +175,8 @@ const imagePreview = ref('')
 const sending = ref(false)
 const loading = ref(false)
 const errorMessage = ref('')
+const attachmentUrls = ref([])
+const captureStatus = ref('')
 
 function close() {
   emit('update:modelValue', false)
@@ -169,6 +185,49 @@ function clearImage() {
   if (imagePreview.value) URL.revokeObjectURL(imagePreview.value)
   imagePreview.value = ''
   imageFile.value = null
+}
+function clearAttachmentUrls() {
+  attachmentUrls.value.forEach(item => URL.revokeObjectURL(item.url))
+  attachmentUrls.value = []
+}
+async function loadAttachmentUrls(items = []) {
+  clearAttachmentUrls()
+  const images = (items || []).filter(item => item.content_type?.startsWith('image/'))
+  for (const item of images) {
+    try {
+      const response = await axios.get(`/support/attachments/${item.attachment_id}`, { responseType: 'blob' })
+      attachmentUrls.value.push({
+        attachment_id: item.attachment_id,
+        url: URL.createObjectURL(response.data)
+      })
+    } catch {
+      // Keep the report readable if an optional attachment is unavailable.
+    }
+  }
+}
+async function capturePageScreenshot() {
+  if (isInbox.value || imageFile.value || !document.querySelector('.pulsar-shell')) return
+  captureStatus.value = 'Preparing a page screenshot…'
+  try {
+    await nextTick()
+    const root = document.querySelector('.pulsar-shell')
+    const canvas = await html2canvas(root, {
+      backgroundColor: null,
+      scale: Math.min(window.devicePixelRatio || 1, 1.5),
+      useCORS: true,
+      ignoreElements: element =>
+        element.closest?.('.support-panel') ||
+        element.closest?.('.pulsar-header') ||
+        element.matches?.('input, textarea, select, [contenteditable="true"]')
+    })
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.72))
+    if (!blob) throw new Error('Screenshot encoding failed.')
+    if (blob.size > 8 * 1024 * 1024) throw new Error('Screenshot exceeds the 8 MB attachment limit.')
+    setImage(new File([blob], 'page-screenshot.jpg', { type: 'image/jpeg' }))
+    captureStatus.value = 'Screenshot prepared. Review it before sending, or remove it.'
+  } catch {
+    captureStatus.value = 'Automatic screenshot is unavailable. You can paste an image with Ctrl+V / Cmd+V.'
+  }
 }
 function setImage(file) {
   if (!file || !file.type?.startsWith('image/')) return
@@ -236,6 +295,7 @@ async function openMyReport(item) {
   try {
     const response = await axios.get(`/support/requests/${item.request_id}`)
     selectedReport.value = response.data
+    await loadAttachmentUrls(response.data.attachments)
     if (response.data.response_id && !item.seen_at) {
       await axios.post(`/support/requests/${item.request_id}/seen`)
       await loadMine()
@@ -270,6 +330,7 @@ async function openInboxReport(item) {
   try {
     const response = await axios.get(`/support/requests/${item.request_id}`)
     selectedReport.value = response.data
+    await loadAttachmentUrls(response.data.attachments)
     responseText.value = ''
     clearImage()
   } catch (error) {
@@ -311,8 +372,15 @@ watch(() => props.modelValue, open => {
     return
   }
   if (isInbox.value) loadInbox()
+  else {
+    captureStatus.value = ''
+    void capturePageScreenshot()
+  }
 })
-onBeforeUnmount(clearImage)
+onBeforeUnmount(() => {
+  clearImage()
+  clearAttachmentUrls()
+})
 </script>
 
 <style scoped>
