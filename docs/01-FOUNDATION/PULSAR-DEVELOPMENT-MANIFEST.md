@@ -77,6 +77,23 @@ Identify missing evidence, unsupported transitions, assumptions, and limitations
 
 Update relevant technical documentation when architecture, behavior, interfaces, configuration, or operational procedures change. Documentation must describe the implemented state and clearly label future proposals.
 
+### 2.16 NewFunc: controlled function registration
+
+Every new PostgreSQL function introduced into PULSAR must follow the NewFunc registration lifecycle. Creating the database object alone does not complete the implementation.
+
+Mandatory requirements:
+
+1. Install the function definition in its target schema before registering it.
+2. Add a meaningful English-language `COMMENT ON FUNCTION` for the exact function signature. The comment must explain purpose, behavior, and important side effects or read-only guarantees; a generic or empty comment is insufficient.
+3. Capture the installed definition from PostgreSQL using `pg_get_functiondef`; do not register an independently reconstructed or potentially stale source string.
+4. Register the installed source and its metadata in `pulsar.t_function_definition`, including schema, call template, description, documentation, return type, parameter definition, and output definition where applicable.
+5. Register the function title in `pulsar.translation_dictionary` for both `en` and `fa`.
+6. New definitions start in `DRAFT` with `is_active = FALSE`. Move through testing and explicit verification before activation; never activate merely because registration succeeded.
+7. Do not silently overwrite a previously registered source when the installed source differs. Require explicit versioning and preserve the prior version/history according to the repository's versioning policy.
+8. Verify the installed signature, English function comment, repository source, metadata, both translations, and relevant behavior. Report actual test evidence and any deployment steps not yet performed.
+
+NewFunc is complete only when the database object, repository metadata, translations, documentation comment, and verification evidence are aligned.
+
 ## 3. Colony-specific boundary
 
 When PULSAR implements Colony:
