@@ -4,7 +4,7 @@
  Description: Dynamic page runtime resolver with metadata-driven Panel Function and file handling
  Author: MHKolahi@gmail.com
  In collaboration with GPT4 Chat Assistant: Bahram
- Last Modified: 2026-12-02 (Asia/Baku)
+ Last Modified: 2026-12-03 (Asia/Baku)
 -->
 <template>
   <div
@@ -1265,6 +1265,9 @@ watch(language, async () => {
 // 50. File transport and Blob handling belong to useComponentData, not generic_page.
 // 51. File field names are supplied by the metadata-driven Form component.
 // 52. generic_page does not hard-code binary database fields or table names.
+// 53. Colony Guidance visibility is resolved through the effective permission catalog.
+// 54. Colony Guidance context is derived from current, navigation, and runtime record context.
+// 55. Colony Guidance is opened explicitly and rendered outside the Grid layout.
 </script>
 
 <style scoped>
