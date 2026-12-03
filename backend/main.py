@@ -66,6 +66,9 @@ from reporting.routes import (
 from colony.routes import (
     router as colony_router
 )
+from support.routes import (
+    router as support_router
+)
 
 
 # -----------------------------------------------
@@ -275,6 +278,10 @@ app.include_router(
 
 app.include_router(
     colony_router
+)
+
+app.include_router(
+    support_router
 )
 
 
