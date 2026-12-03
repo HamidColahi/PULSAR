@@ -1,0 +1,332 @@
+<!-- ===============================================
+File: frontend/src/components/support/SupportFeedbackPanel.vue
+Description: Minimal asynchronous support and feedback inbox
+In collaboration with GPT4 Chat Assistant: Bahram
+=============================================== -->
+<template>
+  <div
+    v-if="modelValue"
+    class="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-3"
+    @click.self="close"
+  >
+    <section class="support-panel w-full max-w-2xl overflow-hidden rounded-2xl border border-border bg-panel shadow-2xl">
+      <header class="flex items-center justify-between border-b border-border px-5 py-4">
+        <div>
+          <h2 class="text-base font-semibold text-label">
+            {{ isInbox ? 'Support Inbox' : 'Support & Feedback' }}
+          </h2>
+          <p class="mt-1 text-xs text-muted">
+            {{ isInbox ? 'Review reports and record a formal response.' : 'Send a report to the PULSAR support team.' }}
+          </p>
+        </div>
+        <button class="support-close" type="button" aria-label="Close" @click="close">×</button>
+      </header>
+
+      <div v-if="errorMessage" class="mx-5 mt-4 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+        {{ errorMessage }}
+      </div>
+
+      <div v-if="!isInbox" class="flex gap-2 border-b border-border px-5 pt-3">
+        <button class="support-tab" :class="{ active: activeTab === 'new' }" @click="activeTab = 'new'">New report</button>
+        <button class="support-tab" :class="{ active: activeTab === 'mine' }" @click="loadMine">My reports</button>
+      </div>
+
+      <div v-if="!isInbox && activeTab === 'new'" class="space-y-3 p-5">
+        <textarea
+          v-model="reportText"
+          rows="5"
+          maxlength="12000"
+          class="support-textarea"
+          placeholder="Describe the issue, request, or feedback..."
+          @paste="handlePaste"
+        ></textarea>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs text-muted">You can paste an image here with Ctrl+V / Cmd+V.</div>
+          <span class="text-xs text-muted">{{ reportText.length }}/12000</span>
+        </div>
+        <div v-if="imagePreview" class="relative inline-block max-w-full">
+          <img :src="imagePreview" alt="Attachment preview" class="max-h-56 max-w-full rounded-lg border border-border object-contain" />
+          <button type="button" class="support-remove-image" aria-label="Remove image" @click="clearImage">×</button>
+        </div>
+        <div class="flex justify-end">
+          <button class="support-primary" :disabled="sending || !reportText.trim()" @click="submitReport">
+            {{ sending ? 'Sending…' : 'Send report' }}
+            <span aria-hidden="true">➤</span>
+          </button>
+        </div>
+      </div>
+
+      <div v-else-if="!isInbox" class="max-h-[65vh] space-y-2 overflow-y-auto p-5">
+        <div v-if="loading" class="py-8 text-center text-sm text-muted">Loading reports…</div>
+        <div v-else-if="!myReports.length" class="py-8 text-center text-sm text-muted">No reports have been submitted.</div>
+        <button
+          v-for="item in myReports"
+          :key="item.request_id"
+          type="button"
+          class="support-list-item"
+          @click="openMyReport(item)"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <strong class="text-sm text-label">#{{ item.request_no }} · {{ item.request_status }}</strong>
+            <span v-if="item.request_status === 'ANSWERED' && !item.seen_at" class="h-2 w-2 rounded-full bg-blue-500"></span>
+          </div>
+          <p class="mt-1 line-clamp-2 text-left text-sm text-muted">{{ item.report_text }}</p>
+          <span class="mt-2 block text-left text-[11px] text-muted">{{ formatDate(item.created_at) }}</span>
+        </button>
+      </div>
+
+      <div v-if="selectedReport && !isInbox" class="border-t border-border p-5">
+        <div class="mb-2 flex items-center justify-between">
+          <strong class="text-sm text-label">Report #{{ selectedReport.request_no }}</strong>
+          <button class="text-xs text-muted underline" @click="selectedReport = null">Close details</button>
+        </div>
+        <p class="whitespace-pre-wrap text-sm text-label">{{ selectedReport.report_text }}</p>
+        <div v-if="selectedReport.response_text" class="mt-4 rounded-lg bg-surface p-3">
+          <strong class="text-xs text-label">Support response</strong>
+          <p class="mt-2 whitespace-pre-wrap text-sm text-label">{{ selectedReport.response_text }}</p>
+        </div>
+        <div v-if="selectedReport.request_status === 'ANSWERED'" class="mt-3 flex justify-end">
+          <button class="support-primary" @click="archiveReport">Archive report</button>
+        </div>
+      </div>
+
+      <div v-if="isInbox" class="grid min-h-[420px] grid-cols-1 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <div class="max-h-[65vh] space-y-2 overflow-y-auto border-b border-border p-3 md:border-b-0 md:border-r">
+          <div v-if="loading" class="py-8 text-center text-sm text-muted">Loading inbox…</div>
+          <div v-else-if="!inbox.length" class="py-8 text-center text-sm text-muted">The inbox is empty.</div>
+          <button v-for="item in inbox" :key="item.request_id" class="support-list-item" @click="openInboxReport(item)">
+            <strong class="text-xs text-label">#{{ item.request_no }} · {{ item.request_status }}</strong>
+            <p class="mt-1 text-left text-xs text-muted">{{ item.owner_email }}</p>
+            <p class="mt-1 line-clamp-2 text-left text-sm text-muted">{{ item.report_text }}</p>
+          </button>
+        </div>
+        <div class="space-y-3 p-4">
+          <div v-if="!selectedReport" class="flex h-full items-center justify-center text-center text-sm text-muted">Select a report to review.</div>
+          <template v-else>
+            <div>
+              <strong class="text-sm text-label">Report #{{ selectedReport.request_no }}</strong>
+              <p class="mt-1 text-xs text-muted">{{ selectedReport.owner_email }} · {{ selectedReport.page_key || 'No page context' }}</p>
+            </div>
+            <p class="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg bg-surface p-3 text-sm text-label">{{ selectedReport.report_text }}</p>
+            <div v-if="selectedReport.response_text" class="rounded-lg border border-border p-3">
+              <strong class="text-xs text-label">Response already recorded</strong>
+              <p class="mt-2 whitespace-pre-wrap text-sm text-label">{{ selectedReport.response_text }}</p>
+            </div>
+            <template v-else>
+              <textarea v-model="responseText" rows="4" class="support-textarea" placeholder="Write the support result..." @paste="handlePaste"></textarea>
+              <div v-if="imagePreview" class="relative inline-block max-w-full">
+                <img :src="imagePreview" alt="Response attachment preview" class="max-h-40 max-w-full rounded-lg border border-border object-contain" />
+                <button type="button" class="support-remove-image" @click="clearImage">×</button>
+              </div>
+              <div class="flex justify-end">
+                <button class="support-primary" :disabled="sending || !responseText.trim()" @click="submitResponse">
+                  {{ sending ? 'Sending…' : 'Send response' }}
+                </button>
+              </div>
+            </template>
+            <div class="flex flex-wrap gap-2 border-t border-border pt-3">
+              <button v-if="selectedReport.request_status === 'OPEN'" class="support-secondary" @click="changeStatus('IN_PROGRESS')">Mark in progress</button>
+              <button v-if="selectedReport.request_status !== 'CLOSED'" class="support-secondary" @click="changeStatus('CLOSED')">Close report</button>
+              <button v-if="selectedReport.request_status === 'CLOSED'" class="support-secondary" @click="changeStatus('OPEN')">Reopen</button>
+            </div>
+          </template>
+        </div>
+      </div>
+    </section>
+  </div>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import axios from '@/utils/axiosInstance'
+
+const props = defineProps({
+  modelValue: { type: Boolean, default: false },
+  mode: { type: String, default: 'user' },
+  pageKey: { type: String, default: '' },
+  pageTitle: { type: String, default: '' },
+  pageContext: { type: Object, default: () => ({}) }
+})
+const emit = defineEmits(['update:modelValue'])
+
+const isInbox = computed(() => props.mode === 'inbox')
+const activeTab = ref('new')
+const reportText = ref('')
+const responseText = ref('')
+const selectedReport = ref(null)
+const myReports = ref([])
+const inbox = ref([])
+const imageFile = ref(null)
+const imagePreview = ref('')
+const sending = ref(false)
+const loading = ref(false)
+const errorMessage = ref('')
+
+function close() {
+  emit('update:modelValue', false)
+}
+function clearImage() {
+  if (imagePreview.value) URL.revokeObjectURL(imagePreview.value)
+  imagePreview.value = ''
+  imageFile.value = null
+}
+function setImage(file) {
+  if (!file || !file.type?.startsWith('image/')) return
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+    errorMessage.value = 'Use a PNG, JPEG, or WEBP image.'
+    return
+  }
+  if (file.size > 8 * 1024 * 1024) {
+    errorMessage.value = 'The image must be smaller than 8 MB.'
+    return
+  }
+  clearImage()
+  imageFile.value = file
+  imagePreview.value = URL.createObjectURL(file)
+  errorMessage.value = ''
+}
+function handlePaste(event) {
+  const items = [...(event.clipboardData?.items || [])]
+  const imageItem = items.find(item => item.type.startsWith('image/'))
+  if (!imageItem) return
+  const file = imageItem.getAsFile()
+  if (file) {
+    event.preventDefault()
+    setImage(file)
+  }
+}
+function formatDate(value) {
+  return value ? new Date(value).toLocaleString() : ''
+}
+async function submitReport() {
+  sending.value = true
+  errorMessage.value = ''
+  try {
+    const form = new FormData()
+    form.append('report_text', reportText.value.trim())
+    form.append('page_key', props.pageKey)
+    form.append('page_title', props.pageTitle)
+    form.append('page_context', JSON.stringify(props.pageContext || {}))
+    if (imageFile.value) form.append('image', imageFile.value, imageFile.value.name || 'pasted-image.png')
+    await axios.post('/support/requests', form, { headers: { 'Content-Type': 'multipart/form-data' } })
+    reportText.value = ''
+    clearImage()
+    activeTab.value = 'mine'
+    await loadMine()
+  } catch (error) {
+    errorMessage.value = error.response?.data?.detail || 'The report could not be sent.'
+  } finally {
+    sending.value = false
+  }
+}
+async function loadMine() {
+  activeTab.value = 'mine'
+  loading.value = true
+  errorMessage.value = ''
+  try {
+    const response = await axios.get('/support/requests')
+    myReports.value = response.data || []
+  } catch (error) {
+    errorMessage.value = error.response?.data?.detail || 'Reports could not be loaded.'
+  } finally {
+    loading.value = false
+  }
+}
+async function openMyReport(item) {
+  try {
+    const response = await axios.get(`/support/requests/${item.request_id}`)
+    selectedReport.value = response.data
+    if (response.data.response_id && !item.seen_at) {
+      await axios.post(`/support/requests/${item.request_id}/seen`)
+      await loadMine()
+    }
+  } catch (error) {
+    errorMessage.value = error.response?.data?.detail || 'The report could not be opened.'
+  }
+}
+async function archiveReport() {
+  if (!selectedReport.value) return
+  try {
+    await axios.post(`/support/requests/${selectedReport.value.request_id}/archive`)
+    selectedReport.value = null
+    await loadMine()
+  } catch (error) {
+    errorMessage.value = error.response?.data?.detail || 'The report could not be archived.'
+  }
+}
+async function loadInbox() {
+  loading.value = true
+  errorMessage.value = ''
+  try {
+    const response = await axios.get('/support/inbox')
+    inbox.value = response.data || []
+  } catch (error) {
+    errorMessage.value = error.response?.data?.detail || 'The support inbox could not be loaded.'
+  } finally {
+    loading.value = false
+  }
+}
+async function openInboxReport(item) {
+  try {
+    const response = await axios.get(`/support/requests/${item.request_id}`)
+    selectedReport.value = response.data
+    responseText.value = ''
+    clearImage()
+  } catch (error) {
+    errorMessage.value = error.response?.data?.detail || 'The report could not be opened.'
+  }
+}
+async function submitResponse() {
+  sending.value = true
+  errorMessage.value = ''
+  try {
+    const form = new FormData()
+    form.append('response_text', responseText.value.trim())
+    if (imageFile.value) form.append('image', imageFile.value, imageFile.value.name || 'support-image.png')
+    await axios.post(`/support/requests/${selectedReport.value.request_id}/response`, form, { headers: { 'Content-Type': 'multipart/form-data' } })
+    responseText.value = ''
+    clearImage()
+    await openInboxReport(selectedReport.value)
+    await loadInbox()
+  } catch (error) {
+    errorMessage.value = error.response?.data?.detail || 'The response could not be sent.'
+  } finally {
+    sending.value = false
+  }
+}
+async function changeStatus(status) {
+  try {
+    await axios.patch(`/support/requests/${selectedReport.value.request_id}/status`, { request_status: status })
+    await openInboxReport(selectedReport.value)
+    await loadInbox()
+  } catch (error) {
+    errorMessage.value = error.response?.data?.detail || 'The status could not be changed.'
+  }
+}
+watch(() => props.modelValue, open => {
+  if (!open) {
+    selectedReport.value = null
+    errorMessage.value = ''
+    clearImage()
+    return
+  }
+  if (isInbox.value) loadInbox()
+})
+onBeforeUnmount(clearImage)
+</script>
+
+<style scoped>
+.support-panel { color: var(--color-label); }
+.support-close { width: 32px; height: 32px; border-radius: 9px; color: var(--color-muted); font-size: 24px; }
+.support-close:hover { background: var(--color-surface); }
+.support-tab { padding: 9px 12px; border-bottom: 2px solid transparent; color: var(--color-muted); font-size: 12px; }
+.support-tab.active { border-color: var(--pulsar-level-accent); color: var(--color-label); font-weight: 700; }
+.support-textarea { width: 100%; resize: vertical; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface); padding: 12px; color: var(--color-label); font-size: 13px; outline: none; }
+.support-textarea:focus { border-color: var(--pulsar-level-accent); }
+.support-primary { display: inline-flex; align-items: center; gap: 8px; border-radius: 10px; background: var(--pulsar-level-accent); padding: 9px 15px; color: white; font-size: 12px; font-weight: 700; }
+.support-primary:disabled { cursor: not-allowed; opacity: .5; }
+.support-secondary { border: 1px solid var(--color-border); border-radius: 8px; padding: 7px 10px; color: var(--color-muted); font-size: 11px; }
+.support-list-item { display: block; width: 100%; border: 1px solid var(--color-border); border-radius: 10px; padding: 11px; text-align: left; }
+.support-list-item:hover { border-color: var(--pulsar-level-accent); background: var(--color-surface); }
+.support-remove-image { position: absolute; right: 6px; top: 6px; width: 24px; height: 24px; border-radius: 50%; background: rgba(0,0,0,.7); color: white; }
+</style>
