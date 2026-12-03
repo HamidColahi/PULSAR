@@ -1,6 +1,6 @@
 # Panel Function Parameter Binding — Architecture Audit
 
-- Status: Architecture audit completed; database-trigger inspection remains blocked by missing source DDL.
+- Status: Initial implementation committed; integration validation against the target database is pending.
 - Repository: `HamidColahi/PULSAR`
 - Working branch: `feature/colony-deterministic-guidance`
 - Audited revision: `12253a52db7730dd7fec543728bd36a40056bd17`
@@ -20,7 +20,7 @@ The intended responsibilities are:
 
 The Function contract is global to the Function. The binding is contextual to a particular Cartable Panel.
 
-No database table or runtime code is introduced by this audit.
+The initial implementation adds one binding table and extends the existing runtime; it does not create a parallel Function registry.
 
 ## 2. Existing Function registry
 
@@ -101,7 +101,7 @@ The existing behavior is therefore partially metadata-driven, but not determinis
 
 ## 5. Existing Cartable authorization and security gap
 
-The Cartable panel query in `backend/datawindows/common/utils/datawindow.py` is authenticated with `get_current_user`.
+The Cartable panel query in `backend/datawindows/common/utils/datawindow.py` is authenticated with `get_current_user`. The execution endpoint now also requires `get_current_user` and re-checks the exact user, Cartable, and Function relationship against `t_cartable_panel`, `t_function_usracc`, and the host page's `t_page_usracc` grant immediately before execution.
 
 For FUNCTION entries, it checks:
 
@@ -232,3 +232,59 @@ The backend should validate type/nullability/required rules against the Function
 ## 9. Current audit conclusion
 
 The proposed three-part separation is consistent with the repository's existing architecture. However, the trigger implementation and `t_function_usracc` DDL are not versioned in the inspected repository. The final migration must not be authored until those live database definitions are added and verified. The highest-priority implementation item is to close the execution endpoint authorization gap.
+
+## 10. Initial implementation delivered
+
+The following changes are now committed to `feature/colony-deterministic-guidance`:
+
+- `SQL/pulsar.t_cartable_panel_function_parameter.sql`: idempotent per-Panel binding table with a composite FK to `t_cartable_panel`, source-type checks, JSON object validation, and source-specific required data.
+- `backend/general/functions/function_executor.py`: JWT authentication, exact Cartable/Function/user authorization, active metadata checks, deterministic binding lookup, source-path resolution, and PostgreSQL parameter casts based on validated type metadata.
+- `GET /functions/metadata`: returns only the USER_INPUT parameter definitions for an already authorized Panel.
+- `frontend/src/components/pages/generic_page.vue`: presents a metadata-driven input dialog and submits entered values.
+- `frontend/src/composables/usePanelFunction.js`: includes explicit user parameters in the execution request.
+- `backend/tests/test_panel_function_bindings.py`: covers supported binding sources, exact path behavior, and PostgreSQL type metadata validation.
+
+### Binding configuration examples
+
+Selected record:
+
+```sql
+INSERT INTO pulsar.t_cartable_panel_function_parameter
+(
+    c_cartable_key, c_panel_key, parameter_name,
+    source_type, source_path
+)
+VALUES
+(
+    'page_t_cln_project_grid', 'fn_example', 'p_project_id',
+    'SELECTED_RECORD', 'c_project_id'
+);
+```
+
+User input:
+
+```sql
+INSERT INTO pulsar.t_cartable_panel_function_parameter
+(
+    c_cartable_key, c_panel_key, parameter_name,
+    source_type, binding_options
+)
+VALUES
+(
+    'page_t_cln_project_grid', 'fn_example', 'p_reason',
+    'USER_INPUT',
+    '{"label_code":"function.reason","control":"text"}'::jsonb
+);
+```
+
+The example keys above are illustrative only; actual Cartable keys, Function names, parameter names, and source paths must match live metadata.
+
+### Runtime behavior and remaining validation
+
+- No same-name or `p_`-stripping fallback is used by the new binding resolver.
+- Each required IN parameter must have an active binding.
+- Optional parameters without a supplied value are omitted, allowing PostgreSQL defaults to apply.
+- Values are always bound; the PostgreSQL type is validated against a restrictive type grammar before being used in a CAST expression.
+- `OUT` parameters are not passed as inputs; `INOUT` remains unsupported.
+- The frontend currently uses basic text, number, date, and checkbox controls. Rich select/autocomplete controls and field-level validation rules remain future extensions.
+- The implementation has not yet been executed against the live PostgreSQL schema or a representative set of registered Functions. Apply the SQL migration first, then run backend tests and frontend build, followed by authorization and end-to-end binding tests.
