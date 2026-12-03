@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Panel Functions"])
 
 IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_$]*$")
-TYPE_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_$.]*(?:\\s+[A-Za-z_][A-Za-z0-9_$]*)*(?:\\(\\s*\\d+(?:\\s*,\\s*\\d+)?\\s*\\))?(?:\\[\\])?$")
+TYPE_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_$.]*(?:\s+[A-Za-z_][A-Za-z0-9_$]*)*(?:\(\s*\d+(?:\s*,\s*\d+)?\s*\))?(?:\[\])?$")
 
 
 class PanelFunctionRequest(BaseModel):
