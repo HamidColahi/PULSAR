@@ -540,7 +540,8 @@ const selectedRecord = ref(null)
 const colonyGuidanceContext = computed(() => {
   if (!String(props.pageTitleKey || '').startsWith('page_t_cln_')) return null
 
-  const record = selectedRecord.value || navigationRecord.value || {}
+  const record = selectedRecord.value || {}
+  const navigation = navigationRecord.value || {}
   const runtime = props.runtimeContext || {}
   const parentValues = parentRecordContext.value
     .map(parent => parent.values || {})
@@ -552,12 +553,12 @@ const colonyGuidanceContext = computed(() => {
   }
 
   const projectId = toId(
-    record.c_project_id || runtime.project_id ||
-    route.params?.project_id || parentValues.c_project_id
+    record.c_project_id || navigation.c_project_id ||
+    runtime.project_id || route.params?.project_id || parentValues.c_project_id
   )
   const sbId = toId(record.c_sb_id || runtime.sb_id)
   const pbId = toId(
-    record.c_pb_id || runtime.pb_id ||
+    record.c_pb_id || navigation.c_pb_id || runtime.pb_id ||
     (sbId ? parentValues.c_pb_id : null)
   )
 
@@ -571,9 +572,9 @@ const colonyGuidanceContext = computed(() => {
     pb_id: pbId,
     sb_id: sbId,
     page_key: props.pageTitleKey,
-    project_name: record.c_project_name || parentValues.c_project_name || null,
-    project_code: record.c_project_code || parentValues.c_project_code || null,
-    pb_code: record.c_pb_code || parentValues.c_pb_code || null,
+    project_name: record.c_project_name || navigation.c_project_name || parentValues.c_project_name || null,
+    project_code: record.c_project_code || navigation.c_project_code || parentValues.c_project_code || null,
+    pb_code: record.c_pb_code || navigation.c_pb_code || parentValues.c_pb_code || null,
     sb_code: record.c_sb_code || null,
     context_label: contextType === 'SB' ? 'Sprint Backlog' : contextType === 'PB' ? 'Product Backlog' : 'Project'
   }
