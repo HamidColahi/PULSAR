@@ -34,6 +34,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Panel Functions"])
 
 IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_$]*$")
+TYPE_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_$.]*(?:\\s+[A-Za-z_][A-Za-z0-9_$]*)*(?:\\(\\s*\\d+(?:\\s*,\\s*\\d+)?\\s*\\))?(?:\\[\\])?$")
 
 
 class PanelFunctionRequest(BaseModel):
@@ -641,27 +642,40 @@ async def execute_panel_function(
                 request,
                 current_user,
             )
-            if not found or (
-                value is None and parameter.get("required", True)
-            ):
+            if not found:
+                if parameter.get("required", True):
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"Value for required parameter '{parameter_name}' was not supplied by its configured source.",
+                    )
+                continue
+            if value is None and parameter.get("required", True):
                 raise HTTPException(
                     status_code=422,
-                    detail=f"Value for parameter '{parameter_name}' was not supplied by its configured source.",
+                    detail=f"Required parameter '{parameter_name}' cannot be NULL.",
+                )
+
+            parameter_type = str(parameter.get("type") or "").strip()
+            if not TYPE_PATTERN.fullmatch(parameter_type):
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Invalid PostgreSQL type metadata for parameter '{parameter_name}'.",
                 )
 
             bind_key = f"arg_{len(bind_values)}"
             bind_values[bind_key] = value
+            typed_value = f"CAST(:{bind_key} AS {parameter_type})"
             if parameter_mode == "VARIADIC":
                 if parameter is not parameter_definition[-1]:
                     raise HTTPException(
                         status_code=500,
                         detail="A VARIADIC parameter must be the final parameter.",
                     )
-                call_arguments.append(f"VARIADIC :{bind_key}")
+                call_arguments.append(f"VARIADIC {typed_value}")
                 variadic_seen = True
             else:
                 call_arguments.append(
-                    f"{_quote_identifier(parameter_name)} => :{bind_key}"
+                    f"{_quote_identifier(parameter_name)} => {typed_value}"
                 )
 
         qualified_function = (
@@ -768,6 +782,7 @@ async def execute_panel_function(
         return response_payload
     
     except HTTPException:
+        await session.rollback()
         raise
 
     except ValueError as exc:
