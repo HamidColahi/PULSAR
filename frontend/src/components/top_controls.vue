@@ -651,7 +651,7 @@ async function loadSupportPageStatus() {
 
     const statuses = pageReports.map(report => ({
       status: String(report.request_status || '').toUpperCase(),
-      unread: Boolean(report.response_id) && !report.seen_at
+      unread: Boolean(report.answered_at) && !report.seen_at
     }))
 
     if (statuses.some(item => item.status === 'ANSWERED' && item.unread)) {
