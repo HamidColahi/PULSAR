@@ -264,8 +264,9 @@ In collaboration with GPT4 Chat Assistant: Bahram
           v-if="isAuthenticated"
           type="button"
           class="pulsar-icon-button relative"
+          :class="supportPageStatusClass"
           aria-label="Support & Feedback"
-          title="Support & Feedback"
+          :title="supportPageStatusTitle"
           @click="supportPanelOpen = true"
         >
           <span v-if="supportUnreadCount > 0" class="support-unread-badge">{{ supportUnreadCount > 99 ? '99+' : supportUnreadCount }}</span>
@@ -505,7 +506,9 @@ const permissionManagerOpen = ref(false)
 const supportPanelOpen = ref(false)
 const supportInboxOpen = ref(false)
 const supportUnreadCount = ref(0)
+const supportPageStatus = ref('')
 const canViewSupportInbox = ref(false)
+let supportStatusRefreshHandle = null
 const canManagePermissions = ref(false)
 const canViewSourceTrace = ref(false)
 const permissionManagerTitle = ref('')
@@ -538,6 +541,22 @@ const supportPageContext = computed(() => ({
   page_title: translatedPageTitle.value || null,
   language: language.value || null
 }))
+
+const supportPageStatusClass = computed(() => ({
+  'support-trigger-open': supportPageStatus.value === 'OPEN',
+  'support-trigger-progress': supportPageStatus.value === 'IN_PROGRESS',
+  'support-trigger-answered': supportPageStatus.value === 'ANSWERED'
+}))
+
+const supportPageStatusTitle = computed(() => {
+  const labels = {
+    OPEN: 'Support & Feedback — Report submitted',
+    IN_PROGRESS: 'Support & Feedback — Report is being processed',
+    ANSWERED: 'Support & Feedback — Support response available'
+  }
+
+  return labels[supportPageStatus.value] || 'Support & Feedback'
+})
 
 const userEmail = computed(() => {
   return userIdentity.value?.email || 'userid'
@@ -615,6 +634,39 @@ async function loadSupportUnreadCount() {
     supportUnreadCount.value = Number(response.data?.unread_count || 0)
   } catch {
     supportUnreadCount.value = 0
+  }
+}
+
+async function loadSupportPageStatus() {
+  if (!isAuthenticated.value || !supportPageKey.value) {
+    supportPageStatus.value = ''
+    return
+  }
+
+  try {
+    const response = await axios.get('/support/requests')
+    const pageReports = (response.data || []).filter(
+      report => report.page_key === supportPageKey.value
+    )
+
+    const statuses = pageReports.map(report => ({
+      status: String(report.request_status || '').toUpperCase(),
+      unread: Boolean(report.response_id) && !report.seen_at
+    }))
+
+    if (statuses.some(item => item.status === 'ANSWERED' && item.unread)) {
+      supportPageStatus.value = 'ANSWERED'
+    } else if (statuses.some(item => item.status === 'IN_PROGRESS')) {
+      supportPageStatus.value = 'IN_PROGRESS'
+    } else if (statuses.some(item => item.status === 'OPEN')) {
+      supportPageStatus.value = 'OPEN'
+    } else if (statuses.some(item => item.status === 'ANSWERED')) {
+      supportPageStatus.value = 'ANSWERED'
+    } else {
+      supportPageStatus.value = ''
+    }
+  } catch {
+    supportPageStatus.value = ''
   }
 }
 
@@ -812,10 +864,18 @@ onMounted(async () => {
   await updatePermissionManagerTitle()
   await loadUserPermissions()
   await loadSupportUnreadCount()
+  await loadSupportPageStatus()
+  supportStatusRefreshHandle = window.setInterval(() => {
+    void loadSupportPageStatus()
+  }, 30000)
 })
 
 onUnmounted(() => {
   stopSystemMetrics()
+  if (supportStatusRefreshHandle !== null) {
+    window.clearInterval(supportStatusRefreshHandle)
+    supportStatusRefreshHandle = null
+  }
 })
 
 
@@ -857,7 +917,10 @@ watch(
 watch(
   supportPanelOpen,
   async isOpen => {
-    if (!isOpen) await loadSupportUnreadCount()
+    if (!isOpen) {
+      await loadSupportUnreadCount()
+      await loadSupportPageStatus()
+    }
   }
 )
 
@@ -887,6 +950,7 @@ watch(
       isAuthenticated.value,
       props.aiAvatarContextVariables
     )
+    await loadSupportPageStatus()
   },
   {
     flush: 'post'
@@ -931,6 +995,28 @@ watch(
 </script>
 
 <style scoped>
+.support-trigger-open {
+  color: #d97706;
+  border-color: rgba(217, 119, 6, 0.55);
+}
+
+.support-trigger-progress {
+  color: #dc2626;
+  border-color: rgba(220, 38, 38, 0.65);
+  box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.12);
+}
+
+.support-trigger-answered {
+  color: #2563eb;
+  border-color: rgba(37, 99, 235, 0.6);
+}
+
+.support-trigger-open:hover,
+.support-trigger-progress:hover,
+.support-trigger-answered:hover {
+  background: var(--pulsar-level-accent-soft);
+}
+
 .support-unread-badge {
   position: absolute;
   top: -3px;
