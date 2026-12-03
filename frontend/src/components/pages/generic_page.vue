@@ -412,48 +412,6 @@ const canViewColonyGuidance = ref(false)
 const colonyGuidanceOpen = ref(false)
 const colonyGuidanceTitle = ref('Colony Guidance')
 
-const colonyGuidanceContext = computed(() => {
-  if (!String(props.pageTitleKey || '').startsWith('page_t_cln_')) return null
-
-  const record = selectedRecord.value || navigationRecord.value || {}
-  const runtime = props.runtimeContext || {}
-  const parentValues = parentRecordContext.value
-    .map(parent => parent.values || {})
-    .reduce((merged, values) => ({ ...merged, ...values }), {})
-
-  const toId = value => {
-    const id = Number(value)
-    return Number.isInteger(id) && id > 0 ? id : null
-  }
-
-  const projectId = toId(
-    record.c_project_id || runtime.project_id ||
-    route.params?.project_id || parentValues.c_project_id
-  )
-  const sbId = toId(record.c_sb_id || runtime.sb_id)
-  const pbId = toId(
-    record.c_pb_id || runtime.pb_id ||
-    (sbId ? parentValues.c_pb_id : null)
-  )
-
-  if (!projectId) return null
-  const contextType = sbId ? 'SB' : pbId ? 'PB' : 'PROJECT'
-  if (contextType === 'SB' && !pbId) return null
-
-  return {
-    context_type: contextType,
-    project_id: projectId,
-    pb_id: pbId,
-    sb_id: sbId,
-    page_key: props.pageTitleKey,
-    project_name: record.c_project_name || parentValues.c_project_name || null,
-    project_code: record.c_project_code || parentValues.c_project_code || null,
-    pb_code: record.c_pb_code || parentValues.c_pb_code || null,
-    sb_code: record.c_sb_code || null,
-    context_label: contextType === 'SB' ? 'Sprint Backlog' : contextType === 'PB' ? 'Product Backlog' : 'Project'
-  }
-})
-
 async function loadColonyGuidanceAccess() {
   canViewColonyGuidance.value = false
   if (!String(props.pageTitleKey || '').startsWith('page_t_cln_')) return
@@ -480,9 +438,6 @@ watch(() => props.pageTitleKey, async () => {
   colonyGuidanceOpen.value = false
   await loadColonyGuidanceAccess()
   await loadColonyGuidanceTitle()
-})
-watch(colonyGuidanceContext, context => {
-  if (!context) colonyGuidanceOpen.value = false
 })
 const parentRecordContext = ref([])
 
@@ -581,6 +536,53 @@ async function appendCurrentParentRecord() {
 }
 
 const selectedRecord = ref(null)
+
+const colonyGuidanceContext = computed(() => {
+  if (!String(props.pageTitleKey || '').startsWith('page_t_cln_')) return null
+
+  const record = selectedRecord.value || navigationRecord.value || {}
+  const runtime = props.runtimeContext || {}
+  const parentValues = parentRecordContext.value
+    .map(parent => parent.values || {})
+    .reduce((merged, values) => ({ ...merged, ...values }), {})
+
+  const toId = value => {
+    const id = Number(value)
+    return Number.isInteger(id) && id > 0 ? id : null
+  }
+
+  const projectId = toId(
+    record.c_project_id || runtime.project_id ||
+    route.params?.project_id || parentValues.c_project_id
+  )
+  const sbId = toId(record.c_sb_id || runtime.sb_id)
+  const pbId = toId(
+    record.c_pb_id || runtime.pb_id ||
+    (sbId ? parentValues.c_pb_id : null)
+  )
+
+  if (!projectId) return null
+  const contextType = sbId ? 'SB' : pbId ? 'PB' : 'PROJECT'
+  if (contextType === 'SB' && !pbId) return null
+
+  return {
+    context_type: contextType,
+    project_id: projectId,
+    pb_id: pbId,
+    sb_id: sbId,
+    page_key: props.pageTitleKey,
+    project_name: record.c_project_name || parentValues.c_project_name || null,
+    project_code: record.c_project_code || parentValues.c_project_code || null,
+    pb_code: record.c_pb_code || parentValues.c_pb_code || null,
+    sb_code: record.c_sb_code || null,
+    context_label: contextType === 'SB' ? 'Sprint Backlog' : contextType === 'PB' ? 'Product Backlog' : 'Project'
+  }
+})
+
+watch(colonyGuidanceContext, context => {
+  if (!context) colonyGuidanceOpen.value = false
+})
+
 const selectedId = ref(null)
 const reportGeneratorRef = ref(null)
 const showForm = ref(false)
