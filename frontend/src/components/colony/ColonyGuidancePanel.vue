@@ -304,6 +304,8 @@ async function selectAction(action) {
       {
         action_code: action.action_code,
         pb_id: selectedPbId.value,
+        sb_id: props.context.sb_id || null,
+        context_type: props.context.context_type,
         page_key: props.context.page_key
       }
     )
