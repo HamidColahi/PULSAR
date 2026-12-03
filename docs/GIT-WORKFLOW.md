@@ -15,6 +15,8 @@ Run either procedure from any terminal location. The first command changes to th
 
 Use this procedure after making and reviewing local changes.
 
+**GitHub direct-edit exception:** If a file or other change was committed directly on GitHub, synchronize the local branch with the PULL procedure before making or pushing further local commits. If `git pull --ff-only` is rejected because the local and remote histories have diverged, do not retry PUSH; follow [Section 3 — EXCEPTION — Local and Remote Branches Have Diverged](#3-exception--local-and-remote-branches-have-diverged) to inspect and rebase safely.
+
 ```bash
 cd /Users/pc012/Documents/projects/Pulsar
 
