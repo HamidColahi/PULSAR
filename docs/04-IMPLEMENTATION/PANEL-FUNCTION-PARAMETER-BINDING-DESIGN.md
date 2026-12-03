@@ -48,9 +48,9 @@ The trigger declaration is present in `SQL/pulsar.t_function_definition.sql`, bu
 
 The recursive repository tree also contains no SQL file defining that trigger function. Consequently, its exact parsing rules, type normalization, default detection, mode handling, and error behavior cannot be verified from the current Git revision.
 
-Some Function registration SQL files provide explicit `parameter_definition` values, including empty arrays for functions whose PostgreSQL signatures contain arguments. This is not sufficient evidence to infer the trigger's exact behavior: the trigger implementation and the live rows must be inspected before treating generated metadata as authoritative.
+Some registration SQL files still contain explicit `parameter_definition` values. The AFTER trigger is intended to refresh these values whenever `source_code` is inserted or changed. Before relying on existing rows, verify representative registrations in the target database because rows created before the trigger was installed may not have been synchronized.
 
-### Required database-side evidence before migration
+### Live database verification
 
 Capture these definitions from the target database:
 
@@ -72,7 +72,7 @@ FROM pulsar.t_function_definition
 ORDER BY schema_name, function_name;
 ```
 
-Also capture the DDL for `pulsar.t_function_usracc` and representative rows for Functions exposed in Cartables. These objects are referenced by application code but their defining SQL is not present in the repository's SQL directory.
+The DDL for `pulsar.t_function_usracc` is now versioned at `SQL/t_function_usracc.sql`. Representative live Function rows and grants should still be inspected during deployment validation.
 
 ## 4. Existing invocation flow
 
@@ -91,7 +91,7 @@ The current flow is:
 - There is no per-Panel mapping from a Function parameter to a source field.
 - Matching is based on parameter name, with a fallback that strips a leading `p_`.
 - Request context and selected-record dictionaries are searched implicitly.
-- The frontend currently sends no explicit `parameters` object and has no metadata-driven prompt for missing values.
+- The frontend now sends explicit `parameters` values for configured `USER_INPUT` bindings and displays a basic metadata-driven input dialog.
 - The executor reads `name`, `mode`, and `required`; it does not enforce the declared PostgreSQL parameter type.
 - Only `IN` and `VARIADIC` modes are supported.
 - Optional-argument omission is constrained by positional order.
@@ -231,7 +231,7 @@ The backend should validate type/nullability/required rules against the Function
 
 ## 9. Current audit conclusion
 
-The proposed three-part separation is consistent with the repository's existing architecture. However, the trigger implementation and `t_function_usracc` DDL are not versioned in the inspected repository. The final migration must not be authored until those live database definitions are added and verified. The highest-priority implementation item is to close the execution endpoint authorization gap.
+The three-part separation is consistent with the existing architecture. The trigger implementation and user-grant DDL are now versioned in the repository, and the initial runtime/migration implementation is committed. Remaining work is deployment validation against the live PostgreSQL database and expansion of the input controls.
 
 ## 10. Initial implementation delivered
 
