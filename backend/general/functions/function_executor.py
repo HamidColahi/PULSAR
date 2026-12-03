@@ -22,6 +22,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_async_session
+from general.auth.dependencies import get_current_user
 from general.functions.function_result_formatter import (
     SUPPORTED_DISPLAY_TYPES,
     format_function_result,
@@ -297,6 +298,7 @@ async def _load_output_configuration(
 async def execute_panel_function(
     request: PanelFunctionRequest,
     session: AsyncSession = Depends(get_async_session),
+    current_user: Any = Depends(get_current_user),
 ):
     """
     Execute an active PostgreSQL function and format its result.
@@ -312,6 +314,48 @@ async def execute_panel_function(
         raise HTTPException(
             status_code=400,
             detail="Function name is required.",
+        )
+
+    if not request.cartable_key:
+        raise HTTPException(
+            status_code=400,
+            detail="Cartable key is required.",
+        )
+
+    authorization_result = await session.execute(
+        text("""
+            SELECT 1
+            FROM pulsar.t_cartable_panel cp
+            INNER JOIN pulsar.t_function_usracc fa
+                ON fa.function_name = cp.c_panel_key
+               AND fa.c_user_id = :user_id
+            INNER JOIN pulsar.t_page_usracc pa
+                ON pa.page_key = cp.c_cartable_key
+               AND pa.c_user_id = :user_id
+            WHERE cp.c_cartable_key = :cartable_key
+              AND cp.c_panel_key = :function_name
+              AND cp.c_panel_type = 'FUNCTION'
+              AND cp.c_panel_state = 'active'
+              AND fa.c_func_state = 'active'
+              AND fa.c_func_renderer IS TRUE
+              AND CURRENT_TIMESTAMP >= fa.c_func_acc_start
+              AND CURRENT_TIMESTAMP <= fa.c_func_acc_end
+              AND pa.c_page_state = 'active'
+              AND pa.c_page_view IS TRUE
+              AND CURRENT_TIMESTAMP >= pa.c_page_acc_start
+              AND CURRENT_TIMESTAMP <= pa.c_page_acc_end
+            LIMIT 1
+        """),
+        {
+            "user_id": current_user.id,
+            "cartable_key": request.cartable_key,
+            "function_name": function_name,
+        },
+    )
+    if authorization_result.first() is None:
+        raise HTTPException(
+            status_code=403,
+            detail="You are not authorized to execute this Function from this Cartable.",
         )
 
     try:
