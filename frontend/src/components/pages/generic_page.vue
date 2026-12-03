@@ -239,6 +239,67 @@
         </header>
 
         <div class="min-h-0 flex-1 overflow-auto p-4">
+          <form
+            v-if="panelFunctionInputs.length > 0"
+            class="space-y-4"
+            @submit.prevent="submitPanelFunctionInputs"
+          >
+            <div
+              v-for="parameter in panelFunctionInputs"
+              :key="parameter.name"
+              class="space-y-1.5"
+            >
+              <label
+                :for="'panel-function-' + parameter.name"
+                class="block text-xs font-semibold text-label"
+              >
+                {{ panelFunctionInputLabels[parameter.name] || parameter.name }}
+                <span v-if="parameter.required" class="text-red-500">*</span>
+              </label>
+              <input
+                :id="'panel-function-' + parameter.name"
+                v-model="panelFunctionInputValues[parameter.name]"
+                :type="panelFunctionInputType(parameter)"
+                :required="parameter.required"
+                class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-sm text-label outline-none focus:border-primary"
+              />
+            </div>
+            <div class="flex justify-end">
+              <button
+                type="submit"
+                class="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                :disabled="panelFunctionLoading"
+              >
+                Run Function
+              </button>
+            </div>
+          </form>
+          <div
+            v-else-if="panelFunctionLoading"
+            class="rounded-lg border border-border bg-panel px-3 py-4 text-sm text-muted"
+            role="status"
+            aria-live="polite"
+          >
+            Executing Panel Function...
+          </div>
+
+          <div
+            v-else-if="panelFunctionError"
+            class="rounded-lg border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-600 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400"
+            role="alert"
+          >
+            {{ panelFunctionError }}
+          </div>
+
+          <FunctionResultViewer
+            v-else-if="panelFunctionResult !== null"
+            :result="panelFunctionResult?.result ?? null"
+            :display="panelFunctionResult?.display ?? null"
+            :loading="false"
+            :error="null"
+            :title="panelFunctionResult?.display?.title || 'Panel Function Result'"
+          />
+        </div>
           <div
             v-if="panelFunctionLoading"
             class="rounded-lg border border-border bg-panel px-3 py-4 text-sm text-muted"
@@ -376,6 +437,22 @@ const reportGeneratorEnabled = ref(false)
 const reportPageConfig = ref({ is_enabled: false, allow_sharing: true, allow_public: false })
 const formError = ref(null)
 
+const panelFunctionInputs = ref([])
+const panelFunctionInputValues = ref({})
+const panelFunctionInputLabels = ref({})
+
+function panelFunctionInputType(parameter) {
+  const control = String(parameter.control || '').toLowerCase()
+  if (control === 'checkbox' || control === 'boolean') return 'checkbox'
+  if (control === 'date') return 'date'
+  if (control === 'number') return 'number'
+  const type = String(parameter.type || '').toLowerCase()
+  if (/^(smallint|integer|bigint|numeric|decimal|real|double precision)/.test(type)) return 'number'
+  if (type === 'date') return 'date'
+  if (type === 'boolean') return 'checkbox'
+  return 'text'
+}
+
 const {
   loading: panelFunctionLoading,
   error: panelFunctionError,
@@ -388,15 +465,80 @@ async function handleOpenFunction(payload) {
   if (panelFunctionLoading.value) return
 
   resetPanelFunctionState()
+  panelFunctionInputs.value = []
+  panelFunctionInputValues.value = {}
+  panelFunctionInputLabels.value = {}
   showPanelFunctionDialog.value = true
 
   try {
-    await executeFunction(payload)
+    const response = await axios.get('/functions/metadata', {
+      params: {
+        cartable_key: payload.cartableKey,
+        function_name: payload.functionName
+      }
+    })
+    panelFunctionInputs.value = response.data?.parameters || []
+
+    for (const parameter of panelFunctionInputs.value) {
+      panelFunctionInputValues.value[parameter.name] =
+        parameter.default_value ?? (panelFunctionInputType(parameter) === 'checkbox' ? false : '')
+      if (parameter.label_code) {
+        panelFunctionInputLabels.value[parameter.name] = await translate(
+          parameter.label_code,
+          language.value
+        )
+      }
+    }
+
+    if (panelFunctionInputs.value.length === 0) {
+      await executeFunction(payload)
+    } else {
+      pendingPanelFunctionPayload.value = payload
+    }
   } catch (err) {
     console.error(
-      'generic_page: Panel Function execution failed',
+      'generic_page: Panel Function preparation or execution failed',
       err
     )
+    panelFunctionError.value =
+      err?.response?.data?.detail || err?.message || 'Panel Function failed'
+  }
+}
+
+const pendingPanelFunctionPayload = ref(null)
+
+async function submitPanelFunctionInputs() {
+  if (!pendingPanelFunctionPayload.value || panelFunctionLoading.value) return
+  const parameters = {}
+  for (const parameter of panelFunctionInputs.value) {
+    let value = panelFunctionInputValues.value[parameter.name]
+    if (parameter.required && (value === '' || value === null || value === undefined)) {
+      panelFunctionError.value = `Parameter '${parameter.name}' is required.`
+      return
+    }
+    if (value !== '' && value !== null && value !== undefined) {
+      const type = String(parameter.type || '').toLowerCase()
+      if (/^(smallint|integer|bigint|numeric|decimal|real|double precision)/.test(type)) {
+        value = Number(value)
+        if (!Number.isFinite(value)) {
+          panelFunctionError.value = `Parameter '${parameter.name}' must be numeric.`
+          return
+        }
+      }
+      parameters[parameter.name] = value
+    }
+  }
+  panelFunctionError.value = null
+  const payload = {
+    ...pendingPanelFunctionPayload.value,
+    parameters
+  }
+  panelFunctionInputs.value = []
+  pendingPanelFunctionPayload.value = null
+  try {
+    await executeFunction(payload)
+  } catch (err) {
+    console.error('generic_page: Panel Function execution failed', err)
   }
 }
 
@@ -404,6 +546,9 @@ function resetPanelFunction() {
   if (panelFunctionLoading.value) return
 
   showPanelFunctionDialog.value = false
+  panelFunctionInputs.value = []
+  panelFunctionInputValues.value = {}
+  pendingPanelFunctionPayload.value = null
   resetPanelFunctionState()
 }
 
