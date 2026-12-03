@@ -8,7 +8,7 @@
 #
 # Author: MHKolahi@gmail.com
 # In collaboration with GPT4 Chat Assistant: Bahram
-# Modified: 2026-11-22 23:26 (Asia/Baku)
+# Modified: 2026-12-03 (Asia/Baku)
 # =================================================
 
 import logging
@@ -614,10 +614,10 @@ async def execute_panel_function(
             bind_values[bind_key] = value
             typed_value = f"CAST(:{bind_key} AS {parameter_type})"
             if parameter_mode == "VARIADIC":
-                if parameter is not parameter_definition[-1]:
+                if parameter is not parameter_definition[-1] or call_arguments:
                     raise HTTPException(
-                        status_code=500,
-                        detail="A VARIADIC parameter must be the final parameter.",
+                        status_code=422,
+                        detail="VARIADIC parameters must be the only input argument in the current Panel Function runtime.",
                     )
                 call_arguments.append(f"VARIADIC {typed_value}")
                 variadic_seen = True
