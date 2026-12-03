@@ -307,8 +307,8 @@ async function selectAction(action) {
         page_key: props.context.page_key
       }
     )
-    result.value = response.data
     await loadGuidance()
+    result.value = response.data
     emit('completed', response.data)
   } catch (err) {
     error.value = err?.response?.data?.detail?.message ||
