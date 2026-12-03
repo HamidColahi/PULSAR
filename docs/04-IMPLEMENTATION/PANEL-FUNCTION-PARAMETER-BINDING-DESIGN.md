@@ -1,0 +1,234 @@
+# Panel Function Parameter Binding — Architecture Audit
+
+- Status: Architecture audit completed; database-trigger inspection remains blocked by missing source DDL.
+- Repository: `HamidColahi/PULSAR`
+- Working branch: `feature/colony-deterministic-guidance`
+- Audited revision: `12253a52db7730dd7fec543728bd36a40056bd17`
+- Date: 2026-12-03
+- Scope: Existing Function registry, Cartable authorization, runtime invocation, and the proposed per-Panel parameter binding layer.
+
+## 1. Executive decision
+
+Extend the existing Function and Cartable metadata model. Do not create a parallel Function registry.
+
+The intended responsibilities are:
+
+1. `t_function_definition`: canonical Function identity, PostgreSQL signature, parameter contract, lifecycle state, and return metadata.
+2. `t_cartable_panel`: placement of a Function in a Cartable.
+3. `t_function_usracc`: user-level authorization to expose/use a Function, as already referenced by the Cartable access query.
+4. A new per-Panel binding relation (proposed name: `t_cartable_panel_function_parameter`): maps each Function input parameter to a value source for that specific Cartable Panel.
+
+The Function contract is global to the Function. The binding is contextual to a particular Cartable Panel.
+
+No database table or runtime code is introduced by this audit.
+
+## 2. Existing Function registry
+
+The repository defines `pulsar.t_function_definition` with these relevant columns:
+
+- `function_name` — primary key.
+- `schema_name` — PostgreSQL schema.
+- `source_code` — stored CREATE OR REPLACE FUNCTION source.
+- `call_template` — stored invocation template.
+- `parameter_definition JSONB` — parameter metadata.
+- `return_type`, `output_definition`, `state`, `version`, `is_active`.
+
+The table has an AFTER INSERT OR UPDATE OF `source_code` trigger named `trg_sync_function_definition_metadata`, invoking `pulsar.trg_sync_function_definition_metadata()`.
+
+### Important limitations
+
+- The table primary key is only `function_name`. It does not support two PostgreSQL functions with the same name in different schemas or overloads with different signatures.
+- The output configuration table also references the Function by `function_name` alone.
+- The executor currently selects by `function_name` alone, without schema or signature disambiguation.
+- Therefore, the current registry must be treated as supporting one registered Function identity per name. Overload support requires a coordinated identity migration, not an isolated change to the executor.
+
+## 3. Trigger and parameter metadata findings
+
+The trigger declaration is present in `SQL/pulsar.t_function_definition.sql`, but the repository does not contain the implementation of `pulsar.trg_sync_function_definition_metadata()`.
+
+The recursive repository tree also contains no SQL file defining that trigger function. Consequently, its exact parsing rules, type normalization, default detection, mode handling, and error behavior cannot be verified from the current Git revision.
+
+Some Function registration SQL files provide explicit `parameter_definition` values, including empty arrays for functions whose PostgreSQL signatures contain arguments. This is not sufficient evidence to infer the trigger's exact behavior: the trigger implementation and the live rows must be inspected before treating generated metadata as authoritative.
+
+### Required database-side evidence before migration
+
+Capture these definitions from the target database:
+
+```sql
+SELECT pg_get_functiondef(
+    'pulsar.trg_sync_function_definition_metadata()'::regprocedure
+);
+
+SELECT
+    function_name,
+    schema_name,
+    call_template,
+    return_type,
+    parameter_definition,
+    state,
+    is_active,
+    version
+FROM pulsar.t_function_definition
+ORDER BY schema_name, function_name;
+```
+
+Also capture the DDL for `pulsar.t_function_usracc` and representative rows for Functions exposed in Cartables. These objects are referenced by application code but their defining SQL is not present in the repository's SQL directory.
+
+## 4. Existing invocation flow
+
+The current flow is:
+
+1. `context_panel.vue` loads Cartable entries through `GET /access/cartable_panels`.
+2. The selected FUNCTION entry emits its `panelKey` as `functionName`, together with `cartableKey`, context, and selected record.
+3. `usePanelFunction.js` posts to `POST /functions/execute`.
+4. The executor reads `parameter_definition` from `t_function_definition`.
+5. Parameter values are resolved from explicit request parameters, selected-record fields, and selected context containers.
+6. Values are bound as SQL parameters; identifiers are quoted/validated before the SQL call is built.
+7. The result is formatted using the Function output configuration.
+
+### Current parameter resolution limitations
+
+- There is no per-Panel mapping from a Function parameter to a source field.
+- Matching is based on parameter name, with a fallback that strips a leading `p_`.
+- Request context and selected-record dictionaries are searched implicitly.
+- The frontend currently sends no explicit `parameters` object and has no metadata-driven prompt for missing values.
+- The executor reads `name`, `mode`, and `required`; it does not enforce the declared PostgreSQL parameter type.
+- Only `IN` and `VARIADIC` modes are supported.
+- Optional-argument omission is constrained by positional order.
+- The current executor does not use `call_template` to construct the invocation.
+
+The existing behavior is therefore partially metadata-driven, but not deterministically bound.
+
+## 5. Existing Cartable authorization and security gap
+
+The Cartable panel query in `backend/datawindows/common/utils/datawindow.py` is authenticated with `get_current_user`.
+
+For FUNCTION entries, it checks:
+
+- `t_cartable_panel` entry is active.
+- `t_function_usracc` has an active row for the current user and Function.
+- `c_func_state = 'active'`.
+- `c_func_renderer = TRUE`.
+- The current time falls within the Function access interval.
+
+The frontend uses the authenticated Axios instance. This does not replace backend authorization.
+
+### Critical execution endpoint gap
+
+`POST /functions/execute` currently depends on `get_async_session` only. It does not declare `get_current_user`, and it does not re-check:
+
+- the user's Function grant in `t_function_usracc`;
+- the active FUNCTION row in `t_cartable_panel` for the supplied Cartable;
+- the Cartable-to-Function relationship;
+- the Function's current active lifecycle state together with the caller's access grant.
+
+Thus, the access-list endpoint is authenticated, but a direct request to the execution endpoint can bypass that access-list decision unless an external deployment layer blocks it. The endpoint must be secured before expanding parameter execution.
+
+The authorization check should be centralized in a reusable backend service and invoked both when listing Cartable Functions and immediately before execution. Execution must authorize the exact tuple (authenticated user, Cartable key, Function key) using current database state. Do not trust frontend visibility, a cached access list, or the submitted selected-record payload as authorization.
+
+The current Cartable query's docstring says FUNCTION panels are authorized against the host Cartable page, but the FUNCTION branch shown in the SQL checks `t_function_usracc`; it does not itself join `t_page_usracc` for the host Cartable. The intended policy for host-page access should be made explicit and applied consistently.
+
+## 6. Proposed metadata model
+
+### 6.1 Function-level parameter contract
+
+Keep the parameter contract in `t_function_definition.parameter_definition` initially, provided the trigger audit confirms that it is stable and complete.
+
+Each parameter entry should have a deterministic structure equivalent to:
+
+```json
+{
+  "name": "p_c_project_id",
+  "sequence": 1,
+  "db_type": "bigint",
+  "mode": "IN",
+  "required": true,
+  "has_default": false,
+  "default_value": null,
+  "input": {
+    "enabled": false,
+    "control": null,
+    "label_code": null,
+    "validation": {}
+  }
+}
+```
+
+For a parameter with a PostgreSQL default, `has_default` must be true and `required` false unless a higher-level contract explicitly requires user input. PostgreSQL type identity and default semantics must come from the authoritative catalog/trigger implementation, not from parsing assumptions in the frontend.
+
+Input UI metadata belongs to the Function contract only when it is intrinsic to the parameter. Labels should use PULSAR translation codes; no literal UI text should be embedded as the only label source.
+
+### 6.2 Per-Panel binding relation
+
+Proposed relation: `pulsar.t_cartable_panel_function_parameter`.
+
+One row represents the source mapping for one parameter in one Cartable Function Panel.
+
+Proposed logical key:
+
+`(c_cartable_key, c_panel_key, parameter_name)`
+
+Required attributes:
+
+- `c_cartable_key`, `c_panel_key`: identify the owning `t_cartable_panel` row.
+- `parameter_name`: exact name from the Function parameter contract.
+- `source_type`: one of `SELECTED_RECORD`, `PARENT_RECORD`, `RUNTIME_CONTEXT`, `PROFILE`, `STATIC`, `USER_INPUT`.
+- `source_path`: explicit key/path within the selected source, where applicable.
+- `static_value JSONB`: literal value for `STATIC` bindings.
+- `binding_options JSONB`: source-specific, declarative options only; never executable SQL or code.
+- `is_active`, audit columns: follow existing PULSAR conventions.
+
+Constraints and invariants:
+
+- Foreign key `(c_cartable_key, c_panel_key)` references `t_cartable_panel(c_cartable_key, c_panel_key)`, preferably with cascade on deletion of the owning panel row.
+- A uniqueness constraint prevents duplicate active definitions for the same panel parameter.
+- The backend verifies that the panel is of type FUNCTION and that `c_panel_key` matches the registered Function.
+- Every binding parameter must exist in the Function's current parameter contract.
+- Required IN parameters must have exactly one effective source or be explicitly configured for USER_INPUT.
+- `STATIC` requires `static_value`; field-based sources require `source_path`; USER_INPUT requires a compatible input definition.
+- Binding values are data only. No binding may contain SQL fragments, Python expressions, JavaScript expressions, or arbitrary callable names.
+
+The Function definition remains reusable in multiple Cartables, while each Cartable Panel may map the same parameter to a different source.
+
+### 6.3 Runtime resolution order
+
+After authentication and authorization, the runtime should resolve parameters strictly from the binding rows:
+
+1. `SELECTED_RECORD`
+2. `PARENT_RECORD`
+3. `RUNTIME_CONTEXT`
+4. `PROFILE`
+5. `STATIC`
+6. `USER_INPUT`
+
+This is not a fallback precedence list. Each parameter has one configured source; the list only documents supported source kinds. Missing values must not silently fall back to another dictionary or same-named field.
+
+The backend should validate type/nullability/required rules against the Function parameter contract, then bind values using SQLAlchemy parameters. Function/schema/parameter identifiers must come from validated registered metadata, never arbitrary client SQL.
+
+## 7. Recommended implementation sequence
+
+1. Obtain and commit the missing trigger function DDL and `t_function_usracc` table DDL into the repository's SQL source of truth.
+2. Verify trigger output against representative live Function definitions, including defaults and PostgreSQL types.
+3. Correct the executor authentication and authorization gap; add tests proving unauthenticated and unauthorized callers cannot execute Functions.
+4. Introduce the per-Panel binding table and idempotent migration SQL.
+5. Add a backend metadata endpoint that returns the authorized Function contract plus its Panel bindings.
+6. Add a metadata-driven parameter prompt only for `USER_INPUT` parameters.
+7. Replace implicit name matching with deterministic binding resolution.
+8. Add type validation and tests for each source type, missing/NULL values, defaults, and stale metadata.
+9. Consider overload support only as a separate registry-identity migration.
+
+## 8. Acceptance criteria
+
+- A Function cannot execute without a valid authenticated user.
+- A user cannot execute a Function without an active grant and active Cartable Panel mapping.
+- The backend independently verifies the submitted Cartable/Function pair.
+- The same Function can use different parameter sources in different Cartables.
+- Parameter resolution is deterministic and has no implicit same-name fallback.
+- Function metadata, not frontend code, defines parameter order, type, mode, nullability, defaults, and user-input schema.
+- All SQL values are bound; identifiers are derived from validated metadata.
+- No existing Function registry or output configuration is duplicated.
+- Existing PAGE panels and current Function output rendering remain compatible.
+
+## 9. Current audit conclusion
+
+The proposed three-part separation is consistent with the repository's existing architecture. However, the trigger implementation and `t_function_usracc` DDL are not versioned in the inspected repository. The final migration must not be authored until those live database definitions are added and verified. The highest-priority implementation item is to close the execution endpoint authorization gap.
