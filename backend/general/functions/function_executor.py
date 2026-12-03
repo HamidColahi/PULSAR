@@ -389,6 +389,84 @@ async def _load_output_configuration(
     return allowed_types, selected_options
 
 
+
+@router.get("/functions/metadata")
+async def get_panel_function_metadata(
+    cartable_key: str,
+    function_name: str,
+    session: AsyncSession = Depends(get_async_session),
+    current_user: Any = Depends(get_current_user),
+):
+    """Return user-input definitions after checking the exact Panel grant."""
+    authorization_result = await session.execute(
+        text("""
+            SELECT 1
+            FROM pulsar.t_cartable_panel cp
+            INNER JOIN pulsar.t_function_usracc fa
+                ON fa.function_name = cp.c_panel_key
+               AND fa.c_user_id = :user_id
+            INNER JOIN pulsar.t_page_usracc pa
+                ON pa.page_key = cp.c_cartable_key
+               AND pa.c_user_id = :user_id
+            WHERE cp.c_cartable_key = :cartable_key
+              AND cp.c_panel_key = :function_name
+              AND cp.c_panel_type = 'FUNCTION'
+              AND cp.c_panel_state = 'active'
+              AND fa.c_func_state = 'active'
+              AND fa.c_func_renderer IS TRUE
+              AND CURRENT_TIMESTAMP BETWEEN fa.c_func_acc_start AND fa.c_func_acc_end
+              AND pa.c_page_state = 'active'
+              AND pa.c_page_view IS TRUE
+              AND CURRENT_TIMESTAMP BETWEEN pa.c_page_acc_start AND pa.c_page_acc_end
+            LIMIT 1
+        """),
+        {
+            "user_id": current_user.id,
+            "cartable_key": cartable_key,
+            "function_name": function_name,
+        },
+    )
+    if authorization_result.first() is None:
+        raise HTTPException(status_code=403, detail="Function Panel access denied.")
+
+    definition_result = await session.execute(
+        text("""
+            SELECT parameter_definition, state, is_active
+            FROM pulsar.t_function_definition
+            WHERE function_name = :function_name
+        """),
+        {"function_name": function_name},
+    )
+    definition = definition_result.mappings().first()
+    if definition is None:
+        raise HTTPException(status_code=404, detail="Function metadata was not found.")
+    if definition["state"] != "ACTIVE" or not definition["is_active"]:
+        raise HTTPException(status_code=403, detail="Function is not active.")
+
+    bindings = await _load_panel_parameter_bindings(
+        session, cartable_key, function_name
+    )
+    parameters = []
+    for parameter in definition["parameter_definition"] or []:
+        if not isinstance(parameter, dict):
+            raise HTTPException(status_code=500, detail="Invalid parameter metadata.")
+        name = parameter.get("name")
+        binding = bindings.get(name)
+        if binding and binding["source_type"] == "USER_INPUT":
+            options = binding.get("binding_options") or {}
+            input_config = parameter.get("input") or {}
+            parameters.append({
+                "name": name,
+                "type": parameter.get("type"),
+                "required": bool(parameter.get("required", True)),
+                "label_code": input_config.get("label_code") or options.get("label_code"),
+                "control": input_config.get("control") or options.get("control"),
+                "validation": input_config.get("validation") or options.get("validation") or {},
+                "default_value": options.get("default_value"),
+            })
+    return {"function_name": function_name, "parameters": parameters}
+
+
 @router.post("/functions/execute")
 async def execute_panel_function(
     request: PanelFunctionRequest,
