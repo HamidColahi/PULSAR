@@ -59,58 +59,6 @@ def _quote_identifier(value: str) -> str:
     return f'"{value}"'
 
 
-def _parameter_candidates(name: str) -> list[str]:
-    candidates = [name]
-
-    if name.lower().startswith("p_") and len(name) > 2:
-        candidates.append(name[2:])
-
-    return list(dict.fromkeys(candidates))
-
-
-def _parameter_sources(
-    request: PanelFunctionRequest,
-) -> list[dict[str, Any]]:
-    sources: list[dict[str, Any]] = []
-
-    if request.selected_record is not None:
-        sources.append(request.selected_record)
-
-    sources.append(request.context)
-
-    for container_key in (
-        "parent_record_context",
-        "parentRecordContext",
-        "params",
-        "parameters",
-    ):
-        nested = request.context.get(container_key)
-        if isinstance(nested, dict):
-            sources.append(nested)
-
-    return sources
-
-
-def _resolve_parameter(
-    name: str,
-    request: PanelFunctionRequest,
-    sources: list[dict[str, Any]],
-) -> tuple[bool, Any]:
-    candidates = _parameter_candidates(name)
-
-    for candidate in candidates:
-        if candidate in request.parameters:
-            return True, request.parameters[candidate]
-
-    for source in sources:
-        for candidate in candidates:
-            if candidate in source:
-                return True, source[candidate]
-
-    return False, None
-
-
-
 def _read_binding_path(source: Any, path: str) -> tuple[bool, Any]:
     current = source
     for part in path.split(".") if path else []:
@@ -477,9 +425,9 @@ async def execute_panel_function(
     """
     Execute an active PostgreSQL function and format its result.
 
-    Function arguments are resolved from explicit parameters, the
-    selected record, and the supplied context. Output presentation
-    is constrained by active function output configuration metadata.
+    Function arguments are resolved only through active per-Panel
+    binding metadata. Output presentation is constrained by active
+    function output configuration metadata.
     """
 
     function_name = request.function_name.strip()
