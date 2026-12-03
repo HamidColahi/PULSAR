@@ -35,6 +35,7 @@ Important:
 
 from datetime import date, datetime
 from decimal import Decimal
+import logging
 from typing import Any, Dict
 from urllib.parse import quote
 import json
@@ -119,6 +120,8 @@ QUERY_COMPONENT_FILE_DOWNLOAD = (
 )
 
 DEFAULT_MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+
+logger = logging.getLogger(__name__)
 
 
 # -------------------------------
@@ -262,6 +265,12 @@ async def _parse_request_data(
             form = await request.form()
 
         except Exception:
+            logger.exception(
+                "Multipart parsing failed: method=%s path=%s content_type=%s",
+                request.method,
+                request.url.path,
+                content_type,
+            )
             raise HTTPException(
                 status_code=400,
                 detail="Invalid multipart request."
