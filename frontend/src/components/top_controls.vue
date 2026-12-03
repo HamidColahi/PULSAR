@@ -263,7 +263,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
         <button
           v-if="isAuthenticated"
           type="button"
-          class="pulsar-icon-button"
+          class="pulsar-icon-button relative"
           aria-label="Support & Feedback"
           title="Support & Feedback"
           @click="supportPanelOpen = true"
