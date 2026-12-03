@@ -128,7 +128,7 @@ async def get_user_access(
         FROM pulsar.t_page_usracc
         WHERE pulsar.get_page_type(page_key) IN ('O', 'RG')
           AND c_user_id = :context_id
-        ORDER BY page_key
+        ORDER BY c_order
         """
     )
 
