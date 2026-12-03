@@ -1,5 +1,28 @@
-# Vue 3 + Vite
+# PULSAR Frontend
 
-This template should help get you started developing with Vue 3 in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+The PULSAR frontend is a Vue 3 single-page application built with Vite.
 
-Learn more about IDE Support for Vue in the [Vue Docs Scaling up Guide](https://vuejs.org/guide/scaling-up/tooling.html#ide-support).
+## Development
+
+```bash
+npm install
+npm run dev
+```
+
+## Production build
+
+```bash
+npm run build
+npm run preview
+```
+
+## Architecture and setup
+
+The frontend is metadata-driven and communicates with the FastAPI backend. It uses Vue Router, Pinia, Axios, shared composables, and Tailwind CSS.
+
+Use the central PULSAR documentation as the authoritative source:
+
+- [Platform Overview](../docs/01-FOUNDATION/PULSAR-PLATFORM-OVERVIEW.md)
+- [Platform Architecture](../docs/02-ARCHITECTURE/PULSAR-PLATFORM-ARCHITECTURE.md)
+- [Local Installation and Setup](../docs/06-OPERATIONS/LOCAL-INSTALLATION-AND-SETUP.md)
+- [Configuration and Dependencies](../docs/06-OPERATIONS/CONFIGURATION-AND-DEPENDENCIES.md)

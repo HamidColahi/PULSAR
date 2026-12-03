@@ -1,11 +1,3 @@
-
-# Pulsar/requirements.txt
-fastapi==0.110.1
-uvicorn[standard]==0.29.0
-pydantic==2.7.1
-python-multipart==0.0.9
-email-validator==2.1.1
-greenlet
-httpx
-websockets>=12.0,<16.0
-pglast>=6.2,<8.0
+# Repository-level Python dependency entry point.
+# The pinned backend dependency set is maintained in one authoritative file.
+-r backend/requirements_pulsar.txt

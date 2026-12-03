@@ -2,6 +2,15 @@
 
 **Purpose:** Maintain implementation-oriented, evidence-based documentation for the PULSAR platform.
 
+## Start here
+
+- [PULSAR Platform Overview](./01-FOUNDATION/PULSAR-PLATFORM-OVERVIEW.md) — what PULSAR is, its main capabilities, technology stack, and governance.
+- [PULSAR Platform Architecture](./02-ARCHITECTURE/PULSAR-PLATFORM-ARCHITECTURE.md) — frontend/backend/database boundaries and end-to-end runtime flows.
+- [Local Installation and Setup](./06-OPERATIONS/LOCAL-INSTALLATION-AND-SETUP.md) — prepare the development environment and run the application.
+- [Configuration and Dependencies](./06-OPERATIONS/CONFIGURATION-AND-DEPENDENCIES.md) — dependency ownership, environment variables, database URL, and CORS.
+- [Testing and Verification](./05-VERIFICATION/TESTING-AND-VERIFICATION.md) — automated test commands, smoke checks, and evidence reporting.
+- [Git Workflow](./GIT-WORKFLOW.md) — local-to-remote synchronization.
+
 ## Documentation governance
 
 - PULSAR is the authoritative repository for PULSAR architecture, implementation, operational behavior, tests, and engineering decisions.
@@ -13,31 +22,44 @@
 - Implementation status must be evidence-based. Proposed, partially implemented, and verified capabilities must be clearly distinguished.
 - Documentation changes are part of the corresponding engineering work, not an optional final activity.
 
-
 ## Current documents
 
 ### Foundation
+- [PULSAR Platform Overview](./01-FOUNDATION/PULSAR-PLATFORM-OVERVIEW.md)
 - [PULSAR Development Manifest](./01-FOUNDATION/PULSAR-DEVELOPMENT-MANIFEST.md) — engineering commitments and governance.
 - [Golden Basics for PULSAR](./01-FOUNDATION/GOLDEN-BASICS.md) — PULSAR-focused application of GB-01 through GB-24.
 
+### Architecture
+- [PULSAR Platform Architecture](./02-ARCHITECTURE/PULSAR-PLATFORM-ARCHITECTURE.md)
+
 ### Methodology
-- [Colony Methodology Implementation Master Plan](./03-METHODOLOGY/COLONY-METHODOLOGY-IMPLEMENTATION-MASTER-PLAN.md) — curated copy of the approved implementation plan from PULSAR-COLONY.
-- [Colony Scoring Model](./03-METHODOLOGY/COLONY-SCORING-MODEL.md) — canonical scoring concepts, provisional values, Table_1 mapping coverage, and scoring governance curated from PULSAR-COLONY.
+- [Colony Methodology Implementation Master Plan](./03-METHODOLOGY/COLONY-METHODOLOGY-IMPLEMENTATION-MASTER-PLAN.md)
+- [Colony Scoring Model](./03-METHODOLOGY/COLONY-SCORING-MODEL.md)
+- Original Colony research documents are retained as source material; the Markdown implementation documents remain the maintained technical references.
 
 ### Implementation
-- [Colony Intelligent Development Guidance](./04-IMPLEMENTATION/COLONY-INTELLIGENT-DEVELOPMENT-GUIDANCE.md) — curated target workflow specification.
-- [Colony Scoring Lifecycle Integration](./04-IMPLEMENTATION/COLONY-SCORING-LIFECYCLE.md) — transactional PB/SB score lifecycle, database trigger behavior, and verification boundaries.
+- [Colony Intelligent Development Guidance](./04-IMPLEMENTATION/COLONY-INTELLIGENT-DEVELOPMENT-GUIDANCE.md)
+- [Colony Scoring Lifecycle Integration](./04-IMPLEMENTATION/COLONY-SCORING-LIFECYCLE.md)
+- [Panel Function User Guide](./04-IMPLEMENTATION/PANEL-FUNCTION-USER-GUIDE.md)
+- [Panel Function Parameter Binding Design](./04-IMPLEMENTATION/PANEL-FUNCTION-PARAMETER-BINDING-DESIGN.md)
 
-## Structure
+### Verification
+- [Testing and Verification](./05-VERIFICATION/TESTING-AND-VERIFICATION.md)
+
+### Operations
+- [Local Installation and Setup](./06-OPERATIONS/LOCAL-INSTALLATION-AND-SETUP.md)
+- [Configuration and Dependencies](./06-OPERATIONS/CONFIGURATION-AND-DEPENDENCIES.md)
+
+## Documentation structure
 
 | Directory | Responsibility |
 |---|---|
-| `01-FOUNDATION/` | PULSAR development manifest and curated engineering principles |
-| `02-ARCHITECTURE/` | Platform and subsystem architecture |
-| `03-METHODOLOGY/` | Colony concepts and rules required by PULSAR implementation |
-| `04-IMPLEMENTATION/` | Implemented behavior, workflows, APIs, and component generation |
-| `05-VERIFICATION/` | Test strategy, evidence, and verification records |
-| `06-OPERATIONS/` | Setup, configuration, deployment, and maintenance |
+| `01-FOUNDATION/` | Platform overview, development manifest, and curated engineering principles. |
+| `02-ARCHITECTURE/` | Platform and subsystem architecture. |
+| `03-METHODOLOGY/` | Colony concepts and rules required by PULSAR implementation. |
+| `04-IMPLEMENTATION/` | Implemented behavior, workflows, APIs, and component generation. |
+| `05-VERIFICATION/` | Test strategy, evidence, and verification records. |
+| `06-OPERATIONS/` | Setup, configuration, deployment, and maintenance. |
 
 Directories and documents are created incrementally when there is a concrete need.
 
@@ -55,6 +77,6 @@ For every material implementation change:
 4. Keep unresolved assumptions and limitations explicit.
 5. Avoid duplicating information already maintained in an authoritative document.
 
-## Current scope
+## Current scope and evidence boundary
 
-This documentation set is being established incrementally. The presence of a document does not imply that every capability it describes is implemented. Each document must state its status and evidence boundary.
+The presence of a document does not imply that every capability it describes is complete or production-ready. Each document must state its scope, status, and evidence boundary. Operational instructions must be checked against the current source and dependency manifests.
