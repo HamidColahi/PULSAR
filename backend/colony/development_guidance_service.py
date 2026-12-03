@@ -143,6 +143,8 @@ class ColonyDevelopmentGuidanceService:
             "pb_id": pb_id,
             "sb_id": sb_id,
         }
+        payload["parent_pb_recommendations"] = payload.get("recommended_actions") or []
+        payload["recommended_actions"] = []
         payload["scope_note"] = (
             "The current deterministic Colony rule evaluator supports Project and PB rule mapping. "
             "For this SB selection, the displayed rule assessment is inherited from its verified parent PB; "
