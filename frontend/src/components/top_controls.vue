@@ -910,7 +910,12 @@ watch(
   isAuthenticated,
   async authenticated => {
     await loadUserPermissions()
-    if (authenticated) await loadSupportUnreadCount()
+    if (authenticated) {
+      await loadSupportUnreadCount()
+      await loadSupportPageStatus()
+    } else {
+      supportPageStatus.value = ''
+    }
   }
 )
 
@@ -942,7 +947,7 @@ watch(
 )
 
 watch(
-  () => route.fullPath,
+  [() => route.fullPath, supportPageKey],
   async () => {
     await nextTick()
 
