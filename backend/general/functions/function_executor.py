@@ -115,6 +115,8 @@ def _resolve_panel_binding(
                     return _read_binding_path(parent.get("values", {}), field_name)
             return False, None
         for parent in parents:
+            if not isinstance(parent, dict):
+                continue
             found, value = _read_binding_path(parent.get("values", {}), source_path)
             if found:
                 return True, value
@@ -396,6 +398,12 @@ async def get_panel_function_metadata(
     bindings = await _load_panel_parameter_bindings(
         session, cartable_key, function_name
     )
+    declared_names = {
+        item.get("name") for item in (definition["parameter_definition"] or [])
+        if isinstance(item, dict)
+    }
+    if set(bindings) - declared_names:
+        raise HTTPException(status_code=500, detail="Panel bindings contain parameters absent from the Function contract.")
     parameters = []
     for parameter in definition["parameter_definition"] or []:
         if not isinstance(parameter, dict):
@@ -540,6 +548,15 @@ async def execute_panel_function(
             request.cartable_key,
             function_name,
         )
+        declared_names = {
+            item.get("name") for item in parameter_definition
+            if isinstance(item, dict)
+        }
+        if set(bindings) - declared_names:
+            raise HTTPException(
+                status_code=500,
+                detail="Panel bindings contain parameters absent from the Function contract.",
+            )
         call_arguments: list[str] = []
         bind_values: dict[str, Any] = {}
         parameter_names: set[str] = set()
