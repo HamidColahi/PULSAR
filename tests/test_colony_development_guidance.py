@@ -277,6 +277,8 @@ async def test_sb_context_validates_parent_relationship_and_discloses_scope():
         "sb_id": 78,
     }
     assert "inherited from its verified parent PB" in payload["scope_note"]
+    assert payload["parent_pb_recommendations"] == []
+    assert payload["recommended_actions"] == []
 
 
 @pytest.mark.asyncio
