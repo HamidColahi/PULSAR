@@ -218,6 +218,28 @@ async def list_my_support_requests(
     return [dict(row) for row in result.mappings().all()]
 
 
+@router.get("/unread-count")
+async def read_unread_support_count(
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Return the caller's unanswered-to-them response count for a quiet toolbar badge."""
+    result = await session.execute(
+        text("""
+            SELECT COUNT(*)
+            FROM pulsar.t_support_request r
+            JOIN pulsar.t_support_response sr ON sr.request_id = r.request_id
+            LEFT JOIN pulsar.t_support_user_state state
+              ON state.request_id = r.request_id AND state.user_id = :user_id
+            WHERE r.owner_user_id = :user_id
+              AND state.seen_at IS NULL
+              AND state.archived_at IS NULL
+        """),
+        {"user_id": str(current_user.id)},
+    )
+    return {"unread_count": int(result.scalar_one() or 0)}
+
+
 @router.get("/inbox")
 async def list_support_inbox(
     current_user: UserProfileResponse = Depends(get_current_user),
