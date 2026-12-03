@@ -268,6 +268,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
           title="Support & Feedback"
           @click="supportPanelOpen = true"
         >
+          <span v-if="supportUnreadCount > 0" class="support-unread-badge">{{ supportUnreadCount > 99 ? '99+' : supportUnreadCount }}</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
             <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.5A2.5 2.5 0 0 1 4 14V5.5Z" />
             <path d="M8 8h8M8 12h5" />
@@ -503,6 +504,7 @@ const sourceTraceOpen = ref(false)
 const permissionManagerOpen = ref(false)
 const supportPanelOpen = ref(false)
 const supportInboxOpen = ref(false)
+const supportUnreadCount = ref(0)
 const canViewSupportInbox = ref(false)
 const canManagePermissions = ref(false)
 const canViewSourceTrace = ref(false)
@@ -599,6 +601,20 @@ async function loadUserPermissions() {
     canManagePermissions.value = false
     canViewSourceTrace.value = false
     canViewSupportInbox.value = false
+  }
+}
+
+async function loadSupportUnreadCount() {
+  if (!isAuthenticated.value) {
+    supportUnreadCount.value = 0
+    return
+  }
+
+  try {
+    const response = await axios.get('/support/unread-count')
+    supportUnreadCount.value = Number(response.data?.unread_count || 0)
+  } catch {
+    supportUnreadCount.value = 0
   }
 }
 
@@ -795,6 +811,7 @@ onMounted(async () => {
   updateAIAvatarTitle()
   await updatePermissionManagerTitle()
   await loadUserPermissions()
+  await loadSupportUnreadCount()
 })
 
 onUnmounted(() => {
@@ -831,7 +848,17 @@ watch(
 
 watch(
   isAuthenticated,
-  loadUserPermissions
+  async authenticated => {
+    await loadUserPermissions()
+    if (authenticated) await loadSupportUnreadCount()
+  }
+)
+
+watch(
+  supportPanelOpen,
+  async isOpen => {
+    if (!isOpen) await loadSupportUnreadCount()
+  }
 )
 
 watch(
@@ -904,6 +931,22 @@ watch(
 </script>
 
 <style scoped>
+.support-unread-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+
 /* Source Trace */
 
 .source-trace-trigger {
