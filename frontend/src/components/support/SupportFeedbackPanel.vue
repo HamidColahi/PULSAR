@@ -115,7 +115,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
               <p class="mt-1 text-xs text-muted">{{ selectedReport.owner_email }} · {{ selectedReport.page_key || 'No page context' }}</p>
             </div>
             <p class="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg bg-surface p-3 text-sm text-label">{{ selectedReport.report_text }}</p>
-            <div v-for="item in responseAttachmentUrls" :key="item.attachment_id">
+            <div v-for="item in reportAttachmentUrls" :key="item.attachment_id">
               <img :src="item.url" alt="Report attachment" class="max-h-40 max-w-full rounded-lg border border-border object-contain" />
             </div>
             <div v-if="selectedReport.response_text" class="rounded-lg border border-border p-3">
