@@ -449,3 +449,58 @@ The action does not infer a PB owner, assign a parent relationship, or translate
 Both database creation functions are transaction-neutral. PULSAR owns commit and rollback and commits only after the selected function returns successfully.
 
 The SQL implementation remains maintained in PULSAR-COLONY. Installation and live database verification are separate deployment prerequisites; passing PULSAR unit tests does not establish that the database functions are installed or operational.
+
+
+## 10. PULSAR UI and authorization implementation baseline
+
+The implementation is maintained in the PULSAR repository. PULSAR is the sole active source repository for application code, SQL, tests, and curated Colony implementation documentation. The former PULSAR-COLONY repository is treated as an archive and is not updated as part of this workflow.
+
+### 10.1 Context-aware launcher
+
+The generic page runtime exposes one Colony Guidance launcher when all of the following are true:
+
+- the current page is a Colony page;
+- the authenticated user has the effective `COLONY.GUIDANCE.VIEW` permission;
+- a valid Project context can be resolved from the selected record, navigation record, route parameters, or runtime context.
+
+The context resolver distinguishes Project, PB, and SB records using the available record identifiers. It does not derive record identity from titles, labels, or display text.
+
+The launcher is user-initiated. Selecting a Grid row does not open or execute Guidance.
+
+### 10.2 Floating panel behavior
+
+`ColonyGuidancePanel.vue` is a floating, dismissible workspace teleported to the document body. It does not occupy a Grid row or alter the Grid layout. It is opened and closed through the launcher and receives the current resolved context as a prop. When the selected context changes while the panel is open, the panel reevaluates that context.
+
+Closing the panel does not clear the selected Grid record or the page navigation context.
+
+### 10.3 Authorization
+
+The Guidance read endpoint requires both:
+
+1. active page-view access for the supplied Colony page key; and
+2. the effective `COLONY.GUIDANCE.VIEW` permission.
+
+The endpoint rejects non-Colony page keys. The action-selection endpoint additionally requires active page insert access. Hiding the launcher is only a usability measure; Backend authorization remains mandatory.
+
+The permission definition and UI translations are provisioned by `SQL/colony_guidance_access.sql`. An administrator must execute this script and grant `COLONY.GUIDANCE.VIEW` to the intended users.
+
+### 10.4 Current Project, PB, and SB evaluation boundary
+
+Project and PB evaluation continue to use the authoritative read-only database function:
+
+`pulsar.fn_colony_guidance(bigint, bigint)`
+
+For an SB context, the Backend first verifies that the selected SB belongs to the supplied PB and Project. Until an authoritative SB-specific evaluator is defined from Colony methodology and the actual SB lifecycle model, the current response explicitly identifies its assessment as inherited from the verified parent PB. Parent-PB executable recommendations are not exposed as executable actions in an SB context.
+
+This is an intentional safety boundary. The implementation must not infer an SB lifecycle transition from PB status, SB status, or record titles. Native SB guidance requires a separately reviewed methodology contract and database evaluator.
+
+### 10.5 Operational verification
+
+After deploying the code, execute `SQL/colony_guidance_access.sql`, grant the permission, and verify:
+
+- no automatic panel opening on row selection;
+- the launcher is absent without the Guidance permission;
+- Project and PB contexts return the existing authoritative assessment;
+- an SB context validates the complete SB → PB → Project relationship and displays the inherited-scope notice;
+- the floating panel closes without changing Grid selection;
+- an action can execute only after explicit developer confirmation and Backend revalidation.
