@@ -254,11 +254,14 @@ async function loadTree() {
 
     const requestedPath = String(route.query.file || '')
     const firstFile = flattenedFiles.value[0]?.path || ''
+    const readmePath = 'README.md'
     const initialPath = flattenedFiles.value.some(
       item => item.path === requestedPath
     )
       ? requestedPath
-      : firstFile
+      : flattenedFiles.value.some(item => item.path === readmePath)
+        ? readmePath
+        : firstFile
 
     if (initialPath) {
       if (route.query.file !== initialPath) {
@@ -272,7 +275,7 @@ async function loadTree() {
     }
   } catch (error) {
     errorMessage.value =
-      error.response?.data?.detail || 'Unable to load the documentation tree.'
+      error.response?.data?.detail || labels.value['documentation.loadTreeError'] || labelFallbacks['documentation.loadTreeError']
   } finally {
     loadingTree.value = false
   }
@@ -300,7 +303,7 @@ async function loadDocument(path) {
     isEditing.value = false
   } catch (error) {
     errorMessage.value =
-      error.response?.data?.detail || 'Unable to read this Markdown document.'
+      error.response?.data?.detail || labels.value['documentation.loadFileError'] || labelFallbacks['documentation.loadFileError']
   } finally {
     loadingDocument.value = false
   }
@@ -343,7 +346,7 @@ function startEditing() {
 
 function cancelEditing() {
   if (isDirty.value && !window.confirm(
-    'Discard all unsaved changes to this document?'
+    labels.value['documentation.unsavedDiscardEdit'] || labelFallbacks['documentation.unsavedDiscardEdit']
   )) {
     return
   }
@@ -371,14 +374,14 @@ async function saveDocument() {
     gitStatus.value = response.data.git_status
     savedContent.value = documentContent.value
     isEditing.value = false
-    successMessage.value = 'Documentation saved to the repository working tree.'
+    successMessage.value = labels.value['documentation.saveSuccess'] || labelFallbacks['documentation.saveSuccess']
   } catch (error) {
     if (error.response?.status === 409) {
       errorMessage.value =
-        'This file was changed elsewhere after it was opened. Reload it before saving to avoid overwriting another change.'
+        labels.value['documentation.reloadConflict'] || labelFallbacks['documentation.reloadConflict']
     } else {
       errorMessage.value =
-        error.response?.data?.detail || 'Unable to save the documentation file.'
+        error.response?.data?.detail || labels.value['documentation.saveError'] || labelFallbacks['documentation.saveError']
     }
   } finally {
     saving.value = false
