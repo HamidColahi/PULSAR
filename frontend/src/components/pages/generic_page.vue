@@ -979,11 +979,14 @@ async function loadReportPageConfiguration() {
   reportGeneratorEnabled.value = reportPageConfig.value.is_enabled === true
 }
 
+let gridRequestSequence = 0
+
 async function loadRecords(options = {}) {
   if (reportGeneratorEnabled.value) {
     return []
   }
 
+  const requestSequence = ++gridRequestSequence
   const searchFilters = options.filters ?? gridSearchFilters.value ?? {}
   const resolvedFilters = await resolveWhereFilters(
     derivedGridName,
@@ -1001,8 +1004,15 @@ async function loadRecords(options = {}) {
   try {
     const result = await loadGridData({
       mode: 'list',
-      params: finalQuery
+      params: finalQuery,
+      autoAssign: false
     })
+
+    if (requestSequence !== gridRequestSequence) {
+      return []
+    }
+
+    records.value = Array.isArray(result) ? result : []
     gridHasRetrieved.value = true
     return result
   } catch (err) {
@@ -1012,6 +1022,7 @@ async function loadRecords(options = {}) {
 }
 
 function clearGridRecords() {
+  gridRequestSequence += 1
   records.value = []
   gridHasRetrieved.value = false
   selectedRecord.value = null
