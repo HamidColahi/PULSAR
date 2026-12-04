@@ -950,6 +950,15 @@ watch(
 )
 
 watch(
+  permissionManagerOpen,
+  async isOpen => {
+    if (!isOpen && isAuthenticated.value) {
+      await loadUserPermissions()
+    }
+  }
+)
+
+watch(
   isAuthenticated,
   async authenticated => {
     await loadUserPermissions()
