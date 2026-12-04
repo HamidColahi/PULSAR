@@ -99,8 +99,7 @@ VALUES
     'function_onboarding',
     't_function_definition',
     'function_onboarding'
-
-,
+),
 (
     'pulsar.function.onboarding.loading',
     'en',
@@ -212,7 +211,6 @@ VALUES
     'function_onboarding',
     't_function_definition',
     'function_onboarding'
-)
 )
 ON CONFLICT (item_code, language_code)
 DO UPDATE SET
