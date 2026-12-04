@@ -25,6 +25,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
         <input
           type="checkbox"
           :checked="props.autoRetrieve"
+          :disabled="!props.autoRetrieveReady"
           @change="emit('update:auto-retrieve', $event.target.checked)"
           class="accent-primary"
         />
@@ -208,6 +209,11 @@ const props = defineProps({
   autoRetrieve: {
     type: Boolean,
     default: true
+  },
+
+  autoRetrieveReady: {
+    type: Boolean,
+    default: false
   }
 })
 
