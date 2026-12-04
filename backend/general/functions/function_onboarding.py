@@ -11,7 +11,7 @@ import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -42,6 +42,8 @@ TYPE_ALIASES = {
 
 
 class FunctionOnboardingValidationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     function_name: str = Field(min_length=1, max_length=255)
     page_key: str = Field(min_length=1, max_length=255)
     selected_pb_id: int | None = Field(default=None, ge=1)
@@ -75,6 +77,31 @@ def compare_function_contract(
         and str(item.get("mode", "IN")).upper() != "OUT"
     ]
     expected_names = [str(item.get("name") or "") for item in expected]
+    input_modes = [
+        str(item.get("mode", "IN")).upper()
+        for item in expected
+    ]
+    unsupported_modes = [
+        mode for mode in input_modes
+        if mode not in {"IN", "VARIADIC"}
+    ]
+    variadic_count = input_modes.count("VARIADIC")
+    mode_supported = not unsupported_modes and (
+        variadic_count == 0
+        or (variadic_count == 1 and len(expected) == 1)
+    )
+    checks.append({
+        "code": "PARAMETER_MODE_SUPPORT",
+        "status": "PASS" if mode_supported else "BLOCKED",
+        "message": (
+            "All input parameter modes are supported by the current Panel Function runtime."
+            if mode_supported
+            else "The current Panel Function runtime supports IN parameters and a sole VARIADIC input only; INOUT and other modes are unsupported."
+        ),
+        "unsupported_modes": unsupported_modes,
+        "variadic_count": variadic_count,
+        "input_parameter_count": len(expected),
+    })
     expected_types = [
         normalize_postgres_type(item.get("type"))
         for item in expected
@@ -176,6 +203,12 @@ async def validate_function_onboarding(
     """Inspect Function readiness without executing or mutating the Function or Panel."""
     function_name = request.function_name.strip()
     page_key = request.page_key.strip()
+
+    if not getattr(current_user, "is_active", False):
+        raise HTTPException(
+            status_code=403,
+            detail="Your account is inactive.",
+        )
 
     if not function_name or not page_key:
         raise HTTPException(
