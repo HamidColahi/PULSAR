@@ -295,6 +295,13 @@ async function loadTree() {
   }
 }
 
+function cancelScheduledAssetLoad() {
+  if (assetLoadTimer !== null) {
+    window.clearTimeout(assetLoadTimer)
+    assetLoadTimer = null
+  }
+}
+
 function clearPreviewAssets() {
   assetRequestVersion += 1
   for (const objectUrl of previewAssetObjectUrls.value) {
@@ -387,6 +394,7 @@ function handlePreviewClick(event) {
 async function loadDocument(path) {
   if (!path) return
 
+  cancelScheduledAssetLoad()
   loadingDocument.value = true
   errorMessage.value = ''
   conflictDetected.value = false
@@ -459,6 +467,8 @@ function cancelEditing() {
 
   documentContent.value = savedContent.value
   isEditing.value = false
+  cancelScheduledAssetLoad()
+  void loadPreviewAssets(savedContent.value)
   errorMessage.value = ''
 }
 
@@ -479,6 +489,8 @@ async function saveDocument() {
     documentHash.value = response.data.sha256
     gitStatus.value = response.data.git_status
     savedContent.value = documentContent.value
+    cancelScheduledAssetLoad()
+    await loadPreviewAssets(documentContent.value)
     isEditing.value = false
     successMessage.value = labels.value['documentation.saveSuccess'] || labelFallbacks['documentation.saveSuccess']
   } catch (error) {
@@ -575,10 +587,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
-  if (assetLoadTimer !== null) {
-    window.clearTimeout(assetLoadTimer)
-    assetLoadTimer = null
-  }
+  cancelScheduledAssetLoad()
   clearPreviewAssets()
 })
 </script>
