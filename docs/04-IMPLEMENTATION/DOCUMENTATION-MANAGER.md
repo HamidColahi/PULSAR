@@ -29,6 +29,7 @@ The former `PULSAR-COLONY` repository is archived and is not updated. Colony and
 - Tracks unsaved changes and asks before discarding them during navigation.
 - Supports Save and the standard Ctrl/Cmd+S shortcut.
 - Uses the shared PULSAR translation mechanism for the interface.
+- Provides a Back to PULSAR control that returns to the Dashboard; the existing unsaved-change navigation guard remains active.
 
 ### Git history
 
@@ -120,6 +121,8 @@ Finally, run the migration from the same `psql` session:
 ```sql
 \i SQL/documentation_manager.sql
 ```
+
+The bilingual Back to PULSAR label is included in `SQL/documentation_manager.sql`. On an existing deployment, reapply this idempotent migration in the required audit context to load the new translation rows.
 
 Install frontend dependencies from `frontend/`:
 
