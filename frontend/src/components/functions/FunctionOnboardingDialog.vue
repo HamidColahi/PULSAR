@@ -167,7 +167,9 @@ async function loadLabels() {
     noMutation: ['pulsar.function.onboarding.mutations_performed', 'Database mutations performed'],
     validate: ['pulsar.function.onboarding.validate', 'Validate Function'],
     yes: ['pulsar.function.onboarding.yes', 'Yes'],
-    no: ['pulsar.function.onboarding.no', 'No']
+    no: ['pulsar.function.onboarding.no', 'No'],
+    contextRequired: ['pulsar.function.onboarding.context_required', 'Function identity and source page context are required.'],
+    failed: ['pulsar.function.onboarding.failed', 'Function Onboarding validation failed.']
   }
   for (const [name, [key, fallback]] of Object.entries(definitions)) {
     const value = await translate(key, language.value)
@@ -195,7 +197,7 @@ function statusTextClass(status) {
 async function validate() {
   if (loading.value) return
   if (!props.functionName || !props.pageKey) {
-    error.value = 'Function identity and source page context are required.'
+    error.value = labels.value.contextRequired
     return
   }
 
@@ -211,10 +213,11 @@ async function validate() {
     })
     report.value = response.data
   } catch (err) {
-    error.value = err?.response?.data?.detail?.message ||
-      err?.response?.data?.detail ||
-      err?.message ||
-      'Function Onboarding validation failed.'
+    const detail = err?.response?.data?.detail
+    error.value = typeof detail === 'string'
+      ? detail
+      : detail?.message || (detail ? JSON.stringify(detail) : null) ||
+        err?.message || labels.value.failed
   } finally {
     loading.value = false
   }
