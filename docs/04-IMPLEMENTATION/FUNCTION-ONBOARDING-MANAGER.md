@@ -10,7 +10,7 @@
 
 P-FOM is an engineering workflow for preparing registered PostgreSQL Functions for use through PULSAR Cartable Panels. It is not a Panel Function and must not execute the selected Function as part of discovery or validation.
 
-The initial entry point is a selected Function row in a metadata-driven Grid. The action is available only to users with the system-scoped `FUNCTION.ONBOARDING.MANAGE` permission.
+The initial entry point is the Function Onboarding action in the generic page toolbar. It becomes available after a selected Grid row exposes the registered Function identity and Product Backlog ID. The action is available only to users with the system-scoped `FUNCTION.ONBOARDING.MANAGE` permission. It reuses `generic_page.vue` and does not add a page-specific Grid or hard-coded page key.
 
 ## 2. Initial implementation
 
