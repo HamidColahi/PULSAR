@@ -1,6 +1,6 @@
 <!--
  File: Pulsar/frontend/src/components/functions/FunctionOnboardingDialog.vue
- Description: Read-only Function Onboarding validation report
+ Description: Function Onboarding validation and reviewed Panel binding setup
  Author: MHKolahi@gmail.com
  In collaboration with GPT4 Chat Assistant: Bahram
  Last Modified: 2026-12-04 (Asia/Baku)
@@ -368,7 +368,21 @@ async function loadLabels() {
     requestStatus: ['pulsar.function.onboarding.request_status', 'Developer request status'],
     developerResponse: ['pulsar.function.onboarding.developer_response', 'Developer response'],
     requestLoadFailed: ['pulsar.function.onboarding.request_load_failed', 'The existing developer request could not be loaded.'],
-    requestSendFailed: ['pulsar.function.onboarding.request_send_failed', 'The developer request could not be submitted.']
+    requestSendFailed: ['pulsar.function.onboarding.request_send_failed', 'The developer request could not be submitted.'],
+    parameterBindings: ['pulsar.function.onboarding.parameter_bindings', 'Automatic Parameter Binding'],
+    bindingHelp: ['pulsar.function.onboarding.binding_help', 'Configure missing required parameter sources. Existing bindings are never overwritten automatically.'],
+    targetCartable: ['pulsar.function.onboarding.target_cartable', 'Target Cartable Panel'],
+    selectTarget: ['pulsar.function.onboarding.select_target', 'Select a Cartable'],
+    panelMustBeActive: ['pulsar.function.onboarding.panel_must_be_active', 'Only an active FUNCTION Panel can receive bindings.'],
+    allRequiredBound: ['pulsar.function.onboarding.all_required_bound', 'All required parameters already have active bindings.'],
+    required: ['pulsar.function.onboarding.required', 'Required'],
+    sourceType: ['pulsar.function.onboarding.source_type', 'Source Type'],
+    sourcePath: ['pulsar.function.onboarding.source_path', 'Source Path'],
+    staticJsonValue: ['pulsar.function.onboarding.static_json_value', 'Static JSON Value'],
+    applyBindings: ['pulsar.function.onboarding.apply_bindings', 'Review and Insert Bindings'],
+    applyingBindings: ['pulsar.function.onboarding.applying_bindings', 'Applying...'],
+    bindingApplyFailed: ['pulsar.function.onboarding.binding_apply_failed', 'Parameter bindings could not be saved.'],
+    bindingApplySucceeded: ['pulsar.function.onboarding.binding_apply_succeeded', 'Parameter bindings were inserted successfully.']
   }
   for (const [name, [key, fallback]] of Object.entries(definitions)) {
     const value = await translate(key, language.value)
