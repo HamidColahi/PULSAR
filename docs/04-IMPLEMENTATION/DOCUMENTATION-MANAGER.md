@@ -80,7 +80,8 @@ If the file changed after it was opened, the API returns HTTP 409 instead of ove
 - Only existing `.md` files can be edited. File creation, deletion, and rename are intentionally outside the initial scope.
 - Markdown files are limited to 1.5 MB.
 - Reference assets are limited to approved image/PDF/DOCX extensions and 20 MB.
-- Markdown HTML is sanitized in the browser with DOMPurify after parsing with Marked.
+- Raw HTML is disabled in Markdown parsing; rendered HTML is sanitized in the browser with DOMPurify.
+- Local image previews and PDF/DOCX links are fetched through the authenticated API; the browser never receives an unauthenticated filesystem URL.
 - Git commands use argument arrays without a shell; commit identifiers are validated before comparison.
 - A per-process save lock and SHA-256 comparison reduce the risk of concurrent overwrites.
 
@@ -99,17 +100,23 @@ If the file changed after it was opened, the API returns HTTP 409 instead of ove
 
 ## 7. Deployment and setup
 
-Apply the permission and translation migration with the authenticated deployment audit context:
+Apply the permission and translation migration in the **same PostgreSQL session** as the authenticated deployment audit context. For example, open an interactive session:
+
+```bash
+psql -v ON_ERROR_STOP=1 -d <database_name>
+```
+
+Then execute these statements in that session:
 
 ```sql
 SELECT set_config('pulsar.log_user', '<ACTIVE_USER_UUID>', FALSE);
 SELECT set_config('pulsar.log_ip', '<DEPLOYMENT_CLIENT_IP>', FALSE);
 ```
 
-Then execute:
+Finally, run the migration from the same `psql` session:
 
-```bash
-psql -v ON_ERROR_STOP=1 -d <database_name> -f SQL/documentation_manager.sql
+```sql
+\\i SQL/documentation_manager.sql
 ```
 
 Install frontend dependencies from `frontend/`:
