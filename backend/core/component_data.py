@@ -36,6 +36,7 @@ Important:
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 import logging
+import math
 from typing import Any, Dict
 from urllib.parse import quote
 import json
@@ -1018,6 +1019,35 @@ def _parse_grid_search_filters(raw_value: str | None) -> dict:
             status_code=422,
             detail="Grid search payload must be an object with at most 100 fields.",
         )
+
+    for field, bounds in filters.items():
+        if not isinstance(field, str) or not field.strip() or len(field) > 255:
+            raise HTTPException(
+                status_code=422,
+                detail="Grid search contains an invalid field name.",
+            )
+        if not isinstance(bounds, dict) or set(bounds) - {"from", "to"}:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Invalid search range for field '{field}'.",
+            )
+        for bound in ("from", "to"):
+            value = bounds.get(bound)
+            if value is not None and not isinstance(value, (str, int, float, bool)):
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Invalid {bound} value for field '{field}'.",
+                )
+            if isinstance(value, str) and len(value) > 2000:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Search value for field '{field}' is too long.",
+                )
+            if isinstance(value, float) and not math.isfinite(value):
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Search value for field '{field}' must be finite.",
+                )
 
     return filters
 
