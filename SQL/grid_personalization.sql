@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS pulsar.t_user_grid_preference
     layout JSONB NOT NULL DEFAULT '{}'::JSONB,
     search_panel_open BOOLEAN NOT NULL DEFAULT TRUE,
     search_filters JSONB NOT NULL DEFAULT '{}'::JSONB,
+    auto_retrieve BOOLEAN NULL,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT t_user_grid_preference_pkey
@@ -91,7 +92,8 @@ CREATE TABLE IF NOT EXISTS pulsar.t_grid_personalization_event
             'LAYOUT_SAVED',
             'LAYOUT_RESET',
             'COLUMN_VISIBILITY',
-            'COLUMN_POSITION'
+            'COLUMN_POSITION',
+            'AUTO_RETRIEVE_CHANGED'
         )),
 
     CONSTRAINT t_grid_personalization_event_value_ck
@@ -123,6 +125,9 @@ COMMENT ON COLUMN pulsar.t_user_grid_preference.search_panel_open IS
 
 COMMENT ON COLUMN pulsar.t_user_grid_preference.search_filters IS
     'Automatically saved last search filter values for the authenticated user';
+
+COMMENT ON COLUMN pulsar.t_user_grid_preference.auto_retrieve IS
+    'Nullable per-user Auto Retrieve override; NULL means inherit the developer default from pulsar.dynamic_page.';
 
 -- The dedicated permission is system-scoped and must be explicitly granted.
 INSERT INTO pulsar.t_permission
