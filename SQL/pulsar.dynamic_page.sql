@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS pulsar.dynamic_page
     page_type text COLLATE pg_catalog."default" NOT NULL DEFAULT 'O'::text,
     page_level text COLLATE pg_catalog."default" DEFAULT 'C'::text,
     "Page_desc" text COLLATE pg_catalog."default",
+    c_auto_retrieve_default boolean NOT NULL DEFAULT TRUE,
     CONSTRAINT dynamic_page_pkey PRIMARY KEY (page_key)
 )
 
@@ -22,3 +23,5 @@ COMMENT ON COLUMN pulsar.dynamic_page.page_key
 
 COMMENT ON COLUMN pulsar.dynamic_page.page_type
     IS 'Type of the dynamic page / نوع صفحه پویا';
+COMMENT ON COLUMN pulsar.dynamic_page.c_auto_retrieve_default
+    IS 'Developer-controlled default for automatic initial Grid data retrieval; user preferences may override this value.';
