@@ -82,8 +82,71 @@ DO UPDATE SET
     permission_desc = EXCLUDED.permission_desc,
     is_active = TRUE;
 
-COMMENT ON COLUMN pulsar.t_permission.permission_desc IS
-    'Permission description; documentation permissions are restricted to the repository docs directory.';
+INSERT INTO pulsar.translation_dictionary
+    (item_code, language_code, translated_text)
+VALUES
+    ('documentation.manager', 'en', 'PULSAR Documentation'),
+    ('documentation.manager', 'fa', 'مستندات PULSAR'),
+    ('documentation.subtitle', 'en', 'Browse and maintain the Markdown sources in the repository docs directory.'),
+    ('documentation.subtitle', 'fa', 'مشاهده و نگهداری مستندات Markdown در پوشه docs مخزن.'),
+    ('documentation.documents', 'en', 'Documents'),
+    ('documentation.documents', 'fa', 'مستندات'),
+    ('documentation.search', 'en', 'Search documents...'),
+    ('documentation.search', 'fa', 'جستجو در مستندات...'),
+    ('documentation.markdownFiles', 'en', 'Markdown files'),
+    ('documentation.markdownFiles', 'fa', 'فایل Markdown'),
+    ('documentation.editorAccess', 'en', 'Editor access'),
+    ('documentation.editorAccess', 'fa', 'دسترسی ویرایش'),
+    ('documentation.readOnlyAccess', 'en', 'Read-only access'),
+    ('documentation.readOnlyAccess', 'fa', 'دسترسی فقط خواندنی'),
+    ('documentation.loadingTree', 'en', 'Loading documentation...'),
+    ('documentation.loadingTree', 'fa', 'در حال بارگذاری مستندات...'),
+    ('documentation.noMarkdownFiles', 'en', 'No Markdown files found.'),
+    ('documentation.noMarkdownFiles', 'fa', 'فایل Markdown یافت نشد.'),
+    ('documentation.edit', 'en', 'Edit'),
+    ('documentation.edit', 'fa', 'ویرایش'),
+    ('documentation.cancel', 'en', 'Cancel'),
+    ('documentation.cancel', 'fa', 'انصراف'),
+    ('documentation.save', 'en', 'Save'),
+    ('documentation.save', 'fa', 'ذخیره'),
+    ('documentation.saving', 'en', 'Saving...'),
+    ('documentation.saving', 'fa', 'در حال ذخیره...'),
+    ('documentation.gitHistory', 'en', 'Git History'),
+    ('documentation.gitHistory', 'fa', 'تاریخچه Git'),
+    ('documentation.hideHistory', 'en', 'Hide History'),
+    ('documentation.hideHistory', 'fa', 'بستن تاریخچه'),
+    ('documentation.recentRevisions', 'en', 'Recent Git revisions'),
+    ('documentation.recentRevisions', 'fa', 'نسخه‌های اخیر Git'),
+    ('documentation.gitUnavailable', 'en', 'Git history is unavailable in this runtime.'),
+    ('documentation.gitUnavailable', 'fa', 'تاریخچه Git در این محیط در دسترس نیست.'),
+    ('documentation.loadingHistory', 'en', 'Loading history...'),
+    ('documentation.loadingHistory', 'fa', 'در حال بارگذاری تاریخچه...'),
+    ('documentation.loadingDocument', 'en', 'Loading document...'),
+    ('documentation.loadingDocument', 'fa', 'در حال بارگذاری سند...'),
+    ('documentation.selectDocument', 'en', 'Select a Markdown document from the left panel.'),
+    ('documentation.selectDocument', 'fa', 'یک سند Markdown از پنل سمت چپ انتخاب کنید.'),
+    ('documentation.markdownSource', 'en', 'Markdown Source'),
+    ('documentation.markdownSource', 'fa', 'متن Markdown'),
+    ('documentation.livePreview', 'en', 'Live Preview'),
+    ('documentation.livePreview', 'fa', 'پیش‌نمایش زنده'),
+    ('documentation.unsavedDiscardFile', 'en', 'This document has unsaved changes. Discard them and open another file?'),
+    ('documentation.unsavedDiscardFile', 'fa', 'این سند تغییرات ذخیره‌نشده دارد. تغییرات حذف و سند دیگری باز شود؟'),
+    ('documentation.unsavedDiscardEdit', 'en', 'Discard all unsaved changes to this document?'),
+    ('documentation.unsavedDiscardEdit', 'fa', 'تمام تغییرات ذخیره‌نشده این سند حذف شوند؟'),
+    ('documentation.unsavedLeavePage', 'en', 'Leave this page and discard unsaved documentation changes?'),
+    ('documentation.unsavedLeavePage', 'fa', 'صفحه ترک شود و تغییرات ذخیره‌نشده مستندات حذف شوند؟'),
+    ('documentation.saveSuccess', 'en', 'Documentation saved to the repository working tree.'),
+    ('documentation.saveSuccess', 'fa', 'مستندات در پوشه کاری مخزن ذخیره شد.'),
+    ('documentation.reloadConflict', 'en', 'This file was changed elsewhere after it was opened. Reload it before saving to avoid overwriting another change.'),
+    ('documentation.reloadConflict', 'fa', 'این فایل پس از باز شدن در محل دیگری تغییر کرده است. برای جلوگیری از بازنویسی تغییرات دیگر، ابتدا آن را دوباره بارگذاری کنید.'),
+    ('documentation.loadTreeError', 'en', 'Unable to load the documentation tree.'),
+    ('documentation.loadTreeError', 'fa', 'بارگذاری ساختار مستندات امکان‌پذیر نیست.'),
+    ('documentation.loadFileError', 'en', 'Unable to read this Markdown document.'),
+    ('documentation.loadFileError', 'fa', 'خواندن این سند Markdown امکان‌پذیر نیست.'),
+    ('documentation.saveError', 'en', 'Unable to save the documentation file.'),
+    ('documentation.saveError', 'fa', 'ذخیره فایل مستندات امکان‌پذیر نیست.')
+ON CONFLICT (item_code, language_code)
+DO UPDATE SET translated_text = EXCLUDED.translated_text;
 
 COMMIT;
 
