@@ -209,8 +209,8 @@ In collaboration with GPT4 Chat Assistant: Bahram
           v-if="isAuthenticated && canViewDocumentation"
           type="button"
           class="pulsar-icon-button"
-          aria-label="Documentation"
-          title="PULSAR Documentation"
+          :aria-label="documentationTitle"
+          :title="documentationTitle"
           @click="router.push('/documentation')"
         >
           <svg
@@ -535,6 +535,7 @@ let supportStatusRefreshHandle = null
 const canManagePermissions = ref(false)
 const canViewSourceTrace = ref(false)
 const permissionManagerTitle = ref('')
+const documentationTitle = ref('PULSAR Documentation')
 
 const colorIntensity = ref(
   Number(localStorage.getItem('colorIntensity')) || 3
@@ -702,6 +703,13 @@ async function loadSupportPageStatus() {
 async function updatePermissionManagerTitle() {
   permissionManagerTitle.value = await translate(
     'security.permissionManager',
+    language.value
+  )
+}
+
+async function updateDocumentationTitle() {
+  documentationTitle.value = await translate(
+    'documentation.manager',
     language.value
   )
 }
@@ -891,6 +899,7 @@ onMounted(async () => {
   applyThemeLevel(colorIntensity.value)
   updateAIAvatarTitle()
   await updatePermissionManagerTitle()
+  await updateDocumentationTitle()
   await loadUserPermissions()
   await loadSupportUnreadCount()
   await loadSupportPageStatus()
@@ -933,6 +942,11 @@ watch(
 watch(
   () => language.value,
   updatePermissionManagerTitle
+)
+
+watch(
+  () => language.value,
+  updateDocumentationTitle
 )
 
 watch(
