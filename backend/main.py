@@ -51,6 +51,9 @@ from general.user.access.routes import (
 from general.functions.function_executor import (
     router as function_executor_router
 )
+from general.functions.function_onboarding import (
+    router as function_onboarding_router
+)
 from ai_avatar.routes import (
     router as ai_avatar_router
 )
@@ -252,6 +255,14 @@ app.include_router(
     function_executor_router
 )
 
+# ===============================================
+# Function Onboarding Manager
+# ===============================================
+app.include_router(
+    function_onboarding_router
+)
+
+
 
 # ===============================================
 # AI Avatar Runtime Router
@@ -344,6 +355,7 @@ async def root():
 # 8. The database remains the source of truth for runtime metadata.
 # 9. No table-specific primary-key or parm mapping is defined in main.py.
 # 10. Panel Functions are executed through registered function metadata.
+# 11. Function Onboarding performs authenticated, read-only readiness validation.
 # 11. AI Avatar runtime routes are registered independently under /ai-avatar.
 # 12. Source Trace is registered as an independent engineering tool router.
 # 13. All application database sessions use the centralized database module.
