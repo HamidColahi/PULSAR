@@ -1,7 +1,7 @@
 # PULSAR Function Onboarding Manager
 
 - Component: PULSAR Function Onboarding Manager (P-FOM)
-- Status: Initial read-only validation stage implemented; metadata generation and developer-request persistence are not yet implemented.
+- Status: Read-only validation and Support & Feedback developer handoff implemented; metadata generation, structured response application, and P-FOM checkpoints are not yet implemented.
 - Branch: `feature/colony-deterministic-guidance`
 - Date: 2026-12-04
 - Governing standards: PULSAR Golden Basics GB-01–GB-24 and PULSAR Development Manifest.
@@ -76,13 +76,14 @@ The response includes:
 
 ## 7. Next implementation stages
 
-1. Persist developer requests and responses with ownership, audit, and resumable checkpoints.
-2. Generate a proposed Panel configuration from approved developer decisions.
-3. Validate generated metadata before any write.
-4. Apply changes transactionally with explicit review/approval.
-5. Run non-executing runtime readiness checks.
-6. Add controlled test execution only where the Function's side-effect contract and environment permit it.
-7. Produce a final evidence-backed readiness report.
+1. Define a structured developer response contract and validate responses received through Support & Feedback.
+2. Add P-FOM-specific workflow checkpoints while reusing the existing support request/response history.
+3. Generate a proposed Panel configuration from approved developer decisions.
+4. Validate generated metadata before any write.
+5. Apply changes transactionally with explicit review/approval.
+6. Run non-executing runtime readiness checks.
+7. Add controlled test execution only where the Function's side-effect contract and environment permit it.
+8. Produce a final evidence-backed readiness report.
 
 ## 8. English–Persian glossary
 
