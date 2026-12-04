@@ -87,6 +87,21 @@ const props = defineProps({
   externalSelectedRows: {
     type: Array,
     default: () => []
+  },
+
+  pageKey: {
+    type: String,
+    default: null
+  },
+
+  autoRetrieve: {
+    type: Boolean,
+    default: true
+  },
+
+  hasRetrieved: {
+    type: Boolean,
+    default: true
   }
 })
 
@@ -97,7 +112,11 @@ const props = defineProps({
 const emit = defineEmits([
   'row-selected',
   'selection-change',
-  'report-columns-change'
+  'report-columns-change',
+  'filters-change',
+  'search',
+  'auto-retrieve-ready',
+  'update:auto-retrieve'
 ])
 
 
@@ -430,151 +449,8 @@ function getLabel(field, value) {
 // Filtering
 // --------------------------------------------------
 const filteredItems = computed(() => {
-
-  if (props.reportMode) {
-    return props.items
-  }
-
-  if (
-    !filters.value ||
-    Object.keys(
-      filters.value
-    ).length === 0
-  ) {
-    return props.items
-  }
-
-  return props.items.filter(
-    item => {
-
-      return Object.entries(
-        filters.value
-      ).every(
-        ([field, range]) => {
-
-          let val = item[field]
-
-          const type =
-            props.config.fields?.[field]?.control_type ||
-            props.config.fields?.[field]?.type ||
-            'text'
-
-          if (
-            val === null ||
-            val === undefined
-          ) {
-            return false
-          }
-
-          let from = range?.from
-          let to = range?.to
-
-          if (type === 'number') {
-
-            from =
-              from !== undefined
-                ? Number(from)
-                : undefined
-
-            to =
-              to !== undefined
-                ? Number(to)
-                : undefined
-          }
-
-          if (type === 'date') {
-
-            const valueDate = new Date(val)
-
-            if (
-              Number.isNaN(
-                valueDate.getTime()
-              )
-            ) {
-              return false
-            }
-
-            val = valueDate
-
-            if (from) {
-              from = new Date(from)
-
-              if (
-                Number.isNaN(
-                  from.getTime()
-                )
-              ) {
-                return false
-              }
-            }
-
-            if (to) {
-              to = new Date(to)
-
-              if (
-                Number.isNaN(
-                  to.getTime()
-                )
-              ) {
-                return false
-              }
-            }
-          }
-
-          if (type !== 'number') {
-
-            if (
-              from &&
-              (
-                !to ||
-                to === ''
-              )
-            ) {
-              const valStr =
-                String(val).toLowerCase()
-
-              const fromStr =
-                String(from).toLowerCase()
-
-              return valStr.includes(
-                fromStr
-              )
-            }
-
-            if (
-              from !== undefined &&
-              to !== undefined &&
-              from !== '' &&
-              to !== ''
-            ) {
-              return (
-                val >= from &&
-                val <= to
-              )
-            }
-
-            return true
-          }
-
-          if (
-            from !== undefined &&
-            val < from
-          ) {
-            return false
-          }
-
-          if (
-            to !== undefined &&
-            val > to
-          ) {
-            return false
-          }
-
-          return true
-        }
-      )
-    }
-  )
+  // Search filters are executed by the Backend; the Grid only renders returned rows.
+  return props.items
 })
 
 
@@ -982,9 +858,15 @@ async function loadGridPreferences() {
     const response = await axios.get('/config/grid_preferences', {
       params: {
         component_name: componentName.value,
-        field_mode: props.config?.field_mode || 'list'
+        field_mode: props.config?.field_mode || 'list',
+        page_key: props.pageKey || undefined
       }
     })
+
+    emit(
+      'auto-retrieve-ready',
+      response.data?.auto_retrieve === true
+    )
 
     const layout = response.data?.layout || {}
     const configured = configuredGridFields.value
@@ -1026,6 +908,7 @@ async function loadGridPreferences() {
     searchPanelOpen.value = true
     filters.value = {}
     canSaveLayout.value = false
+    emit('auto-retrieve-ready', false)
     console.error('dynamic_dw_grid: failed to load Grid preferences', err)
   } finally {
     gridPreferenceReady.value = true
@@ -1106,6 +989,17 @@ watch(
   scheduleGridRuntimeStateSave,
   {
     deep: true
+  }
+)
+
+watch(
+  filters,
+  value => {
+    emit('filters-change', JSON.parse(JSON.stringify(value || {})))
+  },
+  {
+    deep: true,
+    immediate: true
   }
 )
 
@@ -1506,6 +1400,7 @@ function formatValue(item, col) {
 // Search
 // --------------------------------------------------
 function onSearch() {
+  emit('search', JSON.parse(JSON.stringify(filters.value || {})))
   return filteredItems.value
 }
 
@@ -1667,6 +1562,8 @@ onBeforeUnmount(() => {
         :config="props.config"
         :base-config="props.baseConfig"
         v-model:filters="filters"
+        :auto-retrieve="props.autoRetrieve"
+        @update:auto-retrieve="emit('update:auto-retrieve', $event)"
         @search="onSearch"
       />
     </div>
@@ -1957,8 +1854,9 @@ onBeforeUnmount(() => {
                 class="px-4 py-12 text-center text-sm text-empty"
               >
                 {{
-                  translations.no_data_found ||
-                  'No data found'
+                  !props.hasRetrieved && !props.autoRetrieve
+                    ? (translations.waitingForRefresh || 'Set your filters and select Refresh to retrieve records.')
+                    : (translations.no_data_found || 'No data found')
                 }}
               </td>
 
