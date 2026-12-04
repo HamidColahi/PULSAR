@@ -79,16 +79,6 @@ async function loadTranslations() {
 
 watch(language, loadTranslations, { immediate: true })
 
-watch(documentContent, value => {
-  if (!isEditing.value || !selectedPath.value) return
-  if (assetLoadTimer !== null) {
-    window.clearTimeout(assetLoadTimer)
-  }
-  assetLoadTimer = window.setTimeout(() => {
-    void loadPreviewAssets(value)
-  }, 350)
-})
-
 const tree = ref([])
 const searchText = ref('')
 const selectedPath = ref('')
@@ -114,6 +104,16 @@ const previewAssetUrls = ref({})
 const previewAssetObjectUrls = ref([])
 let assetLoadTimer = null
 let assetRequestVersion = 0
+
+watch(documentContent, value => {
+  if (!isEditing.value || !selectedPath.value) return
+  if (assetLoadTimer !== null) {
+    window.clearTimeout(assetLoadTimer)
+  }
+  assetLoadTimer = window.setTimeout(() => {
+    void loadPreviewAssets(value)
+  }, 350)
+})
 
 const isDirty = computed(
   () => documentContent.value !== savedContent.value
@@ -495,7 +495,7 @@ async function saveDocument() {
   }
 }
 
-async async function reloadDocument() {
+async function reloadDocument() {
   if (!selectedPath.value) return
 
   if (isDirty.value && !window.confirm(
