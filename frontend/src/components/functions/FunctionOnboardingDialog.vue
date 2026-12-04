@@ -118,13 +118,22 @@
                 </p>
 
                 <article
-                  v-for="parameter in selectedBindingTarget.missing_required_parameters || []"
+                  v-for="parameter in bindingParameters"
                   :key="parameter.name"
                   class="space-y-2 rounded-lg border border-border p-3"
                 >
-                  <div class="text-xs font-semibold text-label">
-                    {{ parameter.name }} · {{ parameter.type }} · {{ labels.required }}
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="text-xs font-semibold text-label">
+                      {{ parameter.name }} · {{ parameter.type }}
+                      <span v-if="parameter.required">· {{ labels.required }}</span>
+                      <span v-else>· {{ labels.optional }}</span>
+                    </div>
+                    <label v-if="!parameter.required" class="flex items-center gap-1 text-[11px] text-muted">
+                      <input v-model="bindingDrafts[parameter.name].enabled" type="checkbox" />
+                      {{ labels.configureOptional }}
+                    </label>
                   </div>
+                  <template v-if="parameter.required || bindingDrafts[parameter.name].enabled">
                   <label class="block space-y-1">
                     <span class="text-[11px] text-muted">{{ labels.sourceType }}</span>
                     <select
@@ -163,6 +172,7 @@
                       class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label"
                     />
                   </label>
+                  </template>
                 </article>
 
                 <div v-if="bindingApplyError" class="rounded-lg border border-red-300 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:text-red-300" role="alert">
@@ -173,7 +183,7 @@
                 </div>
 
                 <button
-                  v-if="selectedBindingTarget.missing_required_parameters?.length"
+                  v-if="bindingParameters.length"
                   type="button"
                   class="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
                   :disabled="!canApplyBindings || bindingApplying"
@@ -287,10 +297,21 @@ const bindingTargets = computed(() => report.value?.binding_targets || [])
 const selectedBindingTarget = computed(() =>
   bindingTargets.value.find(item => item.cartable_key === selectedCartableKey.value) || null
 )
+const bindingParameters = computed(() => {
+  const target = selectedBindingTarget.value
+  return [
+    ...(target?.missing_required_parameters || []),
+    ...(target?.optional_unbound_parameters || [])
+  ]
+})
 const canApplyBindings = computed(() => {
   const target = selectedBindingTarget.value
   if (!target || target.panel_type !== 'FUNCTION' || target.panel_state !== 'active') return false
-  return (target.missing_required_parameters || []).every(parameter => {
+  const configured = bindingParameters.value.filter(parameter =>
+    parameter.required || bindingDrafts.value[parameter.name]?.enabled
+  )
+  if (!configured.length) return false
+  return configured.every(parameter => {
     const draft = bindingDrafts.value[parameter.name]
     if (!draft) return false
     if (['STATIC', 'USER_INPUT'].includes(draft.source_type)) {
@@ -337,8 +358,10 @@ const labels = ref({
   targetCartable: 'Target Cartable Panel',
   selectTarget: 'Select a Cartable',
   panelMustBeActive: 'Only an active FUNCTION Panel can receive bindings.',
-  allRequiredBound: 'All required parameters already have active bindings.',
+  allRequiredBound: 'All required parameters are bound. Optional parameters may also be configured.',
   required: 'Required',
+  optional: 'Optional',
+  configureOptional: 'Configure',
   sourceType: 'Source Type',
   sourcePath: 'Source Path',
   staticJsonValue: 'Static JSON Value',
@@ -374,8 +397,10 @@ async function loadLabels() {
     targetCartable: ['pulsar.function.onboarding.target_cartable', 'Target Cartable Panel'],
     selectTarget: ['pulsar.function.onboarding.select_target', 'Select a Cartable'],
     panelMustBeActive: ['pulsar.function.onboarding.panel_must_be_active', 'Only an active FUNCTION Panel can receive bindings.'],
-    allRequiredBound: ['pulsar.function.onboarding.all_required_bound', 'All required parameters already have active bindings.'],
+    allRequiredBound: ['pulsar.function.onboarding.all_required_bound', 'All required parameters are bound. Optional parameters may also be configured.'],
     required: ['pulsar.function.onboarding.required', 'Required'],
+    optional: ['pulsar.function.onboarding.optional', 'Optional'],
+    configureOptional: ['pulsar.function.onboarding.configure_optional', 'Configure'],
     sourceType: ['pulsar.function.onboarding.source_type', 'Source Type'],
     sourcePath: ['pulsar.function.onboarding.source_path', 'Source Path'],
     staticJsonValue: ['pulsar.function.onboarding.static_json_value', 'Static JSON Value'],
@@ -410,8 +435,13 @@ function statusTextClass(status) {
 function initializeBindingDrafts() {
   const target = selectedBindingTarget.value
   const drafts = {}
-  for (const parameter of target?.missing_required_parameters || []) {
+  const parameters = [
+    ...(target?.missing_required_parameters || []),
+    ...(target?.optional_unbound_parameters || [])
+  ]
+  for (const parameter of parameters) {
     drafts[parameter.name] = {
+      enabled: parameter.required === true,
       source_type: 'SELECTED_RECORD',
       source_path: '',
       static_value: ''
@@ -431,7 +461,9 @@ async function applyBindings() {
 
   try {
     const target = selectedBindingTarget.value
-    const bindings = (target.missing_required_parameters || []).map(parameter => {
+    const bindings = bindingParameters.value
+      .filter(parameter => parameter.required || bindingDrafts.value[parameter.name]?.enabled)
+      .map(parameter => {
       const draft = bindingDrafts.value[parameter.name]
       const binding = {
         parameter_name: parameter.name,
