@@ -1,5 +1,5 @@
 -- PULSAR Function Onboarding Manager permission
--- Apply once after the PULSAR permission catalog is installed.
+-- Apply after the PULSAR permission catalog is installed. Safe to re-run to refresh translations.
 -- The permission is SYSTEM-scoped; grant it only to trusted developers.
 
 BEGIN;
