@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,6 +50,26 @@ class FunctionOnboardingValidationRequest(BaseModel):
     function_name: str = Field(min_length=1, max_length=255)
     page_key: str = Field(min_length=1, max_length=255)
     selected_pb_id: int | None = Field(default=None, ge=1)
+
+
+class FunctionOnboardingBinding(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    parameter_name: str = Field(min_length=1, max_length=255)
+    source_type: str = Field(min_length=1, max_length=32)
+    source_path: str | None = Field(default=None, max_length=512)
+    static_value: Any = None
+    binding_options: dict[str, Any] = Field(default_factory=dict)
+
+
+class FunctionOnboardingApplyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    function_name: str = Field(min_length=1, max_length=255)
+    page_key: str = Field(min_length=1, max_length=255)
+    cartable_key: str = Field(min_length=1, max_length=255)
+    selected_pb_id: int | None = Field(default=None, ge=1)
+    bindings: list[FunctionOnboardingBinding] = Field(min_length=1, max_length=100)
 
 
 def normalize_postgres_type(value: Any) -> str:
@@ -503,6 +523,72 @@ async def validate_function_onboarding(
         dict(row) for row in panel_result.mappings().all()
     ]
 
+    binding_detail_result = await session.execute(
+        text(
+            """
+            SELECT
+                c_cartable_key,
+                parameter_name,
+                source_type,
+                source_path,
+                static_value,
+                binding_options,
+                is_active
+            FROM pulsar.t_cartable_panel_function_parameter
+            WHERE c_panel_key = :function_name
+            ORDER BY c_cartable_key, parameter_name
+            """
+        ),
+        {"function_name": function_name},
+    )
+    bindings_by_cartable: dict[str, dict[str, dict[str, Any]]] = {}
+    for binding_row in binding_detail_result.mappings().all():
+        binding = dict(binding_row)
+        bindings_by_cartable.setdefault(
+            binding["c_cartable_key"], {}
+        )[binding["parameter_name"]] = binding
+
+    input_parameters = [
+        item for item in (definition.get("parameter_definition") or [])
+        if isinstance(item, dict)
+        and str(item.get("mode", "IN")).upper() in {"IN", "VARIADIC"}
+    ]
+    binding_targets = []
+    for panel in panels:
+        panel_bindings = bindings_by_cartable.get(
+            panel["c_cartable_key"], {}
+        )
+        active_names = {
+            name for name, binding in panel_bindings.items()
+            if binding.get("is_active") is True
+        }
+        missing_required = [
+            {
+                "name": item.get("name"),
+                "type": item.get("type"),
+                "mode": str(item.get("mode", "IN")).upper(),
+                "required": True,
+            }
+            for item in input_parameters
+            if item.get("required", True)
+            and item.get("name") not in active_names
+        ]
+        binding_targets.append({
+            "cartable_key": panel["c_cartable_key"],
+            "panel_type": panel["c_panel_type"],
+            "panel_state": panel["c_panel_state"],
+            "missing_required_parameters": missing_required,
+            "existing_bindings": [
+                {
+                    "parameter_name": name,
+                    "source_type": binding.get("source_type"),
+                    "source_path": binding.get("source_path"),
+                    "is_active": bool(binding.get("is_active")),
+                }
+                for name, binding in panel_bindings.items()
+            ],
+        })
+
     if not panels:
         checks.append(_check(
             "PANEL_PLACEMENT",
@@ -661,6 +747,7 @@ async def validate_function_onboarding(
         "status": overall_status,
         "checks": checks,
         "developer_questions": questions,
+        "binding_targets": binding_targets,
         "execution_performed": False,
         "database_mutations_performed": False,
         "next_step": (
@@ -670,4 +757,249 @@ async def validate_function_onboarding(
             if overall_status == "NEEDS_DEVELOPER_INPUT"
             else "Review the validation report and continue with controlled Panel configuration."
         ),
+    }
+
+
+@router.post("/bindings/apply")
+async def apply_function_onboarding_bindings(
+    request: FunctionOnboardingApplyRequest,
+    http_request: Request,
+    session: AsyncSession = Depends(get_async_session),
+    current_user: Any = Depends(get_current_user),
+):
+    """Insert explicitly reviewed Function Panel bindings without executing the Function."""
+    function_name = request.function_name.strip()
+    page_key = request.page_key.strip()
+    cartable_key = request.cartable_key.strip()
+
+    if not getattr(current_user, "is_active", False):
+        raise HTTPException(status_code=403, detail="Your account is inactive.")
+
+    await require_page_view_access(
+        session=session,
+        user_id=str(current_user.id),
+        page_key=page_key,
+    )
+    await require_page_view_access(
+        session=session,
+        user_id=str(current_user.id),
+        page_key=cartable_key,
+    )
+    await require_permission(
+        session=session,
+        user_id=str(current_user.id),
+        permission_code=ONBOARDING_PERMISSION,
+        page_key=page_key,
+    )
+
+    definition_result = await session.execute(
+        text(
+            """
+            SELECT schema_name, parameter_definition, state, is_active, c_pb_id
+            FROM pulsar.t_function_definition
+            WHERE function_name = :function_name
+            """
+        ),
+        {"function_name": function_name},
+    )
+    definition_row = definition_result.mappings().first()
+    if definition_row is None:
+        raise HTTPException(status_code=404, detail="Function definition was not found.")
+
+    definition = dict(definition_row)
+    if definition["state"] != "ACTIVE" or not definition["is_active"]:
+        raise HTTPException(status_code=409, detail="Only active registered Functions can be configured.")
+    if request.selected_pb_id is not None and int(definition["c_pb_id"]) != request.selected_pb_id:
+        raise HTTPException(status_code=409, detail="Function Product Backlog context does not match.")
+
+    catalog_result = await session.execute(
+        text(
+            """
+            SELECT p.prokind::text AS function_kind
+            FROM pg_catalog.pg_proc p
+            INNER JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = :schema_name
+              AND p.proname = :function_name
+            """
+        ),
+        {
+            "schema_name": definition["schema_name"],
+            "function_name": function_name,
+        },
+    )
+    catalog_kinds = [str(row["function_kind"]).strip().lower() for row in catalog_result.mappings().all()]
+    if catalog_kinds != ["f"]:
+        raise HTTPException(
+            status_code=409,
+            detail="The registered object must resolve to exactly one normal PostgreSQL function.",
+        )
+
+    panel_result = await session.execute(
+        text(
+            """
+            SELECT c_panel_type, c_panel_state
+            FROM pulsar.t_cartable_panel
+            WHERE c_cartable_key = :cartable_key
+              AND c_panel_key = :function_name
+            """
+        ),
+        {"cartable_key": cartable_key, "function_name": function_name},
+    )
+    panel = panel_result.mappings().first()
+    if panel is None or panel["c_panel_type"] != "FUNCTION" or panel["c_panel_state"] != "active":
+        raise HTTPException(
+            status_code=409,
+            detail="An active FUNCTION Panel entry must exist on the selected Cartable before applying bindings.",
+        )
+
+    parameter_definition = definition["parameter_definition"]
+    if not isinstance(parameter_definition, list):
+        raise HTTPException(status_code=409, detail="Function parameter metadata must be a JSON array.")
+
+    declared_inputs: dict[str, dict[str, Any]] = {}
+    for item in parameter_definition:
+        if not isinstance(item, dict):
+            raise HTTPException(status_code=409, detail="Invalid Function parameter metadata.")
+        mode = str(item.get("mode", "IN")).upper()
+        if mode == "OUT":
+            continue
+        if mode not in {"IN", "VARIADIC"}:
+            raise HTTPException(status_code=409, detail=f"Unsupported parameter mode '{mode}'.")
+        name = str(item.get("name") or "")
+        if not name or name in declared_inputs:
+            raise HTTPException(status_code=409, detail="Function parameter names must be unique and non-empty.")
+        declared_inputs[name] = item
+
+    submitted: dict[str, FunctionOnboardingBinding] = {}
+    for binding in request.bindings:
+        name = binding.parameter_name.strip()
+        if name in submitted:
+            raise HTTPException(status_code=422, detail=f"Duplicate binding for parameter '{name}'.")
+        if name not in declared_inputs:
+            raise HTTPException(status_code=422, detail=f"'{name}' is not an input parameter of this Function.")
+
+        source_type = binding.source_type.strip().upper()
+        if source_type not in {"SELECTED_RECORD", "PARENT_RECORD", "RUNTIME_CONTEXT", "PROFILE", "STATIC", "USER_INPUT"}:
+            raise HTTPException(status_code=422, detail=f"Unsupported binding source '{source_type}'.")
+
+        source_path = (binding.source_path or "").strip() or None
+        if source_type in {"SELECTED_RECORD", "PARENT_RECORD", "RUNTIME_CONTEXT", "PROFILE"}:
+            if not source_path or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:\.(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]+))*", source_path):
+                raise HTTPException(status_code=422, detail=f"A valid explicit source_path is required for '{name}'.")
+        elif source_type == "PROFILE":
+            if source_path not in {"user_id", "email", "profile_id"}:
+                raise HTTPException(status_code=422, detail="PROFILE source_path must be user_id, email, or profile_id.")
+        elif source_type == "STATIC":
+            if binding.static_value is None:
+                raise HTTPException(status_code=422, detail=f"STATIC binding '{name}' requires a non-null JSON value.")
+            source_path = None
+        else:
+            source_path = None
+
+        submitted[name] = binding
+
+    existing_result = await session.execute(
+        text(
+            """
+            SELECT parameter_name, source_type, source_path, static_value,
+                   binding_options, is_active
+            FROM pulsar.t_cartable_panel_function_parameter
+            WHERE c_cartable_key = :cartable_key
+              AND c_panel_key = :function_name
+            """
+        ),
+        {"cartable_key": cartable_key, "function_name": function_name},
+    )
+    existing = {
+        row["parameter_name"]: dict(row)
+        for row in existing_result.mappings().all()
+    }
+
+    for name, binding in submitted.items():
+        current = existing.get(name)
+        if current is None:
+            continue
+        proposed_source = binding.source_type.strip().upper()
+        proposed_path = (binding.source_path or "").strip() or None
+        same_value = (
+            current["source_type"] == proposed_source
+            and current["source_path"] == proposed_path
+            and current["static_value"] == binding.static_value
+            and (current["binding_options"] or {}) == binding.binding_options
+            and current["is_active"] is True
+        )
+        if not same_value:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Binding '{name}' already exists with a different or inactive configuration. Review it manually; automatic replacement is not allowed.",
+            )
+
+    effective_names = {
+        name for name, row in existing.items()
+        if row.get("is_active") is True
+    } | set(submitted)
+    missing_required = [
+        name for name, parameter in declared_inputs.items()
+        if parameter.get("required", True) and name not in effective_names
+    ]
+    if missing_required:
+        raise HTTPException(
+            status_code=422,
+            detail="Missing required bindings: " + ", ".join(missing_required),
+        )
+
+    created_names: list[str] = []
+    unchanged_names: list[str] = []
+    client_ip = http_request.client.host if http_request.client else None
+
+    try:
+        for name, binding in submitted.items():
+            if name in existing:
+                unchanged_names.append(name)
+                continue
+            await session.execute(
+                text(
+                    """
+                    INSERT INTO pulsar.t_cartable_panel_function_parameter
+                    (
+                        c_cartable_key, c_panel_key, parameter_name,
+                        source_type, source_path, static_value,
+                        binding_options, is_active, log_state, log_user, log_ip
+                    )
+                    VALUES
+                    (
+                        :cartable_key, :function_name, :parameter_name,
+                        :source_type, :source_path,
+                        CASE WHEN :has_static_value THEN CAST(:static_value AS jsonb) ELSE NULL END,
+                        CAST(:binding_options AS jsonb), TRUE, 'inserted', :log_user, :log_ip
+                    )
+                    """
+                ),
+                {
+                    "cartable_key": cartable_key,
+                    "function_name": function_name,
+                    "parameter_name": name,
+                    "source_type": binding.source_type.strip().upper(),
+                    "source_path": (binding.source_path or "").strip() or None,
+                    "has_static_value": binding.source_type.strip().upper() == "STATIC",
+                    "static_value": json.dumps(binding.static_value, ensure_ascii=False),
+                    "binding_options": json.dumps(binding.binding_options, ensure_ascii=False),
+                    "log_user": str(current_user.id),
+                    "log_ip": client_ip,
+                },
+            )
+            created_names.append(name)
+
+        await session.commit()
+    except Exception:
+        await session.rollback()
+        raise
+
+    return {
+        "status": "SUCCESS",
+        "function_name": function_name,
+        "cartable_key": cartable_key,
+        "created": created_names,
+        "unchanged": unchanged_names,
+        "execution_performed": False,
     }
