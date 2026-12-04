@@ -172,7 +172,14 @@
               :config="gridRuntimeConfig"
               :base-config="gridBase"
               :items="records"
+              :page-key="props.pageTitleKey"
+              :auto-retrieve="autoRetrieve"
+              :has-retrieved="gridHasRetrieved"
               @row-selected="handleRowSelected"
+              @auto-retrieve-ready="handleAutoRetrieveReady"
+              @update:auto-retrieve="handleAutoRetrieveChange"
+              @filters-change="handleGridFiltersChange"
+              @search="handleGridSearch"
             />
           </main>
         </div>
@@ -600,7 +607,7 @@ async function loadColonyGuidanceTitle() {
 }
 
 async function handleColonyActionCompleted() {
-  await loadRecords()
+  await refreshGridAfterMutation()
 }
 
 watch(() => props.pageTitleKey, async () => {
@@ -770,6 +777,12 @@ watch(colonyGuidanceContext, context => {
 })
 
 const selectedId = ref(null)
+const autoRetrieve = ref(false)
+const autoRetrievePreferenceReady = ref(false)
+const pageInitializationReady = ref(false)
+const initialGridRetrieveStarted = ref(false)
+const gridHasRetrieved = ref(false)
+const gridSearchFilters = ref({})
 const reportGeneratorRef = ref(null)
 const showForm = ref(false)
 const formMode = ref('view')
@@ -971,27 +984,104 @@ async function loadRecords(options = {}) {
     return []
   }
 
-  const filters = options.filters || {}
-
+  const searchFilters = options.filters ?? gridSearchFilters.value ?? {}
   const resolvedFilters = await resolveWhereFilters(
     derivedGridName,
     props.gridFieldMode,
     navigationRecord.value
   )
 
-  const finalQuery = buildQueryParams({
-    ...resolvedFilters,
-    ...filters
-  })
+  const finalQuery = {
+    ...buildQueryParams(resolvedFilters),
+    ...(Object.keys(searchFilters).length
+      ? { grid_search: JSON.stringify(searchFilters) }
+      : {})
+  }
 
   try {
-    return await loadGridData({
+    const result = await loadGridData({
       mode: 'list',
       params: finalQuery
     })
+    gridHasRetrieved.value = true
+    return result
   } catch (err) {
     console.error('generic_page: loadRecords error', err)
     throw err
+  }
+}
+
+function clearGridRecords() {
+  records.value = []
+  gridHasRetrieved.value = false
+  selectedRecord.value = null
+  selectedId.value = null
+}
+
+function handleGridFiltersChange(filters) {
+  gridSearchFilters.value = filters && typeof filters === 'object'
+    ? filters
+    : {}
+}
+
+function handleAutoRetrieveReady(enabled) {
+  autoRetrieve.value = enabled === true
+  autoRetrievePreferenceReady.value = true
+  maybeRunInitialGridRetrieve()
+}
+
+function maybeRunInitialGridRetrieve() {
+  if (
+    !pageInitializationReady.value ||
+    !autoRetrievePreferenceReady.value ||
+    !autoRetrieve.value ||
+    reportGeneratorEnabled.value ||
+    initialGridRetrieveStarted.value
+  ) {
+    return
+  }
+
+  initialGridRetrieveStarted.value = true
+  loadRecords().catch(err => {
+    console.error('generic_page: initial Grid retrieval failed', err)
+  })
+}
+
+async function handleAutoRetrieveChange(enabled) {
+  const previousValue = autoRetrieve.value
+  autoRetrieve.value = enabled === true
+
+  try {
+    await axios.patch('/config/grid_preferences/auto_retrieve', {
+      component_name: derivedGridName,
+      field_mode: props.gridFieldMode || 'list',
+      enabled: autoRetrieve.value
+    })
+
+    if (autoRetrieve.value) {
+      await loadRecords()
+    } else {
+      clearGridRecords()
+    }
+  } catch (err) {
+    autoRetrieve.value = previousValue
+    console.error('generic_page: failed to save Auto Retrieve preference', err)
+  }
+}
+
+async function handleGridSearch(filters) {
+  if (!autoRetrieve.value) {
+    return
+  }
+
+  await loadRecords({ filters })
+}
+
+async function refreshGridAfterMutation() {
+  if (autoRetrieve.value) {
+    await loadRecords()
+  } else {
+    clearGridRecords()
   }
 }
 
@@ -1157,7 +1247,7 @@ async function onFormSave(formData) {
       selectedId.value = null
     }
 
-    await loadRecords()
+    await refreshGridAfterMutation()
   } catch (err) {
     console.error('generic_page: save failed', err)
 
@@ -1267,7 +1357,7 @@ async function onFormDelete(deletedId) {
       params: await buildFormQueryParams()
     })
 
-    await loadRecords()
+    await refreshGridAfterMutation()
     showForm.value = false
     selectedRecord.value = null
     selectedId.value = null
@@ -1352,7 +1442,8 @@ async function initializePage() {
       if (!derivedFormName) throw new Error('Form component name is not available')
       await formBaseApis.view.fetchBase()
       await formConfigApis.view.fetchConfig()
-      await loadRecords()
+      pageInitializationReady.value = true
+      maybeRunInitialGridRetrieve()
     }
   } catch (err) {
     console.error('generic_page: initialization failed', err)
@@ -1378,10 +1469,14 @@ watch(
     formError.value = null
 
     if (!pageLoading.value && !reportGeneratorEnabled.value) {
-      try {
-        await loadRecords()
-      } catch (err) {
-        console.error('generic_page: selected record scope reload failed', err)
+      if (autoRetrieve.value) {
+        try {
+          await loadRecords()
+        } catch (err) {
+          console.error('generic_page: selected record scope reload failed', err)
+        }
+      } else {
+        clearGridRecords()
       }
     }
   }
@@ -1392,7 +1487,7 @@ watch(language, async () => {
   await loadColonyGuidanceTitle()
   await loadFunctionOnboardingTitle()
 
-  if (!pageLoading.value && !reportGeneratorEnabled.value) {
+  if (!pageLoading.value && !reportGeneratorEnabled.value && autoRetrieve.value) {
     try {
       await loadRecords()
     } catch (err) {
