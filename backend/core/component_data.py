@@ -33,7 +33,7 @@ Important:
     Query/database errors are delegated to query_error.py.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 import logging
 from typing import Any, Dict
@@ -1110,9 +1110,19 @@ async def _apply_grid_search_filters(
 
         if upper not in (None, ""):
             clean_upper = _convert_value_for_column(column, upper)
-            query = query.where(
-                getattr(Model, field) <= clean_upper
-            )
+            if (
+                isinstance(column.type, DateTime)
+                and isinstance(upper, str)
+                and len(upper) == 10
+            ):
+                clean_upper = clean_upper + timedelta(days=1)
+                query = query.where(
+                    getattr(Model, field) < clean_upper
+                )
+            else:
+                query = query.where(
+                    getattr(Model, field) <= clean_upper
+                )
 
         if is_string and is_domain_list and lower not in (None, "") and upper in (None, ""):
             query = query.where(
