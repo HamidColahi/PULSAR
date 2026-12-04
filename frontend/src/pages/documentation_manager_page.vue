@@ -329,7 +329,7 @@ async function loadPreviewAssets(markdown) {
     }
 
     const resolvedPath = resolveRelativePath(token.href)
-    if (resolvedPath && /\\.(png|jpe?g|webp|gif)$/i.test(resolvedPath)) {
+    if (resolvedPath && /\.(png|jpe?g|webp|gif)$/i.test(resolvedPath)) {
       assetPaths.add(resolvedPath)
     }
   })
