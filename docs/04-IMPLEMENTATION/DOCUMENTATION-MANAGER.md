@@ -8,7 +8,9 @@
 
 Provide an authenticated in-application interface for maintaining PULSAR's canonical technical documentation without introducing a second documentation store.
 
-The repository working tree remains the source of truth. The Documentation Manager reads and writes existing files directly under `docs/`; it does not copy their contents into a database.
+The `PULSAR` repository is the sole active source for platform implementation and maintained documentation. The Documentation Manager reads and writes existing files directly under this repository's `docs/` directory; it does not copy their contents into a database.
+
+The former `PULSAR-COLONY` repository is archived and is not updated. Colony and Golden Basics material required for ongoing PULSAR work belongs in `PULSAR/docs/`.
 
 ## 2. User experience
 
@@ -34,7 +36,7 @@ The repository working tree remains the source of truth. The Documentation Manag
 - Compares a selected committed revision with the current working-tree version.
 - Displays whether the current file is clean or modified.
 
-Saving writes to the repository working tree only. It does **not** create a Git commit or push to the remote repository. The existing PULSAR Git workflow remains responsible for review, commit, pull, and push.
+Saving writes to the PULSAR repository working tree only. It does **not** create a Git commit or push to the remote repository. The existing PULSAR Git workflow remains responsible for review, commit, pull, and push. The manager does not read from or write to the archived PULSAR-COLONY repository.
 
 ## 3. Authorization
 
