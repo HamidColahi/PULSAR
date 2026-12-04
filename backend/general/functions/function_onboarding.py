@@ -468,6 +468,15 @@ async def validate_function_onboarding(
             "code": "OUTPUT_CONFIGURATION",
             "question": "Select an output type, supported renderer, presentation mode, and one active default configuration for this Function.",
         })
+    if unsupported_output_types:
+        questions.append({
+            "code": "OUTPUT_TYPE_SUPPORT",
+            "question": (
+                "Replace unsupported output types with a supported presentation type: "
+                + ", ".join(str(item) for item in unsupported_output_types)
+                + "."
+            ),
+        })
 
     panel_result = await session.execute(
         text(
