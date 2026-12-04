@@ -367,6 +367,7 @@ async function openDocumentationAsset(path) {
     errorMessage.value = 'The browser blocked the new tab. Allow pop-ups and try again.'
     return
   }
+  targetWindow.opener = null
 
   try {
     const response = await axios.get('/documentation/asset', {
