@@ -708,11 +708,28 @@ async def read_grid_preferences(
     if page_key:
         default_result = await db.execute(
             text("""
-                SELECT c_auto_retrieve_default
-                FROM pulsar.dynamic_page
-                WHERE page_key = :page_key
+                SELECT page_row.c_auto_retrieve_default
+                FROM pulsar.dynamic_page AS page_row
+                INNER JOIN pulsar.dynamic_components AS component_row
+                    ON component_row.page_key = page_row.page_key
+                WHERE page_row.page_key = :page_key
+                  AND component_row.component_name = :component_name
+                  AND component_row.field_mode = :field_mode
+                  AND EXISTS (
+                      SELECT 1
+                      FROM pulsar.t_page_usracc AS access_row
+                      WHERE access_row.page_key = page_row.page_key
+                        AND access_row.c_user_id = :user_id
+                        AND access_row.c_page_state = 'active'
+                        AND access_row.c_page_view IS TRUE
+                  )
             """),
-            {"page_key": page_key},
+            {
+                "page_key": page_key,
+                "component_name": component_name,
+                "field_mode": field_mode,
+                "user_id": str(current_user.id),
+            },
         )
         configured_default = default_result.scalar_one_or_none()
         if configured_default is not None:
