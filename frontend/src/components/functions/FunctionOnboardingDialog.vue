@@ -320,7 +320,7 @@ async function sendDeveloperRequest() {
       '',
       'Please review and answer the following questions:',
       ...questionLines
-    ].join('\\n')
+    ].join('\n')
 
     const pageContext = {
       workflow: report.value.workflow,
