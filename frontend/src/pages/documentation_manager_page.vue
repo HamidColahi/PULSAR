@@ -186,10 +186,11 @@ const renderedMarkdown = computed(() => {
     if (!isExternalHref(href) && !href.startsWith('#')) {
       const resolvedPath = resolveRelativePath(href)
       if (resolvedPath?.toLowerCase().endsWith('.md')) {
+        const suffix = href.slice(String(token.href || '').split(/[?#]/, 1)[0].length)
         href = router.resolve({
           name: 'documentation-manager',
           query: { file: resolvedPath }
-        }).href
+        }).href + suffix
       } else if (resolvedPath) {
         href = documentationAssetUrl(resolvedPath)
       }
