@@ -60,6 +60,7 @@ const labelFallbacks = {
   'documentation.unsavedLeavePage': 'Leave this page and discard unsaved documentation changes?',
   'documentation.saveSuccess': 'Documentation saved to the repository working tree.',
   'documentation.reloadConflict': 'This file was changed elsewhere after it was opened. Reload it before saving to avoid overwriting another change.',
+  'documentation.reloadFile': 'Reload file',
   'documentation.loadTreeError': 'Unable to load the documentation tree.',
   'documentation.loadFileError': 'Unable to read this Markdown document.',
   'documentation.saveError': 'Unable to save the documentation file.'
@@ -90,6 +91,7 @@ const loadingTree = ref(false)
 const loadingDocument = ref(false)
 const saving = ref(false)
 const errorMessage = ref('')
+const conflictDetected = ref(false)
 const successMessage = ref('')
 const historyOpen = ref(false)
 const historyAvailable = ref(false)
@@ -290,6 +292,7 @@ async function loadDocument(path) {
 
   loadingDocument.value = true
   errorMessage.value = ''
+  conflictDetected.value = false
   successMessage.value = ''
   historyOpen.value = false
   revisionDiff.value = ''
@@ -303,6 +306,7 @@ async function loadDocument(path) {
     documentContent.value = response.data.content
     savedContent.value = response.data.content
     documentHash.value = response.data.sha256
+    conflictDetected.value = false
     gitStatus.value = response.data.git_status
     isEditing.value = false
   } catch (error) {
@@ -381,6 +385,7 @@ async function saveDocument() {
     successMessage.value = labels.value['documentation.saveSuccess'] || labelFallbacks['documentation.saveSuccess']
   } catch (error) {
     if (error.response?.status === 409) {
+      conflictDetected.value = true
       errorMessage.value =
         labels.value['documentation.reloadConflict'] || labelFallbacks['documentation.reloadConflict']
     } else {
@@ -390,6 +395,18 @@ async function saveDocument() {
   } finally {
     saving.value = false
   }
+}
+
+async function reloadDocument() {
+  if (!selectedPath.value) return
+
+  if (isDirty.value && !window.confirm(
+    labels.value['documentation.unsavedDiscardEdit'] || labelFallbacks['documentation.unsavedDiscardEdit']
+  )) {
+    return
+  }
+
+  await loadDocument(selectedPath.value)
 }
 
 async function toggleHistory() {
@@ -488,6 +505,14 @@ onMounted(async () => {
         role="alert"
       >
         {{ errorMessage }}
+        <button
+          v-if="conflictDetected"
+          type="button"
+          class="ml-3 underline underline-offset-2"
+          @click="reloadDocument"
+        >
+          {{ labels['documentation.reloadFile'] || labelFallbacks['documentation.reloadFile'] }}
+        </button>
       </div>
 
       <div
