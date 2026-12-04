@@ -397,7 +397,7 @@ async function saveDocument() {
   }
 }
 
-async function reloadDocument() {
+async async function reloadDocument() {
   if (!selectedPath.value) return
 
   if (isDirty.value && !window.confirm(
