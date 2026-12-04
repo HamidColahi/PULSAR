@@ -138,6 +138,8 @@ VALUES
     ('documentation.saveSuccess', 'en', 'Documentation saved to the repository working tree.'),
     ('documentation.saveSuccess', 'fa', 'مستندات در پوشه کاری مخزن ذخیره شد.'),
     ('documentation.reloadConflict', 'en', 'This file was changed elsewhere after it was opened. Reload it before saving to avoid overwriting another change.'),
+    ('documentation.reloadFile', 'en', 'Reload file'),
+    ('documentation.reloadFile', 'fa', 'بارگذاری مجدد فایل'),
     ('documentation.reloadConflict', 'fa', 'این فایل پس از باز شدن در محل دیگری تغییر کرده است. برای جلوگیری از بازنویسی تغییرات دیگر، ابتدا آن را دوباره بارگذاری کنید.'),
     ('documentation.loadTreeError', 'en', 'Unable to load the documentation tree.'),
     ('documentation.loadTreeError', 'fa', 'بارگذاری ساختار مستندات امکان‌پذیر نیست.'),
