@@ -153,7 +153,9 @@ const labels = ref({
   noMutation: 'Database mutations performed',
   validate: 'Validate Function',
   yes: 'Yes',
-  no: 'No'
+  no: 'No',
+  contextRequired: 'Function identity and source page context are required.',
+  failed: 'Function Onboarding validation failed.'
 })
 
 async function loadLabels() {
