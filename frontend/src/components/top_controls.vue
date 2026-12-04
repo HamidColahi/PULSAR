@@ -2,7 +2,7 @@
 <!-- ===============================================
 File: frontend/src/components/top_controls.vue
 Description: Fixed global PULSAR identity bar with system monitoring and metadata-driven controls
-Change Date: 2026-11-27 02:29
+Change Date: 2026-12-05 (Asia/Baku)
 Timezone: Asia/Baku
 Author: MHKolahi@gmail.com
 In collaboration with GPT4 Chat Assistant: Bahram
