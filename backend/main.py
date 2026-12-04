@@ -356,7 +356,7 @@ async def root():
 # 9. No table-specific primary-key or parm mapping is defined in main.py.
 # 10. Panel Functions are executed through registered function metadata.
 # 11. Function Onboarding performs authenticated, read-only readiness validation.
-# 11. AI Avatar runtime routes are registered independently under /ai-avatar.
-# 12. Source Trace is registered as an independent engineering tool router.
-# 13. All application database sessions use the centralized database module.
-# 14. The shared database engine is disposed during application shutdown.
+# 12. AI Avatar runtime routes are registered independently under /ai-avatar.
+# 13. Source Trace is registered as an independent engineering tool router.
+# 14. All application database sessions use the centralized database module.
+# 15. The shared database engine is disposed during application shutdown.
