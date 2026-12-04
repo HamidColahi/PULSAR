@@ -86,6 +86,8 @@ INSERT INTO pulsar.translation_dictionary
     (item_code, language_code, translated_text)
 VALUES
     ('documentation.manager', 'en', 'PULSAR Documentation'),
+    ('documentation.back', 'en', 'Back to PULSAR'),
+    ('documentation.back', 'fa', 'بازگشت به PULSAR'),
     ('documentation.manager', 'fa', 'مستندات PULSAR'),
     ('documentation.subtitle', 'en', 'Browse and maintain the Markdown sources in the repository docs directory.'),
     ('documentation.subtitle', 'fa', 'مشاهده و نگهداری مستندات Markdown در پوشه docs مخزن.'),
