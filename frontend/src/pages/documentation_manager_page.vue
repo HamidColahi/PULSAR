@@ -623,11 +623,25 @@ onUnmounted(() => {
 
     <main class="mx-auto w-full max-w-[1800px] px-3 pb-8 pt-[88px] sm:px-5">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="text-lg font-semibold text-label">{{ labels['documentation.manager'] || labelFallbacks['documentation.manager'] }}</h2>
-          <p class="mt-1 text-xs text-muted">
-            {{ labels['documentation.subtitle'] || labelFallbacks['documentation.subtitle'] }}
-          </p>
+        <div class="flex items-center gap-3">
+          <button
+            type="button"
+            class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-label transition hover:border-focus hover:bg-panel-hover"
+            title="Back to PULSAR"
+            aria-label="Back to PULSAR"
+            @click="router.push({ name: 'dashboard_page' })"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4">
+              <path d="M15 18l-6-6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M9 12h11" stroke-linecap="round" />
+            </svg>
+          </button>
+          <div class="min-w-0">
+            <h2 class="text-lg font-semibold text-label">{{ labels['documentation.manager'] || labelFallbacks['documentation.manager'] }}</h2>
+            <p class="mt-1 text-xs text-muted">
+              {{ labels['documentation.subtitle'] || labelFallbacks['documentation.subtitle'] }}
+            </p>
+          </div>
         </div>
         <div class="flex items-center gap-2 text-xs">
           <span v-if="canEdit" class="rounded-lg border border-border px-2.5 py-1.5 text-muted">
