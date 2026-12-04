@@ -393,7 +393,7 @@ async function loadLabels() {
     requestLoadFailed: ['pulsar.function.onboarding.request_load_failed', 'The existing developer request could not be loaded.'],
     requestSendFailed: ['pulsar.function.onboarding.request_send_failed', 'The developer request could not be submitted.'],
     parameterBindings: ['pulsar.function.onboarding.parameter_bindings', 'Automatic Parameter Binding'],
-    bindingHelp: ['pulsar.function.onboarding.binding_help', 'Configure missing required parameter sources. Existing bindings are never overwritten automatically.'],
+    bindingHelp: ['pulsar.function.onboarding.binding_help', 'Configure missing required parameters and any optional parameters you need. Existing bindings are never overwritten automatically.'],
     targetCartable: ['pulsar.function.onboarding.target_cartable', 'Target Cartable Panel'],
     selectTarget: ['pulsar.function.onboarding.select_target', 'Select a Cartable'],
     panelMustBeActive: ['pulsar.function.onboarding.panel_must_be_active', 'Only an active FUNCTION Panel can receive bindings.'],
