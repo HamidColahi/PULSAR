@@ -9,6 +9,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
 import {
   computed,
   onMounted,
+  onUnmounted,
   ref,
   watch
 } from 'vue'
@@ -78,6 +79,16 @@ async function loadTranslations() {
 
 watch(language, loadTranslations, { immediate: true })
 
+watch(documentContent, value => {
+  if (!isEditing.value || !selectedPath.value) return
+  if (assetLoadTimer !== null) {
+    window.clearTimeout(assetLoadTimer)
+  }
+  assetLoadTimer = window.setTimeout(() => {
+    void loadPreviewAssets(value)
+  }, 350)
+})
+
 const tree = ref([])
 const searchText = ref('')
 const selectedPath = ref('')
@@ -99,6 +110,11 @@ const historyItems = ref([])
 const selectedRevision = ref('')
 const revisionDiff = ref('')
 const loadingHistory = ref(false)
+const previewAssetUrls = ref({})
+const previewAssetObjectUrls = ref([])
+const openedAssetObjectUrls = ref([])
+let assetLoadTimer = null
+let assetRequestVersion = 0
 
 const isDirty = computed(
   () => documentContent.value !== savedContent.value
@@ -198,7 +214,8 @@ const renderedMarkdown = computed(() => {
           query: { file: resolvedPath }
         }).href + suffix
       } else if (resolvedPath) {
-        href = documentationAssetUrl(resolvedPath)
+        const renderedText = renderer.parser.parseInline(token.tokens || [])
+        return `<a href="#" data-documentation-asset="${encodeURIComponent(resolvedPath)}">${renderedText}</a>`
       }
     }
 
@@ -214,7 +231,7 @@ const renderedMarkdown = computed(() => {
     if (!isExternalHref(href)) {
       const resolvedPath = resolveRelativePath(href)
       href = resolvedPath
-        ? documentationAssetUrl(resolvedPath)
+        ? (previewAssetUrls.value[resolvedPath] || '')
         : ''
     }
 
@@ -287,6 +304,96 @@ async function loadTree() {
   }
 }
 
+function clearPreviewAssets() {
+  assetRequestVersion += 1
+  for (const objectUrl of previewAssetObjectUrls.value) {
+    URL.revokeObjectURL(objectUrl)
+  }
+  previewAssetObjectUrls.value = []
+  previewAssetUrls.value = {}
+}
+
+async function loadPreviewAssets(markdown) {
+  clearPreviewAssets()
+  const requestVersion = assetRequestVersion
+  const tokens = marked.lexer(markdown || '')
+  const assetPaths = new Set()
+
+  marked.walkTokens(tokens, token => {
+    if (token.type !== 'image' || !token.href || isExternalHref(token.href)) {
+      return
+    }
+
+    const resolvedPath = resolveRelativePath(token.href)
+    if (resolvedPath && /\\.(png|jpe?g|webp|gif)$/i.test(resolvedPath)) {
+      assetPaths.add(resolvedPath)
+    }
+  })
+
+  const entries = await Promise.all(
+    [...assetPaths].map(async assetPath => {
+      try {
+        const response = await axios.get('/documentation/asset', {
+          params: { path: assetPath },
+          responseType: 'blob'
+        })
+        const objectUrl = URL.createObjectURL(response.data)
+        if (requestVersion !== assetRequestVersion) {
+          URL.revokeObjectURL(objectUrl)
+          return null
+        }
+        previewAssetObjectUrls.value.push(objectUrl)
+        return [assetPath, objectUrl]
+      } catch {
+        return null
+      }
+    })
+  )
+
+  if (requestVersion === assetRequestVersion) {
+    previewAssetUrls.value = Object.fromEntries(
+      entries.filter(Boolean)
+    )
+  }
+}
+
+async function openDocumentationAsset(path) {
+  const targetWindow = window.open('about:blank', '_blank')
+  if (!targetWindow) {
+    errorMessage.value = 'The browser blocked the new tab. Allow pop-ups and try again.'
+    return
+  }
+
+  try {
+    const response = await axios.get('/documentation/asset', {
+      params: { path },
+      responseType: 'blob'
+    })
+    const objectUrl = URL.createObjectURL(response.data)
+    openedAssetObjectUrls.value.push(objectUrl)
+    targetWindow.location.href = objectUrl
+  } catch (error) {
+    targetWindow.close()
+    errorMessage.value =
+      error.response?.data?.detail || 'Unable to open this documentation asset.'
+  }
+}
+
+function handlePreviewClick(event) {
+  const link = event.target?.closest?.('a[data-documentation-asset]')
+  if (!link) return
+
+  event.preventDefault()
+  const encodedPath = link.getAttribute('data-documentation-asset')
+  if (!encodedPath) return
+
+  try {
+    void openDocumentationAsset(decodeURIComponent(encodedPath))
+  } catch {
+    errorMessage.value = 'The documentation asset link is invalid.'
+  }
+}
+
 async function loadDocument(path) {
   if (!path) return
 
@@ -303,6 +410,7 @@ async function loadDocument(path) {
     })
 
     selectedPath.value = response.data.path
+    await loadPreviewAssets(response.data.content)
     documentContent.value = response.data.content
     savedContent.value = response.data.content
     documentHash.value = response.data.sha256
@@ -322,7 +430,7 @@ async function selectDocument(path) {
 
   const selectedFile = visibleFiles.value.find(item => item.path === path)
   if (selectedFile && !selectedFile.editable) {
-    window.open(documentationAssetUrl(path), '_blank', 'noopener,noreferrer')
+    void openDocumentationAsset(path)
     return
   }
 
@@ -474,6 +582,14 @@ onBeforeRouteLeave(() => {
 onMounted(async () => {
   await loadPermissions()
   await loadTree()
+})
+
+onUnmounted(() => {
+  if (assetLoadTimer !== null) {
+    window.clearTimeout(assetLoadTimer)
+    assetLoadTimer = null
+  }
+  clearPreviewAssets()
 })
 </script>
 
@@ -675,12 +791,12 @@ onMounted(async () => {
                 <div class="border-b border-border px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted">
                   {{ labels['documentation.livePreview'] || labelFallbacks['documentation.livePreview'] }}
                 </div>
-                <article class="markdown-preview p-5" dir="auto" v-html="renderedMarkdown"></article>
+                <article class="markdown-preview p-5" dir="auto" v-html="renderedMarkdown" @click="handlePreviewClick"></article>
               </div>
             </div>
 
             <div v-else class="min-h-[60vh] flex-1 overflow-y-auto">
-              <article class="markdown-preview p-5 sm:p-8" dir="auto" v-html="renderedMarkdown"></article>
+              <article class="markdown-preview p-5 sm:p-8" dir="auto" v-html="renderedMarkdown" @click="handlePreviewClick"></article>
             </div>
           </template>
         </section>
