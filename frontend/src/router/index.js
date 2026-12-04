@@ -60,6 +60,15 @@ const routes = [
       requiresAuth: true
     }
   },
+  {
+    path: '/documentation',
+    name: 'documentation-manager',
+    component: () =>
+      import('@/pages/documentation_manager_page.vue'),
+    meta: {
+      requiresAuth: true
+    }
+  },
   // ----------------------------------------
   // Dynamic Page Runtime
   // ----------------------------------------
