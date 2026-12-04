@@ -9,6 +9,7 @@ import pytest
 from fastapi import HTTPException
 
 from general.config.routes import (
+    _effective_auto_retrieve,
     _validate_grid_layout,
     _validate_grid_search_filters,
 )
@@ -162,3 +163,24 @@ def test_grid_search_payload_rejects_oversized_input():
 
 def test_grid_search_payload_accepts_empty_payload():
     assert _parse_grid_search_filters(None) == {}
+
+
+
+@pytest.mark.parametrize(
+    ("developer_default", "user_override", "expected"),
+    [
+        (False, None, False),
+        (True, None, True),
+        (True, False, False),
+        (False, True, True),
+    ],
+)
+def test_user_auto_retrieve_override_precedes_developer_default(
+    developer_default,
+    user_override,
+    expected,
+):
+    assert _effective_auto_retrieve(
+        developer_default,
+        user_override,
+    ) is expected
