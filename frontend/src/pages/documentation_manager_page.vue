@@ -202,7 +202,7 @@ const renderedMarkdown = computed(() => {
       .normalize('NFKC')
       .toLowerCase()
       .trim()
-      .replace(/[^\\p{L}\\p{N}]+/gu, '-')
+      .replace(/[^\p{L}\p{N}]+/gu, '-')
       .replace(/^-|-$/g, '') || `section-${token.depth}`
     const occurrence = headingSlugs.get(baseSlug) || 0
     headingSlugs.set(baseSlug, occurrence + 1)
