@@ -863,7 +863,10 @@ async def apply_function_onboarding_bindings(
     definition = dict(definition_row)
     if definition["state"] != "ACTIVE" or not definition["is_active"]:
         raise HTTPException(status_code=409, detail="Only active registered Functions can be configured.")
-    if request.selected_pb_id is not None and int(definition["c_pb_id"]) != request.selected_pb_id:
+    if request.selected_pb_id is not None and (
+        definition["c_pb_id"] is None
+        or int(definition["c_pb_id"]) != request.selected_pb_id
+    ):
         raise HTTPException(status_code=409, detail="Function Product Backlog context does not match.")
 
     catalog_result = await session.execute(
@@ -1003,6 +1006,13 @@ async def apply_function_onboarding_bindings(
         row["parameter_name"]: dict(row)
         for row in existing_result.mappings().all()
     }
+    unknown_existing = sorted(set(existing) - set(declared_inputs))
+    if unknown_existing:
+        raise HTTPException(
+            status_code=409,
+            detail="Existing Panel bindings are not declared by this Function: "
+            + ", ".join(unknown_existing),
+        )
 
     for name, binding in submitted.items():
         current = existing.get(name)
