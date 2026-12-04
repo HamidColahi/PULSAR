@@ -1143,8 +1143,7 @@ async function loadTranslations() {
     ...(props.config.field_order || []),
     'actions',
     'no_data_found',
-    'records',
-    'pulsar.grid.waitingForRefresh'
+    'records'
   ]
 
   const result = {}
@@ -1172,6 +1171,12 @@ async function loadTranslations() {
     translate('pulsar.grid.columnWidth', lang.value, 'Default')
   ])
 
+  const waitingForRefresh = await translate(
+    'pulsar.grid.waitingForRefresh',
+    lang.value,
+    'Default'
+  )
+
   Object.assign(result, {
     personalization,
     saveLayout,
@@ -1182,7 +1187,8 @@ async function loadTranslations() {
     hideSearch,
     moveEarlier,
     moveLater,
-    columnWidth
+    columnWidth,
+    waitingForRefresh
   })
   translations.value = result
 
