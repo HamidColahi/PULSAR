@@ -90,6 +90,21 @@
               </article>
             </section>
 
+            <section v-if="developerRequest" class="space-y-2 rounded-lg border border-border p-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-label">{{ labels.requestSent }} #{{ developerRequest.request_no || '—' }}</span>
+                <span class="text-[10px] font-bold text-muted">{{ labels.requestStatus }}: {{ developerRequest.request_status }}</span>
+              </div>
+              <div v-if="developerRequest.response_text" class="rounded-md bg-surface-secondary p-3">
+                <div class="text-xs font-semibold text-label">{{ labels.developerResponse }}</div>
+                <p class="mt-2 whitespace-pre-wrap text-xs leading-5 text-muted">{{ developerRequest.response_text }}</p>
+              </div>
+            </section>
+
+            <div v-if="developerRequestError" class="rounded-lg border border-amber-300 px-3 py-2 text-xs text-amber-800 dark:border-amber-900 dark:text-amber-300">
+              {{ developerRequestError }}
+            </div>
+
             <div class="rounded-lg border border-border bg-surface-secondary px-3 py-2 text-xs leading-5 text-muted">
               {{ report.next_step }}
             </div>
@@ -103,14 +118,25 @@
         </div>
 
         <footer class="flex justify-between gap-2 border-t border-border px-4 py-3">
-          <button
-            type="button"
-            class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-label hover:border-primary"
-            :disabled="loading"
-            @click="validate"
-          >
-            {{ labels.validate }}
-          </button>
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-label hover:border-primary"
+              :disabled="loading || requestSending"
+              @click="validate"
+            >
+              {{ labels.validate }}
+            </button>
+            <button
+              v-if="canSendDeveloperRequest"
+              type="button"
+              class="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+              :disabled="requestSending"
+              @click="sendDeveloperRequest"
+            >
+              {{ requestSending ? labels.sending : labels.sendRequest }}
+            </button>
+          </div>
           <button
             type="button"
             class="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
@@ -125,7 +151,7 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import axios from '@/utils/axiosInstance'
 import { language, languageMeta } from '@/stores/uiStore'
 import { useTranslation } from '@/composables/useTranslation'
@@ -143,6 +169,17 @@ const { translate } = useTranslation()
 const loading = ref(false)
 const error = ref(null)
 const report = ref(null)
+const developerRequest = ref(null)
+const developerRequestError = ref(null)
+const requestSending = ref(false)
+const canSendDeveloperRequest = computed(() => {
+  const status = developerRequest.value?.request_status
+  return Boolean(
+    report.value?.developer_questions?.length &&
+    !requestSending.value &&
+    !['OPEN', 'IN_PROGRESS', 'ANSWERED'].includes(status)
+  )
+})
 const labels = ref({
   title: 'Function Onboarding Manager',
   close: 'Close',
@@ -155,7 +192,12 @@ const labels = ref({
   yes: 'Yes',
   no: 'No',
   contextRequired: 'Function identity and source page context are required.',
-  failed: 'Function Onboarding validation failed.'
+  failed: 'Function Onboarding validation failed.',
+  sendRequest: 'Send to development team',
+  sending: 'Sending...',
+  requestSent: 'Developer request submitted',
+  requestStatus: 'Developer request status',
+  developerResponse: 'Developer response'
 })
 
 async function loadLabels() {
@@ -171,7 +213,12 @@ async function loadLabels() {
     yes: ['pulsar.function.onboarding.yes', 'Yes'],
     no: ['pulsar.function.onboarding.no', 'No'],
     contextRequired: ['pulsar.function.onboarding.context_required', 'Function identity and source page context are required.'],
-    failed: ['pulsar.function.onboarding.failed', 'Function Onboarding validation failed.']
+    failed: ['pulsar.function.onboarding.failed', 'Function Onboarding validation failed.'],
+    sendRequest: ['pulsar.function.onboarding.send_request', 'Send to development team'],
+    sending: ['pulsar.function.onboarding.sending', 'Sending...'],
+    requestSent: ['pulsar.function.onboarding.request_sent', 'Developer request submitted'],
+    requestStatus: ['pulsar.function.onboarding.request_status', 'Developer request status'],
+    developerResponse: ['pulsar.function.onboarding.developer_response', 'Developer response']
   }
   for (const [name, [key, fallback]] of Object.entries(definitions)) {
     const value = await translate(key, language.value)
@@ -214,6 +261,7 @@ async function validate() {
       selected_pb_id: props.selectedPbId ? Number(props.selectedPbId) : null
     })
     report.value = response.data
+    await loadDeveloperRequest()
   } catch (err) {
     const detail = err?.response?.data?.detail
     error.value = typeof detail === 'string'
@@ -222,6 +270,95 @@ async function validate() {
         err?.message || labels.value.failed
   } finally {
     loading.value = false
+  }
+}
+
+async function loadDeveloperRequest() {
+  developerRequest.value = null
+  developerRequestError.value = null
+
+  try {
+    const response = await axios.get('/support/requests')
+    const matches = (response.data || [])
+      .filter(item =>
+        item.page_context?.workflow === 'PULSAR_FUNCTION_ONBOARDING' &&
+        item.page_context?.function?.function_name === report.value?.function?.function_name &&
+        Number(item.page_context?.function?.c_pb_id) === Number(report.value?.function?.c_pb_id)
+      )
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+
+    if (!matches.length) return
+
+    const detail = await axios.get(`/support/requests/${matches[0].request_id}`)
+    developerRequest.value = detail.data
+
+    if (detail.data?.response_text) {
+      await axios.post(`/support/requests/${matches[0].request_id}/seen`)
+    }
+  } catch (err) {
+    developerRequestError.value =
+      err?.response?.data?.detail || 'The existing developer request could not be loaded.'
+  }
+}
+
+async function sendDeveloperRequest() {
+  if (!report.value || !canSendDeveloperRequest.value || requestSending.value) return
+
+  requestSending.value = true
+  developerRequestError.value = null
+
+  try {
+    const fn = report.value.function || {}
+    const questionLines = (report.value.developer_questions || []).map(
+      (item, index) => `${index + 1}. [${item.code}] ${item.question}`
+    )
+    const reportText = [
+      'PULSAR Function Onboarding — Developer Input Required',
+      `Function: ${fn.schema_name}.${fn.function_name}`,
+      `Product Backlog ID: ${fn.c_pb_id}`,
+      `Source Page: ${report.value.source_page_key}`,
+      '',
+      'Please review and answer the following questions:',
+      ...questionLines
+    ].join('\\n')
+
+    const pageContext = {
+      workflow: report.value.workflow,
+      version: report.value.version,
+      function: fn,
+      source_page_key: report.value.source_page_key,
+      validation_status: report.value.status,
+      checks: (report.value.checks || []).map(item => ({
+        code: item.code,
+        status: item.status,
+        message: item.message
+      })),
+      developer_questions: report.value.developer_questions || []
+    }
+
+    const form = new FormData()
+    form.append('report_text', reportText)
+    form.append('page_key', props.pageKey || '')
+    form.append('page_title', `Function Onboarding: ${fn.function_name || ''}`)
+    form.append('page_context', JSON.stringify(pageContext))
+
+    const response = await axios.post('/support/requests', form)
+    developerRequest.value = {
+      request_id: response.data.request_id,
+      request_no: response.data.request_no,
+      request_status: response.data.request_status,
+      report_text: reportText,
+      response_text: null,
+      created_at: response.data.created_at
+    }
+  } catch (err) {
+    const detail = err?.response?.data?.detail
+    developerRequestError.value = typeof detail === 'string'
+      ? detail
+      : detail?.message || (detail ? JSON.stringify(detail) : null) ||
+        err?.message || 'The developer request could not be submitted.'
+  } finally {
+    requestSending.value = false
   }
 }
 
