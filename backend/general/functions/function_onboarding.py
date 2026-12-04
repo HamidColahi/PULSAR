@@ -21,6 +21,9 @@ from general.permissions.service import (
     require_page_view_access,
     require_permission,
 )
+from general.functions.function_result_formatter import (
+    SUPPORTED_DISPLAY_TYPES,
+)
 
 router = APIRouter(
     prefix="/functions/onboarding",
@@ -425,15 +428,7 @@ async def validate_function_onboarding(
     output_configs = [
         dict(row) for row in output_result.mappings().all()
     ]
-    supported_output_types = {
-        "json",
-        "table",
-        "chart",
-        "text",
-        "value",
-        "tree",
-        "structured_report",
-    }
+    supported_output_types = set(SUPPORTED_DISPLAY_TYPES)
     unsupported_output_types = [
         item["output_type_code"]
         for item in output_configs
