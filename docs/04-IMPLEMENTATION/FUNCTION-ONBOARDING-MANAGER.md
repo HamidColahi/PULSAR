@@ -1,7 +1,7 @@
 # PULSAR Function Onboarding Manager
 
 - Component: PULSAR Function Onboarding Manager (P-FOM)
-- Status: Read-only validation and Support & Feedback developer handoff implemented; metadata generation, structured response application, and P-FOM checkpoints are not yet implemented.
+- Status: Read-only validation, Support & Feedback developer handoff, and reviewed transactional insertion of missing required Panel parameter bindings implemented. Automated metadata generation, structured developer-response application, binding replacement, and P-FOM checkpoints are not yet implemented.
 - Branch: `feature/colony-deterministic-guidance`
 - Date: 2026-12-04
 - Governing standards: PULSAR Golden Basics GB-01–GB-24 and PULSAR Development Manifest.
@@ -24,6 +24,8 @@ The first stage exposes:
 - Registry description/documentation checks.
 - Active output configuration inspection.
 - Existing Cartable Panel and parameter binding inspection.
+- Missing required binding discovery for each existing Panel placement.
+- A reviewed binding editor for explicit source selection and insertion into `t_cartable_panel_function_parameter`.
 - Current user's Function renderer grant status.
 - Structured validation checks and developer questions.
 
@@ -31,12 +33,18 @@ The endpoint requires authenticated page-view access and the system permission `
 
 ## 3. Safety boundary
 
-The validation endpoint is read-only. It does not:
+The validation endpoint is read-only. The separate binding-application endpoint performs only the explicitly reviewed inserts described below. Neither endpoint executes the selected PostgreSQL Function.
 
-- Execute the selected PostgreSQL Function.
-- Create or update Cartable Panel rows.
-- Create or update parameter bindings.
-- Create or update output configurations.
+The binding-application endpoint:
+
+- Requires the source-page view access, target Cartable view access, and `FUNCTION.ONBOARDING.MANAGE` permission.
+- Requires an existing active `FUNCTION` Panel entry; it does not create a Panel entry.
+- Accepts only declared `IN` or supported `VARIADIC` parameters and validates each explicit source type/path.
+- Requires all missing required parameters to be configured before applying.
+- Inserts missing rows into `t_cartable_panel_function_parameter` in one database transaction.
+- Treats an identical active binding as unchanged and refuses to overwrite a different or inactive existing binding.
+- Records `log_user`, `log_ip`, and `log_state` audit values.
+- Does not create or update Cartable Panel rows or output configurations.
 - Grant Function or page permissions.
 - Change Function lifecycle state or activation.
 
@@ -64,7 +72,15 @@ Support requests are asynchronous formal reports, not chat sessions. The current
 5. Pull the branch and build the frontend.
 6. Select a Function row and run validation.
 
-## 6. Validation response
+## 6. Parameter Binding application
+
+The validation response includes `binding_targets` for existing Panel placements. Each target identifies the Cartable, Panel type/state, and required input parameters that lack an active binding.
+
+The Function Onboarding dialog lets the authorized user select a target Cartable and explicitly configure each missing required binding. The initial editor supports all six existing source types: `SELECTED_RECORD`, `PARENT_RECORD`, `RUNTIME_CONTEXT`, `PROFILE`, `STATIC`, and `USER_INPUT`. Source paths are explicit; the system does not infer a field from the Function parameter name. Optional parameters may remain unbound so PostgreSQL defaults can apply.
+
+The apply endpoint is `POST /functions/onboarding/bindings/apply`. It is insert-only by design: identical active records are idempotently reported as unchanged, while conflicting or inactive existing records require manual review. A successful apply is followed by a fresh validation run. No Function execution is performed.
+
+## 7. Validation response
 
 The response includes:
 
@@ -74,18 +90,20 @@ The response includes:
 - `execution_performed`: always `false`.
 - `database_mutations_performed`: always `false`.
 
-## 7. Next implementation stages
+## 8. Next implementation stages
 
 1. Define a structured developer response contract and validate responses received through Support & Feedback.
 2. Add P-FOM-specific workflow checkpoints while reusing the existing support request/response history.
-3. Generate a proposed Panel configuration from approved developer decisions.
+1. Generate a proposed Cartable Panel configuration from approved developer decisions when no Panel placement exists.
+2. Add controlled, explicitly approved replacement/deactivation of existing parameter bindings.
+3. Generate output configuration proposals from approved developer decisions.
 4. Validate generated metadata before any write.
-5. Apply changes transactionally with explicit review/approval.
+5. Add P-FOM workflow checkpoints and structured developer-response application.
 6. Run non-executing runtime readiness checks.
 7. Add controlled test execution only where the Function's side-effect contract and environment permit it.
 8. Produce a final evidence-backed readiness report.
 
-## 8. English–Persian glossary
+## 9. English–Persian glossary
 
 - Function Onboarding — آماده‌سازی فانکشن
 - Contract Validation — اعتبارسنجی قرارداد
