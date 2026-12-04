@@ -971,6 +971,8 @@ async def apply_function_onboarding_bindings(
             raise HTTPException(status_code=422, detail=f"Unsupported binding source '{source_type}'.")
 
         source_path = validate_binding_source(binding)
+        binding.source_type = source_type
+        binding.source_path = source_path
         submitted[name] = binding
 
     existing_result = await session.execute(
