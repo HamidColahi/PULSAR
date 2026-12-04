@@ -116,7 +116,7 @@ SELECT set_config('pulsar.log_ip', '<DEPLOYMENT_CLIENT_IP>', FALSE);
 Finally, run the migration from the same `psql` session:
 
 ```sql
-\\i SQL/documentation_manager.sql
+\i SQL/documentation_manager.sql
 ```
 
 Install frontend dependencies from `frontend/`:
