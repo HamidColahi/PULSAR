@@ -33,35 +33,35 @@ const labels = ref({})
 
 const labelFallbacks = {
   'documentation.manager': 'PULSAR Documentation',
-  'documentation.subtitle': '{{ labels['documentation.subtitle'] || labelFallbacks['documentation.subtitle'] }}',
+  'documentation.subtitle': 'Browse and maintain the Markdown sources in the repository docs directory.',
   'documentation.documents': 'Documents',
   'documentation.search': 'Search documents...',
   'documentation.markdownFiles': 'Markdown files',
-  'documentation.editorAccess': '{{ labels['documentation.editorAccess'] || labelFallbacks['documentation.editorAccess'] }}',
-  'documentation.readOnlyAccess': '{{ labels['documentation.readOnlyAccess'] || labelFallbacks['documentation.readOnlyAccess'] }}',
-  'documentation.loadingTree': '{{ labels['documentation.loadingTree'] || labelFallbacks['documentation.loadingTree'] }}',
-  'documentation.noMarkdownFiles': '{{ labels['documentation.noMarkdownFiles'] || labelFallbacks['documentation.noMarkdownFiles'] }}',
+  'documentation.editorAccess': 'Editor access',
+  'documentation.readOnlyAccess': 'Read-only access',
+  'documentation.loadingTree': 'Loading documentation...',
+  'documentation.noMarkdownFiles': 'No Markdown files found.',
   'documentation.edit': 'Edit',
   'documentation.cancel': 'Cancel',
   'documentation.save': 'Save',
   'documentation.saving': 'Saving...',
   'documentation.gitHistory': 'Git History',
   'documentation.hideHistory': 'Hide History',
-  'documentation.recentRevisions': '{{ labels['documentation.recentRevisions'] || labelFallbacks['documentation.recentRevisions'] }}',
-  'documentation.gitUnavailable': '{{ labels['documentation.gitUnavailable'] || labelFallbacks['documentation.gitUnavailable'] }}',
-  'documentation.loadingHistory': '{{ labels['documentation.loadingHistory'] || labelFallbacks['documentation.loadingHistory'] }}',
-  'documentation.loadingDocument': '{{ labels['documentation.loadingDocument'] || labelFallbacks['documentation.loadingDocument'] }}',
-  'documentation.selectDocument': '{{ labels['documentation.selectDocument'] || labelFallbacks['documentation.selectDocument'] }}',
+  'documentation.recentRevisions': 'Recent Git revisions',
+  'documentation.gitUnavailable': 'Git history is unavailable in this runtime.',
+  'documentation.loadingHistory': 'Loading history...',
+  'documentation.loadingDocument': 'Loading document...',
+  'documentation.selectDocument': 'Select a Markdown document from the left panel.',
   'documentation.markdownSource': 'Markdown Source',
   'documentation.livePreview': 'Live Preview',
-  'documentation.unsavedDiscardFile': labels.value['documentation.unsavedDiscardFile'] || labelFallbacks['documentation.unsavedDiscardFile'],
-  'documentation.unsavedDiscardEdit': labels.value['documentation.unsavedDiscardEdit'] || labelFallbacks['documentation.unsavedDiscardEdit'],
-  'documentation.unsavedLeavePage': labels.value['documentation.unsavedLeavePage'] || labelFallbacks['documentation.unsavedLeavePage'],
-  'documentation.saveSuccess': labels.value['documentation.saveSuccess'] || labelFallbacks['documentation.saveSuccess'],
-  'documentation.reloadConflict': labels.value['documentation.reloadConflict'] || labelFallbacks['documentation.reloadConflict'],
-  'documentation.loadTreeError': labels.value['documentation.loadTreeError'] || labelFallbacks['documentation.loadTreeError'],
-  'documentation.loadFileError': labels.value['documentation.loadFileError'] || labelFallbacks['documentation.loadFileError'],
-  'documentation.saveError': labels.value['documentation.saveError'] || labelFallbacks['documentation.saveError']
+  'documentation.unsavedDiscardFile': 'This document has unsaved changes. Discard them and open another file?',
+  'documentation.unsavedDiscardEdit': 'Discard all unsaved changes to this document?',
+  'documentation.unsavedLeavePage': 'Leave this page and discard unsaved documentation changes?',
+  'documentation.saveSuccess': 'Documentation saved to the repository working tree.',
+  'documentation.reloadConflict': 'This file was changed elsewhere after it was opened. Reload it before saving to avoid overwriting another change.',
+  'documentation.loadTreeError': 'Unable to load the documentation tree.',
+  'documentation.loadFileError': 'Unable to read this Markdown document.',
+  'documentation.saveError': 'Unable to save the documentation file.'
 }
 
 async function loadTranslations() {
@@ -449,15 +449,15 @@ onMounted(async () => {
         <div>
           <h2 class="text-lg font-semibold text-label">{{ labels['documentation.manager'] || labelFallbacks['documentation.manager'] }}</h2>
           <p class="mt-1 text-xs text-muted">
-            Browse and maintain the Markdown sources in the repository docs directory.
+            {{ labels['documentation.subtitle'] || labelFallbacks['documentation.subtitle'] }}
           </p>
         </div>
         <div class="flex items-center gap-2 text-xs">
           <span v-if="canEdit" class="rounded-lg border border-border px-2.5 py-1.5 text-muted">
-            Editor access
+            {{ labels['documentation.editorAccess'] || labelFallbacks['documentation.editorAccess'] }}
           </span>
           <span v-else class="rounded-lg border border-border px-2.5 py-1.5 text-muted">
-            Read-only access
+            {{ labels['documentation.readOnlyAccess'] || labelFallbacks['documentation.readOnlyAccess'] }}
           </span>
         </div>
       </div>
@@ -495,7 +495,7 @@ onMounted(async () => {
 
           <div class="min-h-0 flex-1 overflow-y-auto p-2">
             <div v-if="loadingTree" class="p-4 text-xs text-muted">
-              Loading documentation...
+              {{ labels['documentation.loadingTree'] || labelFallbacks['documentation.loadingTree'] }}
             </div>
             <button
               v-for="file in visibleFiles"
@@ -514,7 +514,7 @@ onMounted(async () => {
               <span v-if="selectedPath === file.path && isDirty" class="h-2 w-2 rounded-full bg-amber-500"></span>
             </button>
             <div v-if="!loadingTree && visibleFiles.length === 0" class="p-4 text-xs text-muted">
-              No Markdown files found.
+              {{ labels['documentation.noMarkdownFiles'] || labelFallbacks['documentation.noMarkdownFiles'] }}
             </div>
           </div>
         </aside>
@@ -583,15 +583,15 @@ onMounted(async () => {
           </div>
 
           <div v-else-if="!selectedPath" class="p-8 text-center text-sm text-muted">
-            Select a Markdown document from the left panel.
+            {{ labels['documentation.selectDocument'] || labelFallbacks['documentation.selectDocument'] }}
           </div>
 
           <template v-else>
             <div v-if="historyOpen" class="border-b border-border bg-panel/40 p-3">
-              <div class="mb-2 text-xs font-semibold text-label">Recent Git revisions</div>
-              <div v-if="loadingHistory" class="text-xs text-muted">Loading history...</div>
+              <div class="mb-2 text-xs font-semibold text-label">{{ labels['documentation.recentRevisions'] || labelFallbacks['documentation.recentRevisions'] }}</div>
+              <div v-if="loadingHistory" class="text-xs text-muted">{{ labels['documentation.loadingHistory'] || labelFallbacks['documentation.loadingHistory'] }}</div>
               <div v-else-if="!historyAvailable" class="text-xs text-muted">
-                Git history is unavailable in this runtime.
+                {{ labels['documentation.gitUnavailable'] || labelFallbacks['documentation.gitUnavailable'] }}
               </div>
               <div v-else class="flex max-h-36 flex-wrap gap-2 overflow-y-auto">
                 <button
