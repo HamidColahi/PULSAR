@@ -126,6 +126,10 @@ const flattenedFiles = computed(() => {
   return result
 })
 
+const markdownFileCount = computed(() =>
+  flattenedFiles.value.filter(item => item.editable).length
+)
+
 const visibleFiles = computed(() => {
   const query = searchText.value.trim().toLowerCase()
   if (!query) return flattenedFiles.value
@@ -253,15 +257,15 @@ async function loadTree() {
     tree.value = response.data?.items || []
 
     const requestedPath = String(route.query.file || '')
-    const firstFile = flattenedFiles.value[0]?.path || ''
+    const markdownFiles = flattenedFiles.value.filter(item => item.editable)
     const readmePath = 'README.md'
-    const initialPath = flattenedFiles.value.some(
+    const initialPath = markdownFiles.some(
       item => item.path === requestedPath
     )
       ? requestedPath
-      : flattenedFiles.value.some(item => item.path === readmePath)
+      : markdownFiles.some(item => item.path === readmePath)
         ? readmePath
-        : firstFile
+        : markdownFiles[0]?.path || ''
 
     if (initialPath) {
       if (route.query.file !== initialPath) {
@@ -499,7 +503,7 @@ onMounted(async () => {
           <div class="border-b border-border p-3">
             <div class="mb-2 flex items-center justify-between">
               <h3 class="text-sm font-semibold text-label">{{ labels['documentation.documents'] || labelFallbacks['documentation.documents'] }}</h3>
-              <span class="text-[10px] text-muted">{{ flattenedFiles.length }} {{ labels['documentation.markdownFiles'] || labelFallbacks['documentation.markdownFiles'] }}</span>
+              <span class="text-[10px] text-muted">{{ markdownFileCount }} {{ labels['documentation.markdownFiles'] || labelFallbacks['documentation.markdownFiles'] }}</span>
             </div>
             <input
               v-model="searchText"
@@ -540,7 +544,7 @@ onMounted(async () => {
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border p-3">
             <div class="min-w-0">
               <div class="truncate text-sm font-semibold text-label">
-                {{ selectedFileName || 'Select a document' }}
+                {{ selectedFileName || labels['documentation.selectDocument'] || labelFallbacks['documentation.selectDocument'] }}
                 <span v-if="isDirty" class="ml-1 text-amber-600">●</span>
               </div>
               <div class="mt-1 truncate text-[10px] text-muted">
