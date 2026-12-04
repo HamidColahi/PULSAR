@@ -13,7 +13,7 @@
 
 This manifest defines the engineering commitments governing the design, implementation, debugging, verification, documentation, and controlled evolution of PULSAR.
 
-It is a PULSAR-focused adaptation. The complete original Golden Basics and Manifest documents remain authoritative in PULSAR-COLONY. This document does not replace or reinterpret the complete Colony methodology.
+This is the maintained PULSAR engineering manifest. PULSAR is the sole active repository for platform work and its documentation. PULSAR-COLONY is a read-only historical archive; it is not an active authority or a destination for updates. Required Golden Basics and Colony methodology material is maintained under PULSAR/docs, with historical provenance recorded where relevant.
 
 ## 2. Governing commitments
 
