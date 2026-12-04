@@ -67,3 +67,23 @@ def test_function_contract_rejects_missing_database_default():
     checks = compare_function_contract(definition, catalog)
 
     assert next(item for item in checks if item["code"] == "PARAMETER_DEFAULTS")["status"] == "BLOCKED"
+
+
+
+def test_function_contract_rejects_unsupported_inout_mode():
+    definition = {
+        "parameter_definition": [
+            {"name": "p_value", "type": "bigint", "mode": "INOUT", "required": True},
+        ],
+        "return_type": "bigint",
+    }
+    catalog = {
+        "parameter_names": ["p_value"],
+        "parameter_types": ["bigint"],
+        "default_count": 0,
+        "return_type": "bigint",
+    }
+
+    checks = compare_function_contract(definition, catalog)
+
+    assert next(item for item in checks if item["code"] == "PARAMETER_MODE_SUPPORT")["status"] == "BLOCKED"
