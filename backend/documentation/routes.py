@@ -69,7 +69,10 @@ def _resolve_document_path(
         raise HTTPException(status_code=400, detail="Invalid documentation path.")
 
     pure_path = PurePosixPath(relative_path)
-    if pure_path.is_absolute() or any(part in {"", ".", ".."} for part in pure_path.parts):
+    if pure_path.is_absolute() or any(
+        part in {"", ".", ".."} or part.startswith(".")
+        for part in pure_path.parts
+    ):
         raise HTTPException(status_code=400, detail="Invalid documentation path.")
 
     candidate = DOCUMENTATION_ROOT.joinpath(*pure_path.parts)
