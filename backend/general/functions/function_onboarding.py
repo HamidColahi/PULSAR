@@ -1,6 +1,6 @@
 # ===============================================
 # File: Pulsar/backend/general/functions/function_onboarding.py
-# Description: Read-only discovery and validation for Function Panel onboarding
+# Description: Function Panel validation and reviewed parameter binding application
 # Modified: 2026-12-04 (Asia/Baku)
 # In collaboration with GPT4 Chat Assistant: Bahram
 # ===============================================
@@ -811,6 +811,9 @@ async def apply_function_onboarding_bindings(
     page_key = request.page_key.strip()
     cartable_key = request.cartable_key.strip()
 
+    if not function_name or not page_key or not cartable_key:
+        raise HTTPException(status_code=422, detail="Function, source page, and target Cartable are required.")
+
     if not getattr(current_user, "is_active", False):
         raise HTTPException(status_code=403, detail="Your account is inactive.")
 
@@ -1028,4 +1031,5 @@ async def apply_function_onboarding_bindings(
         "created": created_names,
         "unchanged": unchanged_names,
         "execution_performed": False,
+        "database_mutations_performed": bool(created_names),
     }
