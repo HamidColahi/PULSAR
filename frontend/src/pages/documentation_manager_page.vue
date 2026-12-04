@@ -112,7 +112,6 @@ const revisionDiff = ref('')
 const loadingHistory = ref(false)
 const previewAssetUrls = ref({})
 const previewAssetObjectUrls = ref([])
-const openedAssetObjectUrls = ref([])
 let assetLoadTimer = null
 let assetRequestVersion = 0
 
@@ -186,15 +185,6 @@ function isExternalHref(href) {
   return /^(https?:|mailto:|tel:|\/\/|data:)/i.test(String(href || ''))
 }
 
-function documentationAssetUrl(path) {
-  const url = new URL(
-    '/documentation/asset',
-    axios.defaults.baseURL
-  )
-  url.searchParams.set('path', path)
-  return url.toString()
-}
-
 const renderedMarkdown = computed(() => {
   if (!documentContent.value) return ''
 
@@ -244,6 +234,7 @@ const renderedMarkdown = computed(() => {
   const html = marked.parse(documentContent.value, {
     gfm: true,
     breaks: false,
+    html: false,
     renderer
   })
 
@@ -370,7 +361,6 @@ async function openDocumentationAsset(path) {
       responseType: 'blob'
     })
     const objectUrl = URL.createObjectURL(response.data)
-    openedAssetObjectUrls.value.push(objectUrl)
     targetWindow.location.href = objectUrl
   } catch (error) {
     targetWindow.close()
