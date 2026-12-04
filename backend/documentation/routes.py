@@ -33,7 +33,8 @@ router = APIRouter(
 )
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-DOCUMENTATION_ROOT = (REPOSITORY_ROOT / "docs").resolve()
+REPOSITORY_DOCUMENTATION_PATH = REPOSITORY_ROOT / "docs"
+DOCUMENTATION_ROOT = REPOSITORY_DOCUMENTATION_PATH.resolve()
 MAX_MARKDOWN_BYTES = 1_500_000
 MAX_ASSET_BYTES = 20_000_000
 SUPPORTED_MARKDOWN_SUFFIXES = {".md"}
@@ -74,7 +75,7 @@ def _resolve_document_path(
     candidate = DOCUMENTATION_ROOT.joinpath(*pure_path.parts)
 
     current = DOCUMENTATION_ROOT
-    if current.is_symlink():
+    if REPOSITORY_DOCUMENTATION_PATH.is_symlink() or current.is_symlink():
         raise HTTPException(status_code=403, detail="Documentation root is not trusted.")
 
     for part in pure_path.parts:
@@ -209,7 +210,7 @@ async def read_documentation_tree(
     """Return the docs directory tree without exposing files outside docs."""
     await _require_documentation_view(session, str(current_user.id))
 
-    if not DOCUMENTATION_ROOT.is_dir():
+    if REPOSITORY_DOCUMENTATION_PATH.is_symlink() or not DOCUMENTATION_ROOT.is_dir():
         raise HTTPException(status_code=503, detail="The repository docs directory is unavailable.")
 
     return {
