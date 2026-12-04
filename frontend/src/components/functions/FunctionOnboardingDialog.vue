@@ -78,6 +78,112 @@
               </article>
             </section>
 
+            <section v-if="bindingTargets.length" class="space-y-3 rounded-lg border border-border p-3">
+              <div>
+                <h3 class="text-xs font-bold text-label">{{ labels.parameterBindings }}</h3>
+                <p class="mt-1 text-xs leading-5 text-muted">{{ labels.bindingHelp }}</p>
+              </div>
+
+              <label class="block space-y-1">
+                <span class="text-xs font-semibold text-label">{{ labels.targetCartable }}</span>
+                <select
+                  v-model="selectedCartableKey"
+                  class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label"
+                  @change="initializeBindingDrafts"
+                >
+                  <option value="">{{ labels.selectTarget }}</option>
+                  <option
+                    v-for="target in bindingTargets"
+                    :key="target.cartable_key"
+                    :value="target.cartable_key"
+                    :disabled="target.panel_type !== 'FUNCTION' || target.panel_state !== 'active'"
+                  >
+                    {{ target.cartable_key }} ({{ target.panel_type }} / {{ target.panel_state }})
+                  </option>
+                </select>
+              </label>
+
+              <template v-if="selectedBindingTarget">
+                <p
+                  v-if="selectedBindingTarget.panel_type !== 'FUNCTION' || selectedBindingTarget.panel_state !== 'active'"
+                  class="text-xs text-amber-700 dark:text-amber-400"
+                >
+                  {{ labels.panelMustBeActive }}
+                </p>
+                <p
+                  v-else-if="!selectedBindingTarget.missing_required_parameters?.length"
+                  class="text-xs text-emerald-700 dark:text-emerald-400"
+                >
+                  {{ labels.allRequiredBound }}
+                </p>
+
+                <article
+                  v-for="parameter in selectedBindingTarget.missing_required_parameters || []"
+                  :key="parameter.name"
+                  class="space-y-2 rounded-lg border border-border p-3"
+                >
+                  <div class="text-xs font-semibold text-label">
+                    {{ parameter.name }} · {{ parameter.type }} · {{ labels.required }}
+                  </div>
+                  <label class="block space-y-1">
+                    <span class="text-[11px] text-muted">{{ labels.sourceType }}</span>
+                    <select
+                      v-model="bindingDrafts[parameter.name].source_type"
+                      class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label"
+                    >
+                      <option value="SELECTED_RECORD">SELECTED_RECORD</option>
+                      <option value="PARENT_RECORD">PARENT_RECORD</option>
+                      <option value="RUNTIME_CONTEXT">RUNTIME_CONTEXT</option>
+                      <option value="PROFILE">PROFILE</option>
+                      <option value="STATIC">STATIC</option>
+                      <option value="USER_INPUT">USER_INPUT</option>
+                    </select>
+                  </label>
+                  <label
+                    v-if="!['STATIC', 'USER_INPUT'].includes(bindingDrafts[parameter.name].source_type)"
+                    class="block space-y-1"
+                  >
+                    <span class="text-[11px] text-muted">{{ labels.sourcePath }}</span>
+                    <input
+                      v-model="bindingDrafts[parameter.name].source_path"
+                      type="text"
+                      :placeholder="parameter.name === 'p_c_project_id' ? 'c_project_id' : 'field_name'"
+                      class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label"
+                    />
+                  </label>
+                  <label
+                    v-if="bindingDrafts[parameter.name].source_type === 'STATIC'"
+                    class="block space-y-1"
+                  >
+                    <span class="text-[11px] text-muted">{{ labels.staticJsonValue }}</span>
+                    <input
+                      v-model="bindingDrafts[parameter.name].static_value"
+                      type="text"
+                      placeholder='e.g. 123 or "value"'
+                      class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label"
+                    />
+                  </label>
+                </article>
+
+                <div v-if="bindingApplyError" class="rounded-lg border border-red-300 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:text-red-300" role="alert">
+                  {{ bindingApplyError }}
+                </div>
+                <div v-if="bindingApplyMessage" class="rounded-lg border border-emerald-300 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-900 dark:text-emerald-300" role="status">
+                  {{ bindingApplyMessage }}
+                </div>
+
+                <button
+                  v-if="selectedBindingTarget.missing_required_parameters?.length"
+                  type="button"
+                  class="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                  :disabled="!canApplyBindings || bindingApplying"
+                  @click="applyBindings"
+                >
+                  {{ bindingApplying ? labels.applyingBindings : labels.applyBindings }}
+                </button>
+              </template>
+            </section>
+
             <section v-if="report.developer_questions?.length" class="space-y-2">
               <h3 class="text-xs font-bold text-label">{{ labels.developerInput }}</h3>
               <article
@@ -172,6 +278,32 @@ const report = ref(null)
 const developerRequest = ref(null)
 const developerRequestError = ref(null)
 const requestSending = ref(false)
+const selectedCartableKey = ref('')
+const bindingDrafts = ref({})
+const bindingApplying = ref(false)
+const bindingApplyError = ref(null)
+const bindingApplyMessage = ref(null)
+const bindingTargets = computed(() => report.value?.binding_targets || [])
+const selectedBindingTarget = computed(() =>
+  bindingTargets.value.find(item => item.cartable_key === selectedCartableKey.value) || null
+)
+const canApplyBindings = computed(() => {
+  const target = selectedBindingTarget.value
+  if (!target || target.panel_type !== 'FUNCTION' || target.panel_state !== 'active') return false
+  return (target.missing_required_parameters || []).every(parameter => {
+    const draft = bindingDrafts.value[parameter.name]
+    if (!draft) return false
+    if (['STATIC', 'USER_INPUT'].includes(draft.source_type)) {
+      if (draft.source_type === 'USER_INPUT') return true
+      try {
+        return draft.static_value.trim() !== '' && JSON.parse(draft.static_value) !== null
+      } catch {
+        return false
+      }
+    }
+    return Boolean(draft.source_path?.trim())
+  })
+})
 const canSendDeveloperRequest = computed(() => {
   const status = developerRequest.value?.request_status
   return Boolean(
@@ -199,7 +331,21 @@ const labels = ref({
   requestStatus: 'Developer request status',
   developerResponse: 'Developer response',
   requestLoadFailed: 'The existing developer request could not be loaded.',
-  requestSendFailed: 'The developer request could not be submitted.'
+  requestSendFailed: 'The developer request could not be submitted.',
+  parameterBindings: 'Automatic Parameter Binding',
+  bindingHelp: 'Configure missing required parameter sources. Existing bindings are never overwritten automatically.',
+  targetCartable: 'Target Cartable Panel',
+  selectTarget: 'Select a Cartable',
+  panelMustBeActive: 'Only an active FUNCTION Panel can receive bindings.',
+  allRequiredBound: 'All required parameters already have active bindings.',
+  required: 'Required',
+  sourceType: 'Source Type',
+  sourcePath: 'Source Path',
+  staticJsonValue: 'Static JSON Value',
+  applyBindings: 'Review and Insert Bindings',
+  applyingBindings: 'Applying...',
+  bindingApplyFailed: 'Parameter bindings could not be saved.',
+  bindingApplySucceeded: 'Parameter bindings were inserted successfully.'
 })
 
 async function loadLabels() {
@@ -247,6 +393,65 @@ function statusTextClass(status) {
   return 'text-emerald-700 dark:text-emerald-400'
 }
 
+function initializeBindingDrafts() {
+  const target = selectedBindingTarget.value
+  const drafts = {}
+  for (const parameter of target?.missing_required_parameters || []) {
+    drafts[parameter.name] = {
+      source_type: 'SELECTED_RECORD',
+      source_path: '',
+      static_value: ''
+    }
+  }
+  bindingDrafts.value = drafts
+  bindingApplyError.value = null
+  bindingApplyMessage.value = null
+}
+
+async function applyBindings() {
+  if (!canApplyBindings.value || bindingApplying.value || !report.value) return
+
+  bindingApplying.value = true
+  bindingApplyError.value = null
+  bindingApplyMessage.value = null
+
+  try {
+    const target = selectedBindingTarget.value
+    const bindings = (target.missing_required_parameters || []).map(parameter => {
+      const draft = bindingDrafts.value[parameter.name]
+      const binding = {
+        parameter_name: parameter.name,
+        source_type: draft.source_type,
+        source_path: draft.source_path?.trim() || null,
+        binding_options: {}
+      }
+      if (draft.source_type === 'STATIC') {
+        binding.static_value = JSON.parse(draft.static_value)
+      }
+      return binding
+    })
+
+    await axios.post('/functions/onboarding/bindings/apply', {
+      function_name: report.value.function.function_name,
+      page_key: props.pageKey,
+      cartable_key: target.cartable_key,
+      selected_pb_id: props.selectedPbId ? Number(props.selectedPbId) : null,
+      bindings
+    })
+
+    bindingApplyMessage.value = labels.value.bindingApplySucceeded
+    await validate()
+  } catch (err) {
+    const detail = err?.response?.data?.detail
+    bindingApplyError.value = typeof detail === 'string'
+      ? detail
+      : detail?.message || (detail ? JSON.stringify(detail) : null) ||
+        err?.message || labels.value.bindingApplyFailed
+  } finally {
+    bindingApplying.value = false
+  }
+}
+
 async function validate() {
   if (loading.value) return
   if (!props.functionName || !props.pageKey) {
@@ -265,6 +470,13 @@ async function validate() {
       selected_pb_id: props.selectedPbId ? Number(props.selectedPbId) : null
     })
     report.value = response.data
+    const activeTargets = bindingTargets.value.filter(
+      item => item.panel_type === 'FUNCTION' && item.panel_state === 'active'
+    )
+    selectedCartableKey.value = activeTargets.length === 1
+      ? activeTargets[0].cartable_key
+      : ''
+    initializeBindingDrafts()
     await loadDeveloperRequest()
   } catch (err) {
     const detail = err?.response?.data?.detail
