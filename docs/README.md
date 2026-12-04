@@ -13,10 +13,11 @@
 
 ## Documentation governance
 
-- PULSAR is the authoritative repository for PULSAR architecture, implementation, operational behavior, tests, and engineering decisions.
-- PULSAR-COLONY remains the authoritative repository for the complete Colony methodology, original research material, and general methodological source documents.
-- Only material directly needed to design, implement, verify, operate, or maintain PULSAR is curated into this repository.
-- Curated copies must identify their source repository, source path, source version/date, and source commit when known.
+- PULSAR is the sole active and authoritative repository for all PULSAR source code, architecture, implementation, operational behavior, tests, engineering decisions, and maintained documentation.
+- The complete working documentation set, including Colony methodology material required by PULSAR, is maintained under this repository's `docs/` directory.
+- PULSAR-COLONY is archived and is not an active development or documentation-maintenance location. Do not create new updates there.
+- Historical source provenance may be recorded when useful, but it does not make the archived repository an active authority or a destination for future changes.
+- Migrate any remaining required Colony source documents into `PULSAR/docs/` before relying on them as maintained PULSAR references.
 - Markdown is the canonical editable format. PDF and DOCX are derived publication formats and must not become independently maintained sources.
 - A copied document must be adapted to PULSAR's scope; it must not silently redefine the source methodology.
 - Implementation status must be evidence-based. Proposed, partially implemented, and verified capabilities must be clearly distinguished.
@@ -68,7 +69,7 @@ Directories and documents are created incrementally when there is a concrete nee
 
 ## Source relationship
 
-The original Golden Basics and Colony methodology are maintained in [PULSAR-COLONY](https://github.com/HamidColahi/PULSAR-COLONY). Documents in this repository are PULSAR-focused adaptations, not replacements for those originals.
+PULSAR's maintained Golden Basics, Development Manifest, Colony methodology references, and implementation documentation belong in this repository under `docs/`. [PULSAR-COLONY](https://github.com/HamidColahi/PULSAR-COLONY) is a read-only historical archive only; it is not updated and is not the active source of truth for ongoing PULSAR work.
 
 ## Change discipline
 
