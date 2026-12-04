@@ -2,6 +2,8 @@
 -- Apply once after the PULSAR permission catalog is installed.
 -- The permission is SYSTEM-scoped; grant it only to trusted developers.
 
+BEGIN;
+
 INSERT INTO pulsar.t_permission
 (
     permission_code,
@@ -400,3 +402,5 @@ DO UPDATE SET
     context_type = EXCLUDED.context_type,
     owner_column_table = EXCLUDED.owner_column_table,
     form_name = EXCLUDED.form_name;
+
+COMMIT;
