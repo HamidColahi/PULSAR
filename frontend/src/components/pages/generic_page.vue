@@ -1030,9 +1030,16 @@ function clearGridRecords() {
 }
 
 function handleGridFiltersChange(filters) {
-  gridSearchFilters.value = filters && typeof filters === 'object'
+  const nextFilters = filters && typeof filters === 'object'
     ? filters
     : {}
+
+  if (JSON.stringify(nextFilters) !== JSON.stringify(gridSearchFilters.value)) {
+    selectedRecord.value = null
+    selectedId.value = null
+  }
+
+  gridSearchFilters.value = nextFilters
 }
 
 function handleAutoRetrieveReady(enabled) {
