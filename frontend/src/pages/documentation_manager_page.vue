@@ -129,6 +129,10 @@ const flattenedFiles = computed(() => {
   function visit(nodes, depth = 0) {
     for (const node of nodes || []) {
       if (node.type === 'directory') {
+        result.push({
+          ...node,
+          depth
+        })
         visit(node.children, depth + 1)
       } else if (node.editable || node.previewable) {
         result.push({
@@ -144,7 +148,7 @@ const flattenedFiles = computed(() => {
 })
 
 const markdownFileCount = computed(() =>
-  flattenedFiles.value.filter(item => item.editable).length
+  flattenedFiles.value.filter(item => item.type === 'file' && item.editable).length
 )
 
 const visibleFiles = computed(() => {
@@ -267,7 +271,9 @@ async function loadTree() {
     tree.value = response.data?.items || []
 
     const requestedPath = String(route.query.file || '')
-    const markdownFiles = flattenedFiles.value.filter(item => item.editable)
+    const markdownFiles = flattenedFiles.value.filter(
+      item => item.type === 'file' && item.editable
+    )
     const readmePath = 'README.md'
     const initialPath = markdownFiles.some(
       item => item.path === requestedPath
@@ -427,7 +433,8 @@ async function selectDocument(path) {
   if (path === selectedPath.value) return
 
   const selectedFile = visibleFiles.value.find(item => item.path === path)
-  if (selectedFile && !selectedFile.editable) {
+  if (!selectedFile || selectedFile.type !== 'file') return
+  if (!selectedFile.editable) {
     void openDocumentationAsset(path)
     return
   }
@@ -657,23 +664,35 @@ onUnmounted(() => {
             <div v-if="loadingTree" class="p-4 text-xs text-muted">
               {{ labels['documentation.loadingTree'] || labelFallbacks['documentation.loadingTree'] }}
             </div>
-            <button
-              v-for="file in visibleFiles"
-              :key="file.path"
-              type="button"
-              class="mb-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-start text-xs transition hover:bg-panel-hover"
-              :class="selectedPath === file.path ? 'bg-primary/10 text-primary' : 'text-label'"
-              :style="{ paddingInlineStart: (8 + file.depth * 12) + 'px' }"
-              @click="selectDocument(file.path)"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-4 w-4 shrink-0">
-                <path d="M6 3.5h8l4 4v13H6z" />
-                <path d="M14 3.5v4h4M9 12h6M9 16h6" />
-              </svg>
-              <span class="min-w-0 flex-1 truncate">{{ file.name }}</span>
-              <span v-if="!file.editable" class="text-[9px] text-muted">{{ file.format.toUpperCase() }}</span>
-              <span v-if="selectedPath === file.path && isDirty" class="h-2 w-2 rounded-full bg-amber-500"></span>
-            </button>
+            <template v-for="file in visibleFiles" :key="file.path">
+              <div
+                v-if="file.type === 'directory'"
+                class="mb-1 flex items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold text-muted"
+                :style="{ paddingInlineStart: (8 + file.depth * 12) + 'px' }"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-4 w-4 shrink-0">
+                  <path d="M3.5 6.5h6l2 2H20v10H4z" />
+                </svg>
+                <span class="truncate">{{ file.name }}</span>
+              </div>
+              <button
+                v-else
+                type="button"
+                class="mb-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-start text-xs transition hover:bg-panel-hover"
+                :class="selectedPath === file.path ? 'bg-primary/10 text-primary' : 'text-label'"
+                :style="{ paddingInlineStart: (8 + file.depth * 12) + 'px' }"
+                :title="file.path"
+                @click="selectDocument(file.path)"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-4 w-4 shrink-0">
+                  <path d="M6 3.5h8l4 4v13H6z" />
+                  <path d="M14 3.5v4h4M9 12h6M9 16h6" />
+                </svg>
+                <span class="min-w-0 flex-1 truncate">{{ file.name }}</span>
+                <span v-if="!file.editable" class="text-[9px] text-muted">{{ file.format.toUpperCase() }}</span>
+                <span v-if="selectedPath === file.path && isDirty" class="h-2 w-2 rounded-full bg-amber-500"></span>
+              </button>
+            </template>
             <div v-if="!loadingTree && visibleFiles.length === 0" class="p-4 text-xs text-muted">
               {{ labels['documentation.noMarkdownFiles'] || labelFallbacks['documentation.noMarkdownFiles'] }}
             </div>
