@@ -354,7 +354,7 @@ const labels = ref({
   requestLoadFailed: 'The existing developer request could not be loaded.',
   requestSendFailed: 'The developer request could not be submitted.',
   parameterBindings: 'Automatic Parameter Binding',
-  bindingHelp: 'Configure missing required parameter sources. Existing bindings are never overwritten automatically.',
+  bindingHelp: 'Configure missing required parameters and any optional parameters you need. Existing bindings are never overwritten automatically.',
   targetCartable: 'Target Cartable Panel',
   selectTarget: 'Select a Cartable',
   panelMustBeActive: 'Only an active FUNCTION Panel can receive bindings.',
