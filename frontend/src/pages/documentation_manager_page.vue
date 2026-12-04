@@ -35,6 +35,7 @@ const labels = ref({})
 
 const labelFallbacks = {
   'documentation.manager': 'PULSAR Documentation',
+  'documentation.back': 'Back to PULSAR',
   'documentation.subtitle': 'Browse and maintain the Markdown sources in the repository docs directory.',
   'documentation.documents': 'Documents',
   'documentation.search': 'Search documents...',
@@ -627,8 +628,8 @@ onUnmounted(() => {
           <button
             type="button"
             class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-label transition hover:border-focus hover:bg-panel-hover"
-            title="Back to PULSAR"
-            aria-label="Back to PULSAR"
+            :title="labels['documentation.back'] || labelFallbacks['documentation.back']"
+            :aria-label="labels['documentation.back'] || labelFallbacks['documentation.back']"
             @click="router.push({ name: 'dashboard_page' })"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4">
