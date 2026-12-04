@@ -1059,6 +1059,7 @@ async function handleAutoRetrieveChange(enabled) {
     })
 
     if (autoRetrieve.value) {
+      initialGridRetrieveStarted.value = true
       await loadRecords()
     } else {
       clearGridRecords()
