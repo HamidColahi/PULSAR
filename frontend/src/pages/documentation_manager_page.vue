@@ -195,6 +195,22 @@ const renderedMarkdown = computed(() => {
   const renderer = new marked.Renderer()
   const defaultLink = renderer.link.bind(renderer)
   const defaultImage = renderer.image.bind(renderer)
+  const headingSlugs = new Map()
+
+  renderer.heading = token => {
+    const baseSlug = String(token.text || '')
+      .normalize('NFKC')
+      .toLowerCase()
+      .trim()
+      .replace(/[^\\p{L}\\p{N}]+/gu, '-')
+      .replace(/^-|-$/g, '') || `section-${token.depth}`
+    const occurrence = headingSlugs.get(baseSlug) || 0
+    headingSlugs.set(baseSlug, occurrence + 1)
+    const slug = occurrence ? `${baseSlug}-${occurrence + 1}` : baseSlug
+    const headingText = renderer.parser.parseInline(token.tokens || [])
+
+    return `<h${token.depth} id="${slug}">${headingText}</h${token.depth}>`
+  }
 
   renderer.link = token => {
     let href = token.href || ''
