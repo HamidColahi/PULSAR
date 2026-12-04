@@ -1570,6 +1570,7 @@ onBeforeUnmount(() => {
         :base-config="props.baseConfig"
         v-model:filters="filters"
         :auto-retrieve="props.autoRetrieve"
+        :auto-retrieve-ready="gridPreferenceReady"
         @update:auto-retrieve="emit('update:auto-retrieve', $event)"
         @search="onSearch"
       />
