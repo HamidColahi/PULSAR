@@ -851,6 +851,7 @@ async function loadGridPreferences() {
 
   if (props.reportMode || !componentName.value) {
     gridPreferenceReady.value = true
+    emit('auto-retrieve-ready', false)
     return
   }
 
@@ -1189,7 +1190,9 @@ async function loadTranslations() {
     moveEarlier,
     moveLater,
     columnWidth,
-    waitingForRefresh
+    waitingForRefresh: waitingForRefresh && waitingForRefresh !== 'pulsar.grid.waitingForRefresh'
+      ? waitingForRefresh
+      : 'Set your filters and select Refresh to retrieve records.'
   })
   translations.value = result
 
