@@ -4,7 +4,7 @@
  Description: Dynamic page runtime resolver with metadata-driven Panel Function and file handling
  Author: MHKolahi@gmail.com
  In collaboration with GPT4 Chat Assistant: Bahram
- Last Modified: 2026-12-03 (Asia/Baku)
+ Last Modified: 2026-12-04 (Asia/Baku)
 -->
 <template>
   <div
@@ -1461,6 +1461,8 @@ watch(language, async () => {
 // 53. Colony Guidance visibility is resolved through the effective permission catalog.
 // 54. Colony Guidance context is derived from current, navigation, and runtime record context.
 // 55. Colony Guidance is opened explicitly and rendered outside the Grid layout.
+// 56. Function Onboarding is exposed only for a selected Function registry record and an effective onboarding permission.
+// 57. Function Onboarding validation is delegated to its independent backend workflow and does not execute or mutate the selected Function.
 </script>
 
 <style scoped>
