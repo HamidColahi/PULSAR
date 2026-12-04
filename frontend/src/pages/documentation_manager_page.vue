@@ -22,10 +22,59 @@ import DOMPurify from 'dompurify'
 
 import TopControls from '@/components/top_controls.vue'
 import axios from '@/utils/axiosInstance'
-import { languageMeta } from '@/stores/uiStore'
+import { language } from '@/stores/uiStore'
+import { useTranslation } from '@/composables/useTranslation'
 
 const route = useRoute()
 const router = useRouter()
+const { translate } = useTranslation()
+
+const labels = ref({})
+
+const labelFallbacks = {
+  'documentation.manager': 'PULSAR Documentation',
+  'documentation.subtitle': '{{ labels['documentation.subtitle'] || labelFallbacks['documentation.subtitle'] }}',
+  'documentation.documents': 'Documents',
+  'documentation.search': 'Search documents...',
+  'documentation.markdownFiles': 'Markdown files',
+  'documentation.editorAccess': '{{ labels['documentation.editorAccess'] || labelFallbacks['documentation.editorAccess'] }}',
+  'documentation.readOnlyAccess': '{{ labels['documentation.readOnlyAccess'] || labelFallbacks['documentation.readOnlyAccess'] }}',
+  'documentation.loadingTree': '{{ labels['documentation.loadingTree'] || labelFallbacks['documentation.loadingTree'] }}',
+  'documentation.noMarkdownFiles': '{{ labels['documentation.noMarkdownFiles'] || labelFallbacks['documentation.noMarkdownFiles'] }}',
+  'documentation.edit': 'Edit',
+  'documentation.cancel': 'Cancel',
+  'documentation.save': 'Save',
+  'documentation.saving': 'Saving...',
+  'documentation.gitHistory': 'Git History',
+  'documentation.hideHistory': 'Hide History',
+  'documentation.recentRevisions': '{{ labels['documentation.recentRevisions'] || labelFallbacks['documentation.recentRevisions'] }}',
+  'documentation.gitUnavailable': '{{ labels['documentation.gitUnavailable'] || labelFallbacks['documentation.gitUnavailable'] }}',
+  'documentation.loadingHistory': '{{ labels['documentation.loadingHistory'] || labelFallbacks['documentation.loadingHistory'] }}',
+  'documentation.loadingDocument': '{{ labels['documentation.loadingDocument'] || labelFallbacks['documentation.loadingDocument'] }}',
+  'documentation.selectDocument': '{{ labels['documentation.selectDocument'] || labelFallbacks['documentation.selectDocument'] }}',
+  'documentation.markdownSource': 'Markdown Source',
+  'documentation.livePreview': 'Live Preview',
+  'documentation.unsavedDiscardFile': labels.value['documentation.unsavedDiscardFile'] || labelFallbacks['documentation.unsavedDiscardFile'],
+  'documentation.unsavedDiscardEdit': labels.value['documentation.unsavedDiscardEdit'] || labelFallbacks['documentation.unsavedDiscardEdit'],
+  'documentation.unsavedLeavePage': labels.value['documentation.unsavedLeavePage'] || labelFallbacks['documentation.unsavedLeavePage'],
+  'documentation.saveSuccess': labels.value['documentation.saveSuccess'] || labelFallbacks['documentation.saveSuccess'],
+  'documentation.reloadConflict': labels.value['documentation.reloadConflict'] || labelFallbacks['documentation.reloadConflict'],
+  'documentation.loadTreeError': labels.value['documentation.loadTreeError'] || labelFallbacks['documentation.loadTreeError'],
+  'documentation.loadFileError': labels.value['documentation.loadFileError'] || labelFallbacks['documentation.loadFileError'],
+  'documentation.saveError': labels.value['documentation.saveError'] || labelFallbacks['documentation.saveError']
+}
+
+async function loadTranslations() {
+  const entries = await Promise.all(
+    Object.keys(labelFallbacks).map(async key => {
+      const value = await translate(key, language.value)
+      return [key, value && value !== key ? value : labelFallbacks[key]]
+    })
+  )
+  labels.value = Object.fromEntries(entries)
+}
+
+watch(language, loadTranslations, { immediate: true })
 
 const tree = ref([])
 const searchText = ref('')
@@ -398,7 +447,7 @@ onMounted(async () => {
     <main class="mx-auto w-full max-w-[1800px] px-3 pb-8 pt-[88px] sm:px-5">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-lg font-semibold text-label">PULSAR Documentation</h2>
+          <h2 class="text-lg font-semibold text-label">{{ labels['documentation.manager'] || labelFallbacks['documentation.manager'] }}</h2>
           <p class="mt-1 text-xs text-muted">
             Browse and maintain the Markdown sources in the repository docs directory.
           </p>
@@ -433,13 +482,13 @@ onMounted(async () => {
         <aside class="pulsar-surface flex min-h-[320px] flex-col overflow-hidden">
           <div class="border-b border-border p-3">
             <div class="mb-2 flex items-center justify-between">
-              <h3 class="text-sm font-semibold text-label">Documents</h3>
-              <span class="text-[10px] text-muted">{{ flattenedFiles.length }} Markdown files</span>
+              <h3 class="text-sm font-semibold text-label">{{ labels['documentation.documents'] || labelFallbacks['documentation.documents'] }}</h3>
+              <span class="text-[10px] text-muted">{{ flattenedFiles.length }} {{ labels['documentation.markdownFiles'] || labelFallbacks['documentation.markdownFiles'] }}</span>
             </div>
             <input
               v-model="searchText"
               type="search"
-              placeholder="Search documents..."
+              :placeholder="labels['documentation.search'] || labelFallbacks['documentation.search']"
               class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label outline-none focus:border-focus"
             />
           </div>
@@ -496,7 +545,7 @@ onMounted(async () => {
                 class="rounded-lg border border-border px-3 py-2 text-xs font-medium text-label hover:border-focus"
                 @click="startEditing"
               >
-                Edit
+                {{ labels['documentation.edit'] || labelFallbacks['documentation.edit'] }}
               </button>
 
               <button
@@ -505,7 +554,7 @@ onMounted(async () => {
                 class="rounded-lg border border-border px-3 py-2 text-xs font-medium text-label hover:border-focus"
                 @click="cancelEditing"
               >
-                Cancel
+                {{ labels['documentation.cancel'] || labelFallbacks['documentation.cancel'] }}
               </button>
 
               <button
@@ -515,7 +564,7 @@ onMounted(async () => {
                 :disabled="!isDirty || saving"
                 @click="saveDocument"
               >
-                {{ saving ? 'Saving...' : 'Save' }}
+                {{ saving ? (labels['documentation.saving'] || labelFallbacks['documentation.saving']) : (labels['documentation.save'] || labelFallbacks['documentation.save']) }}
               </button>
 
               <button
@@ -524,7 +573,7 @@ onMounted(async () => {
                 class="rounded-lg border border-border px-3 py-2 text-xs text-label hover:border-focus"
                 @click="toggleHistory"
               >
-                {{ historyOpen ? 'Hide History' : 'Git History' }}
+                {{ historyOpen ? (labels['documentation.hideHistory'] || labelFallbacks['documentation.hideHistory']) : (labels['documentation.gitHistory'] || labelFallbacks['documentation.gitHistory']) }}
               </button>
             </div>
           </div>
@@ -567,7 +616,7 @@ onMounted(async () => {
             >
               <div class="flex min-h-[420px] min-w-0 flex-col border-b border-border 2xl:border-b-0 2xl:border-e">
                 <div class="border-b border-border px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted">
-                  Markdown Source
+                  {{ labels['documentation.markdownSource'] || labelFallbacks['documentation.markdownSource'] }}
                 </div>
                 <textarea
                   v-model="documentContent"
@@ -578,7 +627,7 @@ onMounted(async () => {
               </div>
               <div class="min-w-0 overflow-y-auto">
                 <div class="border-b border-border px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted">
-                  Live Preview
+                  {{ labels['documentation.livePreview'] || labelFallbacks['documentation.livePreview'] }}
                 </div>
                 <article class="markdown-preview p-5" dir="auto" v-html="renderedMarkdown"></article>
               </div>
