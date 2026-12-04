@@ -1096,7 +1096,13 @@ async def _apply_grid_search_filters(
         is_string = isinstance(column.type, String)
         is_domain_list = allowed_fields[field] == "DDLB"
 
-        if is_string and lower not in (None, "") and upper in (None, "") and not is_domain_list:
+        if is_domain_list and lower not in (None, "") and upper in (None, ""):
+            query = query.where(
+                getattr(Model, field) == _convert_value_for_column(column, lower)
+            )
+            continue
+
+        if is_string and lower not in (None, "") and upper in (None, ""):
             query = query.where(
                 getattr(Model, field).ilike(f"%{str(lower)}%")
             )
@@ -1123,11 +1129,6 @@ async def _apply_grid_search_filters(
                 query = query.where(
                     getattr(Model, field) <= clean_upper
                 )
-
-        if is_string and is_domain_list and lower not in (None, "") and upper in (None, ""):
-            query = query.where(
-                getattr(Model, field) == _convert_value_for_column(column, lower)
-            )
 
     return query
 
