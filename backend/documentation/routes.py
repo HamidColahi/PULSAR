@@ -235,9 +235,10 @@ async def read_documentation_file(
         allowed_suffixes=SUPPORTED_MARKDOWN_SUFFIXES,
     )
 
-    file_bytes = file_path.read_bytes()
-    if len(file_bytes) > MAX_MARKDOWN_BYTES:
+    if file_path.stat().st_size > MAX_MARKDOWN_BYTES:
         raise HTTPException(status_code=413, detail="Markdown file exceeds the supported size.")
+
+    file_bytes = file_path.read_bytes()
 
     try:
         content = file_bytes.decode("utf-8")
@@ -271,6 +272,9 @@ async def update_documentation_file(
         raise HTTPException(status_code=413, detail="Markdown file exceeds the supported size.")
 
     with _SAVE_LOCK:
+        if file_path.stat().st_size > MAX_MARKDOWN_BYTES:
+            raise HTTPException(status_code=413, detail="Markdown file exceeds the supported size.")
+
         current_bytes = file_path.read_bytes()
         current_hash = _sha256(current_bytes)
 
@@ -405,6 +409,11 @@ async def compare_documentation_revision(
     )
     if previous_content is None:
         raise HTTPException(status_code=404, detail="The requested Git revision is unavailable.")
+
+    if file_path.stat().st_size > MAX_MARKDOWN_BYTES:
+        raise HTTPException(status_code=413, detail="Markdown file exceeds the supported size.")
+    if len(previous_content.encode("utf-8")) > MAX_MARKDOWN_BYTES:
+        raise HTTPException(status_code=413, detail="The selected Git revision exceeds the supported size.")
 
     current_content = file_path.read_text(encoding="utf-8")
     diff_lines = difflib.unified_diff(
