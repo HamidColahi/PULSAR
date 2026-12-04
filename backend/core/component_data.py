@@ -991,6 +991,138 @@ def _apply_primary_key_filters(
 
 
 # -------------------------------
+# Grid Search
+# -------------------------------
+
+def _parse_grid_search_filters(raw_value: str | None) -> dict:
+    """Parse and bound the JSON search payload supplied by a dynamic Grid."""
+    if not raw_value:
+        return {}
+
+    if len(raw_value) > 20000:
+        raise HTTPException(
+            status_code=422,
+            detail="Grid search payload is too large.",
+        )
+
+    try:
+        filters = json.loads(raw_value)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        raise HTTPException(
+            status_code=422,
+            detail="Grid search payload must be valid JSON.",
+        )
+
+    if not isinstance(filters, dict) or len(filters) > 100:
+        raise HTTPException(
+            status_code=422,
+            detail="Grid search payload must be an object with at most 100 fields.",
+        )
+
+    return filters
+
+
+async def _apply_grid_search_filters(
+    query,
+    Model,
+    session: AsyncSession,
+    component_name: str,
+    base: dict,
+    filters: dict,
+):
+    """Apply validated, metadata-authorized search ranges to a SQLAlchemy query."""
+    if not filters:
+        return query
+
+    metadata_result = await session.execute(
+        sql_text("""
+            SELECT
+                config_row.field_name,
+                domain_row.control_type AS domain_control_type
+            FROM pulsar.components_config AS config_row
+            LEFT JOIN pulsar.field_domain_config AS domain_row
+                ON domain_row.schema_name = :schema_name
+               AND domain_row.table_name = :table_name
+               AND domain_row.field_name = config_row.field_name
+            WHERE config_row.component_name = :component_name
+              AND config_row.field_mode = 'list'
+              AND config_row.visible_in_search IS DISTINCT FROM FALSE
+        """),
+        {
+            "schema_name": base["schm_name"],
+            "table_name": base["tbl_name"],
+            "component_name": component_name,
+        },
+    )
+    allowed_fields = {
+        row["field_name"]: str(row["domain_control_type"] or "").upper()
+        for row in metadata_result.mappings().all()
+    }
+    columns = {
+        column.name: column
+        for column in Model.__table__.columns
+    }
+
+    if set(filters) - set(allowed_fields):
+        invalid_fields = sorted(set(filters) - set(allowed_fields))
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "Grid search contains fields that are not enabled for search.",
+                "fields": invalid_fields,
+            },
+        )
+
+    for field, bounds in filters.items():
+        if not isinstance(bounds, dict) or set(bounds) - {"from", "to"}:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Invalid search range for field '{field}'.",
+            )
+
+        column = columns.get(field)
+        if column is None:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Search field '{field}' is not part of the component table.",
+            )
+
+        lower = bounds.get("from")
+        upper = bounds.get("to")
+
+        if lower in (None, "") and upper in (None, ""):
+            continue
+
+        is_string = isinstance(column.type, String)
+        is_domain_list = allowed_fields[field] == "DDLB"
+
+        if is_string and lower not in (None, "") and upper in (None, "") and not is_domain_list:
+            query = query.where(
+                getattr(Model, field).ilike(f"%{str(lower)}%")
+            )
+            continue
+
+        if lower not in (None, ""):
+            clean_lower = _convert_value_for_column(column, lower)
+            query = query.where(
+                getattr(Model, field) >= clean_lower
+            )
+
+        if upper not in (None, ""):
+            clean_upper = _convert_value_for_column(column, upper)
+            query = query.where(
+                getattr(Model, field) <= clean_upper
+            )
+
+        if is_string and is_domain_list and lower not in (None, "") and upper in (None, ""):
+            query = query.where(
+                getattr(Model, field) == _convert_value_for_column(column, lower)
+            )
+
+    return query
+
+
+# -------------------------------
 # Dynamic Router Factory
 # -------------------------------
 
@@ -1046,6 +1178,9 @@ def create_component_data_router(
                 Model
             )
         )
+        grid_search_filters = _parse_grid_search_filters(
+            request.query_params.get("grid_search")
+        )
 
         (
             selected_columns,
@@ -1071,6 +1206,15 @@ def create_component_data_router(
                 sql_text(raw_sql)
             )
 
+        query = await _apply_grid_search_filters(
+            query,
+            Model,
+            session,
+            component_name,
+            base,
+            grid_search_filters,
+        )
+
         try:
             result = await session.execute(
                 query
@@ -1087,7 +1231,8 @@ def create_component_data_router(
                 request=request,
                 parameters={
                     "where_scope": scope_dict,
-                    "raw_sql": raw_sql
+                    "raw_sql": raw_sql,
+                    "grid_search": grid_search_filters
                 },
                 function_name="list_records"
             )
