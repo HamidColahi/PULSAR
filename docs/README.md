@@ -28,7 +28,7 @@
 ### Foundation
 - [PULSAR Platform Overview](./01-FOUNDATION/PULSAR-PLATFORM-OVERVIEW.md)
 - [PULSAR Development Manifest](./01-FOUNDATION/PULSAR-DEVELOPMENT-MANIFEST.md) — engineering commitments and governance.
-- [Golden Basics for PULSAR](./01-FOUNDATION/GOLDEN-BASICS.md) — PULSAR-focused application of GB-01 through GB-24.
+- [Golden Basics for PULSAR](./01-FOUNDATION/GOLDEN-BASICS.md) — maintained PULSAR engineering principles GB-01 through GB-24.
 
 ### Architecture
 - [PULSAR Platform Architecture](./02-ARCHITECTURE/PULSAR-PLATFORM-ARCHITECTURE.md)
@@ -36,7 +36,7 @@
 ### Methodology
 - [Colony Methodology Implementation Master Plan](./03-METHODOLOGY/COLONY-METHODOLOGY-IMPLEMENTATION-MASTER-PLAN.md)
 - [Colony Scoring Model](./03-METHODOLOGY/COLONY-SCORING-MODEL.md)
-- Original Colony research documents are retained as source material; the Markdown implementation documents remain the maintained technical references.
+- Colony methodology and research material required for ongoing PULSAR work is maintained in this repository; historical provenance is recorded in the relevant documents.
 
 ### Implementation
 - [Colony Intelligent Development Guidance](./04-IMPLEMENTATION/COLONY-INTELLIGENT-DEVELOPMENT-GUIDANCE.md)
