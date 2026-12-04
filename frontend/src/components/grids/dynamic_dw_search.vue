@@ -3,7 +3,7 @@
 File: frontend/src/components/grids/dynamic_dw_search.vue
 Description: Metadata-driven dynamic search and filter component
 Author: MHKolahi@gmail.com
-Last Modified: 2026-11-26 14:02 (Asia/Baku)
+Last Modified: 2026-12-04 (Asia/Baku)
 In collaboration with GPT4 Chat Assistant: Bahram
 =============================================== -->
 
