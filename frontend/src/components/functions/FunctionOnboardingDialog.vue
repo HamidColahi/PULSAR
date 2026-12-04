@@ -147,7 +147,7 @@
                     <input
                       v-model="bindingDrafts[parameter.name].source_path"
                       type="text"
-                      :placeholder="parameter.name === 'p_c_project_id' ? 'c_project_id' : 'field_name'"
+                      :placeholder="'field_name'"
                       class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label"
                     />
                   </label>
