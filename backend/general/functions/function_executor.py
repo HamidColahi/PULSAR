@@ -135,12 +135,11 @@ async def _load_panel_parameter_bindings(
     result = await session.execute(
         text("""
             SELECT parameter_name, source_type, source_path,
-                   static_value, binding_options
+            static_value, binding_options
             FROM pulsar.t_cartable_panel_function_parameter
             WHERE c_cartable_key = :cartable_key
-              AND c_panel_key = :function_name
-              AND is_active IS TRUE
-            ORDER BY c_order
+            AND c_panel_key = :function_name
+            AND is_active IS TRUE
         """),
         {"cartable_key": cartable_key, "function_name": function_name},
     )
