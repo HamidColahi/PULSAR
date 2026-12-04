@@ -71,6 +71,20 @@
             </svg>
             <span class="hidden sm:inline">{{ colonyGuidanceTitle }}</span>
           </button>
+          <button
+            v-if="canManageFunctionOnboarding && isFunctionOnboardingSelection"
+            type="button"
+            class="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-border bg-panel px-3 text-xs font-semibold text-label shadow-sm transition hover:border-primary hover:text-primary"
+            :title="functionOnboardingTitle"
+            :aria-label="functionOnboardingTitle"
+            @click="functionOnboardingOpen = true"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4">
+              <path d="M4 5h6v6H4zM14 5h6v6h-6zM9 14h6v6H9z" />
+              <path d="M10 8h4m-2 0v6m-3 3h-2m9 0h-2" />
+            </svg>
+            <span class="hidden sm:inline">{{ functionOnboardingTitle }}</span>
+          </button>
         </div>
 
         <div
@@ -170,6 +184,14 @@
       :context="colonyGuidanceContext"
       @close="colonyGuidanceOpen = false"
       @completed="handleColonyActionCompleted"
+    />
+
+    <FunctionOnboardingDialog
+      :open="functionOnboardingOpen"
+      :function-name="selectedRecord?.function_name || null"
+      :page-key="props.pageTitleKey"
+      :selected-pb-id="selectedRecord?.c_pb_id || null"
+      @close="functionOnboardingOpen = false"
     />
 
     <Teleport to="body">
@@ -337,6 +359,7 @@ import ContextPanel from '@/components/panels/context_panel.vue'
 import FunctionResultViewer from '@/components/common/function_result_viewer.vue'
 import ReportGenerator from '@/components/reporting/ReportGenerator.vue'
 import ColonyGuidancePanel from '@/components/colony/ColonyGuidancePanel.vue'
+import FunctionOnboardingDialog from '@/components/functions/FunctionOnboardingDialog.vue'
 
 import {
   useTranslation
@@ -537,6 +560,30 @@ const navigationRecord = ref(null)
 const canViewColonyGuidance = ref(false)
 const colonyGuidanceOpen = ref(false)
 const colonyGuidanceTitle = ref('Colony Guidance')
+const canManageFunctionOnboarding = ref(false)
+const functionOnboardingOpen = ref(false)
+const functionOnboardingTitle = ref('Function Onboarding')
+
+async function loadFunctionOnboardingAccess() {
+  canManageFunctionOnboarding.value = false
+  try {
+    const response = await axios.get('/permissions/me')
+    canManageFunctionOnboarding.value = (response.data || []).some(grant =>
+      grant.permission_code === 'FUNCTION.ONBOARDING.MANAGE' &&
+      grant.is_effective === true
+    )
+  } catch (err) {
+    canManageFunctionOnboarding.value = false
+    console.warn('generic_page: Function Onboarding permission could not be resolved', err)
+  }
+}
+
+async function loadFunctionOnboardingTitle() {
+  const key = 'pulsar.function.onboarding.open'
+  const translated = await translate(key, language.value)
+  functionOnboardingTitle.value =
+    translated && translated !== key ? translated : 'Function Onboarding'
+}
 
 async function loadColonyGuidanceAccess() {
   canViewColonyGuidance.value = false
@@ -662,6 +709,19 @@ async function appendCurrentParentRecord() {
 }
 
 const selectedRecord = ref(null)
+
+const isFunctionOnboardingSelection = computed(() => {
+  const record = selectedRecord.value
+  return Boolean(
+    record &&
+    typeof record.function_name === 'string' &&
+    record.function_name.trim() &&
+    record.c_pb_id !== null &&
+    record.c_pb_id !== undefined &&
+    Number.isInteger(Number(record.c_pb_id)) &&
+    Number(record.c_pb_id) > 0
+  )
+})
 
 const colonyGuidanceContext = computed(() => {
   if (!String(props.pageTitleKey || '').startsWith('page_t_cln_')) return null
@@ -1279,6 +1339,8 @@ async function initializePage() {
     await translateParentRecordContext()
     await loadColonyGuidanceAccess()
     await loadColonyGuidanceTitle()
+    await loadFunctionOnboardingAccess()
+    await loadFunctionOnboardingTitle()
 
     selectedRecord.value = null
     selectedId.value = null
