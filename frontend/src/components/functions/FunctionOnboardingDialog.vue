@@ -160,7 +160,14 @@ async function loadLabels() {
   const definitions = {
     title: ['pulsar.function.onboarding.title', 'Function Onboarding Manager'],
     close: ['pulsar.function.onboarding.close', 'Close'],
-    validate: ['pulsar.function.onboarding.validate', 'Validate Function']
+    loading: ['pulsar.function.onboarding.loading', 'Validating Function metadata...'],
+    checks: ['pulsar.function.onboarding.checks', 'Validation Checks'],
+    developerInput: ['pulsar.function.onboarding.developer_input', 'Developer Input Required'],
+    noExecution: ['pulsar.function.onboarding.execution_performed', 'Function execution performed'],
+    noMutation: ['pulsar.function.onboarding.mutations_performed', 'Database mutations performed'],
+    validate: ['pulsar.function.onboarding.validate', 'Validate Function'],
+    yes: ['pulsar.function.onboarding.yes', 'Yes'],
+    no: ['pulsar.function.onboarding.no', 'No']
   }
   for (const [name, [key, fallback]] of Object.entries(definitions)) {
     const value = await translate(key, language.value)
