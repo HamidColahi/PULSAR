@@ -538,6 +538,13 @@ class GridRuntimeStateUpdate(BaseModel):
     search_panel_open: bool
     search_filters: dict[str, Any] = Field(default_factory=dict)
 
+class GridAutoRetrieveUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    component_name: str = Field(min_length=1, max_length=255)
+    field_mode: str = Field(default="list", min_length=1, max_length=80)
+    enabled: bool
+
 
 async def _grid_field_metadata(
     db: AsyncSession,
@@ -672,6 +679,7 @@ async def _record_grid_personalization_event(
 async def read_grid_preferences(
     component_name: str = Query(..., min_length=1, max_length=255),
     field_mode: str = Query("list", min_length=1, max_length=80),
+    page_key: str | None = Query(default=None, max_length=255),
     db: AsyncSession = Depends(get_audited_session),
     current_user = Depends(get_current_user),
 ):
@@ -682,7 +690,7 @@ async def read_grid_preferences(
 
     result = await db.execute(
         text("""
-            SELECT layout, search_panel_open, search_filters
+            SELECT layout, search_panel_open, search_filters, auto_retrieve
             FROM pulsar.t_user_grid_preference
             WHERE c_user_id = :user_id
               AND component_name = :component_name
@@ -695,6 +703,32 @@ async def read_grid_preferences(
         },
     )
     row = result.mappings().first()
+
+    auto_retrieve_default = True
+    if page_key:
+        default_result = await db.execute(
+            text("""
+                SELECT c_auto_retrieve_default
+                FROM pulsar.dynamic_page
+                WHERE page_key = :page_key
+            """),
+            {"page_key": page_key},
+        )
+        configured_default = default_result.scalar_one_or_none()
+        if configured_default is not None:
+            auto_retrieve_default = bool(configured_default)
+
+    auto_retrieve_override = (
+        row["auto_retrieve"]
+        if row and row["auto_retrieve"] is not None
+        else None
+    )
+    effective_auto_retrieve = (
+        bool(auto_retrieve_override)
+        if auto_retrieve_override is not None
+        else auto_retrieve_default
+    )
+
     can_save_layout = await has_permission(
         db,
         str(current_user.id),
@@ -728,6 +762,9 @@ async def read_grid_preferences(
         "layout": layout,
         "search_panel_open": row["search_panel_open"] if row else True,
         "search_filters": filters,
+        "auto_retrieve_default": auto_retrieve_default,
+        "auto_retrieve_override": auto_retrieve_override,
+        "auto_retrieve": effective_auto_retrieve,
         "can_save_layout": can_save_layout,
     }
 
@@ -872,6 +909,58 @@ async def save_grid_runtime_state(
     return {
         "search_panel_open": payload.search_panel_open,
         "search_filters": filters,
+        "saved": True,
+    }
+
+
+@router.patch("/grid_preferences/auto_retrieve")
+async def save_grid_auto_retrieve_preference(
+    payload: GridAutoRetrieveUpdate,
+    db: AsyncSession = Depends(get_audited_session),
+    current_user = Depends(get_current_user),
+):
+    """Persist the authenticated user's Auto Retrieve override for one Grid."""
+    metadata = await _grid_field_metadata(
+        db,
+        payload.component_name,
+        payload.field_mode,
+    )
+    if not metadata:
+        raise HTTPException(status_code=404, detail="Grid configuration was not found.")
+
+    user_id = str(current_user.id)
+    await db.execute(
+        text("""
+            INSERT INTO pulsar.t_user_grid_preference
+                (c_user_id, component_name, field_mode, auto_retrieve, updated_at)
+            VALUES
+                (:user_id, :component_name, :field_mode, :enabled, CURRENT_TIMESTAMP)
+            ON CONFLICT (c_user_id, component_name, field_mode)
+            DO UPDATE SET
+                auto_retrieve = EXCLUDED.auto_retrieve,
+                updated_at = CURRENT_TIMESTAMP
+        """),
+        {
+            "user_id": user_id,
+            "component_name": payload.component_name,
+            "field_mode": payload.field_mode,
+            "enabled": payload.enabled,
+        },
+    )
+    await _record_grid_personalization_event(
+        db,
+        user_id,
+        payload.component_name,
+        payload.field_mode,
+        "AUTO_RETRIEVE_CHANGED",
+        event_value={"enabled": payload.enabled},
+    )
+    await db.commit()
+
+    return {
+        "component_name": payload.component_name,
+        "field_mode": payload.field_mode,
+        "auto_retrieve": payload.enabled,
         "saved": True,
     }
 
