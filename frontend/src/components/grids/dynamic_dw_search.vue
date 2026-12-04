@@ -21,6 +21,16 @@ In collaboration with GPT4 Chat Assistant: Bahram
         {{ fields.length }} fields
       </span>
 
+      <label class="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-[11px] text-label">
+        <input
+          type="checkbox"
+          :checked="props.autoRetrieve"
+          @change="emit('update:autoRetrieve', $event.target.checked)"
+          class="accent-primary"
+        />
+        <span>{{ translations.autoRetrieve || 'Auto Retrieve' }}</span>
+      </label>
+
       <div class="flex-1"></div>
 
       <button
@@ -193,11 +203,17 @@ const props = defineProps({
   filters: {
     type: Object,
     default: () => ({})
+  },
+
+  autoRetrieve: {
+    type: Boolean,
+    default: true
   }
 })
 
 const emit = defineEmits([
   'update:filters',
+  'update:autoRetrieve',
   'search'
 ])
 
@@ -514,6 +530,12 @@ async function loadTranslations() {
     'to',
     currentLanguage,
     'SearchToolbar'
+  )
+
+  labels.autoRetrieve = await translate(
+    'pulsar.grid.autoRetrieve',
+    currentLanguage,
+    'Default'
   )
 
   for (const field of fields.value) {
