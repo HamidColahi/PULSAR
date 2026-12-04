@@ -1,0 +1,711 @@
+<!--
+File: frontend/src/pages/documentation_manager_page.vue
+Description: Permission-controlled Markdown documentation browser and editor
+Modified: 2026-12-05 (Asia/Baku)
+In collaboration with GPT4 Chat Assistant: Bahram
+-->
+
+<script setup>
+import {
+  computed,
+  onMounted,
+  ref,
+  watch
+} from 'vue'
+import {
+  onBeforeRouteLeave,
+  useRoute,
+  useRouter
+} from 'vue-router'
+import { marked } from 'marked'
+import DOMPurify from 'dompurify'
+
+import TopControls from '@/components/top_controls.vue'
+import axios from '@/utils/axiosInstance'
+import { languageMeta } from '@/stores/uiStore'
+
+const route = useRoute()
+const router = useRouter()
+
+const tree = ref([])
+const searchText = ref('')
+const selectedPath = ref('')
+const documentContent = ref('')
+const savedContent = ref('')
+const documentHash = ref('')
+const gitStatus = ref(null)
+const isEditing = ref(false)
+const canEdit = ref(false)
+const loadingTree = ref(false)
+const loadingDocument = ref(false)
+const saving = ref(false)
+const errorMessage = ref('')
+const successMessage = ref('')
+const historyOpen = ref(false)
+const historyAvailable = ref(false)
+const historyItems = ref([])
+const selectedRevision = ref('')
+const revisionDiff = ref('')
+const loadingHistory = ref(false)
+
+const isDirty = computed(
+  () => documentContent.value !== savedContent.value
+)
+
+const selectedFileName = computed(
+  () => selectedPath.value.split('/').pop() || ''
+)
+
+const flattenedFiles = computed(() => {
+  const result = []
+
+  function visit(nodes, depth = 0) {
+    for (const node of nodes || []) {
+      if (node.type === 'directory') {
+        visit(node.children, depth + 1)
+      } else if (node.editable) {
+        result.push({
+          ...node,
+          depth
+        })
+      }
+    }
+  }
+
+  visit(tree.value)
+  return result
+})
+
+const visibleFiles = computed(() => {
+  const query = searchText.value.trim().toLowerCase()
+  if (!query) return flattenedFiles.value
+
+  return flattenedFiles.value.filter(item =>
+    item.path.toLowerCase().includes(query)
+  )
+})
+
+function resolveRelativePath(href) {
+  const rawPath = String(href || '').split(/[?#]/, 1)[0]
+  if (!rawPath) return null
+
+  let decoded
+  try {
+    decoded = decodeURIComponent(rawPath)
+  } catch {
+    return null
+  }
+
+  const parts = selectedPath.value.split('/').slice(0, -1)
+  for (const part of decoded.split('/')) {
+    if (!part || part === '.') continue
+    if (part === '..') {
+      if (!parts.length) return null
+      parts.pop()
+    } else {
+      parts.push(part)
+    }
+  }
+
+  return parts.join('/')
+}
+
+function isExternalHref(href) {
+  return /^(https?:|mailto:|tel:|\/\/|data:)/i.test(String(href || ''))
+}
+
+function documentationAssetUrl(path) {
+  const url = new URL(
+    '/documentation/asset',
+    axios.defaults.baseURL
+  )
+  url.searchParams.set('path', path)
+  return url.toString()
+}
+
+const renderedMarkdown = computed(() => {
+  if (!documentContent.value) return ''
+
+  const renderer = new marked.Renderer()
+  const defaultLink = renderer.link.bind(renderer)
+  const defaultImage = renderer.image.bind(renderer)
+
+  renderer.link = token => {
+    let href = token.href || ''
+
+    if (!isExternalHref(href) && !href.startsWith('#')) {
+      const resolvedPath = resolveRelativePath(href)
+      if (resolvedPath?.toLowerCase().endsWith('.md')) {
+        href = router.resolve({
+          name: 'documentation-manager',
+          query: { file: resolvedPath }
+        }).href
+      } else if (resolvedPath) {
+        href = documentationAssetUrl(resolvedPath)
+      }
+    }
+
+    return defaultLink({
+      ...token,
+      href
+    })
+  }
+
+  renderer.image = token => {
+    let href = token.href || ''
+
+    if (!isExternalHref(href)) {
+      const resolvedPath = resolveRelativePath(href)
+      href = resolvedPath
+        ? documentationAssetUrl(resolvedPath)
+        : ''
+    }
+
+    return defaultImage({
+      ...token,
+      href
+    })
+  }
+
+  const html = marked.parse(documentContent.value, {
+    gfm: true,
+    breaks: false,
+    renderer
+  })
+
+  return DOMPurify.sanitize(html, {
+    USE_PROFILES: { html: true }
+  })
+})
+
+async function loadPermissions() {
+  try {
+    const response = await axios.get('/permissions/me')
+    const grants = new Set(
+      (response.data || [])
+        .filter(item => item.is_effective === true)
+        .map(item => item.permission_code)
+    )
+
+    canEdit.value = grants.has('DOCUMENTATION.EDIT')
+  } catch {
+    canEdit.value = false
+  }
+}
+
+async function loadTree() {
+  loadingTree.value = true
+  errorMessage.value = ''
+
+  try {
+    const response = await axios.get('/documentation/tree')
+    tree.value = response.data?.items || []
+
+    const requestedPath = String(route.query.file || '')
+    const firstFile = flattenedFiles.value[0]?.path || ''
+    const initialPath = flattenedFiles.value.some(
+      item => item.path === requestedPath
+    )
+      ? requestedPath
+      : firstFile
+
+    if (initialPath) {
+      if (route.query.file !== initialPath) {
+        await router.replace({
+          name: 'documentation-manager',
+          query: { file: initialPath }
+        })
+      } else {
+        await loadDocument(initialPath)
+      }
+    }
+  } catch (error) {
+    errorMessage.value =
+      error.response?.data?.detail || 'Unable to load the documentation tree.'
+  } finally {
+    loadingTree.value = false
+  }
+}
+
+async function loadDocument(path) {
+  if (!path) return
+
+  loadingDocument.value = true
+  errorMessage.value = ''
+  successMessage.value = ''
+  historyOpen.value = false
+  revisionDiff.value = ''
+
+  try {
+    const response = await axios.get('/documentation/file', {
+      params: { path }
+    })
+
+    selectedPath.value = response.data.path
+    documentContent.value = response.data.content
+    savedContent.value = response.data.content
+    documentHash.value = response.data.sha256
+    gitStatus.value = response.data.git_status
+    isEditing.value = false
+  } catch (error) {
+    errorMessage.value =
+      error.response?.data?.detail || 'Unable to read this Markdown document.'
+  } finally {
+    loadingDocument.value = false
+  }
+}
+
+async function selectDocument(path) {
+  if (path === selectedPath.value) return
+
+  if (isDirty.value && !window.confirm(
+    'This document has unsaved changes. Discard them and open another file?'
+  )) {
+    return
+  }
+
+  await router.push({
+    name: 'documentation-manager',
+    query: { file: path }
+  })
+}
+
+watch(
+  () => route.query.file,
+  async path => {
+    if (
+      typeof path === 'string' &&
+      path &&
+      path !== selectedPath.value
+    ) {
+      await loadDocument(path)
+    }
+  }
+)
+
+function startEditing() {
+  if (canEdit.value && selectedPath.value) {
+    isEditing.value = true
+    successMessage.value = ''
+  }
+}
+
+function cancelEditing() {
+  if (isDirty.value && !window.confirm(
+    'Discard all unsaved changes to this document?'
+  )) {
+    return
+  }
+
+  documentContent.value = savedContent.value
+  isEditing.value = false
+  errorMessage.value = ''
+}
+
+async function saveDocument() {
+  if (!canEdit.value || !isDirty.value || saving.value) return
+
+  saving.value = true
+  errorMessage.value = ''
+  successMessage.value = ''
+
+  try {
+    const response = await axios.put('/documentation/file', {
+      path: selectedPath.value,
+      content: documentContent.value,
+      expected_sha256: documentHash.value
+    })
+
+    documentHash.value = response.data.sha256
+    gitStatus.value = response.data.git_status
+    savedContent.value = documentContent.value
+    isEditing.value = false
+    successMessage.value = 'Documentation saved to the repository working tree.'
+  } catch (error) {
+    if (error.response?.status === 409) {
+      errorMessage.value =
+        'This file was changed elsewhere after it was opened. Reload it before saving to avoid overwriting another change.'
+    } else {
+      errorMessage.value =
+        error.response?.data?.detail || 'Unable to save the documentation file.'
+    }
+  } finally {
+    saving.value = false
+  }
+}
+
+async function toggleHistory() {
+  historyOpen.value = !historyOpen.value
+  revisionDiff.value = ''
+
+  if (!historyOpen.value || !selectedPath.value) return
+
+  loadingHistory.value = true
+  try {
+    const response = await axios.get('/documentation/history', {
+      params: { path: selectedPath.value }
+    })
+    historyAvailable.value = response.data?.available === true
+    historyItems.value = response.data?.items || []
+  } catch {
+    historyAvailable.value = false
+    historyItems.value = []
+  } finally {
+    loadingHistory.value = false
+  }
+}
+
+async function compareRevision(commit) {
+  selectedRevision.value = commit
+  revisionDiff.value = ''
+
+  try {
+    const response = await axios.get('/documentation/diff', {
+      params: {
+        path: selectedPath.value,
+        commit
+      }
+    })
+    revisionDiff.value = response.data?.diff || 'No differences.'
+  } catch (error) {
+    revisionDiff.value =
+      error.response?.data?.detail || 'Unable to compare this revision.'
+  }
+}
+
+function handleEditorKeydown(event) {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+    event.preventDefault()
+    void saveDocument()
+  }
+}
+
+onBeforeRouteLeave(() => {
+  if (!isDirty.value) return true
+  return window.confirm('Leave this page and discard unsaved documentation changes?')
+})
+
+onMounted(async () => {
+  await loadPermissions()
+  await loadTree()
+})
+</script>
+
+<template>
+  <div class="pulsar-shell min-h-screen">
+    <TopControls page-title-key="documentation.manager" />
+
+    <main class="mx-auto w-full max-w-[1800px] px-3 pb-8 pt-[88px] sm:px-5">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-semibold text-label">PULSAR Documentation</h2>
+          <p class="mt-1 text-xs text-muted">
+            Browse and maintain the Markdown sources in the repository docs directory.
+          </p>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <span v-if="canEdit" class="rounded-lg border border-border px-2.5 py-1.5 text-muted">
+            Editor access
+          </span>
+          <span v-else class="rounded-lg border border-border px-2.5 py-1.5 text-muted">
+            Read-only access
+          </span>
+        </div>
+      </div>
+
+      <div
+        v-if="errorMessage"
+        class="mb-3 rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-sm text-red-600"
+        role="alert"
+      >
+        {{ errorMessage }}
+      </div>
+
+      <div
+        v-if="successMessage"
+        class="mb-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-4 py-3 text-sm text-emerald-700"
+        role="status"
+      >
+        {{ successMessage }}
+      </div>
+
+      <div class="grid min-h-[72vh] grid-cols-1 gap-3 xl:grid-cols-[300px_minmax(0,1fr)]">
+        <aside class="pulsar-surface flex min-h-[320px] flex-col overflow-hidden">
+          <div class="border-b border-border p-3">
+            <div class="mb-2 flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-label">Documents</h3>
+              <span class="text-[10px] text-muted">{{ flattenedFiles.length }} Markdown files</span>
+            </div>
+            <input
+              v-model="searchText"
+              type="search"
+              placeholder="Search documents..."
+              class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label outline-none focus:border-focus"
+            />
+          </div>
+
+          <div class="min-h-0 flex-1 overflow-y-auto p-2">
+            <div v-if="loadingTree" class="p-4 text-xs text-muted">
+              Loading documentation...
+            </div>
+            <button
+              v-for="file in visibleFiles"
+              :key="file.path"
+              type="button"
+              class="mb-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-start text-xs transition hover:bg-panel-hover"
+              :class="selectedPath === file.path ? 'bg-primary/10 text-primary' : 'text-label'"
+              :style="{ paddingInlineStart: (8 + file.depth * 12) + 'px' }"
+              @click="selectDocument(file.path)"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-4 w-4 shrink-0">
+                <path d="M6 3.5h8l4 4v13H6z" />
+                <path d="M14 3.5v4h4M9 12h6M9 16h6" />
+              </svg>
+              <span class="min-w-0 flex-1 truncate">{{ file.name }}</span>
+              <span v-if="selectedPath === file.path && isDirty" class="h-2 w-2 rounded-full bg-amber-500"></span>
+            </button>
+            <div v-if="!loadingTree && visibleFiles.length === 0" class="p-4 text-xs text-muted">
+              No Markdown files found.
+            </div>
+          </div>
+        </aside>
+
+        <section class="pulsar-surface flex min-w-0 flex-col overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border p-3">
+            <div class="min-w-0">
+              <div class="truncate text-sm font-semibold text-label">
+                {{ selectedFileName || 'Select a document' }}
+                <span v-if="isDirty" class="ml-1 text-amber-600">●</span>
+              </div>
+              <div class="mt-1 truncate text-[10px] text-muted">
+                docs/{{ selectedPath }}
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span
+                v-if="gitStatus"
+                class="rounded-md border border-border px-2 py-1 text-[10px] text-muted"
+              >
+                Git: {{ gitStatus }}
+              </span>
+
+              <button
+                v-if="canEdit && !isEditing && selectedPath"
+                type="button"
+                class="rounded-lg border border-border px-3 py-2 text-xs font-medium text-label hover:border-focus"
+                @click="startEditing"
+              >
+                Edit
+              </button>
+
+              <button
+                v-if="isEditing"
+                type="button"
+                class="rounded-lg border border-border px-3 py-2 text-xs font-medium text-label hover:border-focus"
+                @click="cancelEditing"
+              >
+                Cancel
+              </button>
+
+              <button
+                v-if="isEditing"
+                type="button"
+                class="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                :disabled="!isDirty || saving"
+                @click="saveDocument"
+              >
+                {{ saving ? 'Saving...' : 'Save' }}
+              </button>
+
+              <button
+                v-if="selectedPath"
+                type="button"
+                class="rounded-lg border border-border px-3 py-2 text-xs text-label hover:border-focus"
+                @click="toggleHistory"
+              >
+                {{ historyOpen ? 'Hide History' : 'Git History' }}
+              </button>
+            </div>
+          </div>
+
+          <div v-if="loadingDocument" class="p-8 text-center text-sm text-muted">
+            Loading document...
+          </div>
+
+          <div v-else-if="!selectedPath" class="p-8 text-center text-sm text-muted">
+            Select a Markdown document from the left panel.
+          </div>
+
+          <template v-else>
+            <div v-if="historyOpen" class="border-b border-border bg-panel/40 p-3">
+              <div class="mb-2 text-xs font-semibold text-label">Recent Git revisions</div>
+              <div v-if="loadingHistory" class="text-xs text-muted">Loading history...</div>
+              <div v-else-if="!historyAvailable" class="text-xs text-muted">
+                Git history is unavailable in this runtime.
+              </div>
+              <div v-else class="flex max-h-36 flex-wrap gap-2 overflow-y-auto">
+                <button
+                  v-for="item in historyItems"
+                  :key="item.commit"
+                  type="button"
+                  class="rounded-lg border border-border px-2.5 py-2 text-start hover:border-focus"
+                  :class="selectedRevision === item.commit ? 'border-primary bg-primary/5' : ''"
+                  @click="compareRevision(item.commit)"
+                >
+                  <span class="block text-[10px] font-semibold text-label">{{ item.commit.slice(0, 10) }}</span>
+                  <span class="block max-w-56 truncate text-[10px] text-muted">{{ item.subject }}</span>
+                  <span class="block text-[9px] text-muted">{{ item.date }}</span>
+                </button>
+              </div>
+              <pre v-if="revisionDiff" class="mt-3 max-h-64 overflow-auto rounded-lg bg-gray-950 p-3 text-[11px] leading-5 text-gray-100">{{ revisionDiff }}</pre>
+            </div>
+
+            <div
+              v-if="isEditing"
+              class="grid min-h-[60vh] flex-1 grid-cols-1 2xl:grid-cols-2"
+            >
+              <div class="flex min-h-[420px] min-w-0 flex-col border-b border-border 2xl:border-b-0 2xl:border-e">
+                <div class="border-b border-border px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted">
+                  Markdown Source
+                </div>
+                <textarea
+                  v-model="documentContent"
+                  spellcheck="false"
+                  class="min-h-[420px] flex-1 resize-y bg-transparent p-4 font-mono text-xs leading-6 text-label outline-none"
+                  @keydown="handleEditorKeydown"
+                ></textarea>
+              </div>
+              <div class="min-w-0 overflow-y-auto">
+                <div class="border-b border-border px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted">
+                  Live Preview
+                </div>
+                <article class="markdown-preview p-5" dir="auto" v-html="renderedMarkdown"></article>
+              </div>
+            </div>
+
+            <div v-else class="min-h-[60vh] flex-1 overflow-y-auto">
+              <article class="markdown-preview p-5 sm:p-8" dir="auto" v-html="renderedMarkdown"></article>
+            </div>
+          </template>
+        </section>
+      </div>
+    </main>
+  </div>
+</template>
+
+<style scoped>
+.markdown-preview {
+  color: var(--color-label, inherit);
+  font-size: 0.875rem;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.markdown-preview :deep(h1),
+.markdown-preview :deep(h2),
+.markdown-preview :deep(h3),
+.markdown-preview :deep(h4) {
+  margin: 1.5em 0 0.65em;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.markdown-preview :deep(h1) {
+  font-size: 1.65rem;
+}
+
+.markdown-preview :deep(h2) {
+  font-size: 1.35rem;
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 0.35em;
+}
+
+.markdown-preview :deep(h3) {
+  font-size: 1.1rem;
+}
+
+.markdown-preview :deep(p),
+.markdown-preview :deep(ul),
+.markdown-preview :deep(ol),
+.markdown-preview :deep(blockquote),
+.markdown-preview :deep(table),
+.markdown-preview :deep(pre) {
+  margin: 0.9em 0;
+}
+
+.markdown-preview :deep(ul) {
+  list-style: disc;
+  padding-inline-start: 1.5rem;
+}
+
+.markdown-preview :deep(ol) {
+  list-style: decimal;
+  padding-inline-start: 1.5rem;
+}
+
+.markdown-preview :deep(a) {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.markdown-preview :deep(code) {
+  border-radius: 0.3rem;
+  background: var(--color-panel);
+  padding: 0.12rem 0.3rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+}
+
+.markdown-preview :deep(pre) {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: #111827;
+  padding: 1rem;
+  color: #f9fafb;
+}
+
+.markdown-preview :deep(pre code) {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.markdown-preview :deep(blockquote) {
+  border-inline-start: 3px solid var(--color-primary);
+  padding-inline-start: 1rem;
+  color: var(--color-muted);
+}
+
+.markdown-preview :deep(table) {
+  width: 100%;
+  border-collapse: collapse;
+  display: block;
+  overflow-x: auto;
+}
+
+.markdown-preview :deep(th),
+.markdown-preview :deep(td) {
+  border: 1px solid var(--color-border);
+  padding: 0.5rem 0.75rem;
+  text-align: start;
+}
+
+.markdown-preview :deep(th) {
+  background: var(--color-panel);
+  font-weight: 700;
+}
+
+.markdown-preview :deep(img) {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
+
+.markdown-preview :deep(hr) {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  margin: 1.5rem 0;
+}
+</style>
