@@ -51,7 +51,9 @@ The initial report identifies decisions that cannot be safely inferred from cata
 - Output presentation choices when no compatible output configuration exists.
 - Missing Function comment, description, or documentation.
 
-These questions are returned as structured `developer_questions`. Durable request/response sessions and resumable workflow checkpoints are a subsequent implementation stage.
+These questions are returned as structured `developer_questions`. The user can submit them through the existing Support & Feedback workflow. P-FOM stores its workflow identity and compact validation context in `t_support_request.page_context`, then retrieves the formal response through the existing support request detail API. The existing support tables and inbox are reused; no parallel developer-request tables are introduced.
+
+Support requests are asynchronous formal reports, not chat sessions. The current support model allows one formal response per request. A new request can be created after the previous request is closed. Durable P-FOM-specific checkpoints and automated interpretation/application of developer responses remain future stages.
 
 ## 5. Deployment
 
