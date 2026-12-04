@@ -546,6 +546,14 @@ class GridAutoRetrieveUpdate(BaseModel):
     enabled: bool
 
 
+def _effective_auto_retrieve(
+    developer_default: bool,
+    user_override: bool | None,
+) -> bool:
+    """Resolve the explicit user choice before the page-level developer default."""
+    return bool(developer_default) if user_override is None else bool(user_override)
+
+
 async def _grid_field_metadata(
     db: AsyncSession,
     component_name: str,
@@ -740,10 +748,9 @@ async def read_grid_preferences(
         if row and row["auto_retrieve"] is not None
         else None
     )
-    effective_auto_retrieve = (
-        bool(auto_retrieve_override)
-        if auto_retrieve_override is not None
-        else auto_retrieve_default
+    effective_auto_retrieve = _effective_auto_retrieve(
+        auto_retrieve_default,
+        auto_retrieve_override,
     )
 
     can_save_layout = await has_permission(
