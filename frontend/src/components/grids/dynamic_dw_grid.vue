@@ -863,11 +863,6 @@ async function loadGridPreferences() {
       }
     })
 
-    emit(
-      'auto-retrieve-ready',
-      response.data?.auto_retrieve === true
-    )
-
     const layout = response.data?.layout || {}
     const configured = configuredGridFields.value
 
@@ -900,6 +895,7 @@ async function loadGridPreferences() {
     searchPanelOpen.value = response.data?.search_panel_open !== false
     filters.value = response.data?.search_filters || {}
     canSaveLayout.value = response.data?.can_save_layout === true
+    emit('auto-retrieve-ready', response.data?.auto_retrieve === true)
   } catch (err) {
     columnOrder.value = []
     columnWidths.value = {}
@@ -1147,7 +1143,8 @@ async function loadTranslations() {
     ...(props.config.field_order || []),
     'actions',
     'no_data_found',
-    'records'
+    'records',
+    'pulsar.grid.waitingForRefresh'
   ]
 
   const result = {}
