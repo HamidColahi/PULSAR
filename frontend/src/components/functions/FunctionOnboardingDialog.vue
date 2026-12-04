@@ -197,7 +197,9 @@ const labels = ref({
   sending: 'Sending...',
   requestSent: 'Developer request submitted',
   requestStatus: 'Developer request status',
-  developerResponse: 'Developer response'
+  developerResponse: 'Developer response',
+  requestLoadFailed: 'The existing developer request could not be loaded.',
+  requestSendFailed: 'The developer request could not be submitted.'
 })
 
 async function loadLabels() {
@@ -218,7 +220,9 @@ async function loadLabels() {
     sending: ['pulsar.function.onboarding.sending', 'Sending...'],
     requestSent: ['pulsar.function.onboarding.request_sent', 'Developer request submitted'],
     requestStatus: ['pulsar.function.onboarding.request_status', 'Developer request status'],
-    developerResponse: ['pulsar.function.onboarding.developer_response', 'Developer response']
+    developerResponse: ['pulsar.function.onboarding.developer_response', 'Developer response'],
+    requestLoadFailed: ['pulsar.function.onboarding.request_load_failed', 'The existing developer request could not be loaded.'],
+    requestSendFailed: ['pulsar.function.onboarding.request_send_failed', 'The developer request could not be submitted.']
   }
   for (const [name, [key, fallback]] of Object.entries(definitions)) {
     const value = await translate(key, language.value)
@@ -296,8 +300,11 @@ async function loadDeveloperRequest() {
       await axios.post(`/support/requests/${matches[0].request_id}/seen`)
     }
   } catch (err) {
-    developerRequestError.value =
-      err?.response?.data?.detail || 'The existing developer request could not be loaded.'
+    const detail = err?.response?.data?.detail
+    developerRequestError.value = typeof detail === 'string'
+      ? detail
+      : detail?.message || (detail ? JSON.stringify(detail) : null) ||
+        err?.message || labels.value.requestLoadFailed
   }
 }
 
@@ -356,7 +363,7 @@ async function sendDeveloperRequest() {
     developerRequestError.value = typeof detail === 'string'
       ? detail
       : detail?.message || (detail ? JSON.stringify(detail) : null) ||
-        err?.message || 'The developer request could not be submitted.'
+        err?.message || labels.value.requestSendFailed
   } finally {
     requestSending.value = false
   }
