@@ -25,7 +25,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
         <input
           type="checkbox"
           :checked="props.autoRetrieve"
-          @change="emit('update:autoRetrieve', $event.target.checked)"
+          @change="emit('update:auto-retrieve', $event.target.checked)"
           class="accent-primary"
         />
         <span>{{ translations.autoRetrieve || 'Auto Retrieve' }}</span>
