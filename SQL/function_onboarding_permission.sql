@@ -403,7 +403,6 @@ DO UPDATE SET
     owner_column_table = EXCLUDED.owner_column_table,
     form_name = EXCLUDED.form_name;
 
-COMMIT;
 
 
 INSERT INTO pulsar.translation_dictionary
@@ -454,3 +453,5 @@ DO UPDATE SET
     context_type = EXCLUDED.context_type,
     owner_column_table = EXCLUDED.owner_column_table,
     form_name = EXCLUDED.form_name;
+
+COMMIT;
