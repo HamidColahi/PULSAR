@@ -14,6 +14,7 @@ import {
 } from 'vue'
 import {
   onBeforeRouteLeave,
+  onBeforeRouteUpdate,
   useRoute,
   useRouter
 } from 'vue-router'
@@ -112,7 +113,7 @@ const flattenedFiles = computed(() => {
     for (const node of nodes || []) {
       if (node.type === 'directory') {
         visit(node.children, depth + 1)
-      } else if (node.editable) {
+      } else if (node.editable || node.previewable) {
         result.push({
           ...node,
           depth
@@ -307,9 +308,9 @@ async function loadDocument(path) {
 async function selectDocument(path) {
   if (path === selectedPath.value) return
 
-  if (isDirty.value && !window.confirm(
-    'This document has unsaved changes. Discard them and open another file?'
-  )) {
+  const selectedFile = visibleFiles.value.find(item => item.path === path)
+  if (selectedFile && !selectedFile.editable) {
+    window.open(documentationAssetUrl(path), '_blank', 'noopener,noreferrer')
     return
   }
 
@@ -429,9 +430,20 @@ function handleEditorKeydown(event) {
   }
 }
 
+onBeforeRouteUpdate((to, from) => {
+  if (
+    to.query.file !== from.query.file &&
+    isDirty.value &&
+    !window.confirm(labels.value['documentation.unsavedDiscardFile'] || labelFallbacks['documentation.unsavedDiscardFile'])
+  ) {
+    return false
+  }
+  return true
+})
+
 onBeforeRouteLeave(() => {
   if (!isDirty.value) return true
-  return window.confirm('Leave this page and discard unsaved documentation changes?')
+  return window.confirm(labels.value['documentation.unsavedLeavePage'] || labelFallbacks['documentation.unsavedLeavePage'])
 })
 
 onMounted(async () => {
@@ -511,6 +523,7 @@ onMounted(async () => {
                 <path d="M14 3.5v4h4M9 12h6M9 16h6" />
               </svg>
               <span class="min-w-0 flex-1 truncate">{{ file.name }}</span>
+              <span v-if="!file.editable" class="text-[9px] text-muted">{{ file.format.toUpperCase() }}</span>
               <span v-if="selectedPath === file.path && isDirty" class="h-2 w-2 rounded-full bg-amber-500"></span>
             </button>
             <div v-if="!loadingTree && visibleFiles.length === 0" class="p-4 text-xs text-muted">
@@ -579,7 +592,7 @@ onMounted(async () => {
           </div>
 
           <div v-if="loadingDocument" class="p-8 text-center text-sm text-muted">
-            Loading document...
+            {{ labels['documentation.loadingDocument'] || labelFallbacks['documentation.loadingDocument'] }}
           </div>
 
           <div v-else-if="!selectedPath" class="p-8 text-center text-sm text-muted">
