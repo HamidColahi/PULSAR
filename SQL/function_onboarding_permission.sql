@@ -99,6 +99,120 @@ VALUES
     'function_onboarding',
     't_function_definition',
     'function_onboarding'
+
+,
+(
+    'pulsar.function.onboarding.loading',
+    'en',
+    'Validating Function metadata...',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.loading',
+    'fa',
+    'در حال اعتبارسنجی فراداده فانکشن...',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.checks',
+    'en',
+    'Validation Checks',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.checks',
+    'fa',
+    'بررسی‌های اعتبارسنجی',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.developer_input',
+    'en',
+    'Developer Input Required',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.developer_input',
+    'fa',
+    'اطلاعات موردنیاز از تیم توسعه',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.execution_performed',
+    'en',
+    'Function execution performed',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.execution_performed',
+    'fa',
+    'اجرای فانکشن انجام شده',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.mutations_performed',
+    'en',
+    'Database mutations performed',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.mutations_performed',
+    'fa',
+    'تغییرات دیتابیس انجام شده',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.yes',
+    'en',
+    'Yes',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.yes',
+    'fa',
+    'بله',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.no',
+    'en',
+    'No',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.no',
+    'fa',
+    'خیر',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+)
 )
 ON CONFLICT (item_code, language_code)
 DO UPDATE SET
