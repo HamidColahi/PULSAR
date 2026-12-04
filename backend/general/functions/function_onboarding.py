@@ -79,7 +79,7 @@ def validate_binding_source(binding: FunctionOnboardingBinding) -> str | None:
 
     if source_type in {"SELECTED_RECORD", "PARENT_RECORD", "RUNTIME_CONTEXT", "PROFILE"}:
         if not source_path or not re.fullmatch(
-            r"[A-Za-z_][A-Za-z0-9_]*(?:\\.(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]+))*",
+            r"[A-Za-z_][A-Za-z0-9_]*(?:\.(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]+))*",
             source_path,
         ):
             raise HTTPException(
