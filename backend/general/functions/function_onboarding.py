@@ -612,11 +612,23 @@ async def validate_function_onboarding(
             if item.get("required", True)
             and item.get("name") not in active_names
         ]
+        optional_unbound = [
+            {
+                "name": item.get("name"),
+                "type": item.get("type"),
+                "mode": str(item.get("mode", "IN")).upper(),
+                "required": False,
+            }
+            for item in input_parameters
+            if item.get("required", True) is False
+            and item.get("name") not in active_names
+        ]
         binding_targets.append({
             "cartable_key": panel["c_cartable_key"],
             "panel_type": panel["c_panel_type"],
             "panel_state": panel["c_panel_state"],
             "missing_required_parameters": missing_required,
+            "optional_unbound_parameters": optional_unbound,
             "existing_bindings": [
                 {
                     "parameter_name": name,
