@@ -12,6 +12,7 @@ from general.config.routes import (
     _validate_grid_layout,
     _validate_grid_search_filters,
 )
+from core.component_data import _parse_grid_search_filters
 
 
 FIELD_METADATA = {
@@ -120,3 +121,44 @@ def test_grid_search_filters_drop_empty_ranges():
     )
 
     assert result == {}
+
+
+
+def test_grid_search_payload_parses_valid_filter_object():
+    result = _parse_grid_search_filters(
+        '{"c_name":{"from":"PULSAR","to":""}}'
+    )
+
+    assert result == {
+        "c_name": {
+            "from": "PULSAR",
+            "to": "",
+        }
+    }
+
+
+@pytest.mark.parametrize(
+    "raw_value",
+    [
+        "not-json",
+        "[]",
+        '"text"',
+        '{"c_name":{"from":{"nested":"value"}}}',
+    ],
+)
+def test_grid_search_payload_rejects_invalid_shapes(raw_value):
+    with pytest.raises(HTTPException) as error:
+        _parse_grid_search_filters(raw_value)
+
+    assert error.value.status_code == 422
+
+
+def test_grid_search_payload_rejects_oversized_input():
+    with pytest.raises(HTTPException) as error:
+        _parse_grid_search_filters(" " * 20001)
+
+    assert error.value.status_code == 422
+
+
+def test_grid_search_payload_accepts_empty_payload():
+    assert _parse_grid_search_filters(None) == {}
