@@ -564,20 +564,6 @@ const canManageFunctionOnboarding = ref(false)
 const functionOnboardingOpen = ref(false)
 const functionOnboardingTitle = ref('Function Onboarding')
 
-async function loadFunctionOnboardingAccess() {
-  canManageFunctionOnboarding.value = false
-  try {
-    const response = await axios.get('/permissions/me')
-    canManageFunctionOnboarding.value = (response.data || []).some(grant =>
-      grant.permission_code === 'FUNCTION.ONBOARDING.MANAGE' &&
-      grant.is_effective === true
-    )
-  } catch (err) {
-    canManageFunctionOnboarding.value = false
-    console.warn('generic_page: Function Onboarding permission could not be resolved', err)
-  }
-}
-
 async function loadFunctionOnboardingTitle() {
   const key = 'pulsar.function.onboarding.open'
   const translated = await translate(key, language.value)
@@ -585,17 +571,27 @@ async function loadFunctionOnboardingTitle() {
     translated && translated !== key ? translated : 'Function Onboarding'
 }
 
-async function loadColonyGuidanceAccess() {
+async function loadPageFeaturePermissions() {
   canViewColonyGuidance.value = false
-  if (!String(props.pageTitleKey || '').startsWith('page_t_cln_')) return
+  canManageFunctionOnboarding.value = false
+
   try {
     const response = await axios.get('/permissions/me')
-    canViewColonyGuidance.value = (response.data || []).some(grant =>
-      grant.permission_code === 'COLONY.GUIDANCE.VIEW' && grant.is_effective === true
+    const grants = response.data || []
+    const isColonyPage = String(props.pageTitleKey || '').startsWith('page_t_cln_')
+
+    canViewColonyGuidance.value = isColonyPage && grants.some(grant =>
+      grant.permission_code === 'COLONY.GUIDANCE.VIEW' &&
+      grant.is_effective === true
+    )
+    canManageFunctionOnboarding.value = grants.some(grant =>
+      grant.permission_code === 'FUNCTION.ONBOARDING.MANAGE' &&
+      grant.is_effective === true
     )
   } catch (err) {
     canViewColonyGuidance.value = false
-    console.warn('generic_page: Colony Guidance permission could not be resolved', err)
+    canManageFunctionOnboarding.value = false
+    console.warn('generic_page: page feature permissions could not be resolved', err)
   }
 }
 
@@ -610,9 +606,9 @@ async function handleColonyActionCompleted() {
 watch(() => props.pageTitleKey, async () => {
   colonyGuidanceOpen.value = false
   functionOnboardingOpen.value = false
-  await loadColonyGuidanceAccess()
+  await loadPageFeaturePermissions()
   await loadColonyGuidanceTitle()
-  await loadFunctionOnboardingAccess()
+  
   await loadFunctionOnboardingTitle()
 })
 const parentRecordContext = ref([])
@@ -1340,9 +1336,9 @@ async function initializePage() {
     restoreParentRecordContext()
     await appendCurrentParentRecord()
     await translateParentRecordContext()
-    await loadColonyGuidanceAccess()
+    await loadPageFeaturePermissions()
     await loadColonyGuidanceTitle()
-    await loadFunctionOnboardingAccess()
+    
     await loadFunctionOnboardingTitle()
 
     selectedRecord.value = null
