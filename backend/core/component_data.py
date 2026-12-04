@@ -1273,7 +1273,7 @@ def create_component_data_router(
                 parameters={
                     "where_scope": scope_dict,
                     "raw_sql": raw_sql,
-                    "grid_search": grid_search_filters
+                    "grid_search_fields": sorted(grid_search_filters)
                 },
                 function_name="list_records"
             )
