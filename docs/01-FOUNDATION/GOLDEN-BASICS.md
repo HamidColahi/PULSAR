@@ -4,10 +4,10 @@
 **Version:** 1.0  
 **Date:** 2026-12-02  
 **Status:** Adopted working adaptation  
-**Source:** PULSAR-COLONY, `01-FOUNDATION/01-METHODOLOGY/Golden Basics(GB)/GB.pdf`  
+**Historical source provenance:** PULSAR-COLONY, `01-FOUNDATION/01-METHODOLOGY/Golden Basics(GB)/GB.pdf` (archived; no longer maintained)  
 **Source principles:** GB-01 through GB-24
 
-This document preserves the 24 Golden Basics identifiers while expressing their practical application to PULSAR engineering. It is a curated adaptation, not a replacement for the complete source document.
+This is the maintained PULSAR Golden Basics reference. It preserves the 24 Golden Basics identifiers and defines their practical application to PULSAR engineering. PULSAR is the sole active documentation source; PULSAR-COLONY is a read-only historical archive.
 
 | ID | Principle | PULSAR application |
 |---|---|---|
@@ -44,9 +44,10 @@ This document preserves the 24 Golden Basics identifiers while expressing their 
 4. For Colony-related functionality, apply these principles together with the authoritative Colony methodology and Table 1.
 5. Update this document only through a deliberate, reviewed change. Do not silently change the meaning of an existing GB identifier.
 
-## Source provenance
+## Historical source provenance
 
-- Source repository: [PULSAR-COLONY](https://github.com/HamidColahi/PULSAR-COLONY)
-- Source directory: `01-FOUNDATION/01-METHODOLOGY/Golden Basics(GB)/`
-- Source file: `GB.pdf`
-- Source version/commit: consult the source repository history; this adaptation records the source principle identifiers but is not a verbatim copy.
+- Archived repository: [PULSAR-COLONY](https://github.com/HamidColahi/PULSAR-COLONY)
+- Historical source directory: `01-FOUNDATION/01-METHODOLOGY/Golden Basics(GB)/`
+- Historical source file: `GB.pdf`
+- Archive status: read-only; no future maintenance or implementation updates are to be made there.
+- Active maintained reference: this file in `PULSAR/docs/01-FOUNDATION/GOLDEN-BASICS.md`.
