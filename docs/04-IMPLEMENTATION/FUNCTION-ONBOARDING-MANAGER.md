@@ -45,8 +45,8 @@ The binding-application endpoint:
 - Treats an identical active binding as unchanged and refuses to overwrite a different or inactive existing binding.
 - Records `log_user`, `log_ip`, and `log_state` audit values.
 - Does not create or update Cartable Panel rows or output configurations.
-- Grant Function or page permissions.
-- Change Function lifecycle state or activation.
+- Does not grant Function or page permissions.
+- Does not change Function lifecycle state or activation.
 
 A Function with missing or ambiguous catalog identity is blocked. PostgreSQL overloads are not supported by the current Function registry identity model.
 
@@ -82,23 +82,21 @@ The apply endpoint is `POST /functions/onboarding/bindings/apply`. It is insert-
 
 ## 7. Validation response
 
-The response includes:
+The validation response includes:
 
 - `status`: `INVALID`, `NEEDS_DEVELOPER_INPUT`, or `READY_FOR_REVIEW`.
 - `checks`: machine-readable validation results.
 - `developer_questions`: explicit unresolved decisions.
 - `execution_performed`: always `false`.
-- `database_mutations_performed`: always `false`.
+- `database_mutations_performed`: always `false` for validation. The separate apply endpoint reports whether it inserted binding rows.
 
 ## 8. Next implementation stages
 
 1. Define a structured developer response contract and validate responses received through Support & Feedback.
-2. Add P-FOM-specific workflow checkpoints while reusing the existing support request/response history.
-1. Generate a proposed Cartable Panel configuration from approved developer decisions when no Panel placement exists.
-2. Add controlled, explicitly approved replacement/deactivation of existing parameter bindings.
-3. Generate output configuration proposals from approved developer decisions.
-4. Validate generated metadata before any write.
-5. Add P-FOM workflow checkpoints and structured developer-response application.
+2. Generate a proposed Cartable Panel configuration from approved developer decisions when no Panel placement exists.
+3. Add controlled, explicitly approved replacement/deactivation of existing parameter bindings.
+4. Generate output configuration proposals from approved developer decisions.
+5. Add P-FOM-specific workflow checkpoints and structured developer-response application.
 6. Run non-executing runtime readiness checks.
 7. Add controlled test execution only where the Function's side-effect contract and environment permit it.
 8. Produce a final evidence-backed readiness report.
