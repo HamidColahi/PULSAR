@@ -5,8 +5,8 @@
 **Date:** 2026-12-02  
 **Status:** Adopted working baseline  
 **Scope:** PULSAR platform engineering and evolution  
-**Source basis:** PULSAR-COLONY Golden Basics (GB-01–GB-24) and the PULSAR project decisions  
-**Source repository:** https://github.com/HamidColahi/PULSAR-COLONY  
+**Source basis:** Golden Basics (GB-01–GB-24), Colony methodology material migrated into PULSAR, and the PULSAR project decisions  
+**Historical provenance:** https://github.com/HamidColahi/PULSAR-COLONY (archived; no longer maintained)  
 **Source location:** `01-FOUNDATION/01-METHODOLOGY/Golden Basics(GB)/`
 
 ## 1. Purpose
@@ -119,6 +119,6 @@ Documentation remains a required part of each material implementation or archite
 
 ## 5. Source and status
 
-This document is a curated PULSAR engineering manifest based on the Golden Basics principles. It is not a verbatim reproduction of the source Manifest PDFs. The source PDFs remain in PULSAR-COLONY and should be consulted when an exact interpretation of the original wording is required.
+This document is the active engineering manifest for PULSAR. Any source material retained from the former PULSAR-COLONY repository is historical provenance only; the maintained and operational interpretation is the version stored in PULSAR/docs. Do not direct ongoing implementation or documentation updates to the archived repository.
 
-The detailed PULSAR adaptation of GB-01 through GB-24 is maintained in [Golden Basics for PULSAR](./GOLDEN-BASICS.md).
+The detailed PULSAR Golden Basics (GB-01 through GB-24) are maintained in [Golden Basics for PULSAR](./GOLDEN-BASICS.md).
