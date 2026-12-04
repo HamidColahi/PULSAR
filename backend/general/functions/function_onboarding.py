@@ -425,18 +425,48 @@ async def validate_function_onboarding(
     output_configs = [
         dict(row) for row in output_result.mappings().all()
     ]
+    supported_output_types = {
+        "json",
+        "table",
+        "chart",
+        "text",
+        "value",
+        "tree",
+        "structured_report",
+    }
+    unsupported_output_types = [
+        item["output_type_code"]
+        for item in output_configs
+        if str(item.get("output_type_code") or "").strip().lower()
+        not in supported_output_types
+    ]
+    has_default_output = any(
+        item.get("is_default") is True
+        for item in output_configs
+    )
+    if not output_configs:
+        output_status = "NEEDS_DEVELOPER_INPUT"
+        output_message = "No active Function output configuration exists."
+    elif unsupported_output_types:
+        output_status = "BLOCKED"
+        output_message = "One or more output configurations use unsupported output types."
+    elif not has_default_output:
+        output_status = "NEEDS_DEVELOPER_INPUT"
+        output_message = "No active output configuration is marked as default."
+    else:
+        output_status = "PASS"
+        output_message = "Active output configuration exists with supported output types and a default."
     checks.append(_check(
         "OUTPUT_CONFIGURATION",
-        "PASS" if output_configs else "NEEDS_DEVELOPER_INPUT",
-        "At least one active output configuration exists."
-        if output_configs
-        else "No active Function output configuration exists.",
+        output_status,
+        output_message,
         configurations=output_configs,
+        unsupported_output_types=unsupported_output_types,
     ))
-    if not output_configs:
+    if not output_configs or not has_default_output:
         questions.append({
             "code": "OUTPUT_CONFIGURATION",
-            "question": "Select an output type, supported renderer, presentation mode, and default configuration for this Function.",
+            "question": "Select an output type, supported renderer, presentation mode, and one active default configuration for this Function.",
         })
 
     panel_result = await session.execute(
@@ -505,6 +535,22 @@ async def validate_function_onboarding(
                 "missing_required_bindings": missing_required,
                 "unknown_bindings": unknown_bindings,
             })
+            if panel["c_panel_type"] != "FUNCTION":
+                questions.append({
+                    "code": "PANEL_TYPE",
+                    "question": (
+                        f"Cartable '{panel['c_cartable_key']}' has a non-FUNCTION entry for this Function; "
+                        "confirm the intended Panel type."
+                    ),
+                })
+            if panel["c_panel_state"] != "active":
+                questions.append({
+                    "code": "PANEL_STATE",
+                    "question": (
+                        f"Review the inactive Panel entry on Cartable "
+                        f"'{panel['c_cartable_key']}' before making it available."
+                    ),
+                })
             if missing_required:
                 questions.append({
                     "code": "PARAMETER_BINDINGS",
@@ -515,9 +561,20 @@ async def validate_function_onboarding(
                         + "."
                     ),
                 })
+            if unknown_bindings:
+                questions.append({
+                    "code": "UNKNOWN_PARAMETER_BINDINGS",
+                    "question": (
+                        f"Remove or correct bindings not declared by the Function contract on "
+                        f"Cartable '{panel['c_cartable_key']}': "
+                        + ", ".join(unknown_bindings)
+                        + "."
+                    ),
+                })
 
         panels_valid = all(
             item["panel_type"] == "FUNCTION"
+            and item["panel_state"] == "active"
             and not item["missing_required_bindings"]
             and not item["unknown_bindings"]
             for item in panel_summaries
