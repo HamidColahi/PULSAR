@@ -72,6 +72,45 @@ class FunctionOnboardingApplyRequest(BaseModel):
     bindings: list[FunctionOnboardingBinding] = Field(min_length=1, max_length=100)
 
 
+def validate_binding_source(binding: FunctionOnboardingBinding) -> str | None:
+    """Validate a binding source and return its normalized source path."""
+    source_type = binding.source_type.strip().upper()
+    source_path = (binding.source_path or "").strip() or None
+
+    if source_type in {"SELECTED_RECORD", "PARENT_RECORD", "RUNTIME_CONTEXT", "PROFILE"}:
+        if not source_path or not re.fullmatch(
+            r"[A-Za-z_][A-Za-z0-9_]*(?:\\.(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]+))*",
+            source_path,
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail=f"A valid explicit source_path is required for '{binding.parameter_name}'.",
+            )
+        if source_type == "PROFILE" and source_path not in {
+            "user_id", "email", "profile_id"
+        }:
+            raise HTTPException(
+                status_code=422,
+                detail="PROFILE source_path must be user_id, email, or profile_id.",
+            )
+    elif source_type == "STATIC":
+        if binding.static_value is None:
+            raise HTTPException(
+                status_code=422,
+                detail=f"STATIC binding '{binding.parameter_name}' requires a non-null JSON value.",
+            )
+        source_path = None
+    elif source_type == "USER_INPUT":
+        source_path = None
+    else:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unsupported binding source '{source_type}'.",
+        )
+
+    return source_path
+
+
 def normalize_postgres_type(value: Any) -> str:
     """Normalize PostgreSQL type aliases and typmods for catalog comparison."""
     normalized = re.sub(r"\s+", " ", str(value or "").strip().lower())
@@ -882,20 +921,7 @@ async def apply_function_onboarding_bindings(
         if source_type not in {"SELECTED_RECORD", "PARENT_RECORD", "RUNTIME_CONTEXT", "PROFILE", "STATIC", "USER_INPUT"}:
             raise HTTPException(status_code=422, detail=f"Unsupported binding source '{source_type}'.")
 
-        source_path = (binding.source_path or "").strip() or None
-        if source_type in {"SELECTED_RECORD", "PARENT_RECORD", "RUNTIME_CONTEXT", "PROFILE"}:
-            if not source_path or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:\.(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]+))*", source_path):
-                raise HTTPException(status_code=422, detail=f"A valid explicit source_path is required for '{name}'.")
-        elif source_type == "PROFILE":
-            if source_path not in {"user_id", "email", "profile_id"}:
-                raise HTTPException(status_code=422, detail="PROFILE source_path must be user_id, email, or profile_id.")
-        elif source_type == "STATIC":
-            if binding.static_value is None:
-                raise HTTPException(status_code=422, detail=f"STATIC binding '{name}' requires a non-null JSON value.")
-            source_path = None
-        else:
-            source_path = None
-
+        source_path = validate_binding_source(binding)
         submitted[name] = binding
 
     existing_result = await session.execute(
