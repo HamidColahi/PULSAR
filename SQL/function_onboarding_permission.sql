@@ -454,4 +454,50 @@ DO UPDATE SET
     owner_column_table = EXCLUDED.owner_column_table,
     form_name = EXCLUDED.form_name;
 
+
+INSERT INTO pulsar.translation_dictionary
+(
+    item_code,
+    language_code,
+    translated_text,
+    context_type,
+    owner_column_table,
+    form_name
+)
+VALUES
+('pulsar.function.onboarding.parameter_bindings', 'en', 'Automatic Parameter Binding', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.parameter_bindings', 'fa', 'اتصال خودکار پارامترها', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.binding_help', 'en', 'Configure missing required parameter sources. Existing bindings are never overwritten automatically.', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.binding_help', 'fa', 'منبع پارامترهای اجباریِ تنظیم‌نشده را مشخص کنید. اتصال‌های موجود به‌صورت خودکار بازنویسی نمی‌شوند.', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.target_cartable', 'en', 'Target Cartable Panel', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.target_cartable', 'fa', 'پنل مقصد', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.select_target', 'en', 'Select a Cartable', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.select_target', 'fa', 'یک کارتابل انتخاب کنید', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.panel_must_be_active', 'en', 'Only an active FUNCTION Panel can receive bindings.', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.panel_must_be_active', 'fa', 'فقط پنل FUNCTION فعال می‌تواند اتصال پارامتر دریافت کند.', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.all_required_bound', 'en', 'All required parameters already have active bindings.', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.all_required_bound', 'fa', 'تمام پارامترهای اجباری دارای اتصال فعال هستند.', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.required', 'en', 'Required', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.required', 'fa', 'اجباری', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.source_type', 'en', 'Source Type', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.source_type', 'fa', 'نوع منبع', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.source_path', 'en', 'Source Path', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.source_path', 'fa', 'مسیر منبع', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.static_json_value', 'en', 'Static JSON Value', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.static_json_value', 'fa', 'مقدار ثابت JSON', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.apply_bindings', 'en', 'Review and Insert Bindings', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.apply_bindings', 'fa', 'بازبینی و ثبت اتصال‌ها', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.applying_bindings', 'en', 'Applying...', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.applying_bindings', 'fa', 'در حال ثبت...', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.binding_apply_failed', 'en', 'Parameter bindings could not be saved.', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.binding_apply_failed', 'fa', 'ثبت اتصال پارامترها ناموفق بود.', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.binding_apply_succeeded', 'en', 'Parameter bindings were inserted successfully.', 'function_onboarding', 't_function_definition', 'function_onboarding'),
+('pulsar.function.onboarding.binding_apply_succeeded', 'fa', 'اتصال پارامترها با موفقیت ثبت شد.', 'function_onboarding', 't_function_definition', 'function_onboarding')
+ON CONFLICT (item_code, language_code)
+DO UPDATE SET
+    translated_text = EXCLUDED.translated_text,
+    context_type = EXCLUDED.context_type,
+    owner_column_table = EXCLUDED.owner_column_table,
+    form_name = EXCLUDED.form_name;
+
 COMMIT;
