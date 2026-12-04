@@ -195,7 +195,7 @@ async def list_my_support_requests(
         text("""
             SELECT
                 r.request_id, r.request_no, r.page_key, r.page_title,
-                r.report_text, r.request_status, r.created_at, r.updated_at,
+                r.report_text, r.page_context, r.request_status, r.created_at, r.updated_at,
                 response.created_at AS answered_at,
                 state.seen_at, state.archived_at,
                 EXISTS (
