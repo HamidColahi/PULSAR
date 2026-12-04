@@ -284,3 +284,85 @@ DO UPDATE SET
     context_type = EXCLUDED.context_type,
     owner_column_table = EXCLUDED.owner_column_table,
     form_name = EXCLUDED.form_name;
+
+
+INSERT INTO pulsar.translation_dictionary
+(
+    item_code,
+    language_code,
+    translated_text,
+    context_type,
+    owner_column_table,
+    form_name
+)
+VALUES
+(
+    'pulsar.function.onboarding.send_request',
+    'en',
+    'Send to development team',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.send_request',
+    'fa',
+    'ارسال درخواست به تیم توسعه',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.request_sent',
+    'en',
+    'Developer request submitted',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.request_sent',
+    'fa',
+    'درخواست برای تیم توسعه ارسال شد',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.request_status',
+    'en',
+    'Developer request status',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.request_status',
+    'fa',
+    'وضعیت درخواست توسعه',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.developer_response',
+    'en',
+    'Developer response',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.developer_response',
+    'fa',
+    'پاسخ تیم توسعه',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+)
+ON CONFLICT (item_code, language_code)
+DO UPDATE SET
+    translated_text = EXCLUDED.translated_text,
+    context_type = EXCLUDED.context_type,
+    owner_column_table = EXCLUDED.owner_column_table,
+    form_name = EXCLUDED.form_name;
