@@ -894,6 +894,7 @@ async function loadGridPreferences() {
     headerHeightPx.value = Number(layout.header_height_px) || 44
     searchPanelOpen.value = response.data?.search_panel_open !== false
     filters.value = response.data?.search_filters || {}
+    emit('filters-change', JSON.parse(JSON.stringify(filters.value)))
     canSaveLayout.value = response.data?.can_save_layout === true
     emit('auto-retrieve-ready', response.data?.auto_retrieve === true)
   } catch (err) {
