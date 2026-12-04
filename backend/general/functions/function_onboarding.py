@@ -625,6 +625,22 @@ async def validate_function_onboarding(
         else "The current user does not currently have an active Function renderer grant; onboarding validation remains available, but runtime execution will require an authorized grant.",
     ))
 
+    existing_question_codes = {
+        item["code"] for item in questions
+    }
+    for check in checks:
+        if (
+            check.get("status") == "BLOCKED"
+            and check.get("code") not in existing_question_codes
+        ):
+            questions.append({
+                "code": check["code"],
+                "question": (
+                    "Resolve this blocked validation finding with the development team: "
+                    + str(check.get("message") or check["code"])
+                ),
+            })
+
     statuses = {item["status"] for item in checks}
     if "BLOCKED" in statuses:
         overall_status = "INVALID"
