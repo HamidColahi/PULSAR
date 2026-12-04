@@ -76,7 +76,7 @@ Support requests are asynchronous formal reports, not chat sessions. The current
 
 The validation response includes `binding_targets` for existing Panel placements. Each target identifies the Cartable, Panel type/state, and required input parameters that lack an active binding.
 
-The Function Onboarding dialog lets the authorized user select a target Cartable and explicitly configure each missing required binding. The initial editor supports all six existing source types: `SELECTED_RECORD`, `PARENT_RECORD`, `RUNTIME_CONTEXT`, `PROFILE`, `STATIC`, and `USER_INPUT`. Source paths are explicit; the system does not infer a field from the Function parameter name. Optional parameters may remain unbound so PostgreSQL defaults can apply.
+The Function Onboarding dialog lets the authorized user select a target Cartable, configure every missing required binding, and optionally add bindings for optional parameters when desired. The initial editor supports all six existing source types: `SELECTED_RECORD`, `PARENT_RECORD`, `RUNTIME_CONTEXT`, `PROFILE`, `STATIC`, and `USER_INPUT`. Source paths are explicit; the system does not infer a field from the Function parameter name. Optional parameters may remain unbound so PostgreSQL defaults can apply.
 
 The apply endpoint is `POST /functions/onboarding/bindings/apply`. It is insert-only by design: identical active records are idempotently reported as unchanged, while conflicting or inactive existing records require manual review. A successful apply is followed by a fresh validation run. No Function execution is performed.
 
