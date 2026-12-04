@@ -837,7 +837,7 @@ async def apply_function_onboarding_bindings(
     definition_result = await session.execute(
         text(
             """
-            SELECT schema_name, parameter_definition, state, is_active, c_pb_id
+            SELECT schema_name, return_type, parameter_definition, state, is_active, c_pb_id
             FROM pulsar.t_function_definition
             WHERE function_name = :function_name
             """
@@ -857,11 +857,44 @@ async def apply_function_onboarding_bindings(
     catalog_result = await session.execute(
         text(
             """
-            SELECT p.prokind::text AS function_kind
+            SELECT
+                p.pronargdefaults AS default_count,
+                ARRAY(
+                    SELECT p.proargnames[argument_mode.ordinality]
+                    FROM unnest(
+                        COALESCE(
+                            p.proargmodes,
+                            array_fill('i'::"char", ARRAY[p.pronargs])
+                        )
+                    ) WITH ORDINALITY
+                      AS argument_mode(mode, ordinality)
+                    WHERE argument_mode.mode IN ('i', 'b', 'v')
+                    ORDER BY argument_mode.ordinality
+                ) AS parameter_names,
+                ARRAY(
+                    SELECT format_type(argument_type.argument_type, NULL)
+                    FROM unnest(
+                        COALESCE(p.proallargtypes, p.proargtypes::oid[])
+                    ) WITH ORDINALITY
+                      AS argument_type(argument_type, ordinality)
+                    INNER JOIN unnest(
+                        COALESCE(
+                            p.proargmodes,
+                            array_fill('i'::"char", ARRAY[p.pronargs])
+                        )
+                    ) WITH ORDINALITY
+                      AS argument_mode(mode, ordinality)
+                        USING (ordinality)
+                    WHERE argument_mode.mode IN ('i', 'b', 'v')
+                    ORDER BY argument_type.ordinality
+                ) AS parameter_types,
+                pg_get_function_result(p.oid) AS return_type,
+                p.prokind::text AS function_kind
             FROM pg_catalog.pg_proc p
             INNER JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
             WHERE n.nspname = :schema_name
               AND p.proname = :function_name
+            ORDER BY p.oid
             """
         ),
         {
@@ -869,11 +902,24 @@ async def apply_function_onboarding_bindings(
             "function_name": function_name,
         },
     )
-    catalog_kinds = [str(row["function_kind"]).strip().lower() for row in catalog_result.mappings().all()]
-    if catalog_kinds != ["f"]:
+    catalog_rows = [dict(row) for row in catalog_result.mappings().all()]
+    if len(catalog_rows) != 1 or str(catalog_rows[0].get("function_kind") or "").strip().lower() != "f":
         raise HTTPException(
             status_code=409,
             detail="The registered object must resolve to exactly one normal PostgreSQL function.",
+        )
+
+    contract_checks = compare_function_contract(definition, catalog_rows[0])
+    blocked_contract_checks = [
+        item for item in contract_checks if item.get("status") == "BLOCKED"
+    ]
+    if blocked_contract_checks:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "Function registry metadata does not match the installed PostgreSQL signature.",
+                "checks": blocked_contract_checks,
+            },
         )
 
     panel_result = await session.execute(
