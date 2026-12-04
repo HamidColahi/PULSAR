@@ -366,3 +366,37 @@ DO UPDATE SET
     context_type = EXCLUDED.context_type,
     owner_column_table = EXCLUDED.owner_column_table,
     form_name = EXCLUDED.form_name;
+
+
+INSERT INTO pulsar.translation_dictionary
+(
+    item_code,
+    language_code,
+    translated_text,
+    context_type,
+    owner_column_table,
+    form_name
+)
+VALUES
+(
+    'pulsar.function.onboarding.sending',
+    'en',
+    'Sending...',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.sending',
+    'fa',
+    'در حال ارسال...',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+)
+ON CONFLICT (item_code, language_code)
+DO UPDATE SET
+    translated_text = EXCLUDED.translated_text,
+    context_type = EXCLUDED.context_type,
+    owner_column_table = EXCLUDED.owner_column_table,
+    form_name = EXCLUDED.form_name;
