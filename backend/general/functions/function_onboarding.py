@@ -306,7 +306,7 @@ async def validate_function_onboarding(
                 ) AS parameter_types,
                 pg_get_function_arguments(p.oid) AS actual_parameters,
                 pg_get_function_result(p.oid) AS return_type,
-                p.prokind AS function_kind,
+                p.prokind::text AS function_kind,
                 obj_description(p.oid, 'pg_proc') AS function_comment
             FROM pg_catalog.pg_proc p
             INNER JOIN pg_catalog.pg_namespace n
@@ -343,7 +343,7 @@ async def validate_function_onboarding(
         ))
     else:
         catalog = catalog_rows[0]
-        if catalog["function_kind"] != "f":
+        if str(catalog.get("function_kind") or "").strip().lower() != "f":
             checks.append(_check(
                 "POSTGRES_FUNCTION",
                 "BLOCKED",
