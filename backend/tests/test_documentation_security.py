@@ -96,3 +96,38 @@ def test_documentation_tree_marks_markdown_editable(tmp_path, monkeypatch):
     files = result[0]["children"]
     assert next(item for item in files if item["name"] == "guide.md")["editable"] is True
     assert next(item for item in files if item["name"] == "source.pdf")["editable"] is False
+
+
+
+def test_documentation_path_rejects_hidden_files(tmp_path, monkeypatch):
+    docs_root = tmp_path / "docs"
+    docs_root.mkdir()
+    (docs_root / ".private.md").write_text("private", encoding="utf-8")
+    monkeypatch.setattr(routes, "DOCUMENTATION_ROOT", docs_root)
+
+    with pytest.raises(HTTPException) as error:
+        routes._resolve_document_path(
+            ".private.md",
+            allowed_suffixes={".md"},
+        )
+
+    assert error.value.status_code == 400
+
+
+def test_documentation_path_rejects_symlinked_docs_root(tmp_path, monkeypatch):
+    external_root = tmp_path / "external-docs"
+    external_root.mkdir()
+    linked_root = tmp_path / "repository-docs"
+    linked_root.symlink_to(external_root, target_is_directory=True)
+    (external_root / "guide.md").write_text("# Guide", encoding="utf-8")
+
+    monkeypatch.setattr(routes, "REPOSITORY_DOCUMENTATION_PATH", linked_root)
+    monkeypatch.setattr(routes, "DOCUMENTATION_ROOT", external_root)
+
+    with pytest.raises(HTTPException) as error:
+        routes._resolve_document_path(
+            "guide.md",
+            allowed_suffixes={".md"},
+        )
+
+    assert error.value.status_code == 403
