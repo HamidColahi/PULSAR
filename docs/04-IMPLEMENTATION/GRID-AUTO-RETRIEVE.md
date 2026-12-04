@@ -67,7 +67,7 @@ The current implementation does not add pagination or a maximum result-row limit
 
 A NULL user value means inherit the developer default. Existing layout and search preferences remain in the same preference row and are preserved.
 
-Auto Retrieve changes are recorded in `pulsar.t_grid_personalization_event` as `AUTO_RETRIEVE_CHANGED`. Search values are not copied into behavioral events.
+Auto Retrieve changes are recorded in `pulsar.t_grid_personalization_event` as `AUTO_RETRIEVE_CHANGED`. Search values are not copied into behavioral events or query-error metadata; query errors retain only the search field names.
 
 ### API
 
@@ -116,7 +116,8 @@ Replace the example page key with the actual page key. This is developer-control
 Automated tests added/extended:
 
 - Grid search JSON parsing accepts a valid bounded object.
-- Invalid JSON, non-object payloads, malformed ranges, and oversized payloads are rejected.
+- Invalid JSON, non-object payloads, malformed ranges, non-scalar values, and oversized payloads are rejected.
+- Explicit user overrides are verified to take precedence over the developer default.
 - Existing Grid personalization validation tests remain in the same test module.
 
 Run from `backend/`:
