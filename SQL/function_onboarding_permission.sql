@@ -218,3 +218,69 @@ DO UPDATE SET
     context_type = EXCLUDED.context_type,
     owner_column_table = EXCLUDED.owner_column_table,
     form_name = EXCLUDED.form_name;
+
+
+INSERT INTO pulsar.translation_dictionary
+(
+    item_code,
+    language_code,
+    translated_text,
+    context_type,
+    owner_column_table,
+    form_name
+)
+VALUES
+(
+    'FUNCTION.ONBOARDING.MANAGE',
+    'en',
+    'Manage Function Onboarding',
+    'permission',
+    't_permission',
+    'permission_catalog'
+),
+(
+    'FUNCTION.ONBOARDING.MANAGE',
+    'fa',
+    'مدیریت آماده‌سازی فانکشن',
+    'permission',
+    't_permission',
+    'permission_catalog'
+),
+(
+    'pulsar.function.onboarding.context_required',
+    'en',
+    'Function identity and source page context are required.',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.context_required',
+    'fa',
+    'شناسه فانکشن و صفحه مبدأ الزامی است.',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.failed',
+    'en',
+    'Function Onboarding validation failed.',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+),
+(
+    'pulsar.function.onboarding.failed',
+    'fa',
+    'اعتبارسنجی آماده‌سازی فانکشن ناموفق بود.',
+    'function_onboarding',
+    't_function_definition',
+    'function_onboarding'
+)
+ON CONFLICT (item_code, language_code)
+DO UPDATE SET
+    translated_text = EXCLUDED.translated_text,
+    context_type = EXCLUDED.context_type,
+    owner_column_table = EXCLUDED.owner_column_table,
+    form_name = EXCLUDED.form_name;
