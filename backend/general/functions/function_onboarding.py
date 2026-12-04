@@ -49,8 +49,8 @@ class FunctionOnboardingValidationRequest(BaseModel):
 
 def normalize_postgres_type(value: Any) -> str:
     """Normalize PostgreSQL type aliases and typmods for catalog comparison."""
-    normalized = re.sub(r"\\s+", " ", str(value or "").strip().lower())
-    normalized = re.sub(r"\\s*\\(\\s*\\d+(?:\\s*,\\s*\\d+)?\\s*\\)", "", normalized)
+    normalized = re.sub(r"\s+", " ", str(value or "").strip().lower())
+    normalized = re.sub(r"\s*\(\s*\d+(?:\s*,\s*\d+)?\s*\)", "", normalized)
     return TYPE_ALIASES.get(normalized, normalized)
 
 
