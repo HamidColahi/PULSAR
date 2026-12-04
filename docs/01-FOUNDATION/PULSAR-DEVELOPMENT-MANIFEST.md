@@ -7,7 +7,7 @@
 **Scope:** PULSAR platform engineering and evolution  
 **Source basis:** Golden Basics (GB-01–GB-24), Colony methodology material migrated into PULSAR, and the PULSAR project decisions  
 **Historical provenance:** https://github.com/HamidColahi/PULSAR-COLONY (archived; no longer maintained)  
-**Source location:** `01-FOUNDATION/01-METHODOLOGY/Golden Basics(GB)/`
+**Historical source location:** `01-FOUNDATION/01-METHODOLOGY/Golden Basics(GB)/` (PULSAR-COLONY archive)
 
 ## 1. Purpose
 
