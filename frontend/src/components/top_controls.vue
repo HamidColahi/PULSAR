@@ -204,6 +204,27 @@ In collaboration with GPT4 Chat Assistant: Bahram
           </svg>
         </button>
 
+        <!-- Documentation Manager -->
+        <button
+          v-if="isAuthenticated && canViewDocumentation"
+          type="button"
+          class="pulsar-icon-button"
+          aria-label="Documentation"
+          title="PULSAR Documentation"
+          @click="router.push('/documentation')"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            class="h-5 w-5"
+          >
+            <path d="M5 3.5h10l4 4v13H5z" />
+            <path d="M15 3.5v4h4M8 12h8M8 16h8" />
+          </svg>
+        </button>
+
         <!-- Source Trace -->
         <button
           v-if="canViewSourceTrace"
@@ -395,7 +416,7 @@ import {
   nextTick
 } from 'vue'
 
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import SourceTracePanel from '@/components/tools/source_trace_panel.vue'
 import PermissionManager from '@/components/security/PermissionManager.vue'
@@ -487,6 +508,7 @@ defineOptions({
 
 const attrs = useAttrs()
 const route = useRoute()
+const router = useRouter()
 
 const aiAvatarWindow = inject('aiAvatarWindow')
 
@@ -508,6 +530,7 @@ const supportInboxOpen = ref(false)
 const supportUnreadCount = ref(0)
 const supportPageStatus = ref('')
 const canViewSupportInbox = ref(false)
+const canViewDocumentation = ref(false)
 let supportStatusRefreshHandle = null
 const canManagePermissions = ref(false)
 const canViewSourceTrace = ref(false)
@@ -596,6 +619,7 @@ async function loadUserPermissions() {
     canManagePermissions.value = false
     canViewSourceTrace.value = false
     canViewSupportInbox.value = false
+    canViewDocumentation.value = false
     return
   }
 
@@ -616,10 +640,15 @@ async function loadUserPermissions() {
     canViewSupportInbox.value = effectivePermissions.has(
       'SUPPORT.INBOX.VIEW'
     )
+    canViewDocumentation.value = (
+      effectivePermissions.has('DOCUMENTATION.VIEW') ||
+      effectivePermissions.has('DOCUMENTATION.EDIT')
+    )
   } catch {
     canManagePermissions.value = false
     canViewSourceTrace.value = false
     canViewSupportInbox.value = false
+    canViewDocumentation.value = false
   }
 }
 
