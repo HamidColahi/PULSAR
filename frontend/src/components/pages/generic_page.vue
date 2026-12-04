@@ -609,8 +609,11 @@ async function handleColonyActionCompleted() {
 
 watch(() => props.pageTitleKey, async () => {
   colonyGuidanceOpen.value = false
+  functionOnboardingOpen.value = false
   await loadColonyGuidanceAccess()
   await loadColonyGuidanceTitle()
+  await loadFunctionOnboardingAccess()
+  await loadFunctionOnboardingTitle()
 })
 const parentRecordContext = ref([])
 
@@ -1390,6 +1393,8 @@ watch(
 
 watch(language, async () => {
   await translateParentRecordContext()
+  await loadColonyGuidanceTitle()
+  await loadFunctionOnboardingTitle()
 
   if (!pageLoading.value && !reportGeneratorEnabled.value) {
     try {
