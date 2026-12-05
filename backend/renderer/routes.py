@@ -608,7 +608,7 @@ async def export_grid(
 
     row_limit = min(
         MAX_EXPORT_ROWS,
-        max(1, MAX_EXPORT_CELLS // len(requested_order)),
+        max(1, (MAX_EXPORT_CELLS // (len(requested_order) + 1)) - 1),
     )
     result = await session.execute(query.limit(row_limit + 1))
     rows = [dict(row) for row in result.mappings().all()]
@@ -701,7 +701,7 @@ async def export_report(
         raise HTTPException(status_code=422, detail="At least one Report Generator column must be visible.")
     row_limit = min(
         MAX_EXPORT_ROWS,
-        max(1, MAX_EXPORT_CELLS // visible_column_count),
+        max(1, (MAX_EXPORT_CELLS // (visible_column_count + 1)) - 1),
     )
     allow_advanced, allow_sql = await _filter_permissions(
         session, user_id, payload.page_key
