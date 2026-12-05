@@ -114,7 +114,7 @@ watch(() => props.active, isActive => {
 
     <div class="hero-content relative z-10 flex min-h-[190px] flex-col justify-between p-5 sm:min-h-[205px] sm:p-7">
       <div class="max-w-[62%] sm:max-w-[54%]">
-        <div class="mb-2 flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.28em] text-cyan-200/80">
+        <div dir="ltr" class="mb-2 flex items-center justify-start gap-2 text-left text-[9px] font-bold uppercase tracking-[0.28em] text-cyan-200/80">
           <span class="h-1.5 w-1.5 rounded-full bg-cyan-300 shadow-[0_0_10px_2px_rgba(103,232,249,.8)]"></span>
           PULSAR
         </div>
