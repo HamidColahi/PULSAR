@@ -198,7 +198,7 @@ async def get_renderer_types(
             query,
             {"user_id": user_id, "page_key": pagekey},
         )
-        return result.mappings().all()
+        return [dict(row) for row in result.mappings().all()]
     except SQLAlchemyError as exc:
         raise HTTPException(status_code=500, detail="Unable to load Renderer permissions.") from exc
 
