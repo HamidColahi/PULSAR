@@ -153,28 +153,16 @@ async def get_user_access(
 # =================================================
 @router.get("/renderer_types")
 async def get_renderer_types(
-    context_id: str = Query(
-        ...,
-        description="User context identifier"
-    ),
-    pagekey: str = Query(
-        ...,
-        description="Page key"
-    ),
-    session: AsyncSession = Depends(
-        get_async_session
-    )
+    pagekey: str = Query(..., description="Page key"),
+    context_id: str | None = Query(None, description="Optional legacy user context identifier"),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_async_session),
 ):
-    """
-    Fetch Renderer types available to a user
-    on a specific page.
+    """Return active Renderer types granted to the authenticated user on one page."""
+    user_id = str(current_user.id)
+    if context_id and context_id != user_id:
+        raise HTTPException(status_code=403, detail="Renderer context must match the authenticated user.")
 
-    Availability is controlled by:
-        1. User page access in t_page_usracc.
-        2. Renderer permission in c_page_renderer.
-        3. Renderer allow-list in t_page_usracc_renderer.
-        4. Active Renderer definition in t_renderer_type.
-    """
     query = text(
         """
         SELECT
@@ -182,41 +170,37 @@ async def get_renderer_types(
             rt.c_title,
             rt.c_handler_name,
             rt.c_description
-        FROM pulsar.t_page_usracc_renderer ur
-        INNER JOIN pulsar.t_page_usracc ua
-            ON ua.c_user_id = ur.c_user_id
-           AND ua.page_key = ur.page_key
-        INNER JOIN pulsar.t_renderer_type rt
-            ON rt.c_renderer_type = ur.c_renderer_type
-        WHERE ur.c_user_id = :context_id
-          AND ur.page_key = :pagekey
-          AND pulsar.get_page_type(ua.page_key) IN ('O', 'RG')
+        FROM pulsar.t_renderer_usracc AS ra
+        INNER JOIN pulsar.t_page_usracc AS ua
+            ON ua.c_user_id = ra.c_user_id
+           AND ua.page_key = ra.page_key
+        INNER JOIN pulsar.t_renderer_type AS rt
+            ON rt.c_renderer_type = ra.c_renderer_type
+        WHERE ra.c_user_id = :user_id
+          AND ra.page_key = :page_key
           AND ua.c_page_state = 'active'
-          AND ua.c_page_renderer = TRUE
+          AND ua.c_page_view IS TRUE
+          AND ua.c_page_renderer IS TRUE
           AND rt.c_state = 'active'
-        ORDER BY
-            rt.c_title,
-            rt.c_renderer_type
+          AND CURRENT_TIMESTAMP >= COALESCE(
+                ua.c_page_acc_start,
+                '-infinity'::timestamptz
+              )
+          AND CURRENT_TIMESTAMP <= COALESCE(
+                ua.c_page_acc_end,
+                'infinity'::timestamptz
+              )
+        ORDER BY rt.c_title, rt.c_renderer_type
         """
     )
-
     try:
         result = await session.execute(
             query,
-            {
-                "context_id": context_id,
-                "pagekey": pagekey
-            }
+            {"user_id": user_id, "page_key": pagekey},
         )
         return result.mappings().all()
-
     except SQLAlchemyError as exc:
-        return JSONResponse(
-            status_code=500,
-            content={
-                "error": f"Database error: {str(exc)}"
-            }
-        )
+        raise HTTPException(status_code=500, detail="Unable to load Renderer permissions.") from exc
 
 
 # =================================================
