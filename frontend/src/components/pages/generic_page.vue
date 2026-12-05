@@ -1262,11 +1262,33 @@ async function buildFormInitialValues(mode, sourceRecord) {
   // unresolved scope parameters are not required to initialize the form.
   let resolved = {}
 
+  const bindingSourceRecord = { ...(sourceRecord || {}) }
+
+  if (mode === 'insert') {
+    for (const field of formPrimaryKeyFields.value) {
+      const hasInheritedValue = Object.prototype.hasOwnProperty.call(
+        formInheritedRecord.value,
+        field
+      )
+      const hasGridValue = Object.prototype.hasOwnProperty.call(
+        formGridSourceRecord.value,
+        field
+      )
+
+      if (hasInheritedValue) {
+        bindingSourceRecord[field] = formInheritedRecord.value[field]
+      } else if (hasGridValue) {
+        // Never resolve a new record's primary key from the selected sibling row.
+        delete bindingSourceRecord[field]
+      }
+    }
+  }
+
   try {
     resolved = await resolveWhereFilters(
       derivedFormName,
       mode,
-      sourceRecord
+      bindingSourceRecord
     )
   } catch (err) {
     const detail = err?.response?.data?.detail || ''
