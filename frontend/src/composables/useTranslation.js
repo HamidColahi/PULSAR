@@ -12,6 +12,10 @@
 import axios from '@/utils/axiosInstance'
 import { language } from '@/stores/uiStore.js'
 
+// Cache successful and missing lookups for the current application session.
+const translationCache = new Map()
+const translationRequests = new Map()
+
 export function useTranslation() {
   const currentLanguage = language
 
@@ -20,23 +24,38 @@ export function useTranslation() {
       return ''
     }
 
-    try {
-      const response = await axios.get('/utils/translate', {
-        params: {
-          item_code: itemCode,
-          language_code: lang
-        }
-      })
+    const cacheKey = JSON.stringify([lang, itemCode])
 
-      return response.data?.translated_text || itemCode
-    } catch (err) {
+    if (translationCache.has(cacheKey)) {
+      return translationCache.get(cacheKey)
+    }
+
+    if (translationRequests.has(cacheKey)) {
+      return translationRequests.get(cacheKey)
+    }
+
+    const request = axios.get('/utils/translate', {
+      params: {
+        item_code: itemCode,
+        language_code: lang
+      }
+    }).then(response => {
+      const translatedText = response.data?.translated_text || itemCode
+      translationCache.set(cacheKey, translatedText)
+      return translatedText
+    }).catch(err => {
       console.warn(
         `Translation fetch failed for "${itemCode}":`,
         err
       )
 
       return itemCode
-    }
+    }).finally(() => {
+      translationRequests.delete(cacheKey)
+    })
+
+    translationRequests.set(cacheKey, request)
+    return request
   }
 
   return {
