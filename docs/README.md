@@ -46,6 +46,7 @@
 - [Support and Feedback Inbox](./04-IMPLEMENTATION/SUPPORT-AND-FEEDBACK-INBOX.md) — asynchronous reports, formal support responses, image/screenshot attachments, permissions, lifecycle, unread badge, and page-specific status indicator.
 - [Grid Auto Retrieve and Server-Side Search](./04-IMPLEMENTATION/GRID-AUTO-RETRIEVE.md) — developer defaults, per-user overrides, manual refresh behavior, and metadata-authorized database filtering.
 - [PULSAR Documentation Manager](./04-IMPLEMENTATION/DOCUMENTATION-MANAGER.md) — in-app Markdown browsing, sanitized preview, permission-controlled editing, optimistic concurrency, and Git history comparison.
+- [Form Context Auto-Binding and Primary-Key Protection](./04-IMPLEMENTATION/FORM-CONTEXT-AUTO-BINDING.md) — automatic INSERT/UPDATE form initialization from parent and Grid context, with immutable primary-key fields.
 
 ### Verification
 - [Testing and Verification](./05-VERIFICATION/TESTING-AND-VERIFICATION.md)
