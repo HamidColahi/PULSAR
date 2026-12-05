@@ -90,8 +90,10 @@ For saved reports, the backend revalidates the report's page and sharing access.
 - Field names are checked against component metadata and reflected table columns.
 - Downloads use attachment disposition, no-store caching, and nosniff headers.
 - CSV is emitted as UTF-8 with BOM for spreadsheet compatibility.
-- XLSX sheets are right-to-left enabled.
+- CSV and XLSX neutralize formula-like text values and headers to prevent spreadsheet formula injection.
+- XLSX, DOCX, and PDF follow the active UI language direction; RTL document output is enabled for Persian/Arabic sessions.
 - PDF uses a Unicode font when a supported system font is available and applies Arabic/Persian shaping when the optional shaping libraries are installed. If no suitable font exists on the host, PDF falls back to Helvetica; Persian glyph coverage then depends on the runtime font environment.
+- Unicode report titles are preserved in download filenames using RFC 5987 filename encoding.
 - DOCX and PDF are generated server-side. Very large or unusually wide documents may require narrower filters or fewer visible columns.
 
 ## Dependencies
