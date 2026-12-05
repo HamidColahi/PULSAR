@@ -39,7 +39,8 @@ async function loadTranslations() {
 }
 
 function t(key, fallback) {
-  return translations.value[key] || fallback || key
+  const value = translations.value[key]
+  return value && value !== key ? value : (fallback || key)
 }
 
 function pageTitle(item) {
