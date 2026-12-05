@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Use a supplied portrait image for the Pali Analyst digital avatar while keeping presentation selection and image configuration metadata-driven.
+Use a supplied portrait image for the Pali digital avatar while keeping presentation selection and image configuration metadata-driven.
 
 ## Runtime behavior
 
@@ -19,7 +19,7 @@ The approved, optimized portrait is committed at `frontend/public/avatars/pali.w
 
 ## Database configuration
 
-Run `SQL/pali_avatar_image.sql`. The migration updates only the active default presentation mapped to `PULSAR_ANALYST` under Avatar Manager 5. It preserves all existing `visual` metadata and adds `image_url`.
+Run `SQL/pali_avatar_image.sql`. The migration updates only the active default presentation mapped to `PULSAR_AVATAR` under Avatar Manager 3. It preserves all existing `visual` metadata and adds `image_url`.
 
 The migration deliberately fails unless exactly one matching default presentation is updated. Resolve any metadata ambiguity before retrying.
 
@@ -28,7 +28,7 @@ The migration deliberately fails unless exactly one matching default presentatio
 1. Confirm `frontend/public/avatars/pali.webp` is present after pulling the branch.
 2. Run the SQL migration and confirm it completes without error.
 3. Restart the backend and rebuild/restart the frontend as required by the local workflow.
-4. Open Pali Analyst and verify the header portrait and welcome portrait.
+4. Open Pali and verify the header portrait and welcome portrait.
 5. Remove `visual.image_url` temporarily in a non-production test to verify the SVG fallback.
 6. Confirm chat, loading/idle animation classes, drag, resize, and close behavior remain intact.
 
