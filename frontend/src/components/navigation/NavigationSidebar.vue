@@ -7,7 +7,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { language, languageMeta } from '@/stores/uiStore'
+import { language, languageMeta, userIdentity } from '@/stores/uiStore'
 import { useNavigation } from '@/composables/useNavigation'
 import { useTranslation } from '@/composables/useTranslation'
 import NavigationGroup from '@/components/navigation/NavigationGroup.vue'
@@ -43,7 +43,7 @@ async function loadTranslations() {
   const keys = [
     'navigation.title', 'navigation.search', 'navigation.loading',
     'navigation.no_matches', 'navigation.add_favorite',
-    'navigation.remove_favorite', 'navigation.dashboard'
+    'navigation.remove_favorite', 'navigation.dashboard', 'navigation.available_pages'
   ]
   const visit = groups => {
     for (const group of groups || []) {
@@ -97,6 +97,10 @@ watch(
 
 watch(language, () => {
   if (props.open) loadTranslations()
+})
+
+watch(() => userIdentity.value?.id, () => {
+  close()
 })
 
 function goToDashboard() {
