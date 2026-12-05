@@ -489,21 +489,25 @@ async def export_grid(
     config_result = await session.execute(
         text(
             """
-            SELECT field_name, field_sort, field_sort_order
+            SELECT field_name, field_sort, field_sort_order, visible_in_grid
             FROM pulsar.components_config
             WHERE component_name = :component_name
               AND field_mode = 'list'
-              AND visible_in_grid IS TRUE
             ORDER BY field_name
             """
         ),
         {"component_name": payload.component_name},
     )
-    field_configs = {
+    all_field_configs = {
         row["field_name"]: dict(row)
         for row in config_result.mappings().all()
         if row["field_name"] in Model.__table__.columns
-        and not _is_binary_column(Model.__table__.columns[row["field_name"]])
+    }
+    field_configs = {
+        field_name: metadata
+        for field_name, metadata in all_field_configs.items()
+        if metadata.get("visible_in_grid") is True
+        and not _is_binary_column(Model.__table__.columns[field_name])
     }
     if not field_configs:
         raise HTTPException(status_code=422, detail="The Grid has no exportable fields.")
@@ -543,7 +547,7 @@ async def export_grid(
 
     forced_sort = []
     user_sortable_fields = set()
-    for field_name, metadata in field_configs.items():
+    for field_name, metadata in all_field_configs.items():
         sort_mode = int(metadata.get("field_sort") or 0)
         if sort_mode == 1:
             user_sortable_fields.add(field_name)
