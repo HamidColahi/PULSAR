@@ -1,5 +1,6 @@
 <!-- File: Pulsar/frontend/src/components/dw_toolbar.vue -->
 <!-- Description: Metadata-driven CRUD and Renderer toolbar -->
+<!-- Modified: 2026-12-05 (Asia/Baku) -->
 <!-- Author: MHKolahi@gmail.com -->
 <!-- In collaboration with GPT4 Chat Assistant: Bahram -->
 
