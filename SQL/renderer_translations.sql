@@ -9,7 +9,7 @@ VALUES
     ('renderer.loading', 'en', 'Loading available formats...'),
     ('renderer.loading', 'fa', 'در حال بارگذاری قالب‌های خروجی...'),
     ('renderer.no_available_formats', 'en', 'No available formats'),
-    ('renderer.no_available_formats', 'fa', 'قالب خروجی مجازی در دسترس نیست'),
+    ('renderer.no_available_formats', 'fa', 'هیچ قالب خروجی در دسترس نیست'),
     ('renderer.access.management', 'en', 'Renderer Access Management'),
     ('renderer.access.management', 'fa', 'مدیریت دسترسی Renderer'),
     ('renderer.access.refresh', 'en', 'Refresh'),
