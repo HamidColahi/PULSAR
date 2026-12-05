@@ -1544,6 +1544,19 @@ function stopReportColumnResize() {
   window.removeEventListener('mouseup', stopReportColumnResize)
 }
 
+function getRendererColumns() {
+  return orderedGridFieldNames.value
+    .filter(field => !hiddenColumns.value.includes(field))
+    .map(field => ({
+      field,
+      label: translations.value[field] || field
+    }))
+}
+
+defineExpose({
+  getRendererColumns
+})
+
 onBeforeUnmount(() => {
   stopDomainOptionScopes()
   stopReportColumnResize()
