@@ -397,6 +397,14 @@ const readonlyFields = computed(
     )
 )
 
+const primaryKeyFields = computed(
+  () => new Set(
+    Array.isArray(props.config?.primary_key_fields)
+      ? props.config.primary_key_fields
+      : []
+  )
+)
+
 const showStateControl = computed(
   () =>
     props.mode === 'update' &&
@@ -771,6 +779,11 @@ function getFieldMode(field) {
 }
 
 function isFieldReadonly(field) {
+  // Primary-key fields are immutable regardless of editable field metadata.
+  if (primaryKeyFields.value.has(field)) {
+    return true
+  }
+
   if (readonlyFields.value.includes(field)) {
     return true
   }
@@ -1186,6 +1199,8 @@ watch(
 // 15. File download requests are delegated to the parent component.
 // 16. Primary-key semantics belong to component_key.py.
 // 17. Where-clause semantics belong to component_where.py.
+// 18. Primary-key fields are always read-only in INSERT, UPDATE, and VIEW forms.
+// 19. Primary-key field metadata is supplied by the centralized component-key resolver.
 </script>
  
 <style scoped>
