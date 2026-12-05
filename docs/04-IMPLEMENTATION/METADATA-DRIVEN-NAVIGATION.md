@@ -12,7 +12,8 @@ Replace the flat Dashboard page-button collection with a structured navigation w
 - Quick search in the global drawer filters the currently authorized page list by translated title and page key.
 - Users can add or remove page Favorites.
 - Recent Pages are recorded when an authenticated user enters a dynamic page.
-- Dashboard summary cards show available page, favorite, and recent-page counts.
+- Dashboard opens with a compact, animated PULSAR hero: a luminous pulsar, spiral-galaxy arms, star field, and cyan/violet nebula gradients. Its orbital artwork advances to a slightly different angle whenever the Dashboard is entered. Available-page, Favorite, and Recent counts are compact glass-style metric chips inside the hero rather than large standalone cards.
+- The hero respects the operating system's reduced-motion preference; the orbital rotation transition and ambient twinkle animations are disabled when requested.
 - Pages not explicitly assigned to a navigation group remain visible in the General group.
 
 The shared toolbar opens the navigation drawer from both the Dashboard and dynamic pages. The Dashboard remains the workspace for personal shortcuts and recent activity. Navigation metadata does not replace the existing Dashboard route or dynamic page runtime.
