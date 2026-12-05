@@ -64,7 +64,21 @@ The Backend independently protects UPDATE operations. Before building the update
 
 INSERT payloads retain automatically populated key values when the target schema requires a supplied key (including composite parent/child keys). When a key is database-generated and no context value exists, the field remains empty/read-only and the database default is responsible for generation.
 
-## 6. Architecture trace
+## 6. Editable and read-only field presentation
+
+The dynamic Form provides a consistent visual distinction between fields users can change and fields they can only inspect.
+
+- Editable controls use the standard input surface and solid border.
+- Read-only controls use a muted panel surface and dashed border while retaining readable text contrast.
+- Disabled Select, File, and Checkbox controls retain sufficient opacity and contrast to remain legible.
+- Editable checkboxes show an interactive cursor; read-only checkboxes show a non-interactive cursor.
+- The distinction applies to Text, Date, URL, Select, Checkbox, Textarea, and File controls.
+- Primary-key fields inherit the read-only presentation because the visual state is derived from the same centralized isFieldReadonly() rule that enforces their immutability.
+- Read-only text values remain selectable and copyable; visual styling does not replace the frontend access rule or backend UPDATE protection.
+
+The styles use the existing PULSAR theme variables and preserve the current focus treatment for editable controls in both light and dark themes.
+
+## 7. Architecture trace
 
 | Layer | Responsibility |
 |---|---|
@@ -74,7 +88,7 @@ INSERT payloads retain automatically populated key values when the target schema
 | `dynamic_dw_form.vue` | Apply automatic values and enforce primary-key read-only presentation. |
 | `component_data.py` | Reject primary-key mutation in UPDATE payloads, independently of frontend behavior. |
 
-## 7. Changed files
+## 8. Changed files
 
 - `backend/core/component_key.py`
 - `backend/core/component_data.py`
@@ -85,7 +99,7 @@ INSERT payloads retain automatically populated key values when the target schema
 
 No database migration is required. No new persistent metadata table or field has been introduced.
 
-## 8. Verification
+## 9. Verification
 
 Automated tests added in `backend/tests/test_component_key.py`:
 
@@ -109,7 +123,7 @@ yarn build
 
 **Not yet verified in the local environment:** pytest execution, frontend production build, and end-to-end INSERT/UPDATE flows. These must be completed before marking the behavior as runtime-verified.
 
-## 9. Design constraints
+## 10. Design constraints
 
 - No table or field names are hard-coded.
 - `components_base.primary_key` remains the only source of primary-key field definitions.
