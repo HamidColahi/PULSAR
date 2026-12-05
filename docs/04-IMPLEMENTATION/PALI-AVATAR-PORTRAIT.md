@@ -15,11 +15,7 @@ Use a supplied portrait image for the Pali Analyst digital avatar while keeping 
 
 ## Asset placement
 
-Copy the approved Pali portrait to:
-
-`frontend/public/avatars/pali.webp`
-
-The frontend serves this file as `/avatars/pali.webp`.
+The approved, optimized portrait is committed at `frontend/public/avatars/pali.webp`. The frontend serves this file as `/avatars/pali.webp`.
 
 ## Database configuration
 
@@ -29,7 +25,7 @@ The migration deliberately fails unless exactly one matching default presentatio
 
 ## Verification
 
-1. Confirm `frontend/public/avatars/pali.webp` exists.
+1. Confirm `frontend/public/avatars/pali.webp` is present after pulling the branch.
 2. Run the SQL migration and confirm it completes without error.
 3. Restart the backend and rebuild/restart the frontend as required by the local workflow.
 4. Open Pali Analyst and verify the header portrait and welcome portrait.
