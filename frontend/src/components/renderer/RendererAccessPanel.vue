@@ -1,3 +1,8 @@
+<!-- File: frontend/src/components/renderer/RendererAccessPanel.vue -->
+<!-- Description: Page-scoped Renderer grant administration -->
+<!-- Modified: 2026-12-05 (Asia/Baku) -->
+<!-- In collaboration with GPT4 Chat Assistant: Bahram -->
+
 <template>
   <Teleport to="body">
     <div
