@@ -46,12 +46,17 @@
             :c_page_insert="reportGeneratorEnabled ? false : props.c_page_insert"
             :c_page_update="reportGeneratorEnabled ? false : props.c_page_update"
             :c_page_delete="reportGeneratorEnabled ? false : props.c_page_delete"
-            :c_page_renderer="reportGeneratorEnabled ? false : props.c_page_renderer"
+            :c_page_renderer="props.c_page_renderer && rendererTypes.length > 0"
+            :renderer-types="rendererTypes"
+            :renderer-menu-open="rendererMenuOpen"
+            :renderer-loading="rendererLoading"
+            :renderer-exporting="rendererExporting"
             @insert="handleInsert"
             @update="handleUpdate"
             @view="handleView"
             @delete="handleDelete"
             @renderer="handleRenderer"
+            @renderer-select="handleRendererSelect"
             @refresh="handleRefresh"
           />
           <button
@@ -170,6 +175,7 @@
 
             <component
               v-else-if="gridConfig"
+              ref="gridRuntimeRef"
               :is="gridComponent"
               :style="themeStyle"
               :config="gridRuntimeConfig"
@@ -185,6 +191,13 @@
               @search="handleGridSearch"
             />
           </main>
+        </div>
+        <div
+          v-if="rendererError"
+          class="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300"
+          role="alert"
+        >
+          {{ rendererError }}
         </div>
       </template>
     </div>
@@ -620,6 +633,7 @@ watch(() => props.pageTitleKey, async () => {
   await loadColonyGuidanceTitle()
   
   await loadFunctionOnboardingTitle()
+  await loadRendererTypes()
 })
 const parentRecordContext = ref([])
 
@@ -792,6 +806,12 @@ const initialGridRetrieveStarted = ref(false)
 const gridHasRetrieved = ref(false)
 const gridSearchFilters = ref({})
 const reportGeneratorRef = ref(null)
+const gridRuntimeRef = ref(null)
+const rendererTypes = ref([])
+const rendererMenuOpen = ref(false)
+const rendererLoading = ref(false)
+const rendererExporting = ref(false)
+const rendererError = ref(null)
 const showForm = ref(false)
 const formMode = ref('view')
 
@@ -1630,8 +1650,130 @@ function handleDelete() {
   openForm('delete', selectedRecord.value)
 }
 
+async function loadRendererTypes() {
+  rendererTypes.value = []
+  rendererMenuOpen.value = false
+  if (!props.c_page_renderer || !props.pageTitleKey) return
+
+  rendererLoading.value = true
+  try {
+    const response = await axios.get('/renderer/types', {
+      params: { page_key: props.pageTitleKey }
+    })
+    rendererTypes.value = Array.isArray(response.data) ? response.data : []
+  } catch (err) {
+    rendererTypes.value = []
+    console.warn('generic_page: Renderer permissions could not be loaded', err)
+  } finally {
+    rendererLoading.value = false
+  }
+}
+
 function handleRenderer() {
-  // Renderer hook reserved for future metadata-driven renderer behavior.
+  if (rendererExporting.value || rendererLoading.value) return
+  rendererError.value = null
+  rendererMenuOpen.value = !rendererMenuOpen.value
+}
+
+async function resolveRendererError(err) {
+  const data = err?.response?.data
+  if (data instanceof Blob) {
+    const raw = await data.text()
+    try {
+      const parsed = JSON.parse(raw)
+      return parsed?.detail || raw || 'Renderer export failed.'
+    } catch {
+      return raw || err?.message || 'Renderer export failed.'
+    }
+  }
+  return data?.detail || err?.message || 'Renderer export failed.'
+}
+
+function triggerRendererDownload(response, renderer) {
+  const blob = response.data
+  if (!(blob instanceof Blob)) {
+    throw new Error('The Renderer returned an invalid file.')
+  }
+
+  const disposition = response.headers?.['content-disposition'] || ''
+  const encoded = disposition.match(/filename\\*\\s*=\\s*(?:UTF-8'')?([^;]+)/i)
+  const regular = disposition.match(/filename\\s*=\\s*(?:"([^"]+)"|([^;]+))/i)
+  let filename = encoded?.[1]?.trim().replace(/^["']|["']$/g, '')
+  if (filename) {
+    try { filename = decodeURIComponent(filename) } catch { /* Keep the encoded fallback. */ }
+  }
+  filename = filename || regular?.[1] || regular?.[2]?.trim() ||
+    `${props.pageTitleKey || 'PULSAR'}.${renderer.c_renderer_type || 'file'}`
+
+  const objectUrl = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = objectUrl
+  link.download = filename
+  link.style.display = 'none'
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500)
+}
+
+async function handleRendererSelect(renderer) {
+  if (!renderer?.c_renderer_type || rendererExporting.value) return
+  rendererMenuOpen.value = false
+  rendererError.value = null
+  rendererExporting.value = true
+
+  try {
+    let endpoint
+    let payload
+
+    if (reportGeneratorEnabled.value) {
+      endpoint = '/renderer/export/report'
+      payload = reportGeneratorRef.value?.getRendererPayload?.()
+      if (!payload) throw new Error('The Report Generator export context is not ready.')
+    } else {
+      endpoint = '/renderer/export/grid'
+      if (!gridHasRetrieved.value) {
+        throw new Error('Refresh the Grid before exporting its current result set.')
+      }
+      const currentColumns = gridRuntimeRef.value?.getRendererColumns?.() ||
+        (gridRuntimeConfig.value?.field_order || [])
+          .filter(field => gridRuntimeConfig.value?.fields?.[field]?.visible_in_grid !== false)
+          .map(field => ({
+            field,
+            label: gridRuntimeConfig.value?.translations?.[field] || field
+          }))
+      if (!currentColumns.length) throw new Error('The Grid has no visible columns to export.')
+
+      const whereFilters = await resolveWhereFilters(
+        derivedGridName,
+        props.gridFieldMode,
+        navigationRecord.value
+      )
+      payload = {
+        page_key: props.pageTitleKey,
+        component_name: derivedGridName,
+        renderer_type: renderer.c_renderer_type,
+        where_filters: whereFilters,
+        grid_search: gridSearchFilters.value || {},
+        field_order: currentColumns.map(column => column.field),
+        field_labels: Object.fromEntries(
+          currentColumns.map(column => [column.field, column.label || column.field])
+        ),
+        title: props.pageTitleKey || 'PULSAR'
+      }
+    }
+
+    payload.renderer_type = renderer.c_renderer_type
+    const response = await axios.post(endpoint, payload, {
+      responseType: 'blob'
+    })
+    triggerRendererDownload(response, renderer)
+  } catch (err) {
+    console.error('generic_page: Renderer export failed', err)
+    rendererError.value = await resolveRendererError(err)
+  } finally {
+    rendererExporting.value = false
+  }
 }
 
 async function handleRefresh() {
@@ -1671,6 +1813,7 @@ async function initializePage() {
     await fetchGridBase()
     await fetchGridConfig()
     await loadReportPageConfiguration()
+    await loadRendererTypes()
 
     if (reportGeneratorEnabled.value) {
       await loadReportAutoRetrievePreference()
