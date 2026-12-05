@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal, InvalidOperation
 from typing import Any
 from uuid import UUID
 
@@ -46,6 +47,7 @@ from reporting.service import (
 )
 from renderer.service import (
     MAX_EXPORT_ROWS,
+    append_total_row,
     render_export,
     resolve_handler,
     safe_filename,
@@ -494,7 +496,7 @@ async def export_grid(
     config_result = await session.execute(
         text(
             """
-            SELECT field_name, field_sort, field_sort_order, visible_in_grid
+            SELECT field_name, field_sort, field_sort_order, visible_in_grid, aggregate_enabled
             FROM pulsar.components_config
             WHERE component_name = :component_name
               AND field_mode = 'list'
@@ -615,6 +617,28 @@ async def export_grid(
         {"field": field_name, "label": payload.field_labels.get(field_name) or field_name}
         for field_name in requested_order
     ]
+    aggregate_values = {}
+    for field_name in requested_order:
+        if field_configs[field_name].get("aggregate_enabled") is not True:
+            continue
+        total = Decimal(0)
+        for row in rows:
+            value = row.get(field_name)
+            if value is None or isinstance(value, bool):
+                continue
+            try:
+                number = Decimal(str(value))
+                if number.is_finite():
+                    total += number
+            except (InvalidOperation, TypeError, ValueError):
+                continue
+        aggregate_values[field_name] = total
+    columns, rows = append_total_row(
+        columns,
+        rows,
+        aggregate_values,
+        payload.rtl,
+    )
     title = payload.title or payload.page_key
     return await _render_or_report_error(
         renderer["c_handler_name"], columns, rows, title, payload.rtl
@@ -703,7 +727,34 @@ async def export_report(
         }
         for item in result["columns"]
     ]
+    aggregate_config_result = await session.execute(
+        text(
+            """
+            SELECT field_name, aggregate_enabled
+            FROM pulsar.components_config
+            WHERE component_name = :component_name
+              AND field_mode = 'list'
+            """
+        ),
+        {"component_name": payload.source_component_name},
+    )
+    aggregate_enabled_fields = {
+        row["field_name"]
+        for row in aggregate_config_result.mappings().all()
+        if row["aggregate_enabled"] is True
+    }
+    aggregate_values = {
+        field_name: value
+        for field_name, value in result["aggregates"].items()
+        if field_name in aggregate_enabled_fields
+    }
+    report_columns, report_rows = append_total_row(
+        report_columns,
+        result["rows"],
+        aggregate_values,
+        payload.rtl,
+    )
     title = payload.title or "PULSAR_Report"
     return await _render_or_report_error(
-        renderer["c_handler_name"], report_columns, result["rows"], title, payload.rtl
+        renderer["c_handler_name"], report_columns, report_rows, title, payload.rtl
     )
