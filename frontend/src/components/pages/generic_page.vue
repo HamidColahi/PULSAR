@@ -1138,6 +1138,9 @@ function handleGridFiltersChange(filters) {
   }
 
   gridSearchFilters.value = nextFilters
+  if (!autoRetrieve.value) {
+    gridHasRetrieved.value = false
+  }
 }
 
 function handleAutoRetrieveReady(enabled) {
@@ -1899,6 +1902,10 @@ watch(
 )
 
 watch(language, async () => {
+  const rendererTitle = await translate('renderer.access.management', language.value)
+  rendererAccessTitle.value = rendererTitle && rendererTitle !== 'renderer.access.management'
+    ? rendererTitle
+    : 'Renderer Access'
   await translateParentRecordContext()
   await loadColonyGuidanceTitle()
   await loadFunctionOnboardingTitle()
