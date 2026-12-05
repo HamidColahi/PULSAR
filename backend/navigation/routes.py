@@ -104,9 +104,14 @@ async def get_navigation(
             FROM pulsar.t_page_usracc ua
             LEFT JOIN pulsar.dynamic_page dp
                 ON dp.page_key = ua.page_key
-            LEFT JOIN pulsar.t_navigation_item ni
-                ON ni.page_key = ua.page_key
-               AND ni.c_state = 'active'
+            LEFT JOIN LATERAL (
+                SELECT item.c_group_id, item.c_title, item.c_icon, item.c_order
+                FROM pulsar.t_navigation_item item
+                WHERE item.page_key = ua.page_key
+                  AND item.c_state = 'active'
+                ORDER BY item.c_order, item.c_navigation_item_id
+                LIMIT 1
+            ) ni ON TRUE
             CROSS JOIN LATERAL (
                 SELECT c_group_id
                 FROM pulsar.t_navigation_group
@@ -262,13 +267,13 @@ async def record_recent_page(
     await session.execute(
         text(
             """
-            INSERT INTO pulsar.t_user_navigation_recent
+            INSERT INTO pulsar.t_user_navigation_recent AS recent_row
                 (c_user_id, page_key, c_last_opened_at, c_open_count)
             VALUES (CAST(:user_id AS uuid), :page_key, CURRENT_TIMESTAMP, 1)
             ON CONFLICT (c_user_id, page_key)
             DO UPDATE SET
                 c_last_opened_at = EXCLUDED.c_last_opened_at,
-                c_open_count = pulsar.t_user_navigation_recent.c_open_count + 1
+                c_open_count = recent_row.c_open_count + 1
             """
         ),
         {"user_id": user_id, "page_key": page_key},
