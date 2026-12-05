@@ -9,6 +9,7 @@ import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { darkMode, language } from '@/stores/uiStore'
 import TopControls from '@/components/top_controls.vue'
+import PulsarNavigationHero from '@/components/navigation/PulsarNavigationHero.vue'
 import { useNavigation } from '@/composables/useNavigation'
 import { useTranslation } from '@/composables/useTranslation'
 
@@ -18,7 +19,7 @@ const { translate } = useTranslation()
 const translations = ref({})
 
 const uiKeys = [
-  'navigation.workspace', 'navigation.workspace.subtitle',
+  'navigation.workspace', 'navigation.workspace.subtitle', 'navigation.hero.title',
   'navigation.available_pages', 'navigation.favorites',
   'navigation.recent_pages', 'navigation.my_favorites',
   'navigation.personal_shortcuts', 'navigation.no_favorites',
@@ -75,25 +76,15 @@ loadNavigation().catch(() => {})
   <div :class="{ dark: darkMode }" class="pulsar-shell min-h-screen">
     <TopControls pageTitleKey="dashboard_page" />
     <main class="mx-auto w-full max-w-[1500px] px-3 pb-8 pt-20 sm:px-5">
-      <div class="mb-5">
-        <h2 class="text-xl font-bold text-label">{{ t('navigation.workspace', 'Workspace') }}</h2>
-        <p class="mt-1 text-sm text-muted">{{ t('navigation.workspace.subtitle', 'Your permitted pages, favorites, and recent activity') }}</p>
-      </div>
-
-      <div class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div class="pulsar-surface p-4">
-          <div class="text-xs font-medium text-muted">{{ t('navigation.available_pages', 'Available pages') }}</div>
-          <div class="mt-2 text-2xl font-bold tabular-nums text-label">{{ navigation.page_count }}</div>
-        </div>
-        <div class="pulsar-surface p-4">
-          <div class="text-xs font-medium text-muted">{{ t('navigation.favorites', 'Favorites') }}</div>
-          <div class="mt-2 text-2xl font-bold tabular-nums text-label">{{ navigation.favorites.length }}</div>
-        </div>
-        <div class="pulsar-surface p-4">
-          <div class="text-xs font-medium text-muted">{{ t('navigation.recent_pages', 'Recent pages') }}</div>
-          <div class="mt-2 text-2xl font-bold tabular-nums text-label">{{ navigation.recent.length }}</div>
-        </div>
-      </div>
+      <PulsarNavigationHero
+        :title="t('navigation.hero.title', 'Your universe, connected')"
+        :subtitle="t('navigation.workspace.subtitle', 'Your permitted pages, favorites, and recent activity')"
+        :stats="[
+          { label: t('navigation.available_pages', 'Available pages'), value: navigation.page_count },
+          { label: t('navigation.favorites', 'Favorites'), value: navigation.favorites.length },
+          { label: t('navigation.recent_pages', 'Recent pages'), value: navigation.recent.length }
+        ]"
+      />
 
       <div v-if="loading" class="pulsar-surface p-6 text-sm text-muted">{{ t('navigation.workspace.loading', 'Loading workspace...') }}</div>
       <div v-else-if="loadError" class="pulsar-surface p-6 text-sm text-rose-500">{{ loadError }}</div>
