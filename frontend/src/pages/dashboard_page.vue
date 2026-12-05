@@ -23,7 +23,7 @@ const uiKeys = [
   'navigation.recent_pages', 'navigation.my_favorites',
   'navigation.personal_shortcuts', 'navigation.no_favorites',
   'navigation.recent_description', 'navigation.no_recent',
-  'navigation.visits', 'navigation.remove_favorite'
+  'navigation.visits', 'navigation.remove_favorite', 'navigation.workspace.loading'
 ]
 
 async function loadTranslations() {
@@ -94,7 +94,7 @@ loadNavigation().catch(() => {})
         </div>
       </div>
 
-      <div v-if="loading" class="pulsar-surface p-6 text-sm text-muted">Loading workspace...</div>
+      <div v-if="loading" class="pulsar-surface p-6 text-sm text-muted">{{ t('navigation.workspace.loading', 'Loading workspace...') }}</div>
       <div v-else-if="loadError" class="pulsar-surface p-6 text-sm text-rose-500">{{ loadError }}</div>
       <div v-else class="grid grid-cols-1 gap-4 2xl:grid-cols-2">
         <section class="pulsar-surface p-4 sm:p-5">
