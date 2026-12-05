@@ -1,0 +1,486 @@
+# ===============================================
+# File: backend/renderer/routes.py
+# Description: Authorized Grid and Report Generator exports
+# In collaboration with GPT4 Chat Assistant: Bahram
+# ===============================================
+
+from __future__ import annotations
+
+from typing import Any
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import Response
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.audit_context import get_audited_session
+from core.component_data import (
+    _apply_grid_search_filters,
+    _build_model,
+    _convert_value_for_column,
+    _load_base,
+    _parse_grid_search_filters,
+)
+from core.component_where import resolve_where_request_scope
+from general.auth.dependencies import get_current_user
+from general.user.schemas.user import UserProfileResponse
+from general.permissions.service import require_page_view_access
+from reporting.routes import (
+    _collect_existing_filter_nodes,
+    _filter_permissions,
+    _load_field_metadata,
+    _validate_columns,
+    _validate_filters,
+)
+from reporting.service import (
+    execute_report,
+    load_report,
+    load_report_definition,
+    require_report_view_access,
+    validate_report_page,
+)
+from renderer.service import (
+    MAX_EXPORT_ROWS,
+    render_export,
+    resolve_handler,
+    safe_filename,
+)
+
+router = APIRouter(prefix="/renderer", tags=["Renderer"])
+
+
+class GridExportInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    page_key: str = Field(min_length=1, max_length=255)
+    component_name: str = Field(min_length=1, max_length=255)
+    renderer_type: str = Field(min_length=1, max_length=80)
+    where_filters: dict[str, Any] = Field(default_factory=dict)
+    grid_search: dict[str, Any] = Field(default_factory=dict)
+    field_labels: dict[str, str] = Field(default_factory=dict)
+    title: str | None = Field(default=None, max_length=255)
+
+
+class ReportExportInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    page_key: str = Field(min_length=1, max_length=255)
+    source_component_name: str = Field(min_length=1, max_length=255)
+    renderer_type: str = Field(min_length=1, max_length=80)
+    report_id: UUID | None = None
+    columns: list[dict[str, Any]] = Field(default_factory=list)
+    filters: list[dict[str, Any]] = Field(default_factory=list)
+    selected_record: dict[str, Any] = Field(default_factory=dict)
+    runtime_context: dict[str, Any] = Field(default_factory=dict)
+    field_labels: dict[str, str] = Field(default_factory=dict)
+    title: str | None = Field(default=None, max_length=255)
+
+
+async def _load_authorized_renderer(
+    session: AsyncSession,
+    user_id: str,
+    page_key: str,
+    renderer_type: str,
+) -> dict[str, Any]:
+    """Require active page access, page Renderer capability, and an exact user grant."""
+    result = await session.execute(
+        text(
+            """
+            SELECT
+                rt.c_renderer_type,
+                rt.c_title,
+                rt.c_handler_name,
+                rt.c_description
+            FROM pulsar.t_page_usracc AS ua
+            INNER JOIN pulsar.t_renderer_usracc AS ra
+                ON ra.c_user_id = ua.c_user_id
+               AND ra.page_key = ua.page_key
+            INNER JOIN pulsar.t_renderer_type AS rt
+                ON rt.c_renderer_type = ra.c_renderer_type
+            WHERE ua.c_user_id = :user_id
+              AND ua.page_key = :page_key
+              AND ra.c_renderer_type = :renderer_type
+              AND ua.c_page_state = 'active'
+              AND ua.c_page_view IS TRUE
+              AND ua.c_page_renderer IS TRUE
+              AND CURRENT_TIMESTAMP >= COALESCE(
+                    ua.c_page_acc_start,
+                    '-infinity'::timestamptz
+                  )
+              AND CURRENT_TIMESTAMP <= COALESCE(
+                    ua.c_page_acc_end,
+                    'infinity'::timestamptz
+                  )
+              AND rt.c_state = 'active'
+            LIMIT 1
+            """
+        ),
+        {
+            "user_id": str(user_id),
+            "page_key": page_key,
+            "renderer_type": renderer_type,
+        },
+    )
+    renderer = result.mappings().first()
+    if renderer is None:
+        raise HTTPException(
+            status_code=403,
+            detail="The selected Renderer is not available to this user on this page.",
+        )
+    renderer = dict(renderer)
+    resolve_handler(renderer["c_handler_name"])
+    return renderer
+
+
+async def _validate_page_component(
+    session: AsyncSession,
+    page_key: str,
+    component_name: str,
+) -> None:
+    result = await session.execute(
+        text(
+            """
+            SELECT 1
+            FROM pulsar.dynamic_components
+            WHERE page_key = :page_key
+              AND component_name = :component_name
+            LIMIT 1
+            """
+        ),
+        {"page_key": page_key, "component_name": component_name},
+    )
+    if result.scalar_one_or_none() is None:
+        raise HTTPException(
+            status_code=403,
+            detail="The source component does not belong to the requested page.",
+        )
+
+
+def _response(
+    content: bytes,
+    extension: str,
+    content_type: str,
+    title: str,
+) -> Response:
+    filename = safe_filename(title, extension)
+    from urllib.parse import quote
+    return Response(
+        content=content,
+        media_type=content_type,
+        headers={
+            "Content-Disposition": (
+                f"attachment; filename=\"{filename}\"; "
+                f"filename*=UTF-8''{quote(filename)}"
+            ),
+            "Content-Length": str(len(content)),
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+async def _render_or_report_error(
+    handler_name: str,
+    columns: list[dict],
+    rows: list[dict],
+    title: str,
+) -> Response:
+    try:
+        content, extension, content_type = render_export(
+            handler_name,
+            columns,
+            rows,
+            title,
+        )
+    except ImportError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Renderer dependency is not installed: {exc.name}",
+        ) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="The selected Renderer could not create the requested file.",
+        ) from exc
+    return _response(content, extension, content_type, title)
+
+
+@router.get("/types")
+async def list_available_renderers(
+    page_key: str,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """List only active Renderer types explicitly granted to this user and page."""
+    await require_page_view_access(session, str(current_user.id), page_key)
+    result = await session.execute(
+        text(
+            """
+            SELECT
+                rt.c_renderer_type,
+                rt.c_title,
+                rt.c_handler_name,
+                rt.c_description
+            FROM pulsar.t_renderer_usracc AS ra
+            INNER JOIN pulsar.t_page_usracc AS ua
+                ON ua.c_user_id = ra.c_user_id
+               AND ua.page_key = ra.page_key
+            INNER JOIN pulsar.t_renderer_type AS rt
+                ON rt.c_renderer_type = ra.c_renderer_type
+            WHERE ra.c_user_id = :user_id
+              AND ra.page_key = :page_key
+              AND ua.c_page_state = 'active'
+              AND ua.c_page_renderer IS TRUE
+              AND rt.c_state = 'active'
+              AND CURRENT_TIMESTAMP >= COALESCE(
+                    ua.c_page_acc_start,
+                    '-infinity'::timestamptz
+                  )
+              AND CURRENT_TIMESTAMP <= COALESCE(
+                    ua.c_page_acc_end,
+                    'infinity'::timestamptz
+                  )
+            ORDER BY rt.c_title, rt.c_renderer_type
+            """
+        ),
+        {"user_id": str(current_user.id), "page_key": page_key},
+    )
+    available = []
+    for row in result.mappings().all():
+        item = dict(row)
+        try:
+            resolve_handler(item["c_handler_name"])
+        except HTTPException:
+            continue
+        available.append(item)
+    return available
+
+
+@router.post("/export/grid")
+async def export_grid(
+    payload: GridExportInput,
+    request: Request,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Export all filtered Grid rows, applying the user's current persisted sort."""
+    await require_page_view_access(session, str(current_user.id), payload.page_key)
+    renderer = await _load_authorized_renderer(
+        session, str(current_user.id), payload.page_key, payload.renderer_type
+    )
+    await _validate_page_component(session, payload.page_key, payload.component_name)
+
+    base = await _load_base(session, payload.component_name, "list")
+    Model = await _build_model(
+        session, base, payload.component_name, request, "RENDERER_GRID"
+    )
+
+    config_result = await session.execute(
+        text(
+            """
+            SELECT field_name, field_sort, field_sort_order
+            FROM pulsar.components_config
+            WHERE component_name = :component_name
+              AND field_mode = 'list'
+              AND visible_in_grid IS TRUE
+            ORDER BY field_name
+            """
+        ),
+        {"component_name": payload.component_name},
+    )
+    field_configs = {
+        row["field_name"]: dict(row)
+        for row in config_result.mappings().all()
+        if row["field_name"] in Model.__table__.columns
+    }
+    if not field_configs:
+        raise HTTPException(status_code=422, detail="The Grid has no exportable fields.")
+
+    scope_filters, raw_sql = await resolve_where_request_scope(
+        where_clause=(base.get("where_clause") or "").strip(),
+        component_name=payload.component_name,
+        resolver=payload.where_filters,
+        model=Model,
+        converter=_convert_value_for_column,
+    )
+    grid_search_filters = _parse_grid_search_filters(
+        __import__("json").dumps(payload.grid_search)
+    )
+    query = select(*[
+        getattr(Model, field_name)
+        for field_name in field_configs
+        if not any(
+            str(type(column.type)).lower().find("largebinary") >= 0
+            for column in [Model.__table__.columns[field_name]]
+        )
+    ])
+    if scope_filters:
+        from core.component_data import apply_scope_query
+        query = apply_scope_query(query, Model, scope_filters)
+    elif raw_sql:
+        query = query.where(text(raw_sql))
+    query = await _apply_grid_search_filters(
+        query,
+        Model,
+        session,
+        payload.component_name,
+        base,
+        grid_search_filters,
+    )
+
+    forced_sort = []
+    user_sortable_fields = set()
+    for field_name, metadata in field_configs.items():
+        sort_mode = int(metadata.get("field_sort") or 0)
+        if sort_mode == 1:
+            user_sortable_fields.add(field_name)
+        elif sort_mode in (2, 3):
+            forced_sort.append((
+                int(metadata.get("field_sort_order") or 0),
+                field_name,
+                "desc" if sort_mode == 2 else "asc",
+            ))
+    forced_sort.sort(key=lambda item: item[0])
+
+    user_result = await session.execute(
+        text(
+            """
+            SELECT field_name, direction, field_sort_order
+            FROM pulsar.t_user_grid_sort
+            WHERE c_user_id = :user_id
+              AND component_name = :component_name
+              AND field_mode = 'list'
+            ORDER BY field_sort_order, field_name
+            """
+        ),
+        {"user_id": str(current_user.id), "component_name": payload.component_name},
+    )
+    user_sort = [
+        (int(row["field_sort_order"]), row["field_name"], row["direction"])
+        for row in user_result.mappings().all()
+        if row["field_name"] in user_sortable_fields
+        and row["direction"] in ("asc", "desc")
+    ]
+    order_terms = []
+    for _, field_name, direction in forced_sort + user_sort:
+        if field_name in Model.__table__.columns:
+            column = getattr(Model, field_name)
+            order_terms.append(column.asc() if direction == "asc" else column.desc())
+    if order_terms:
+        query = query.order_by(*order_terms)
+
+    primary_key = [
+        name.strip()
+        for name in str(base.get("primary_key") or "").split(",")
+        if name.strip() in Model.__table__.columns
+    ]
+    if primary_key:
+        query = query.order_by(*[getattr(Model, name).asc() for name in primary_key])
+
+    result = await session.execute(query.limit(MAX_EXPORT_ROWS + 1))
+    rows = [dict(row) for row in result.mappings().all()]
+    if len(rows) > MAX_EXPORT_ROWS:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Export exceeds the {MAX_EXPORT_ROWS:,}-row limit. Narrow the Grid filters and try again.",
+        )
+
+    columns = [
+        {"field": field_name, "label": payload.field_labels.get(field_name) or field_name}
+        for field_name in field_configs
+        if field_name in (rows[0].keys() if rows else field_configs.keys())
+    ]
+    title = payload.title or payload.page_key
+    return await _render_or_report_error(
+        renderer["c_handler_name"], columns, rows, title
+    )
+
+
+@router.post("/export/report")
+async def export_report(
+    payload: ReportExportInput,
+    request: Request,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Export the complete filtered Report Generator result, not only its visible page."""
+    user_id = str(current_user.id)
+    await require_page_view_access(session, user_id, payload.page_key)
+    renderer = await _load_authorized_renderer(
+        session, user_id, payload.page_key, payload.renderer_type
+    )
+
+    existing_nodes_by_signature = {}
+    report_definition = {
+        "report_id": UUID(int=0),
+        "page_key": payload.page_key,
+        "source_component_name": payload.source_component_name,
+    }
+    if payload.report_id is not None:
+        saved_report = await load_report(session, payload.report_id)
+        if (
+            saved_report["page_key"] != payload.page_key
+            or saved_report["source_component_name"] != payload.source_component_name
+        ):
+            raise HTTPException(status_code=422, detail="Report source does not match the saved definition.")
+        await require_report_view_access(session, saved_report, user_id)
+        await validate_report_page(
+            session, user_id, saved_report["page_key"], saved_report["source_component_name"]
+        )
+        current_definition = await load_report_definition(session, payload.report_id)
+        existing_nodes_by_signature = _collect_existing_filter_nodes(current_definition["filters"])
+        report_definition = saved_report
+    else:
+        await validate_report_page(
+            session, user_id, payload.page_key, payload.source_component_name
+        )
+
+    field_metadata = await _load_field_metadata(session, payload.source_component_name)
+    columns = _validate_columns(payload.columns, field_metadata)
+    allow_advanced, allow_sql = await _filter_permissions(
+        session, user_id, payload.page_key
+    )
+    filters = _validate_filters(
+        payload.filters,
+        field_metadata,
+        allow_advanced=allow_advanced,
+        allow_sql=allow_sql,
+        existing_nodes_by_signature=existing_nodes_by_signature,
+    )
+
+    result = await execute_report(
+        session,
+        request,
+        report_definition,
+        {"columns": columns, "filters": filters},
+        user_id=user_id,
+        profile_id=str(current_user.profile_id),
+        selected_record=payload.selected_record,
+        runtime_context=payload.runtime_context,
+        limit=MAX_EXPORT_ROWS + 1,
+        offset=0,
+    )
+    if result["total"] > MAX_EXPORT_ROWS or len(result["rows"]) > MAX_EXPORT_ROWS:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Export exceeds the {MAX_EXPORT_ROWS:,}-row limit. Narrow the report filters and try again.",
+        )
+
+    report_columns = [
+        {
+            "field": item["field_name"],
+            "label": (
+                item.get("custom_label")
+                if item.get("label_mode") == "CUSTOM" and item.get("custom_label")
+                else payload.field_labels.get(item["field_name"])
+                or item["field_name"]
+            ),
+        }
+        for item in result["columns"]
+    ]
+    title = payload.title or "PULSAR_Report"
+    return await _render_or_report_error(
+        renderer["c_handler_name"], report_columns, result["rows"], title
+    )
