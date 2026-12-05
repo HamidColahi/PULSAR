@@ -34,6 +34,7 @@ from general.user.schemas.user import UserProfileResponse
 from general.permissions.service import require_page_view_access, require_permission
 from reporting.routes import (
     ReportColumnInput,
+    ReportFilterNode,
     _collect_existing_filter_nodes,
     _filter_permissions,
     _load_field_metadata,
@@ -79,7 +80,7 @@ class ReportExportInput(BaseModel):
     renderer_type: str = Field(min_length=1, max_length=80)
     report_id: UUID | None = None
     columns: list[ReportColumnInput] = Field(default_factory=list, max_length=200)
-    filters: list[dict[str, Any]] = Field(default_factory=list, max_length=200)
+    filters: list[ReportFilterNode] = Field(default_factory=list, max_length=200)
     selected_record: dict[str, Any] = Field(default_factory=dict)
     runtime_context: dict[str, Any] = Field(default_factory=dict)
     field_labels: dict[str, str] = Field(default_factory=dict)
