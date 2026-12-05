@@ -247,6 +247,7 @@ async def list_renderer_access(
                 rt.c_renderer_type,
                 rt.c_title,
                 rt.c_state,
+                ua.c_page_renderer AS page_renderer_enabled,
                 (ra.c_user_id IS NOT NULL) AS is_granted
             FROM pulsar.t_page_usracc AS ua
             INNER JOIN pulsar.t_user AS u
@@ -259,6 +260,15 @@ async def list_renderer_access(
                AND ra.c_renderer_type = rt.c_renderer_type
             WHERE ua.page_key = :page_key
               AND ua.c_page_state = 'active'
+              AND ua.c_page_view IS TRUE
+              AND CURRENT_TIMESTAMP >= COALESCE(
+                    ua.c_page_acc_start,
+                    '-infinity'::timestamptz
+                  )
+              AND CURRENT_TIMESTAMP <= COALESCE(
+                    ua.c_page_acc_end,
+                    'infinity'::timestamptz
+                  )
             ORDER BY ua.c_user_id, rt.c_title, rt.c_renderer_type
             """
         ),
@@ -289,6 +299,15 @@ async def update_renderer_access(
             WHERE c_user_id = :target_user_id
               AND page_key = :page_key
               AND c_page_state = 'active'
+              AND c_page_view IS TRUE
+              AND CURRENT_TIMESTAMP >= COALESCE(
+                    c_page_acc_start,
+                    '-infinity'::timestamptz
+                  )
+              AND CURRENT_TIMESTAMP <= COALESCE(
+                    c_page_acc_end,
+                    'infinity'::timestamptz
+                  )
             LIMIT 1
             """
         ),
