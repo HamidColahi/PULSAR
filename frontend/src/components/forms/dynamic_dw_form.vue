@@ -391,7 +391,9 @@ const hiddenFields = computed(
 const readonlyFields = computed(
   () => Object.entries(fieldMeta.value)
     .filter(
-      ([, meta]) => meta?.is_readonly === true
+      ([field, meta]) =>
+        meta?.is_readonly === true ||
+        /^log_/i.test(field)
     )
     .map(
       ([field]) => field
