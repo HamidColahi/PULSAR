@@ -166,6 +166,7 @@ loadNavigation().catch(() => {})
             <div v-if="!filteredGroups.length" class="px-3 py-8 text-center text-xs text-muted">
               {{ t('navigation.no_matches', 'No matching pages') }}
             </div>
+          </div>
         </aside>
 
         <section class="min-w-0 space-y-5">
