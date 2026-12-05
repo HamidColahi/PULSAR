@@ -1,0 +1,171 @@
+<template>
+  <Teleport to="body">
+    <div
+      v-if="open"
+      class="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm"
+      @click.self="emit('close')"
+    >
+      <section class="flex max-h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border bg-panel shadow-2xl">
+        <header class="flex items-center gap-3 border-b border-border px-4 py-3">
+          <div class="min-w-0 flex-1">
+            <h2 class="text-sm font-semibold text-label">Renderer Access Management</h2>
+            <p class="mt-1 truncate text-[11px] text-muted">{{ pageKey }}</p>
+          </div>
+          <button type="button" class="pulsar-action" :disabled="loading" @click="loadAccess">Refresh</button>
+          <button type="button" class="pulsar-action" @click="emit('close')">Close</button>
+        </header>
+
+        <div v-if="error" class="mx-4 mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300" role="alert">
+          {{ error }}
+        </div>
+
+        <div class="min-h-0 flex-1 overflow-auto p-4">
+          <div v-if="loading" class="py-8 text-center text-xs text-muted">Loading Renderer access...</div>
+          <div v-else-if="!users.length" class="py-8 text-center text-xs text-muted">No active users have access to this page.</div>
+          <div v-else class="overflow-x-auto rounded-lg border border-border">
+            <table class="w-full min-w-[640px] border-collapse text-xs">
+              <thead class="sticky top-0 bg-panel-alt">
+                <tr>
+                  <th class="border-b border-border px-3 py-2 text-left font-semibold text-label">User ID</th>
+                  <th
+                    v-for="renderer in renderers"
+                    :key="renderer.c_renderer_type"
+                    class="border-b border-l border-border px-3 py-2 text-center font-semibold text-label"
+                  >
+                    <div>{{ renderer.c_title }}</div>
+                    <div class="mt-1 text-[10px] font-normal text-muted">{{ renderer.c_renderer_type }} · {{ renderer.c_state }}</div>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="user in users" :key="user.userId" class="border-b border-border last:border-b-0">
+                  <td class="max-w-[280px] truncate px-3 py-2 font-mono text-[10px] text-muted" :title="user.userId">{{ user.userId }}</td>
+                  <td
+                    v-for="renderer in renderers"
+                    :key="renderer.c_renderer_type"
+                    class="border-l border-border px-3 py-2 text-center"
+                  >
+                    <input
+                      type="checkbox"
+                      :checked="user.grants[renderer.c_renderer_type] === true"
+                      :disabled="isBusy(user.userId, renderer.c_renderer_type)"
+                      :aria-label="user.userId + ' ' + renderer.c_title"
+                      @change="updateGrant(user.userId, renderer.c_renderer_type, $event.target.checked)"
+                    />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="mt-3 text-[10px] text-muted">
+            A grant takes effect only when the page Renderer capability and the Renderer type are both active.
+          </p>
+        </div>
+      </section>
+    </div>
+  </Teleport>
+</template>
+
+<script setup>
+import { computed, ref, watch } from 'vue'
+import axios from '@/utils/axiosInstance'
+
+const props = defineProps({
+  open: { type: Boolean, default: false },
+  pageKey: { type: String, required: true }
+})
+
+const emit = defineEmits(['close'])
+const loading = ref(false)
+const error = ref('')
+const rows = ref([])
+const busyKeys = ref([])
+
+const renderers = computed(() => {
+  const unique = new Map()
+  for (const row of rows.value) {
+    if (!unique.has(row.c_renderer_type)) {
+      unique.set(row.c_renderer_type, {
+        c_renderer_type: row.c_renderer_type,
+        c_title: row.c_title,
+        c_state: row.c_state
+      })
+    }
+  }
+  return [...unique.values()]
+})
+
+const users = computed(() => {
+  const grouped = new Map()
+  for (const row of rows.value) {
+    const userId = String(row.c_user_id)
+    if (!grouped.has(userId)) grouped.set(userId, { userId, grants: {} })
+    grouped.get(userId).grants[row.c_renderer_type] = row.is_granted === true
+  }
+  return [...grouped.values()]
+})
+
+function keyFor(userId, rendererType) {
+  return userId + ':' + rendererType
+}
+
+function isBusy(userId, rendererType) {
+  return busyKeys.value.includes(keyFor(userId, rendererType))
+}
+
+async function loadAccess() {
+  if (!props.pageKey) return
+  loading.value = true
+  error.value = ''
+  try {
+    const response = await axios.get('/renderer/admin/access', {
+      params: { page_key: props.pageKey }
+    })
+    rows.value = Array.isArray(response.data) ? response.data : []
+  } catch (err) {
+    rows.value = []
+    error.value = err?.response?.data?.detail?.message ||
+      err?.response?.data?.detail ||
+      err?.message ||
+      'Unable to load Renderer access.'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function updateGrant(userId, rendererType, enabled) {
+  const key = keyFor(userId, rendererType)
+  if (isBusy(userId, rendererType)) return
+  busyKeys.value = [...busyKeys.value, key]
+  error.value = ''
+  try {
+    await axios.put('/renderer/admin/access', {
+      c_user_id: userId,
+      page_key: props.pageKey,
+      c_renderer_type: rendererType,
+      enabled
+    })
+    const row = rows.value.find(item =>
+      String(item.c_user_id) === userId &&
+      item.c_renderer_type === rendererType
+    )
+    if (row) row.is_granted = enabled
+  } catch (err) {
+    error.value = err?.response?.data?.detail?.message ||
+      err?.response?.data?.detail ||
+      err?.message ||
+      'Unable to update Renderer access.'
+    await loadAccess()
+  } finally {
+    busyKeys.value = busyKeys.value.filter(item => item !== key)
+  }
+}
+
+watch(
+  () => [props.open, props.pageKey],
+  ([isOpen]) => {
+    if (isOpen) loadAccess()
+  },
+  { immediate: true }
+)
+</script>
