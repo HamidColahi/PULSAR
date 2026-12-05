@@ -848,9 +848,13 @@ async function runReport(resetPage = true, force = false) {
   }
 }
 
-function getRendererPayload() {
-  if (loading.value) throw new Error('Wait for the Report Generator execution to finish.')
-  if (!reportHasExecuted.value) throw new Error('Run the Report Generator before exporting its result set.')
+async function getRendererPayload() {
+  if (loading.value) {
+    throw new Error(await translate('renderer.error.wait_report', language.value))
+  }
+  if (!reportHasExecuted.value) {
+    throw new Error(await translate('renderer.error.run_report', language.value))
+  }
   const payload = reportPayload()
   return {
     page_key: payload.page_key,
