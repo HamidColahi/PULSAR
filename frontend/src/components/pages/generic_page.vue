@@ -1014,7 +1014,7 @@ async function loadReportAutoRetrievePreference() {
       page_key: props.pageTitleKey
     }
   })
-  autoRetrieve.value = response.data?.effective_auto_retrieve !== false
+  autoRetrieve.value = response.data?.auto_retrieve !== false
   autoRetrievePreferenceReady.value = true
 }
 
