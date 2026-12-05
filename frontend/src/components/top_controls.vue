@@ -184,7 +184,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
 
         <!-- Permission Management -->
         <button
-          v-if="canManagePermissions"
+          v-if="isAuthenticated && canManagePermissions"
           type="button"
           class="pulsar-icon-button"
           :aria-label="permissionManagerTitle"
@@ -533,6 +533,7 @@ const canViewSupportInbox = ref(false)
 const canViewDocumentation = ref(false)
 let supportStatusRefreshHandle = null
 const canManagePermissions = ref(false)
+let permissionLoadSequence = 0
 const canViewSourceTrace = ref(false)
 const permissionManagerTitle = ref('')
 const documentationTitle = ref('PULSAR Documentation')
@@ -616,6 +617,8 @@ const isAuthenticated = computed(() => {
 })
 
 async function loadUserPermissions() {
+  const requestSequence = ++permissionLoadSequence
+
   if (!isAuthenticated.value) {
     canManagePermissions.value = false
     canViewSourceTrace.value = false
@@ -626,6 +629,14 @@ async function loadUserPermissions() {
 
   try {
     const response = await axios.get('/permissions/me')
+
+    if (
+      requestSequence !== permissionLoadSequence ||
+      !isAuthenticated.value
+    ) {
+      return
+    }
+
     const effectivePermissions = new Set(
       (response.data || [])
         .filter(grant => grant.is_effective === true)
@@ -646,6 +657,10 @@ async function loadUserPermissions() {
       effectivePermissions.has('DOCUMENTATION.EDIT')
     )
   } catch {
+    if (requestSequence !== permissionLoadSequence) {
+      return
+    }
+
     canManagePermissions.value = false
     canViewSourceTrace.value = false
     canViewSupportInbox.value = false
@@ -961,7 +976,12 @@ watch(
 watch(
   isAuthenticated,
   async authenticated => {
+    if (!authenticated) {
+      permissionManagerOpen.value = false
+    }
+
     await loadUserPermissions()
+
     if (authenticated) {
       await loadSupportUnreadCount()
       await loadSupportPageStatus()
