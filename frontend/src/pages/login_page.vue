@@ -19,6 +19,7 @@ import {
 } from '@/stores/uiStore.js'
 import captcha from '@/components/captcha.vue'
 import TopControls from '@/components/top_controls.vue'
+import LoginCosmosBackground from '@/components/auth/LoginCosmosBackground.vue'
 import { useTranslation } from '@/composables/useTranslation.js'
 import axios from '@/utils/axiosInstance'
 
@@ -205,121 +206,161 @@ watch(language, () => {
 <template>
   <div
     :class="{ dark: darkMode }"
-    class="pulsar-shell flex min-h-screen items-center justify-center px-4 py-20"
+    class="pulsar-shell pulsar-login-page relative isolate flex min-h-screen items-center overflow-hidden bg-slate-950 px-4 py-20"
   >
-    <TopControls
-      :pageTitleKey="pageTitleKey"
-    />
+    <LoginCosmosBackground />
 
-<div
-  v-if="Object.keys(translations).length > 0"
-  :dir="isRtl ? 'rtl' : 'ltr'"
-  class="w-full max-w-[420px]"
->
-  <div class="pulsar-surface overflow-hidden">
+    <TopControls :pageTitleKey="pageTitleKey" />
 
-    <div
-      class="border-b border-border bg-panel-alt px-6 py-7 text-center"
-    >
-      <img
-        src="@/assets/logo/Pulsar.png"
-        alt="Pulsar"
-        class="mx-auto mb-4 h-10 w-auto object-contain"
-      />
-
-      <h1
-        class="text-2xl font-bold tracking-tight text-label"
+    <main class="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(360px,440px)_minmax(0,1fr)] lg:gap-12">
+      <section
+        v-if="Object.keys(translations).length > 0"
+        :dir="isRtl ? 'rtl' : 'ltr'"
+        class="login-glass-panel order-2 mx-auto w-full max-w-[440px] overflow-hidden rounded-3xl lg:order-1"
+        aria-label="PULSAR sign in"
       >
-        {{ translations['login.title'] }}
-      </h1>
+        <div class="border-b border-white/10 bg-white/[0.035] px-7 py-7 text-center sm:px-9">
+          <img
+            src="@/assets/logo/Pulsar.png"
+            alt="PULSAR"
+            class="mx-auto mb-5 h-11 w-auto object-contain drop-shadow-[0_0_18px_rgba(103,232,249,.25)]"
+          />
 
-      <p class="mt-1 text-xs text-muted">
-        PULSAR Enterprise Platform
-      </p>
-    </div>
+          <h1 class="text-2xl font-bold tracking-tight text-white sm:text-[1.7rem]">
+            {{ translations['login.title'] }}
+          </h1>
 
-    <form
-      @submit.prevent="submitLogin"
-      class="space-y-4 p-6"
-    >
-      <div>
-        <label
-          for="email"
-          class="mb-1.5 block text-xs font-semibold text-label"
-        >
-          {{ translations['login.email.label'] }}
-        </label>
+          <p class="mt-2 text-[11px] font-medium tracking-[0.18em] text-cyan-100/60">
+            PULSAR ENTERPRISE PLATFORM
+          </p>
+        </div>
 
-        <input
-          id="email"
-          v-model="email"
-          type="email"
-          :placeholder="
-            translations['login.email.label']
-          "
-          class="pulsar-field"
-          autocomplete="on"
-          required
-        />
+        <form @submit.prevent="submitLogin" class="space-y-5 px-7 py-7 sm:px-9 sm:py-8">
+          <div>
+            <label for="email" class="mb-2 block text-xs font-semibold text-slate-200">
+              {{ translations['login.email.label'] }}
+            </label>
+            <input
+              id="email"
+              v-model="email"
+              type="email"
+              :placeholder="translations['login.email.label']"
+              class="pulsar-field"
+              autocomplete="username"
+              required
+            />
+          </div>
+
+          <div>
+            <label for="password" class="mb-2 block text-xs font-semibold text-slate-200">
+              {{ translations['login.password.label'] }}
+            </label>
+            <input
+              id="password"
+              v-model="password"
+              type="password"
+              placeholder="••••••••"
+              class="pulsar-field"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+
+          <captcha ref="captchaRef" />
+
+          <button
+            type="submit"
+            class="login-submit-button w-full rounded-xl px-5 py-3 text-sm font-bold text-white transition duration-300 hover:-translate-y-0.5 hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-200"
+          >
+            {{ translations['login.button.submit'] }}
+          </button>
+
+          <p
+            v-if="errorMessage"
+            class="rounded-xl border border-red-300/20 bg-red-400/10 px-4 py-3 text-center text-xs font-medium text-red-200"
+            role="alert"
+          >
+            {{ errorMessage }}
+          </p>
+
+          <div class="border-t border-white/10 pt-5 text-center">
+            <button
+              @click="goToRegister"
+              type="button"
+              class="text-xs font-semibold text-cyan-200 transition hover:text-white"
+            >
+              {{ translations['login.register.prompt'] }}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <div v-else class="order-2 mx-auto text-sm text-slate-300/70 lg:order-1">
+        Loading translations...
       </div>
 
-      <div>
-        <label
-          for="password"
-          class="mb-1.5 block text-xs font-semibold text-label"
-        >
-          {{ translations['login.password.label'] }}
-        </label>
-
-        <input
-          id="password"
-          v-model="password"
-          type="password"
-          placeholder="••••••••"
-          class="pulsar-field"
-          autocomplete="new-password"
-          required
-        />
-      </div>
-
-      <captcha ref="captchaRef" />
-
-      <button
-        type="submit"
-        class="w-full rounded-xl bg-button py-2.5 text-sm font-semibold text-button shadow-sm transition hover:brightness-105"
-      >
-        {{ translations['login.button.submit'] }}
-      </button>
-
-      <p
-        v-if="errorMessage"
-        class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-center text-xs font-medium text-red-600 dark:border-red-900/40 dark:bg-red-950/30 dark:text-red-400"
-      >
-        {{ errorMessage }}
-      </p>
-
-      <div
-        class="border-t border-border pt-4 text-center"
-      >
-        <button
-          @click="goToRegister"
-          type="button"
-          class="text-xs font-semibold text-link hover:text-link-hover"
-        >
-          {{ translations['login.register.prompt'] }}
-        </button>
-      </div>
-
-    </form>
-  </div>
-</div>
-
-<div
-  v-else
-  class="text-sm text-muted"
->
-  Loading translations...
-</div>
-
+      <section class="login-cosmic-presence relative order-1 hidden min-h-[570px] items-center justify-center lg:order-2 lg:flex" aria-hidden="true">
+        <div class="cosmic-presence-ring cosmic-presence-ring-a"></div>
+        <div class="cosmic-presence-ring cosmic-presence-ring-b"></div>
+        <div class="cosmic-presence-glow"></div>
+        <div class="cosmic-presence-label absolute bottom-10 right-10 flex items-center gap-3">
+          <span class="h-1.5 w-1.5 rounded-full bg-cyan-300 shadow-[0_0_14px_3px_rgba(103,232,249,.8)]"></span>
+          <span class="text-[10px] font-semibold tracking-[0.34em] text-cyan-100/45">PULSAR</span>
+        </div>
+      </section>
+    </main>
   </div>
 </template>
+
+<style scoped>
+.pulsar-login-page {
+  background: #050817;
+}
+.login-glass-panel {
+  border: 1px solid rgba(186, 230, 253, .17);
+  background: linear-gradient(145deg, rgba(15, 23, 55, .84), rgba(8, 13, 35, .76));
+  box-shadow:
+    0 28px 90px -38px rgba(0, 0, 0, .9),
+    0 0 50px -32px rgba(34, 211, 238, .48),
+    inset 0 1px rgba(255, 255, 255, .09);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+}
+.login-submit-button {
+  background: linear-gradient(105deg, #0891b2 0%, #4f46e5 54%, #7c3aed 100%);
+  box-shadow: 0 10px 28px -12px rgba(34, 211, 238, .72), inset 0 1px rgba(255,255,255,.25);
+}
+.login-cosmic-presence {
+  isolation: isolate;
+}
+.cosmic-presence-glow {
+  position: absolute;
+  width: min(76%, 620px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(34, 211, 238, .11), rgba(99, 102, 241, .07) 36%, transparent 70%);
+  filter: blur(12px);
+}
+.cosmic-presence-ring {
+  position: absolute;
+  width: min(72%, 570px);
+  aspect-ratio: 1;
+  border: 1px solid rgba(165, 243, 252, .12);
+  border-radius: 50%;
+  box-shadow: 0 0 45px rgba(99, 102, 241, .07), inset 0 0 45px rgba(34, 211, 238, .035);
+}
+.cosmic-presence-ring-a { transform: rotateX(68deg) rotate(-18deg); }
+.cosmic-presence-ring-b {
+  width: min(84%, 660px);
+  border-color: rgba(196, 181, 253, .1);
+  transform: rotateX(68deg) rotate(54deg);
+}
+.cosmic-presence-label {
+  text-shadow: 0 0 18px rgba(103, 232, 249, .35);
+}
+@media (max-width: 1023px) {
+  .login-glass-panel {
+    max-width: 440px;
+  }
+}
+</style>
