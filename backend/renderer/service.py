@@ -54,7 +54,7 @@ def _markdown_cell(value: Any) -> str:
 
 def _csv_value(value: Any) -> str:
     rendered = _safe_value(value)
-    if isinstance(value, str) and rendered.lstrip(" \\t\\r\\n").startswith(("=", "+", "-", "@")):
+    if isinstance(value, str) and rendered.lstrip().startswith(("=", "+", "-", "@")):
         return "'" + rendered
     return rendered
 
@@ -63,7 +63,7 @@ def _xlsx_value(value: Any) -> Any:
     if value is None or isinstance(value, (bool, int, float, Decimal, date, datetime)):
         return value
     rendered = _safe_value(value)
-    if isinstance(value, str) and rendered.lstrip(" \\t\\r\\n").startswith(("=", "+", "-", "@")):
+    if isinstance(value, str) and rendered.lstrip().startswith(("=", "+", "-", "@")):
         return "'" + rendered
     return rendered
 
