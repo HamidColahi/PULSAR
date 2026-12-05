@@ -1,0 +1,245 @@
+# ===============================================
+# File: backend/renderer/service.py
+# Description: Allowlisted multi-format export handlers
+# In collaboration with GPT4 Chat Assistant: Bahram
+# ===============================================
+
+from __future__ import annotations
+
+import csv
+import io
+import os
+import re
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+MAX_EXPORT_ROWS = 50000
+
+HANDLER_FORMATS = {
+    "renderer_pdf": ("pdf", "application/pdf"),
+    "renderer_xlsx": ("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+    "renderer_csv": ("csv", "text/csv; charset=utf-8"),
+    "renderer_md": ("md", "text/markdown; charset=utf-8"),
+    "renderer_docx": ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+}
+
+
+def resolve_handler(handler_name: str) -> tuple[str, str]:
+    """Resolve a database handler name through a fixed allow-list."""
+    handler = HANDLER_FORMATS.get(str(handler_name or "").strip())
+    if handler is None:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=409, detail="The selected Renderer handler is not installed.")
+    return handler
+
+
+def _safe_value(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, (datetime, date)):
+        return value.isoformat(sep=" ") if isinstance(value, datetime) else value.isoformat()
+    if isinstance(value, (dict, list, tuple)):
+        import json
+        return json.dumps(value, ensure_ascii=False, default=str)
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return ""
+    return str(value)
+
+
+def _markdown_cell(value: Any) -> str:
+    return _safe_value(value).replace("|", "\\|").replace("\r", " ").replace("\n", " ")
+
+
+def _render_csv(columns: list[dict], rows: list[dict]) -> bytes:
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow([column["label"] for column in columns])
+    for row in rows:
+        writer.writerow([_safe_value(row.get(column["field"])) for column in columns])
+    return output.getvalue().encode("utf-8-sig")
+
+
+def _render_markdown(columns: list[dict], rows: list[dict], title: str) -> bytes:
+    lines = [f"# {title}", "", "| " + " | ".join(_markdown_cell(c["label"]) for c in columns) + " |"]
+    lines.append("| " + " | ".join("---" for _ in columns) + " |")
+    for row in rows:
+        lines.append("| " + " | ".join(_markdown_cell(row.get(c["field"])) for c in columns) + " |")
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def _render_xlsx(columns: list[dict], rows: list[dict], title: str) -> bytes:
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font
+    from openpyxl.utils import get_column_letter
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "PULSAR"
+    sheet.sheet_view.rightToLeft = True
+    sheet.freeze_panes = "A2"
+    sheet.append([column["label"] for column in columns])
+    for cell in sheet[1]:
+        cell.font = Font(bold=True)
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    for row in rows:
+        sheet.append([_safe_value(row.get(column["field"])) for column in columns])
+    if columns:
+        sheet.auto_filter.ref = sheet.dimensions
+    for index, column in enumerate(columns, start=1):
+        values = [len(str(column["label"]))]
+        values.extend(len(_safe_value(row.get(column["field"]))) for row in rows[:500])
+        sheet.column_dimensions[get_column_letter(index)].width = min(max(max(values, default=12) + 2, 12), 48)
+    output = io.BytesIO()
+    workbook.save(output)
+    return output.getvalue()
+
+
+def _render_docx(columns: list[dict], rows: list[dict], title: str) -> bytes:
+    from docx import Document
+    from docx.enum.section import WD_ORIENT
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Inches, Pt
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
+    document = Document()
+    section = document.sections[0]
+    section.orientation = WD_ORIENT.LANDSCAPE
+    section.page_width, section.page_height = section.page_height, section.page_width
+    section.left_margin = Inches(0.45)
+    section.right_margin = Inches(0.45)
+    heading = document.add_heading(title, level=1)
+    heading.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    table = document.add_table(rows=1, cols=max(1, len(columns)))
+    table.style = "Table Grid"
+    for index, column in enumerate(columns):
+        cell = table.rows[0].cells[index]
+        cell.text = str(column["label"])
+        for paragraph in cell.paragraphs:
+            paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+            for run in paragraph.runs:
+                run.bold = True
+                run.font.size = Pt(8)
+    for row in rows:
+        cells = table.add_row().cells
+        for index, column in enumerate(columns):
+            cells[index].text = _safe_value(row.get(column["field"]))
+            for paragraph in cells[index].paragraphs:
+                paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                for run in paragraph.runs:
+                    run.font.size = Pt(8)
+    output = io.BytesIO()
+    document.save(output)
+    return output.getvalue()
+
+
+def _render_pdf(columns: list[dict], rows: list[dict], title: str) -> bytes:
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_RIGHT
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+    from xml.sax.saxutils import escape
+
+    font_name = "Helvetica"
+    candidates = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+    ]
+    for font_path in candidates:
+        if os.path.isfile(font_path):
+            try:
+                pdfmetrics.registerFont(TTFont("PulsarUnicode", font_path))
+                font_name = "PulsarUnicode"
+                break
+            except Exception:
+                continue
+
+    try:
+        import arabic_reshaper
+        from bidi.algorithm import get_display
+        def rtl_text(value: Any) -> str:
+            raw = _safe_value(value)
+            try:
+                return get_display(arabic_reshaper.reshape(raw))
+            except Exception:
+                return raw
+    except ImportError:
+        def rtl_text(value: Any) -> str:
+            return _safe_value(value)
+
+    output = io.BytesIO()
+    document = SimpleDocTemplate(
+        output,
+        pagesize=landscape(A4),
+        rightMargin=10 * mm,
+        leftMargin=10 * mm,
+        topMargin=12 * mm,
+        bottomMargin=12 * mm,
+        title=title,
+    )
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle("PulsarTitle", parent=styles["Title"], fontName=font_name, alignment=TA_RIGHT)
+    cell_style = ParagraphStyle("PulsarCell", parent=styles["BodyText"], fontName=font_name, fontSize=7, leading=9, alignment=TA_RIGHT)
+    story = [Paragraph(escape(rtl_text(title)), title_style), Spacer(1, 5 * mm)]
+    matrix = [[Paragraph(escape(rtl_text(column["label"])), cell_style) for column in columns]]
+    for row in rows:
+        matrix.append([Paragraph(escape(rtl_text(row.get(column["field"]))), cell_style) for column in columns])
+    if matrix and columns:
+        table = Table(matrix, repeatRows=1, hAlign="RIGHT")
+        table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E8EDF5")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#172033")),
+            ("FONTNAME", (0, 0), (-1, -1), font_name),
+            ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#9AA4B2")),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+            ("TOPPADDING", (0, 0), (-1, -1), 3),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+        ]))
+        story.append(table)
+    document.build(story)
+    return output.getvalue()
+
+
+def render_export(
+    handler_name: str,
+    columns: list[dict],
+    rows: list[dict],
+    title: str,
+) -> tuple[bytes, str, str]:
+    """Render a bounded, already-authorized row set using a fixed handler."""
+    extension, content_type = resolve_handler(handler_name)
+    normalized_columns = [
+        {
+            "field": str(column["field"]),
+            "label": str(column.get("label") or column["field"]),
+        }
+        for column in columns
+    ]
+    if extension == "csv":
+        content = _render_csv(normalized_columns, rows)
+    elif extension == "md":
+        content = _render_markdown(normalized_columns, rows, title)
+    elif extension == "xlsx":
+        content = _render_xlsx(normalized_columns, rows, title)
+    elif extension == "docx":
+        content = _render_docx(normalized_columns, rows, title)
+    elif extension == "pdf":
+        content = _render_pdf(normalized_columns, rows, title)
+    else:
+        raise ValueError("Unsupported Renderer extension.")
+    return content, extension, content_type
+
+
+def safe_filename(value: str, extension: str) -> str:
+    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", str(value or "PULSAR")).strip("._-")
+    stem = (stem or "PULSAR")[:100]
+    return f"{stem}.{extension}"
