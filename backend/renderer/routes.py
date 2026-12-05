@@ -179,13 +179,14 @@ def _response(
     title: str,
 ) -> Response:
     filename = safe_filename(title, extension)
+    ascii_filename = filename.encode("ascii", "ignore").decode("ascii") or f"PULSAR.{extension}"
     from urllib.parse import quote
     return Response(
         content=content,
         media_type=content_type,
         headers={
             "Content-Disposition": (
-                f"attachment; filename=\"{filename}\"; "
+                f"attachment; filename=\"{ascii_filename}\"; "
                 f"filename*=UTF-8''{quote(filename)}"
             ),
             "Content-Length": str(len(content)),
