@@ -42,6 +42,7 @@
 
 - [Pali Avatar Portrait](04-IMPLEMENTATION/PALI-AVATAR-PORTRAIT.md) — Metadata-driven portrait asset and configuration for Pali Analyst.
 - [Metadata-Driven Navigation](./04-IMPLEMENTATION/METADATA-DRIVEN-NAVIGATION.md) — permission-filtered navigation groups, quick search, Favorites, Recent Pages, and animated PULSAR workspace hero.
+- [Cosmic Login Experience](./04-IMPLEMENTATION/COSMIC-LOGIN-EXPERIENCE.md) — animated deep-space login backdrop, rotating galaxy, prominent pulsar, responsive layout, and reduced-motion support.
 
 - [Colony Intelligent Development Guidance](./04-IMPLEMENTATION/COLONY-INTELLIGENT-DEVELOPMENT-GUIDANCE.md)
 - [Colony Scoring Lifecycle Integration](./04-IMPLEMENTATION/COLONY-SCORING-LIFECYCLE.md)
