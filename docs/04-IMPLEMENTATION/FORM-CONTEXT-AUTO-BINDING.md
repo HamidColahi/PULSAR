@@ -87,13 +87,25 @@ No database migration is required. No new persistent metadata table or field has
 
 ## 8. Verification
 
-Automated tests added:
+Automated tests added in `backend/tests/test_component_key.py`:
 
 - Single-column and composite primary-key metadata parsing.
 - Removal of a single primary-key field from UPDATE payloads.
 - Removal of every field in a composite primary key from UPDATE payloads.
 - Preservation of non-key update fields.
 - Rejection of invalid primary-key metadata.
+
+Run the focused backend tests from `backend/`:
+
+```bash
+./venv/bin/python -m pytest tests/test_component_key.py -q
+```
+
+Run the frontend production build from `frontend/`:
+
+```bash
+yarn build
+```
 
 **Not yet verified in the local environment:** pytest execution, frontend production build, and end-to-end INSERT/UPDATE flows. These must be completed before marking the behavior as runtime-verified.
 
