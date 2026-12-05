@@ -8,14 +8,14 @@ Replace the flat Dashboard page-button collection with a structured navigation w
 
 ## User experience
 
-- A collapsible, metadata-grouped navigation list is shown on the Dashboard.
-- Quick search filters the currently authorized page list by translated title and page key.
+- A global collapsible navigation drawer is available from the shared toolbar on every authenticated page.
+- Quick search in the global drawer filters the currently authorized page list by translated title and page key.
 - Users can add or remove page Favorites.
 - Recent Pages are recorded when an authenticated user enters a dynamic page.
 - Dashboard summary cards show available page, favorite, and recent-page counts.
 - Pages not explicitly assigned to a navigation group remain visible in the General group.
 
-The Dashboard remains the workspace for personal shortcuts and recent activity. Navigation metadata does not replace the existing Dashboard route or dynamic page runtime.
+The shared toolbar opens the navigation drawer from both the Dashboard and dynamic pages. The Dashboard remains the workspace for personal shortcuts and recent activity. Navigation metadata does not replace the existing Dashboard route or dynamic page runtime.
 
 ## Data model
 
