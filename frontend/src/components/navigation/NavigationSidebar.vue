@@ -22,7 +22,6 @@ const { translate } = useTranslation()
 const translations = ref({})
 const searchText = ref('')
 const expandedGroups = ref({})
-const hasLoaded = ref(false)
 const isRtl = computed(() => languageMeta.value?.is_rtl === true)
 
 function close() {
@@ -78,26 +77,27 @@ const filteredGroups = computed(() => {
 })
 
 watch(
-  () => [props.open, navigation.value.groups, language.value],
-  async ([isOpen]) => {
+  () => props.open,
+  async isOpen => {
     if (!isOpen) return
-    if (!hasLoaded.value) {
-      try {
-        await loadNavigation()
-        hasLoaded.value = true
-      } catch {
-        return
+    try {
+      await loadNavigation()
+      await loadTranslations()
+      const next = { ...expandedGroups.value }
+      for (const group of navigation.value.groups || []) {
+        if (next[group.group_id] === undefined) next[group.group_id] = true
       }
+      expandedGroups.value = next
+    } catch {
+      return
     }
-    await loadTranslations()
-    const next = { ...expandedGroups.value }
-    for (const group of navigation.value.groups || []) {
-      if (next[group.group_id] === undefined) next[group.group_id] = true
-    }
-    expandedGroups.value = next
   },
-  { deep: true }
+  { immediate: true }
 )
+
+watch(language, () => {
+  if (props.open) loadTranslations()
+})
 
 function goToDashboard() {
   close()
