@@ -316,6 +316,7 @@ const reportAggregates = ref({})
 const selectedReportRows = ref([])
 const selectedReportIdentities = ref([])
 const totalRows = ref(0)
+const reportHasExecuted = ref(false)
 const pageSize = 100
 const offset = ref(0)
 const panelOpen = ref(true)
@@ -806,6 +807,7 @@ function handleReportSelectionChange(pageSelectedRows, options = {}) {
 
 async function runReport(resetPage = true, force = false) {
   if (!force && !props.autoRetrieve) {
+    reportHasExecuted.value = false
     gridItems.value = []
     reportAggregates.value = {}
     totalRows.value = 0
@@ -837,7 +839,9 @@ async function runReport(resetPage = true, force = false) {
     gridItems.value = response.data?.rows || []
     reportAggregates.value = response.data?.aggregates || {}
     totalRows.value = Number(response.data?.total || 0)
+    reportHasExecuted.value = true
   } catch (err) {
+    reportHasExecuted.value = false
     error.value = errorMessage(err, labels.value.errorExecution)
   } finally {
     loading.value = false
@@ -845,6 +849,8 @@ async function runReport(resetPage = true, force = false) {
 }
 
 function getRendererPayload() {
+  if (loading.value) throw new Error('Wait for the Report Generator execution to finish.')
+  if (!reportHasExecuted.value) throw new Error('Run the Report Generator before exporting its result set.')
   const payload = reportPayload()
   return {
     page_key: payload.page_key,
@@ -868,6 +874,14 @@ defineExpose({
   runReport: (resetPage = true) => runReport(resetPage, true),
   getRendererPayload
 })
+
+watch(
+  [selectedReportId, columns, filters],
+  () => {
+    reportHasExecuted.value = false
+  },
+  { deep: true }
+)
 
 async function previousPage() {
   if (offset.value <= 0) return
