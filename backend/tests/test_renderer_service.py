@@ -69,6 +69,7 @@ def test_markdown_renderer_escapes_table_delimiters():
 
 def test_safe_filename_removes_path_and_control_characters():
     assert safe_filename("../../Payroll Report", "csv") == "Payroll_Report.csv"
+    assert safe_filename("گزارش فروش", "pdf") == "گزارش_فروش.pdf"
 
 
 
