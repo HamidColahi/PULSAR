@@ -12,32 +12,32 @@ The implementation reuses the existing PULSAR metadata contracts. It does not in
 
 ## 2. Context sources and precedence
 
-The form source record is assembled in this order:
+INSERT uses three distinct context sources, but they do not have equal permission to initialize Form values:
 
-1. Parent-record context values, from the navigation chain.
-2. The current navigation record (`selected_record`).
-3. The currently selected record in the target Grid.
+1. **Parent-key context:** values extracted from each parent component through the centralized primary-key resolver. These key values may initialize matching fields in the target Form.
+2. **Navigation record:** retained as a source for parent-key extraction and explicit binding resolution. Its ordinary columns are not copied directly into the new Form.
+3. **Selected Grid record:** retained only as an input for resolving the Grid/Form `where_clause`. Its ordinary columns are never copied directly into the new Form.
 
-Later sources override earlier values when field names match.
+The target Grid's `components_base.where_clause` and the target Form's `components_base.where_clause` are both resolved through `component_where.py`. Only the resulting explicit filter fields that also exist in the target Form may initialize values. This preserves the existing `parm[n]` contract and allows runtime identity values (for example, a user identifier) only when the metadata explicitly references them.
 
-INSERT no longer copies arbitrary same-name values from the selected Grid row or the complete navigation record. Direct inheritance is limited to resolved parent-key context. The selected Grid row is used only as an input to resolve explicit Grid/Form `where_clause` bindings. Consequently, ordinary fields such as title, date, and description remain empty unless a developer-defined Form default supplies a value.
+Consequently, ordinary fields such as title, date, and description remain empty unless a developer-defined Form default supplies a value. No arbitrary same-name value is copied from the previously selected row.
 
-The target component's existing `components_base.where_clause` is then resolved through `component_where.py`. Resolved filter values override same-name copied values for matching configured Form fields. This preserves the existing `parm[n]` contract and makes explicit component scope bindings authoritative.
+For a new sibling record, the selected row's own primary-key value is deliberately not copied into the new record or reused as a binding for the target primary key. Parent-key context and explicit Grid/Form bindings may still supply a legitimate parent or composite child key.
 
-For a new sibling record, the selected row's own primary-key value is deliberately not copied into the new record. Parent/navigation values may initialize matching primary-key fields, and explicit resolved bindings may supply a composite child key. This avoids duplicate primary keys when INSERT is opened while a row in the same Grid is selected.
+Fields following the audit naming convention `log_*` are excluded from inherited and where-clause initialization. The dynamic Form treats them as read-only independently of field presentation metadata.
 
 The normal `components_config.default_value` behavior remains the fallback: defaults are applied only when the initialized field is empty.
 
 ## 3. INSERT behavior
 
 - The current Grid selection is captured before the Form model is initialized.
-- Parent/navigation context and the selected Grid record are combined into a source record.
+- Parent-key context and the selected Grid record are kept separate; the selected row is used only for explicit Grid/Form binding resolution.
 - When the parent context does not provide a target primary-key value, a same-name primary key found only on the current Grid row is not copied into the new record.
 - Parent-key context values are initialized only when the target Form contains the matching field.
 - Explicit Grid and Form `where_clause` bindings are resolved and applied to matching Form fields; runtime identity values are eligible only when referenced by those bindings.
 - The selected Grid row is never used as a general-purpose value template. Ordinary fields such as title, date, and description are not copied.
 - Fields whose names begin with `log_` are excluded from inherited and where-clause initialization.
-- The same source record is retained for resolving context while the form is initialized.
+- The binding source record is retained only for resolving the declared context parameters.
 - INSERT does not send existing-record scope filters to the data endpoint; unresolved optional parent parameters do not prevent opening a standalone INSERT form.
 - Database-generated primary keys remain unset when no source value exists; database defaults continue to own their generation.
 
