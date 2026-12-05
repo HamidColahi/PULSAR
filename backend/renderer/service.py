@@ -9,7 +9,7 @@ from __future__ import annotations
 import csv
 import io
 import os
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any
 
@@ -58,6 +58,8 @@ def _csv_value(value: Any) -> str:
 
 
 def _xlsx_value(value: Any) -> Any:
+    if isinstance(value, datetime) and value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
     if value is None or isinstance(value, (bool, int, float, Decimal, date, datetime)):
         return value
     rendered = _safe_value(value)
