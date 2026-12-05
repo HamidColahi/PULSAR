@@ -1231,20 +1231,47 @@ function restoreSelectedRecord() {
 function buildFormSourceRecord(currentGridRecord = null) {
   const inherited = {}
 
+  // Parent context contains resolved parent keys only. Do not merge the
+  // complete navigation record into INSERT values.
   for (const parent of parentRecordContext.value) {
     Object.assign(inherited, parent.values || {})
   }
-
-  Object.assign(inherited, navigationRecord.value || {})
 
   const gridSource = { ...(currentGridRecord || {}) }
 
   formInheritedRecord.value = inherited
   formGridSourceRecord.value = gridSource
 
+  // Keep the selected Grid row available only as a binding-resolution source.
   return {
     ...inherited,
     ...gridSource
+  }
+}
+
+function isMissingInsertContextError(err) {
+  const detail = err?.response?.data?.detail || ''
+  return typeof detail === 'string' && (
+    detail.includes('Required field') ||
+    detail.includes('has no value') ||
+    detail.includes('Unable to resolve where_clause parameter')
+  )
+}
+
+async function resolveInsertContextFilters(componentName, fieldMode, sourceRecord) {
+  if (!componentName) return {}
+
+  try {
+    return await resolveWhereFilters(
+      componentName,
+      fieldMode,
+      sourceRecord
+    )
+  } catch (err) {
+    if (isMissingInsertContextError(err)) {
+      return {}
+    }
+    throw err
   }
 }
 
@@ -1257,11 +1284,24 @@ async function buildFormInitialValues(mode, sourceRecord) {
 
   const initialValues = {}
 
-  // Parent and navigation values may initialize matching fields, including
-  // composite child keys. A selected row from this same Grid must not copy
-  // its own primary key into a new sibling record.
-  for (const field of allowedFields) {
-    const isPrimaryKey = formPrimaryKeyFields.value.includes(field)
+  // Parent context contains key values resolved from the parent component.
+  // Only these values may be inherited directly; ordinary fields from a
+  // selected Grid row are never copied into a new record.
+  for (const [field, value] of Object.entries(formInheritedRecord.value)) {
+    if (
+      allowedFields.has(field) &&
+      !/^log_/i.test(field) &&
+      value !== undefined &&
+      value !== null
+    ) {
+      initialValues[field] = value
+    }
+  }
+
+  const bindingSourceRecord = { ...(sourceRecord || {}) }
+
+  // A sibling row's own primary key must never become the new record's key.
+  for (const field of formPrimaryKeyFields.value) {
     const hasInheritedValue = Object.prototype.hasOwnProperty.call(
       formInheritedRecord.value,
       field
@@ -1271,64 +1311,31 @@ async function buildFormInitialValues(mode, sourceRecord) {
       field
     )
 
-    if (isPrimaryKey && hasGridValue && !hasInheritedValue) {
-      continue
-    }
-
-    const value = isPrimaryKey && hasInheritedValue
-      ? formInheritedRecord.value[field]
-      : sourceRecord?.[field]
-
-    if (value !== undefined && value !== null) {
-      initialValues[field] = value
+    if (hasInheritedValue) {
+      bindingSourceRecord[field] = formInheritedRecord.value[field]
+    } else if (hasGridValue) {
+      delete bindingSourceRecord[field]
     }
   }
 
-  // Explicit component where_clause bindings take precedence over name matching.
-  // An INSERT form may be opened without a parent selection; in that case
-  // unresolved scope parameters are not required to initialize the form.
-  let resolved = {}
-
-  const bindingSourceRecord = { ...(sourceRecord || {}) }
-
-  if (mode === 'insert') {
-    for (const field of formPrimaryKeyFields.value) {
-      const hasInheritedValue = Object.prototype.hasOwnProperty.call(
-        formInheritedRecord.value,
-        field
-      )
-      const hasGridValue = Object.prototype.hasOwnProperty.call(
-        formGridSourceRecord.value,
-        field
-      )
-
-      if (hasInheritedValue) {
-        bindingSourceRecord[field] = formInheritedRecord.value[field]
-      } else if (hasGridValue) {
-        // Never resolve a new record's primary key from the selected sibling row.
-        delete bindingSourceRecord[field]
-      }
-    }
+  // INSERT inherits only explicit Grid/Form where_clause bindings. The
+  // selected row is a resolver input, not a template for the new record.
+  const gridFilters = await resolveInsertContextFilters(
+    derivedGridName,
+    'list',
+    bindingSourceRecord
+  )
+  const formFilters = await resolveInsertContextFilters(
+    derivedFormName,
+    mode,
+    bindingSourceRecord
+  )
+  const resolved = {
+    ...gridFilters,
+    ...formFilters
   }
 
-  try {
-    resolved = await resolveWhereFilters(
-      derivedFormName,
-      mode,
-      bindingSourceRecord
-    )
-  } catch (err) {
-    const detail = err?.response?.data?.detail || ''
-    const missingContextValue =
-      typeof detail === 'string' &&
-      (detail.includes('Required field') || detail.includes('has no value'))
-
-    if (mode !== 'insert' || !missingContextValue) {
-      throw err
-    }
-  }
-
-  for (const [field, value] of Object.entries(resolved || {})) {
+  for (const [field, value] of Object.entries(resolved)) {
     const isPrimaryKey = formPrimaryKeyFields.value.includes(field)
     const hasInheritedValue = Object.prototype.hasOwnProperty.call(
       formInheritedRecord.value,
@@ -1345,6 +1352,7 @@ async function buildFormInitialValues(mode, sourceRecord) {
 
     if (
       allowedFields.has(field) &&
+      !/^log_/i.test(field) &&
       value !== undefined &&
       value !== null &&
       !resolvesToCurrentGridKey
