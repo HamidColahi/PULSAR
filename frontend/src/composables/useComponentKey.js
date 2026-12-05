@@ -15,6 +15,19 @@
 // =============================================
 import axiosInstance from '@/utils/axiosInstance'
 export function useComponentKey() {
+  async function getKeyFields(componentName) {
+    if (!componentName) {
+      throw new Error('Component name is required')
+    }
+
+    const response = await axiosInstance.post(
+      '/runtime/resolve_component_key_fields',
+      { component_name: componentName }
+    )
+
+    return response.data
+  }
+
   async function resolveKey(payload = {}) {
     const request = {
       component_name:
@@ -40,6 +53,7 @@ export function useComponentKey() {
     return response.data
   }
   return {
+    getKeyFields,
     resolveKey
   }
 }
