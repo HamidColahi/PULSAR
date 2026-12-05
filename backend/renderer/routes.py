@@ -528,12 +528,19 @@ async def export_grid(
     if (
         len(requested_order) > 200
         or len(set(requested_order)) != len(requested_order)
-        or len(requested_order) > len(field_configs)
-        or set(requested_order) - set(field_configs)
+        or set(requested_order) - set(all_field_configs)
+        or any(
+            all_field_configs[field_name].get("visible_in_grid") is False
+            for field_name in requested_order
+        )
     ):
         raise HTTPException(status_code=422, detail="Renderer columns contain fields that are not visible in the Grid.")
+    requested_order = [
+        field_name for field_name in requested_order
+        if field_name in field_configs
+    ]
     if not requested_order:
-        raise HTTPException(status_code=422, detail="At least one Grid column must be visible.")
+        raise HTTPException(status_code=422, detail="The Grid has no visible, exportable columns.")
 
     scope_filters, raw_sql = await resolve_where_request_scope(
         where_clause=(base.get("where_clause") or "").strip(),
@@ -565,6 +572,8 @@ async def export_grid(
     forced_sort = []
     user_sortable_fields = set()
     for field_name, metadata in all_field_configs.items():
+        if _is_binary_column(Model.__table__.columns[field_name]):
+            continue
         sort_mode = int(metadata.get("field_sort") or 0)
         if sort_mode == 1:
             user_sortable_fields.add(field_name)
