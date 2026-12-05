@@ -14,6 +14,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from core.audit_context import get_audited_session
 from core.component_data import (
@@ -206,12 +207,13 @@ async def _render_or_report_error(
     rtl: bool = False,
 ) -> Response:
     try:
-        content, extension, content_type = render_export(
+        content, extension, content_type = await run_in_threadpool(
+            render_export,
             handler_name,
             columns,
             rows,
             title,
-            rtl=rtl,
+            rtl,
         )
     except ImportError as exc:
         raise HTTPException(
