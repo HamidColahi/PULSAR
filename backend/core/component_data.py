@@ -79,6 +79,7 @@ from core.database import get_async_session
 from core.component_base import get_component_base
 from core.component_key import (
     build_primary_key_identity,
+    exclude_primary_key_fields,
     resolve_primary_key_identity_values
 )
 from core.component_where import (
@@ -1921,6 +1922,13 @@ def create_component_data_router(
             request,
             columns,
             file_configs,
+        )
+
+        # Primary-key fields are immutable during UPDATE.
+        # The target record identity is supplied separately in the URL.
+        data = exclude_primary_key_fields(
+            base["primary_key"],
+            data,
         )
 
         clean_data = {}
