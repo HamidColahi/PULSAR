@@ -22,6 +22,10 @@ In collaboration with GPT4 Chat Assistant: Bahram
     :context-variables="aiAvatarWindow.contextVariables.value"
     @close="aiAvatarWindow.close()"
   />
+  <NavigationSidebar
+    :open="navigationWindow.isOpen.value"
+    @close="navigationWindow.close()"
+  />
 </template>
 
 <script setup>
@@ -45,6 +49,7 @@ import {
 import axiosInstance from '@/utils/axiosInstance'
 
 import AIAvatarPanel from '@/components/ai_avatar/AIAvatarPanel.vue'
+import NavigationSidebar from '@/components/navigation/NavigationSidebar.vue'
 
 
 // --------------------------------------------------
@@ -86,6 +91,21 @@ const aiAvatarWindow = reactive({
 })
 
 provide('aiAvatarWindow', aiAvatarWindow)
+
+const navigationWindow = reactive({
+  isOpen: { value: false },
+  open() {
+    this.isOpen.value = true
+  },
+  close() {
+    this.isOpen.value = false
+  },
+  toggle() {
+    this.isOpen.value = !this.isOpen.value
+  }
+})
+
+provide('navigationWindow', navigationWindow)
 
 
 // --------------------------------------------------
