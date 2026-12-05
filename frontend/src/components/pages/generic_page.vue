@@ -1800,6 +1800,7 @@ async function handleRendererSelect(renderer) {
     }
 
     payload.renderer_type = renderer.c_renderer_type
+    payload.rtl = languageMeta.value?.is_rtl === true
     const response = await axios.post(endpoint, payload, {
       responseType: 'blob'
     })
