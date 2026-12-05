@@ -1,7 +1,7 @@
 # Grid Auto Retrieve and Server-Side Search
 
 **Status:** Implemented in the feature branch; local runtime verification pending.  
-**Scope:** Dynamic Grid initial retrieval, per-user preference, and metadata-authorized search execution.  
+**Scope:** Dynamic Grid and Report Generator automatic execution, per-user preference, and metadata-authorized search execution.  
 **Branch:** `feature/colony-deterministic-guidance`
 
 ## 1. Purpose
@@ -35,7 +35,19 @@ The developer default is page-scoped. The user override is stored per authentica
 - Refresh explicitly retrieves records using the current filters.
 - Turning Auto Retrieve off saves the preference and clears existing Grid rows and selection, preventing stale rows from appearing to represent the current filter.
 
-Auto Retrieve governs automatic retrieval; it does not disable manual Refresh.
+Auto Retrieve governs automatic retrieval; it does not disable manual Refresh or explicit Report Generator execution.
+
+### Report Generator
+
+Report Generator pages reuse the same developer default and per-user preference as their source Grid component, scoped by page key and `list` field mode.
+
+- The Auto Retrieve control is available in the Report Generator toolbar.
+- When OFF, initial preview, automatic re-execution after selecting a saved report, and automatic re-execution after parent-record context changes are suppressed.
+- Report design, saved report selection, filter editing, and sorting configuration remain available.
+- Explicit Run, Apply Filters, and page Refresh execute the report even when Auto Retrieve is OFF.
+- Turning Auto Retrieve OFF clears current report rows, aggregates, total count, and row selection.
+- Turning it ON persists the preference and immediately executes the current report.
+- Pagination remains available as an explicit action after a report has been executed.
 
 ## 3. Server-side search contract
 
@@ -87,8 +99,9 @@ Auto Retrieve changes are recorded in `pulsar.t_grid_personalization_event` as `
 | User preference schema | Nullable override and event type | `SQL/grid_personalization.sql`, `SQL/grid_auto_retrieve.sql` |
 | Preference API | Effective value and persistence | `backend/general/config/routes.py` |
 | Search execution | Metadata validation, type conversion, SQL predicates | `backend/core/component_data.py` |
-| Page orchestration | Delay initial retrieval; refresh and mutation behavior | `frontend/src/components/pages/generic_page.vue` |
+| Page orchestration | Resolve shared preference; delay initial Grid/Report execution; explicit Refresh | `frontend/src/components/pages/generic_page.vue` |
 | Grid presentation | Auto Retrieve control, saved filters, empty state | `frontend/src/components/grids/dynamic_dw_grid.vue` |
+| Report execution | Auto Retrieve control and automatic-preview gating | `frontend/src/components/reporting/ReportGenerator.vue` |
 | Search controls | User toggle and filter editing | `frontend/src/components/grids/dynamic_dw_search.vue` |
 
 ## 6. Database deployment
@@ -132,7 +145,7 @@ Run the frontend production build from `frontend/`:
 yarn build
 ```
 
-**Evidence boundary:** Source and test definitions have been committed. The automated test command, frontend build, SQL migration, and end-to-end runtime behavior have not yet been executed by the user for this implementation. Do not mark the feature verified until those checks pass.
+**Evidence boundary:** The Grid implementation and its test definitions are committed. The Report Generator extension is source-implemented in this change; frontend build and end-to-end verification for both Grid and Report Generator remain pending. No new SQL migration is required because the existing page default and per-user preference API are reused. Do not mark the feature verified until those checks pass.
 
 ## 8. Acceptance checks
 
@@ -146,6 +159,10 @@ yarn build
 8. Turning Auto Retrieve OFF clears previously retrieved rows and selection.
 9. Turning Auto Retrieve ON saves the choice and retrieves with the saved filters.
 10. Existing component `where_clause`, selected-record navigation, layout preferences, and sorting behavior remain intact.
+11. Report Generator with Auto Retrieve OFF performs no initial preview request.
+12. Report Generator OFF still supports explicit Run, Apply Filters, Refresh, and pagination after a manual execution.
+13. Parent-record context changes do not trigger automatic preview while OFF.
+14. Turning Report Generator Auto Retrieve OFF clears previously displayed rows and aggregates.
 
 ## 9. Engineering governance
 
