@@ -70,7 +70,7 @@ The export includes all rows matching:
 2. The current Grid search ranges.
 3. The current persisted user sort preference and Developer-forced sort rules.
 
-The export is not limited by the Grid's currently loaded row set or pagination. It uses the current visible column order and visibility supplied by the Grid component. Binary/file columns are excluded from tabular output.
+The export is not limited by the Grid's currently loaded row set or pagination. It uses the current visible column order and visibility supplied by the Grid component. Binary/file columns are excluded from tabular output. When aggregate-enabled columns are present, the all-rows aggregate footer is included as a final row.
 
 The Grid must have been retrieved at least once in the current page session before the toolbar initiates export. This prevents exporting a stale or unreviewed Grid state when Auto Retrieve is disabled.
 
@@ -78,7 +78,7 @@ The Grid must have been retrieved at least once in the current page session befo
 
 Endpoint: `POST /renderer/export/report`
 
-The export uses the active Report Generator definition, including the selected report identity, visible columns, filter tree, selected parent context, runtime context, and report sort rules. It requests the complete matching result set rather than the current 100-row preview page.
+The export uses the active Report Generator definition, including the selected report identity, visible columns, filter tree, selected parent context, runtime context, and report sort rules. It requests the complete matching result set rather than the current 100-row preview page and includes the all-rows aggregate footer for aggregate-enabled columns.
 
 For saved reports, the backend revalidates the report's page and sharing access. For unsaved report designs, the normal Report Generator page and filter permissions are revalidated.
 
