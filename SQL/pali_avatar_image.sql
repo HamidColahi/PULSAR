@@ -1,5 +1,5 @@
--- Configure the metadata-driven portrait for Pali Analyst.
--- Place the supplied image at frontend/public/avatars/pali.webp before building the frontend.
+-- Configure the metadata-driven portrait for Pali.
+-- The approved Pali portrait is stored at frontend/public/avatars/pali.webp.
 
 DO $$
 DECLARE
@@ -22,7 +22,7 @@ BEGIN
       AND dp.c_is_default = TRUE
       AND upper(dp.c_state) = 'ACTIVE'
       AND d.c_definition_code = 'PULSAR_AVATAR'
-      AND d.c_avatar_manager_id = 5
+      AND d.c_avatar_manager_id = 3
       AND upper(d.c_state) = 'ACTIVE';
 
     GET DIAGNOSTICS v_updated_count = ROW_COUNT;
