@@ -24,15 +24,19 @@ For every field configured on the target Form, an initial value is copied when t
 
 The target component's existing `components_base.where_clause` is then resolved through `component_where.py`. Resolved filter values override same-name copied values for matching configured Form fields. This preserves the existing `parm[n]` contract and makes explicit component scope bindings authoritative.
 
+For a new sibling record, the selected row's own primary-key value is deliberately not copied into the new record. Parent/navigation values may initialize matching primary-key fields, and explicit resolved bindings may supply a composite child key. This avoids duplicate primary keys when INSERT is opened while a row in the same Grid is selected.
+
 The normal `components_config.default_value` behavior remains the fallback: defaults are applied only when the initialized field is empty.
 
 ## 3. INSERT behavior
 
 - The current Grid selection is captured before the Form model is initialized.
 - Parent/navigation context and the selected Grid record are combined into a source record.
+- When the parent context does not provide a target primary-key value, a same-name primary key found only on the current Grid row is not copied into the new record.
 - Matching target Form fields are initialized automatically.
 - Explicit `where_clause` bindings are resolved and applied to matching Form fields.
-- The same source record is retained for resolving Form query parameters during save.
+- The same source record is retained for resolving context while the form is initialized.
+- INSERT does not send existing-record scope filters to the data endpoint; unresolved optional parent parameters do not prevent opening a standalone INSERT form.
 - Database-generated primary keys remain unset when no source value exists; database defaults continue to own their generation.
 
 ## 4. UPDATE behavior
