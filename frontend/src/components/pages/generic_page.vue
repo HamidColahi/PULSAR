@@ -1696,8 +1696,8 @@ function triggerRendererDownload(response, renderer) {
   }
 
   const disposition = response.headers?.['content-disposition'] || ''
-  const encoded = disposition.match(/filename\\*\\s*=\\s*(?:UTF-8'')?([^;]+)/i)
-  const regular = disposition.match(/filename\\s*=\\s*(?:"([^"]+)"|([^;]+))/i)
+  const encoded = disposition.match(/filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i)
+  const regular = disposition.match(/filename\s*=\s*(?:"([^"]+)"|([^;]+))/i)
   let filename = encoded?.[1]?.trim().replace(/^["']|["']$/g, '')
   if (filename) {
     try { filename = decodeURIComponent(filename) } catch { /* Keep the encoded fallback. */ }
