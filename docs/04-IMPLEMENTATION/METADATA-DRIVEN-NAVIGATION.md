@@ -13,6 +13,7 @@ Replace the flat Dashboard page-button collection with a structured navigation w
 - Users can add or remove page Favorites.
 - Recent Pages are recorded when an authenticated user enters a dynamic page.
 - Dashboard opens with a compact, animated PULSAR hero: a luminous pulsar, spiral-galaxy arms, star field, and cyan/violet nebula gradients. Its orbital artwork advances to a slightly different angle whenever the Dashboard is entered. Available-page, Favorite, and Recent counts are compact glass-style metric chips inside the hero rather than large standalone cards.
+- The hero tagline is resolved through the translation dictionary; the PULSAR brand wordmark remains left-anchored and untranslated in every locale.
 - The hero respects the operating system's reduced-motion preference; the orbital rotation transition and ambient twinkle animations are disabled when requested.
 - Pages not explicitly assigned to a navigation group remain visible in the General group.
 
@@ -50,7 +51,7 @@ A page without an active placement is placed in General by the API. Multiple act
 
 ## Localization
 
-The migration registers English and Persian labels for the Dashboard workspace, navigation groups, Favorites, Recent Pages, and search controls. Dynamic page titles use the existing translation dictionary where available and fall back to page metadata.
+The migration registers English and Persian labels for the Dashboard workspace, navigation hero tagline, navigation groups, Favorites, Recent Pages, and search controls. The PULSAR wordmark is a fixed brand label and is intentionally not translated. Dynamic page titles use the existing translation dictionary where available and fall back to page metadata.
 
 ## Operational steps
 
