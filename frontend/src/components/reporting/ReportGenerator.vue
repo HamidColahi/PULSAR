@@ -884,6 +884,8 @@ watch(
     selectedReportId,
     columns,
     filters,
+    () => props.pageKey,
+    () => props.sourceComponentName,
     () => props.selectedRecord,
     () => props.runtimeContext
   ],
