@@ -22,6 +22,8 @@ from core.component_data import (
     _convert_value_for_column,
     _load_base,
     _parse_grid_search_filters,
+    _is_binary_column,
+    apply_scope_query,
 )
 from core.component_where import resolve_where_request_scope
 from general.auth.dependencies import get_current_user
@@ -58,6 +60,7 @@ class GridExportInput(BaseModel):
     renderer_type: str = Field(min_length=1, max_length=80)
     where_filters: dict[str, Any] = Field(default_factory=dict)
     grid_search: dict[str, Any] = Field(default_factory=dict)
+    field_order: list[str] = Field(default_factory=list)
     field_labels: dict[str, str] = Field(default_factory=dict)
     title: str | None = Field(default=None, max_length=255)
 
@@ -294,9 +297,16 @@ async def export_grid(
         row["field_name"]: dict(row)
         for row in config_result.mappings().all()
         if row["field_name"] in Model.__table__.columns
+        and not _is_binary_column(Model.__table__.columns[row["field_name"]])
     }
     if not field_configs:
         raise HTTPException(status_code=422, detail="The Grid has no exportable fields.")
+
+    requested_order = payload.field_order or list(field_configs)
+    if len(requested_order) > len(field_configs) or set(requested_order) - set(field_configs):
+        raise HTTPException(status_code=422, detail="Renderer columns contain fields that are not visible in the Grid.")
+    if not requested_order:
+        raise HTTPException(status_code=422, detail="At least one Grid column must be visible.")
 
     scope_filters, raw_sql = await resolve_where_request_scope(
         where_clause=(base.get("where_clause") or "").strip(),
@@ -310,14 +320,9 @@ async def export_grid(
     )
     query = select(*[
         getattr(Model, field_name)
-        for field_name in field_configs
-        if not any(
-            str(type(column.type)).lower().find("largebinary") >= 0
-            for column in [Model.__table__.columns[field_name]]
-        )
+        for field_name in requested_order
     ])
     if scope_filters:
-        from core.component_data import apply_scope_query
         query = apply_scope_query(query, Model, scope_filters)
     elif raw_sql:
         query = query.where(text(raw_sql))
@@ -368,16 +373,15 @@ async def export_grid(
         if field_name in Model.__table__.columns:
             column = getattr(Model, field_name)
             order_terms.append(column.asc() if direction == "asc" else column.desc())
-    if order_terms:
-        query = query.order_by(*order_terms)
-
     primary_key = [
         name.strip()
         for name in str(base.get("primary_key") or "").split(",")
         if name.strip() in Model.__table__.columns
     ]
     if primary_key:
-        query = query.order_by(*[getattr(Model, name).asc() for name in primary_key])
+        order_terms.extend(getattr(Model, name).asc() for name in primary_key)
+    if order_terms:
+        query = query.order_by(*order_terms)
 
     result = await session.execute(query.limit(MAX_EXPORT_ROWS + 1))
     rows = [dict(row) for row in result.mappings().all()]
@@ -389,8 +393,7 @@ async def export_grid(
 
     columns = [
         {"field": field_name, "label": payload.field_labels.get(field_name) or field_name}
-        for field_name in field_configs
-        if field_name in (rows[0].keys() if rows else field_configs.keys())
+        for field_name in requested_order
     ]
     title = payload.title or payload.page_key
     return await _render_or_report_error(
