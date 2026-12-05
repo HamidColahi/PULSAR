@@ -169,6 +169,7 @@ async def _validate_page_component(
             FROM pulsar.dynamic_components
             WHERE page_key = :page_key
               AND component_name = :component_name
+              AND field_mode = 'list'
             LIMIT 1
             """
         ),
