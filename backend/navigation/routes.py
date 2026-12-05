@@ -109,6 +109,12 @@ async def get_navigation(
                 FROM pulsar.t_navigation_item item
                 WHERE item.page_key = ua.page_key
                   AND item.c_state = 'active'
+                  AND EXISTS (
+                      SELECT 1
+                      FROM pulsar.t_navigation_group active_group
+                      WHERE active_group.c_group_id = item.c_group_id
+                        AND active_group.c_state = 'active'
+                  )
                 ORDER BY item.c_order, item.c_navigation_item_id
                 LIMIT 1
             ) ni ON TRUE
