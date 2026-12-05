@@ -52,12 +52,28 @@ def _markdown_cell(value: Any) -> str:
     return _safe_value(value).replace("|", "\\|").replace("\r", " ").replace("\n", " ")
 
 
+def _csv_value(value: Any) -> str:
+    rendered = _safe_value(value)
+    if isinstance(value, str) and rendered.lstrip(" \\t\\r\\n").startswith(("=", "+", "-", "@")):
+        return "'" + rendered
+    return rendered
+
+
+def _xlsx_value(value: Any) -> Any:
+    if value is None or isinstance(value, (bool, int, float, Decimal, date, datetime)):
+        return value
+    rendered = _safe_value(value)
+    if isinstance(value, str) and rendered.lstrip(" \\t\\r\\n").startswith(("=", "+", "-", "@")):
+        return "'" + rendered
+    return rendered
+
+
 def _render_csv(columns: list[dict], rows: list[dict]) -> bytes:
     output = io.StringIO(newline="")
     writer = csv.writer(output)
     writer.writerow([column["label"] for column in columns])
     for row in rows:
-        writer.writerow([_safe_value(row.get(column["field"])) for column in columns])
+        writer.writerow([_csv_value(row.get(column["field"])) for column in columns])
     return output.getvalue().encode("utf-8-sig")
 
 
@@ -84,7 +100,7 @@ def _render_xlsx(columns: list[dict], rows: list[dict], title: str) -> bytes:
         cell.font = Font(bold=True)
         cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
     for row in rows:
-        sheet.append([_safe_value(row.get(column["field"])) for column in columns])
+        sheet.append([_xlsx_value(row.get(column["field"])) for column in columns])
     if columns:
         sheet.auto_filter.ref = sheet.dimensions
     for index, column in enumerate(columns, start=1):
