@@ -32,6 +32,16 @@ QUERY_COMPONENT_KEY_RESOLVE = "QUERY_COMPONENT_KEY_RESOLVE"
 # ---------------------------------------------
 # Request / Response Models
 # ---------------------------------------------
+class ComponentKeyMetadataRequest(BaseModel):
+    component_name: str
+
+
+class ComponentKeyMetadataResponse(BaseModel):
+    component_name: str
+    primary_key: str
+    fields: list[str]
+
+
 class ResolveKeyRequest(BaseModel):
     component_name: str
     record: dict[str, Any] = Field(
@@ -106,6 +116,33 @@ def canonical_primary_key(
     return ",".join(
         analyze_primary_key(primary_key)
     )
+
+# ---------------------------------------------
+# Immutable Primary-Key Field Filtering
+# ---------------------------------------------
+def exclude_primary_key_fields(
+    primary_key: str | list | tuple | None,
+    data: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    Remove primary-key fields from an UPDATE payload.
+
+    Record identity is supplied separately to the UPDATE operation.
+    Primary-key values must never be changed through editable form data.
+    """
+    if not isinstance(data, dict):
+        return {}
+
+    protected_fields = set(
+        analyze_primary_key(primary_key)
+    )
+
+    return {
+        field: value
+        for field, value in data.items()
+        if field not in protected_fields
+    }
+
 
 # ---------------------------------------------
 # Primary Key Value Resolver
@@ -288,6 +325,33 @@ router = APIRouter(
 )
 
 @router.post(
+    "/resolve_component_key_fields",
+    response_model=ComponentKeyMetadataResponse
+)
+async def resolve_component_key_fields_api(
+    request: ComponentKeyMetadataRequest,
+    session: AsyncSession = Depends(get_async_session)
+):
+    """
+    Return primary-key field names without requiring record values.
+
+    Presentation layers use this metadata to protect key fields from editing.
+    """
+    component = await get_component_base(
+        session,
+        request.component_name
+    )
+    primary_key = component.get("primary_key")
+    fields = analyze_primary_key(primary_key)
+
+    return {
+        "component_name": request.component_name,
+        "primary_key": canonical_primary_key(primary_key),
+        "fields": fields
+    }
+
+
+@router.post(
     "/resolve_component_key",
     response_model=ResolveKeyResponse
 )
@@ -374,3 +438,5 @@ async def resolve_component_key_api(
 # 13. field_mode does not belong to primary-key metadata resolution.
 # 14. Database query failures are delegated to query_error.py.
 # 15. Failed query transactions are rolled back before error logging.
+# 16. Primary-key fields are exposed through /runtime/resolve_component_key_fields.
+# 17. UPDATE payload filtering reuses exclude_primary_key_fields().
