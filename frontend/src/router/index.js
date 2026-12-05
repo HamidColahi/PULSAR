@@ -18,6 +18,7 @@ import Profile from '../views/profile.vue'
 import {
   getAuthToken
 } from '@/utils/authToken'
+import axios from '@/utils/axiosInstance'
 
 const routes = [
   {
@@ -129,6 +130,18 @@ router.beforeEach(
     next()
   }
 )
+
+// Record authenticated dynamic-page visits for the Recent Pages workspace.
+router.afterEach(to => {
+  const pageKey = to.name === 'dynamic-page'
+    ? String(to.params?.page_key || '').trim()
+    : ''
+
+  if (pageKey) {
+    axios.post(`/navigation/recent/${encodeURIComponent(pageKey)}`)
+      .catch(() => {})
+  }
+})
 
 // ----------------------------------------
 // Important Learning Points
