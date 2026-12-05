@@ -1,6 +1,9 @@
 # Renderer service verification tests.
 # Modified: 2026-12-05 (Asia/Baku)
 
+import pytest
+from fastapi import HTTPException
+
 from renderer.service import (
     HANDLER_FORMATS,
     append_total_row,
@@ -104,3 +107,11 @@ def test_aggregate_footer_is_appended_without_replacing_visible_columns():
     assert output_rows[-1]["__renderer_total_label"] == "مجموع کل"
     assert output_rows[-1]["amount"] == 30
     assert output_rows[-1]["name"] == ""
+
+
+
+def test_unknown_database_handler_is_rejected():
+    with pytest.raises(HTTPException) as error:
+        resolve_handler("os.system")
+
+    assert error.value.status_code == 409
