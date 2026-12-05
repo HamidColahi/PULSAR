@@ -71,7 +71,7 @@ def _xlsx_value(value: Any) -> Any:
 def _render_csv(columns: list[dict], rows: list[dict]) -> bytes:
     output = io.StringIO(newline="")
     writer = csv.writer(output)
-    writer.writerow([column["label"] for column in columns])
+    writer.writerow([_csv_value(column["label"]) for column in columns])
     for row in rows:
         writer.writerow([_csv_value(row.get(column["field"])) for column in columns])
     return output.getvalue().encode("utf-8-sig")
@@ -95,7 +95,7 @@ def _render_xlsx(columns: list[dict], rows: list[dict], title: str) -> bytes:
     sheet.title = "PULSAR"
     sheet.sheet_view.rightToLeft = True
     sheet.freeze_panes = "A2"
-    sheet.append([column["label"] for column in columns])
+    sheet.append([_xlsx_value(column["label"]) for column in columns])
     for cell in sheet[1]:
         cell.font = Font(bold=True)
         cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
