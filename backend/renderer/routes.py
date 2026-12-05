@@ -63,6 +63,7 @@ class GridExportInput(BaseModel):
     field_order: list[str] = Field(default_factory=list)
     field_labels: dict[str, str] = Field(default_factory=dict)
     title: str | None = Field(default=None, max_length=255)
+    rtl: bool = False
 
 
 class ReportExportInput(BaseModel):
@@ -77,6 +78,7 @@ class ReportExportInput(BaseModel):
     runtime_context: dict[str, Any] = Field(default_factory=dict)
     field_labels: dict[str, str] = Field(default_factory=dict)
     title: str | None = Field(default=None, max_length=255)
+    rtl: bool = False
 
 
 class RendererAccessUpdate(BaseModel):
@@ -201,6 +203,7 @@ async def _render_or_report_error(
     columns: list[dict],
     rows: list[dict],
     title: str,
+    rtl: bool = False,
 ) -> Response:
     try:
         content, extension, content_type = render_export(
@@ -208,6 +211,7 @@ async def _render_or_report_error(
             columns,
             rows,
             title,
+            rtl=rtl,
         )
     except ImportError as exc:
         raise HTTPException(
@@ -578,7 +582,7 @@ async def export_grid(
     ]
     title = payload.title or payload.page_key
     return await _render_or_report_error(
-        renderer["c_handler_name"], columns, rows, title
+        renderer["c_handler_name"], columns, rows, title, payload.rtl
     )
 
 
@@ -666,5 +670,5 @@ async def export_report(
     ]
     title = payload.title or "PULSAR_Report"
     return await _render_or_report_error(
-        renderer["c_handler_name"], report_columns, result["rows"], title
+        renderer["c_handler_name"], report_columns, result["rows"], title, payload.rtl
     )
