@@ -75,6 +75,9 @@ from support.routes import (
 from documentation.routes import (
     router as documentation_router
 )
+from renderer.routes import (
+    router as renderer_router
+)
 
 
 # -----------------------------------------------
@@ -300,6 +303,10 @@ app.include_router(
 
 app.include_router(
     documentation_router
+)
+
+app.include_router(
+    renderer_router
 )
 
 
