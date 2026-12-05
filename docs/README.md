@@ -41,7 +41,7 @@
 ### Implementation
 
 - [Pali Avatar Portrait](04-IMPLEMENTATION/PALI-AVATAR-PORTRAIT.md) — Metadata-driven portrait asset and configuration for Pali Analyst.
-- [Metadata-Driven Navigation](./04-IMPLEMENTATION/METADATA-DRIVEN-NAVIGATION.md) — permission-filtered navigation groups, quick search, Favorites, and Recent Pages.
+- [Metadata-Driven Navigation](./04-IMPLEMENTATION/METADATA-DRIVEN-NAVIGATION.md) — permission-filtered navigation groups, quick search, Favorites, Recent Pages, and animated PULSAR workspace hero.
 
 - [Colony Intelligent Development Guidance](./04-IMPLEMENTATION/COLONY-INTELLIGENT-DEVELOPMENT-GUIDANCE.md)
 - [Colony Scoring Lifecycle Integration](./04-IMPLEMENTATION/COLONY-SCORING-LIFECYCLE.md)
