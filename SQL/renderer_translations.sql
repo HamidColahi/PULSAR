@@ -22,6 +22,10 @@ VALUES
     ('renderer.access.no_users', 'fa', 'هیچ کاربر فعالی به این صفحه دسترسی ندارد.'),
     ('renderer.access.user_id', 'en', 'User ID'),
     ('renderer.access.user_id', 'fa', 'شناسه کاربر'),
+    ('renderer.access.page_renderer_enabled', 'en', 'Renderer enabled'),
+    ('renderer.access.page_renderer_enabled', 'fa', 'Renderer فعال است'),
+    ('renderer.access.page_renderer_disabled', 'en', 'Renderer disabled'),
+    ('renderer.access.page_renderer_disabled', 'fa', 'Renderer غیرفعال است'),
     ('renderer.access.grant_note', 'en', 'A grant takes effect only when the page Renderer capability and the Renderer type are both active.'),
     ('renderer.access.grant_note', 'fa', 'مجوز زمانی مؤثر است که قابلیت Renderer صفحه و نوع Renderer هر دو فعال باشند.')
 ON CONFLICT (item_code, language_code) DO NOTHING;
