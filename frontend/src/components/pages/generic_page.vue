@@ -226,7 +226,7 @@
     <RendererAccessPanel
       :open="rendererAccessOpen"
       :page-key="props.pageTitleKey"
-      @close="rendererAccessOpen = false"
+      @close="handleRendererAccessClose"
     />
 
     <FunctionOnboardingDialog
@@ -1689,6 +1689,11 @@ function handleView() {
 function handleDelete() {
   if (!hasSelection.value) return
   openForm('delete', selectedRecord.value)
+}
+
+async function handleRendererAccessClose() {
+  rendererAccessOpen.value = false
+  await loadRendererTypes()
 }
 
 async function loadRendererTypes() {
