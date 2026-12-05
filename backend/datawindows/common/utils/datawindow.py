@@ -5,7 +5,7 @@
 #
 # Description:
 # Universal DataWindow-like router for dynamic metadata access
-# Modified: 26/11/2026, 05:00 (Asia/Baku)
+# Modified: 2026-12-05 (Asia/Baku)
 #
 # Author: MHKolahi@gmail.com
 # In collaboration with GPT4 Chat Assistant: Bahram
