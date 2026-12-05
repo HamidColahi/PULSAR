@@ -15,6 +15,7 @@ The login route uses a dedicated animated deep-space visual layer while preservi
 - The galaxy orbital group advances by a small randomized angle each time the login scene mounts. The latest angle is retained for the browser session so successive visits visibly continue the rotation.
 - The rotation uses a smooth transition. Ambient pulsar radiance, beam breathing, and star twinkle are decorative and non-interactive.
 - On narrow screens the form remains centered and usable; the cosmic background remains visible without introducing a second content column.
+- The login content grid is explicitly kept LTR so its column placement and panel position do not mirror when the application language changes. Only the form panel and text inputs receive the active locale direction; field labels switch text alignment independently.
 - The scene respects the prefers-reduced-motion media query by disabling decorative animations and the orbital transition.
 
 ## Architecture trace
