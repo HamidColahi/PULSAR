@@ -217,7 +217,7 @@ watch(language, () => {
         v-if="Object.keys(translations).length > 0"
         :dir="isRtl ? 'rtl' : 'ltr'"
         class="login-glass-panel order-2 mx-auto w-full max-w-[440px] overflow-hidden rounded-3xl lg:order-1"
-        aria-label="PULSAR sign in"
+        :aria-label="translations['login.title']"
       >
         <div class="border-b border-white/10 bg-white/[0.035] px-7 py-7 text-center sm:px-9">
           <img
