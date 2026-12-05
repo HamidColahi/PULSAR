@@ -77,6 +77,7 @@ Modified: 2026-11-16 Asia/Baku
         <div
           v-if="!hiddenFields.includes(field)"
           class="rounded-xl border border-border bg-panel-alt p-3"
+          :class="isFieldReadonly(field) ? 'field-card-readonly' : 'field-card-editable'"
           @dblclick.stop="openExpandedField(field)"
         >
           <label
@@ -108,7 +109,7 @@ Modified: 2026-11-16 Asia/Baku
             :placeholder="getDatePlaceholder()"
             :readonly="isFieldReadonly(field)"
             :dir="dateInputDirection"
-            class="input"
+            :class="getFieldControlClass(field)"
           />
 
           <input
@@ -116,7 +117,7 @@ Modified: 2026-11-16 Asia/Baku
             v-model="form[field]"
             type="url"
             :readonly="isFieldReadonly(field)"
-            class="input"
+            :class="getFieldControlClass(field)"
           />
 
           <select
@@ -125,7 +126,7 @@ Modified: 2026-11-16 Asia/Baku
             "
             v-model="form[field]"
             :disabled="isFieldReadonly(field)"
-            class="input"
+            :class="getFieldControlClass(field)"
           >
             <option value=""></option>
 
@@ -143,14 +144,14 @@ Modified: 2026-11-16 Asia/Baku
             v-model="form[field]"
             type="checkbox"
             :disabled="isFieldReadonly(field)"
-            class="h-4 w-4 accent-indigo-500"
+            :class="getCheckboxClass(field)"
           />
 
           <textarea
             v-else-if="fieldTypes[field] === 'textarea'"
             v-model="form[field]"
             :readonly="isFieldReadonly(field)"
-            class="input"
+            :class="getFieldControlClass(field)"
             rows="3"
           ></textarea>
 
@@ -163,7 +164,7 @@ Modified: 2026-11-16 Asia/Baku
               type="file"
               :accept="getFileAccept(field)"
               :disabled="isFieldReadonly(field)"
-              class="input file-input"
+              :class="['input', 'file-input', getFieldControlClass(field)]"
               @change="onFileChange(field, $event)"
             />
 
@@ -221,7 +222,7 @@ Modified: 2026-11-16 Asia/Baku
             v-model="form[field]"
             type="text"
             :readonly="isFieldReadonly(field)"
-            class="input"
+            :class="getFieldControlClass(field)"
           />
 
           <p
@@ -797,6 +798,18 @@ function isFieldReadonly(field) {
   )
 }
 
+function getFieldControlClass(field) {
+  return isFieldReadonly(field)
+    ? 'input-readonly'
+    : 'input-editable'
+}
+
+function getCheckboxClass(field) {
+  return isFieldReadonly(field)
+    ? 'checkbox-control checkbox-readonly'
+    : 'checkbox-control checkbox-editable'
+}
+
 // --------------------------------------------------
 // Expanded Field
 // --------------------------------------------------
@@ -1224,6 +1237,38 @@ watch(
     0 0 0 2px
     rgba(136,134,174,.4);
   outline: none;
+}
+
+.input-editable {
+  background-color: var(--color-input);
+  border-style: solid;
+}
+
+.input-readonly {
+  background-color: var(--color-panel-alt, var(--color-input));
+  border-style: dashed;
+  color: var(--color-input-text);
+  cursor: default;
+}
+
+.input-readonly:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.checkbox-control {
+  width: 1rem;
+  height: 1rem;
+  accent-color: #827de0;
+}
+
+.checkbox-editable {
+  cursor: pointer;
+}
+
+.checkbox-readonly {
+  cursor: not-allowed;
+  opacity: .75;
 }
 
 .file-input {
