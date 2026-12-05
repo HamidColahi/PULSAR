@@ -77,7 +77,6 @@ Modified: 2026-11-16 Asia/Baku
         <div
           v-if="!hiddenFields.includes(field)"
           class="rounded-xl border border-border bg-panel-alt p-3"
-          :class="isFieldReadonly(field) ? 'field-card-readonly' : 'field-card-editable'"
           @dblclick.stop="openExpandedField(field)"
         >
           <label
@@ -1256,6 +1255,11 @@ watch(
   cursor: not-allowed;
 }
 
+.input-readonly:focus {
+  border-color: var(--color-border);
+  box-shadow: none;
+}
+
 .checkbox-control {
   width: 1rem;
   height: 1rem;
@@ -1278,7 +1282,7 @@ watch(
 
 .file-input:disabled {
   cursor: not-allowed;
-  opacity: .6;
+  opacity: 1;
 }
 
 .file-status {
