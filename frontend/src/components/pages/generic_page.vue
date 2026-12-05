@@ -716,6 +716,7 @@ async function appendCurrentParentRecord() {
 
 const selectedRecord = ref(null)
 const gridSelectedRecord = ref(null)
+const gridSelectedId = ref(null)
 const formSourceRecord = ref({})
 const formInheritedRecord = ref({})
 const formGridSourceRecord = ref({})
@@ -1050,6 +1051,7 @@ function clearGridRecords() {
   gridHasRetrieved.value = false
   selectedRecord.value = null
   gridSelectedRecord.value = null
+  gridSelectedId.value = null
   selectedId.value = null
 }
 
@@ -1061,6 +1063,7 @@ function handleGridFiltersChange(filters) {
   if (JSON.stringify(nextFilters) !== JSON.stringify(gridSearchFilters.value)) {
     selectedRecord.value = null
     gridSelectedRecord.value = null
+    gridSelectedId.value = null
     selectedId.value = null
   }
 
@@ -1156,13 +1159,16 @@ async function handleRowSelected(row) {
 
   if (!row) {
     selectedId.value = null
+    gridSelectedId.value = null
     return
   }
 
   try {
     await resolveRecordIdentity(row, derivedGridName, props.gridFieldMode)
+    gridSelectedId.value = selectedId.value
   } catch (err) {
     selectedId.value = null
+    gridSelectedId.value = null
     console.error('generic_page: selected record identity resolution failed', err)
   }
 }
@@ -1428,9 +1434,13 @@ async function onFormSave(formData) {
       gridSelectedRecord.value = formMode.value === 'update'
         ? { ...savedRecord }
         : null
+      gridSelectedId.value = formMode.value === 'update'
+        ? selectedId.value
+        : null
     } else {
       selectedRecord.value = null
       gridSelectedRecord.value = null
+      gridSelectedId.value = null
       selectedId.value = null
     }
 
@@ -1564,6 +1574,14 @@ async function onFormDelete(deletedId) {
 
 function closeForm() {
   formError.value = null
+
+  if (formMode.value === 'insert') {
+    selectedRecord.value = gridSelectedRecord.value
+      ? { ...gridSelectedRecord.value }
+      : null
+    selectedId.value = gridSelectedId.value
+  }
+
   showForm.value = false
 }
 
@@ -1621,6 +1639,7 @@ async function initializePage() {
 
     selectedRecord.value = null
     gridSelectedRecord.value = null
+    gridSelectedId.value = null
     selectedId.value = null
 
     await fetchGridBase()
@@ -1654,6 +1673,7 @@ watch(
 
     selectedRecord.value = null
     gridSelectedRecord.value = null
+    gridSelectedId.value = null
     selectedId.value = null
     showForm.value = false
     formError.value = null
