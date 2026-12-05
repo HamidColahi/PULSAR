@@ -61,8 +61,8 @@ class GridExportInput(BaseModel):
     renderer_type: str = Field(min_length=1, max_length=80)
     where_filters: dict[str, Any] = Field(default_factory=dict)
     grid_search: dict[str, Any] = Field(default_factory=dict)
-    field_order: list[str] = Field(default_factory=list)
-    field_labels: dict[str, str] = Field(default_factory=dict)
+    field_order: list[str] = Field(default_factory=list, max_length=200)
+    field_labels: dict[str, str] = Field(default_factory=dict, max_length=200)
     title: str | None = Field(default=None, max_length=255)
     rtl: bool = False
 
@@ -73,8 +73,8 @@ class ReportExportInput(BaseModel):
     source_component_name: str = Field(min_length=1, max_length=255)
     renderer_type: str = Field(min_length=1, max_length=80)
     report_id: UUID | None = None
-    columns: list[dict[str, Any]] = Field(default_factory=list)
-    filters: list[dict[str, Any]] = Field(default_factory=list)
+    columns: list[dict[str, Any]] = Field(default_factory=list, max_length=200)
+    filters: list[dict[str, Any]] = Field(default_factory=list, max_length=200)
     selected_record: dict[str, Any] = Field(default_factory=dict)
     runtime_context: dict[str, Any] = Field(default_factory=dict)
     field_labels: dict[str, str] = Field(default_factory=dict)
@@ -518,7 +518,12 @@ async def export_grid(
         raise HTTPException(status_code=422, detail="The Grid has no exportable fields.")
 
     requested_order = payload.field_order or list(field_configs)
-    if len(requested_order) > len(field_configs) or set(requested_order) - set(field_configs):
+    if (
+        len(requested_order) > 200
+        or len(set(requested_order)) != len(requested_order)
+        or len(requested_order) > len(field_configs)
+        or set(requested_order) - set(field_configs)
+    ):
         raise HTTPException(status_code=422, detail="Renderer columns contain fields that are not visible in the Grid.")
     if not requested_order:
         raise HTTPException(status_code=422, detail="At least one Grid column must be visible.")
