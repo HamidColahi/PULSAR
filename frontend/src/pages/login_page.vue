@@ -212,7 +212,7 @@ watch(language, () => {
 
     <TopControls :pageTitleKey="pageTitleKey" />
 
-    <main class="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(360px,440px)_minmax(0,1fr)] lg:gap-12">
+    <main dir="ltr" class="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(360px,440px)_minmax(0,1fr)] lg:gap-12">
       <section
         v-if="Object.keys(translations).length > 0"
         :dir="isRtl ? 'rtl' : 'ltr'"
@@ -237,7 +237,7 @@ watch(language, () => {
 
         <form @submit.prevent="submitLogin" class="space-y-5 px-7 py-7 sm:px-9 sm:py-8">
           <div>
-            <label for="email" class="mb-2 block text-xs font-semibold text-slate-200">
+            <label for="email" :class="isRtl ? 'text-right' : 'text-left'" class="mb-2 block text-xs font-semibold text-slate-200">
               {{ translations['login.email.label'] }}
             </label>
             <input
@@ -245,6 +245,7 @@ watch(language, () => {
               v-model="email"
               type="email"
               :placeholder="translations['login.email.label']"
+              :dir="isRtl ? 'rtl' : 'ltr'"
               class="pulsar-field"
               autocomplete="username"
               required
@@ -252,7 +253,7 @@ watch(language, () => {
           </div>
 
           <div>
-            <label for="password" class="mb-2 block text-xs font-semibold text-slate-200">
+            <label for="password" :class="isRtl ? 'text-right' : 'text-left'" class="mb-2 block text-xs font-semibold text-slate-200">
               {{ translations['login.password.label'] }}
             </label>
             <input
@@ -260,6 +261,7 @@ watch(language, () => {
               v-model="password"
               type="password"
               placeholder="••••••••"
+              :dir="isRtl ? 'rtl' : 'ltr'"
               class="pulsar-field"
               autocomplete="current-password"
               required
