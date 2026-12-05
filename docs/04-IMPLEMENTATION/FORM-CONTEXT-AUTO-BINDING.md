@@ -20,7 +20,7 @@ The form source record is assembled in this order:
 
 Later sources override earlier values when field names match.
 
-For every field configured on the target Form, an initial value is copied when the source record contains the same field name and the value is not `null` or `undefined`.
+INSERT no longer copies arbitrary same-name values from the selected Grid row or the complete navigation record. Direct inheritance is limited to resolved parent-key context. The selected Grid row is used only as an input to resolve explicit Grid/Form `where_clause` bindings. Consequently, ordinary fields such as title, date, and description remain empty unless a developer-defined Form default supplies a value.
 
 The target component's existing `components_base.where_clause` is then resolved through `component_where.py`. Resolved filter values override same-name copied values for matching configured Form fields. This preserves the existing `parm[n]` contract and makes explicit component scope bindings authoritative.
 
@@ -33,8 +33,10 @@ The normal `components_config.default_value` behavior remains the fallback: defa
 - The current Grid selection is captured before the Form model is initialized.
 - Parent/navigation context and the selected Grid record are combined into a source record.
 - When the parent context does not provide a target primary-key value, a same-name primary key found only on the current Grid row is not copied into the new record.
-- Matching target Form fields are initialized automatically.
-- Explicit `where_clause` bindings are resolved and applied to matching Form fields.
+- Parent-key context values are initialized only when the target Form contains the matching field.
+- Explicit Grid and Form `where_clause` bindings are resolved and applied to matching Form fields; runtime identity values are eligible only when referenced by those bindings.
+- The selected Grid row is never used as a general-purpose value template. Ordinary fields such as title, date, and description are not copied.
+- Fields whose names begin with `log_` are excluded from inherited and where-clause initialization.
 - The same source record is retained for resolving context while the form is initialized.
 - INSERT does not send existing-record scope filters to the data endpoint; unresolved optional parent parameters do not prevent opening a standalone INSERT form.
 - Database-generated primary keys remain unset when no source value exists; database defaults continue to own their generation.
@@ -58,7 +60,7 @@ The new endpoint:
 
 The frontend transports this metadata through `useComponentKey.getKeyFields()`; it does not parse the `primary_key` string itself.
 
-The dynamic Form receives `primary_key_fields` as runtime metadata and treats every listed field as read-only in INSERT, UPDATE, and VIEW modes. This rule takes precedence over editable field configuration and also applies to expanded-field editing.
+The dynamic Form receives `primary_key_fields` as runtime metadata and treats every listed field as read-only in INSERT, UPDATE, and VIEW modes. Fields following the platform audit naming convention (`log_*`) are also read-only regardless of their editable field configuration. This rule takes precedence over editable field configuration and also applies to expanded-field editing.
 
 The Backend independently protects UPDATE operations. Before building the update statement, `component_data.py` removes every primary-key field from the submitted update payload using `exclude_primary_key_fields()`. The target identity remains supplied separately through the existing record-identity route parameter. Composite primary keys are handled by the same centralized analyzer.
 
