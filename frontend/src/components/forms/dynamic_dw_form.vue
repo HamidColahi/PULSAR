@@ -76,7 +76,8 @@ Modified: 2026-11-16 Asia/Baku
       >
         <div
           v-if="!hiddenFields.includes(field)"
-          class="rounded-xl border border-border bg-panel-alt p-3"
+          class="form-field-card rounded-xl border border-border p-3"
+          :class="isFieldReadonly(field) ? 'field-card-readonly' : 'field-card-editable'"
           @dblclick.stop="openExpandedField(field)"
         >
           <label
@@ -1238,14 +1239,35 @@ watch(
   outline: none;
 }
 
-.input-editable {
-  background-color: var(--color-input);
-  border-style: solid;
+.form-field-card {
+  background-color: var(--color-panel-alt);
+  transition: background-color .16s ease;
+}
+
+.field-card-readonly {
+  background-color: var(--color-panel-alt);
+}
+
+.field-card-editable {
+  background-color: color-mix(
+    in srgb,
+    var(--color-panel-alt) 84%,
+    white 16%
+  );
+}
+
+.input-editable,
+.input-readonly {
+  background-color: transparent;
+  border-color: transparent;
+  border-radius: .35rem;
+}
+
+.input-editable:focus {
+  background-color: transparent;
 }
 
 .input-readonly {
-  background-color: var(--color-panel-alt, var(--color-input));
-  border-style: dashed;
   color: var(--color-input-text);
   cursor: default;
 }
@@ -1256,7 +1278,7 @@ watch(
 }
 
 .input-readonly:focus {
-  border-color: var(--color-border);
+  border-color: transparent;
   box-shadow: none;
 }
 
