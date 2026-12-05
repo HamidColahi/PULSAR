@@ -26,7 +26,12 @@ In collaboration with GPT4 Chat Assistant: Bahram
       <div class="flex flex-wrap gap-1.5">
         <button class="report-action" :disabled="loading" @click="saveAs">{{ labels.saveAs }}</button>
         <button class="report-action" :disabled="loading" @click="resetDesign">{{ labels.reset }}</button>
-        <button class="report-action" :disabled="loading" @click="runReport">{{ labels.run }}</button>
+        <label class="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-[10px] text-label">
+          <input type="checkbox" :checked="props.autoRetrieve" :disabled="!props.autoRetrieveReady"
+            @change="emit('update:auto-retrieve', $event.target.checked)" class="accent-primary" />
+          <span>{{ labels.autoRetrieve }}</span>
+        </label>
+        <button class="report-action" :disabled="loading" @click="runReport(true, true)">{{ labels.run }}</button>
         <button class="report-action" :disabled="loading" @click="panelOpen = !panelOpen">{{ panelOpen ? labels.hideDesigner : labels.showDesigner }}</button>
         <button v-if="canShare" class="report-action" :disabled="loading" @click="openDesigner('sharing')">{{ labels.share }}</button>
         <button v-if="canPublish && sharingPolicy !== 'PUBLIC'" class="report-action" :disabled="loading || !selectedReportId" @click="publishReport">{{ labels.publish }}</button>
@@ -158,7 +163,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                 {{ labels.addSqlFilter }}
               </button>
             </div>
-            <button class="report-action report-primary w-full" :disabled="loading" @click="runReport">{{ labels.applyFilters }}</button>
+            <button class="report-action report-primary w-full" :disabled="loading" @click="runReport(true, true)">{{ labels.applyFilters }}</button>
           </section>
 
           <section v-else-if="activeTab === 'sorting'" class="space-y-2">
@@ -282,10 +287,12 @@ const props = defineProps({
   baseConfig: { type: Object, default: () => ({}) },
   items: { type: Array, default: () => [] },
   runtimeContext: { type: Object, default: () => ({}) },
-  selectedRecord: { type: Object, default: () => ({}) }
+  selectedRecord: { type: Object, default: () => ({}) },
+  autoRetrieve: { type: Boolean, default: true },
+  autoRetrieveReady: { type: Boolean, default: false }
 })
 
-defineEmits(['row-selected'])
+const emit = defineEmits(['row-selected', 'update:auto-retrieve'])
 
 const { translate } = useTranslation()
 
@@ -384,6 +391,7 @@ const labelDictionary = {
   value: 'report.value',
   addCondition: 'report.addCondition',
   applyFilters: 'report.applyFilters',
+  autoRetrieve: 'pulsar.grid.autoRetrieve',
   sorting: 'report.sorting',
   noSort: 'report.noSort',
   ascending: 'report.ascending',
@@ -796,7 +804,15 @@ function handleReportSelectionChange(pageSelectedRows, options = {}) {
   selectedReportIdentities.value = [...selectedByIdentity.keys()]
 }
 
-async function runReport(resetPage = true) {
+async function runReport(resetPage = true, force = false) {
+  if (!force && !props.autoRetrieve) {
+    gridItems.value = []
+    reportAggregates.value = {}
+    totalRows.value = 0
+    selectedReportRows.value = []
+    selectedReportIdentities.value = []
+    return
+  }
   if (resetPage) {
     offset.value = 0
     selectedReportRows.value = []
@@ -829,19 +845,19 @@ async function runReport(resetPage = true) {
 }
 
 defineExpose({
-  runReport
+  runReport: (resetPage = true) => runReport(resetPage, true)
 })
 
 async function previousPage() {
   if (offset.value <= 0) return
   offset.value = Math.max(0, offset.value - pageSize)
-  await runReport(false)
+  await runReport(false, true)
 }
 
 async function nextPage() {
   if (offset.value + pageSize >= totalRows.value) return
   offset.value += pageSize
-  await runReport(false)
+  await runReport(false, true)
 }
 
 async function loadDefaultSortPreference() {
@@ -1184,6 +1200,22 @@ watch(language, async () => {
 })
 
 watch(
+  () => props.autoRetrieve,
+  enabled => {
+    if (!enabled) {
+      gridItems.value = []
+      reportAggregates.value = {}
+      totalRows.value = 0
+      offset.value = 0
+      selectedReportRows.value = []
+      selectedReportIdentities.value = []
+    } else if (props.autoRetrieveReady) {
+      runReport()
+    }
+  }
+)
+
+watch(
   () => props.items,
   items => {
     if (!selectedReportId.value && Array.isArray(items)) {
@@ -1196,7 +1228,7 @@ watch(
 watch(
   () => props.selectedRecord,
   () => {
-    runReport()
+    if (props.autoRetrieve) runReport()
   },
   { deep: true }
 )
