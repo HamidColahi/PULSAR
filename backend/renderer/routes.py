@@ -569,8 +569,14 @@ async def export_grid(
         if sort_mode == 1:
             user_sortable_fields.add(field_name)
         elif sort_mode in (2, 3):
+            sort_order = metadata.get("field_sort_order")
+            if sort_order is None or int(sort_order) < 1:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Invalid forced sort order for field '{field_name}'.",
+                )
             forced_sort.append((
-                int(metadata.get("field_sort_order") or 0),
+                int(sort_order),
                 field_name,
                 "desc" if sort_mode == 2 else "asc",
             ))
