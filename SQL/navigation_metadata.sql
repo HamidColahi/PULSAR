@@ -87,5 +87,88 @@ VALUES
     ('DEVELOPMENT', 'Development & Documentation', 'code', 50, 'active')
 ON CONFLICT (c_group_code) DO NOTHING;
 
+
+-- Initial page placement is metadata configuration, not frontend routing logic.
+-- Unclassified pages remain visible under the General group.
+INSERT INTO pulsar.t_navigation_item
+    (c_group_id, page_key, c_title, c_icon, c_order, c_state)
+SELECT
+    target_group.c_group_id,
+    dp.page_key,
+    NULL,
+    'file-text',
+    100,
+    'active'
+FROM pulsar.dynamic_page dp
+CROSS JOIN LATERAL (
+    SELECT c_group_id
+    FROM pulsar.t_navigation_group
+    WHERE c_group_code = CASE
+        WHEN dp.page_key ILIKE 'page_t_ai_%' THEN 'AI'
+        WHEN dp.page_key ILIKE 'page_t_cln_%'
+          OR dp.page_key ILIKE '%project%' THEN 'BUSINESS'
+        WHEN dp.page_key ILIKE '%user%'
+          OR dp.page_key ILIKE '%permission%'
+          OR dp.page_key ILIKE '%profile%'
+          OR dp.page_key ILIKE '%access%' THEN 'ADMIN'
+        WHEN dp.page_key ILIKE '%data_model%'
+          OR dp.page_key ILIKE '%data_struct%'
+          OR dp.page_key ILIKE '%domain%'
+          OR dp.page_key ILIKE '%translation%' THEN 'DATA'
+        WHEN dp.page_key ILIKE '%function%'
+          OR dp.page_key ILIKE '%error_log%'
+          OR dp.page_key ILIKE '%source_trace%' THEN 'DEVELOPMENT'
+        ELSE 'GENERAL'
+    END
+      AND c_state = 'active'
+    LIMIT 1
+) target_group
+ON CONFLICT (c_group_id, page_key) DO NOTHING;
+
+INSERT INTO pulsar.translation_dictionary
+    (item_code, language_code, translated_text)
+VALUES
+    ('navigation.workspace', 'en', 'Workspace'),
+    ('navigation.workspace', 'fa', 'محیط کاری'),
+    ('navigation.workspace.subtitle', 'en', 'Your permitted pages, favorites, and recent activity'),
+    ('navigation.workspace.subtitle', 'fa', 'صفحات مجاز، علاقه‌مندی‌ها و فعالیت‌های اخیر شما'),
+    ('navigation.search', 'en', 'Search permitted pages...'),
+    ('navigation.search', 'fa', 'جستجو در صفحات مجاز...'),
+    ('navigation.loading', 'en', 'Loading navigation...'),
+    ('navigation.loading', 'fa', 'در حال بارگذاری منو...'),
+    ('navigation.no_matches', 'en', 'No matching pages'),
+    ('navigation.no_matches', 'fa', 'صفحه‌ای یافت نشد'),
+    ('navigation.available_pages', 'en', 'Available pages'),
+    ('navigation.available_pages', 'fa', 'صفحات در دسترس'),
+    ('navigation.favorites', 'en', 'Favorites'),
+    ('navigation.favorites', 'fa', 'علاقه‌مندی‌ها'),
+    ('navigation.recent_pages', 'en', 'Recent pages'),
+    ('navigation.recent_pages', 'fa', 'صفحات اخیر'),
+    ('navigation.my_favorites', 'en', 'My Favorites'),
+    ('navigation.my_favorites', 'fa', 'علاقه‌مندی‌های من'),
+    ('navigation.personal_shortcuts', 'en', 'Your personal shortcuts'),
+    ('navigation.personal_shortcuts', 'fa', 'میانبرهای شخصی شما'),
+    ('navigation.no_favorites', 'en', 'No favorites yet. Add a page from the navigation list.'),
+    ('navigation.no_favorites', 'fa', 'هنوز صفحه‌ای به علاقه‌مندی‌ها اضافه نشده است. از فهرست منو صفحه‌ای انتخاب کنید.'),
+    ('navigation.recent_description', 'en', 'Pages you opened recently'),
+    ('navigation.recent_description', 'fa', 'صفحات بازشده در آخرین بازدیدها'),
+    ('navigation.no_recent', 'en', 'Your recently visited pages will appear here.'),
+    ('navigation.no_recent', 'fa', 'صفحات اخیراً بازشده در این قسمت نمایش داده می‌شوند.'),
+    ('navigation.visits', 'en', 'visits'),
+    ('navigation.visits', 'fa', 'بار بازدید'),
+    ('navigation.group.BUSINESS', 'en', 'Business'),
+    ('navigation.group.BUSINESS', 'fa', 'کسب‌وکار'),
+    ('navigation.group.AI', 'en', 'Artificial Intelligence'),
+    ('navigation.group.AI', 'fa', 'هوش مصنوعی'),
+    ('navigation.group.DATA', 'en', 'Data Management'),
+    ('navigation.group.DATA', 'fa', 'مدیریت داده'),
+    ('navigation.group.ADMIN', 'en', 'Administration'),
+    ('navigation.group.ADMIN', 'fa', 'مدیریت سامانه'),
+    ('navigation.group.DEVELOPMENT', 'en', 'Development & Documentation'),
+    ('navigation.group.DEVELOPMENT', 'fa', 'توسعه و مستندات'),
+    ('navigation.group.GENERAL', 'en', 'General'),
+    ('navigation.group.GENERAL', 'fa', 'عمومی')
+ON CONFLICT (item_code, language_code) DO NOTHING;
+
 -- No page permissions are created or changed by this migration.
 -- Visibility and route access remain controlled by t_page_usracc and backend guards.
