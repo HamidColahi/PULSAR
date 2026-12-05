@@ -247,6 +247,38 @@ def _render_pdf(columns: list[dict], rows: list[dict], title: str, rtl: bool) ->
     return output.getvalue()
 
 
+def append_total_row(
+    columns: list[dict],
+    rows: list[dict],
+    aggregates: dict[str, Any],
+    rtl: bool = False,
+) -> tuple[list[dict], list[dict]]:
+    """Append the Grid's all-rows aggregate footer when aggregate columns exist."""
+    aggregate_fields = {
+        column["field"]
+        for column in columns
+        if column["field"] in aggregates
+    }
+    if not aggregate_fields:
+        return columns, rows
+
+    label_field = "__renderer_total_label"
+    existing_fields = {column["field"] for column in columns}
+    while label_field in existing_fields:
+        label_field = "_" + label_field
+
+    output_columns = [{"field": label_field, "label": ""}, *columns]
+    for row in rows:
+        row[label_field] = ""
+
+    total_row = {label_field: "مجموع کل" if rtl else "All total"}
+    for column in columns:
+        field_name = column["field"]
+        total_row[field_name] = aggregates.get(field_name, "")
+    rows.append(total_row)
+    return output_columns, rows
+
+
 def render_export(
     handler_name: str,
     columns: list[dict],
