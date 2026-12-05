@@ -1558,6 +1558,7 @@ async function onFormDelete(deletedId) {
     showForm.value = false
     selectedRecord.value = null
     gridSelectedRecord.value = null
+    gridSelectedId.value = null
     selectedId.value = null
   } catch (err) {
     const messageKey = err?.response?.data?.detail?.message_key
