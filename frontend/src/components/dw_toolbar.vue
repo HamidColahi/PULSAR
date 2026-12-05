@@ -253,6 +253,8 @@ const translations = ref({
   view: 'view',
   delete: 'delete',
   renderer: 'renderer',
+  rendererLoading: 'renderer.loading',
+  rendererNone: 'renderer.no_available_formats',
   refresh: 'refresh'
 })
 
