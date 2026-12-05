@@ -85,7 +85,7 @@ def _render_markdown(columns: list[dict], rows: list[dict], title: str) -> bytes
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
-def _render_xlsx(columns: list[dict], rows: list[dict], title: str) -> bytes:
+def _render_xlsx(columns: list[dict], rows: list[dict], title: str, rtl: bool) -> bytes:
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font
     from openpyxl.utils import get_column_letter
@@ -93,7 +93,7 @@ def _render_xlsx(columns: list[dict], rows: list[dict], title: str) -> bytes:
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = "PULSAR"
-    sheet.sheet_view.rightToLeft = True
+    sheet.sheet_view.rightToLeft = rtl
     sheet.freeze_panes = "A2"
     sheet.append([_xlsx_value(column["label"]) for column in columns])
     for cell in sheet[1]:
@@ -112,7 +112,7 @@ def _render_xlsx(columns: list[dict], rows: list[dict], title: str) -> bytes:
     return output.getvalue()
 
 
-def _render_docx(columns: list[dict], rows: list[dict], title: str) -> bytes:
+def _render_docx(columns: list[dict], rows: list[dict], title: str, rtl: bool) -> bytes:
     from docx import Document
     from docx.enum.section import WD_ORIENT
     from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -130,19 +130,22 @@ def _render_docx(columns: list[dict], rows: list[dict], title: str) -> bytes:
     heading.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     table = document.add_table(rows=1, cols=max(1, len(columns)))
     table.style = "Table Grid"
-    table_properties = table._tbl.tblPr
-    table_direction = OxmlElement("w:bidiVisual")
-    table_properties.append(table_direction)
+    if rtl:
+        table_properties = table._tbl.tblPr
+        table_direction = OxmlElement("w:bidiVisual")
+        table_properties.append(table_direction)
     for index, column in enumerate(columns):
         cell = table.rows[0].cells[index]
         cell.text = str(column["label"])
         for paragraph in cell.paragraphs:
-            paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-            paragraph_properties = paragraph._p.get_or_add_pPr()
-            paragraph_properties.append(OxmlElement("w:bidi"))
+            paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT if rtl else WD_ALIGN_PARAGRAPH.LEFT
+            if rtl:
+                paragraph_properties = paragraph._p.get_or_add_pPr()
+                paragraph_properties.append(OxmlElement("w:bidi"))
             for run in paragraph.runs:
-                run_properties = run._r.get_or_add_rPr()
-                run_properties.append(OxmlElement("w:rtl"))
+                if rtl:
+                    run_properties = run._r.get_or_add_rPr()
+                    run_properties.append(OxmlElement("w:rtl"))
                 run.bold = True
                 run.font.size = Pt(8)
     for row in rows:
@@ -150,21 +153,23 @@ def _render_docx(columns: list[dict], rows: list[dict], title: str) -> bytes:
         for index, column in enumerate(columns):
             cells[index].text = _safe_value(row.get(column["field"]))
             for paragraph in cells[index].paragraphs:
-                paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-                paragraph_properties = paragraph._p.get_or_add_pPr()
-                paragraph_properties.append(OxmlElement("w:bidi"))
+                paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT if rtl else WD_ALIGN_PARAGRAPH.LEFT
+                if rtl:
+                    paragraph_properties = paragraph._p.get_or_add_pPr()
+                    paragraph_properties.append(OxmlElement("w:bidi"))
                 for run in paragraph.runs:
-                    run_properties = run._r.get_or_add_rPr()
-                    run_properties.append(OxmlElement("w:rtl"))
+                    if rtl:
+                        run_properties = run._r.get_or_add_rPr()
+                        run_properties.append(OxmlElement("w:rtl"))
                     run.font.size = Pt(8)
     output = io.BytesIO()
     document.save(output)
     return output.getvalue()
 
 
-def _render_pdf(columns: list[dict], rows: list[dict], title: str) -> bytes:
+def _render_pdf(columns: list[dict], rows: list[dict], title: str, rtl: bool) -> bytes:
     from reportlab.lib import colors
-    from reportlab.lib.enums import TA_RIGHT
+    from reportlab.lib.enums import TA_LEFT, TA_RIGHT
     from reportlab.lib.pagesizes import A4, landscape
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.units import mm
@@ -188,16 +193,20 @@ def _render_pdf(columns: list[dict], rows: list[dict], title: str) -> bytes:
             except Exception:
                 continue
 
-    try:
-        import arabic_reshaper
-        from bidi.algorithm import get_display
-        def rtl_text(value: Any) -> str:
-            raw = _safe_value(value)
-            try:
-                return get_display(arabic_reshaper.reshape(raw))
-            except Exception:
-                return raw
-    except ImportError:
+    if rtl:
+        try:
+            import arabic_reshaper
+            from bidi.algorithm import get_display
+            def rtl_text(value: Any) -> str:
+                raw = _safe_value(value)
+                try:
+                    return get_display(arabic_reshaper.reshape(raw))
+                except Exception:
+                    return raw
+        except ImportError:
+            def rtl_text(value: Any) -> str:
+                return _safe_value(value)
+    else:
         def rtl_text(value: Any) -> str:
             return _safe_value(value)
 
@@ -212,14 +221,16 @@ def _render_pdf(columns: list[dict], rows: list[dict], title: str) -> bytes:
         title=title,
     )
     styles = getSampleStyleSheet()
-    title_style = ParagraphStyle("PulsarTitle", parent=styles["Title"], fontName=font_name, alignment=TA_RIGHT)
-    cell_style = ParagraphStyle("PulsarCell", parent=styles["BodyText"], fontName=font_name, fontSize=7, leading=9, alignment=TA_RIGHT)
+    text_alignment = TA_RIGHT if rtl else TA_LEFT
+    title_style = ParagraphStyle("PulsarTitle", parent=styles["Title"], fontName=font_name, alignment=text_alignment)
+    cell_style = ParagraphStyle("PulsarCell", parent=styles["BodyText"], fontName=font_name, fontSize=7, leading=9, alignment=text_alignment)
     story = [Paragraph(escape(rtl_text(title)), title_style), Spacer(1, 5 * mm)]
-    matrix = [[Paragraph(escape(rtl_text(column["label"])), cell_style) for column in columns]]
+    ordered_columns = list(reversed(columns)) if rtl else columns
+    matrix = [[Paragraph(escape(rtl_text(column["label"])), cell_style) for column in ordered_columns]]
     for row in rows:
-        matrix.append([Paragraph(escape(rtl_text(row.get(column["field"]))), cell_style) for column in columns])
+        matrix.append([Paragraph(escape(rtl_text(row.get(column["field"]))), cell_style) for column in ordered_columns])
     if matrix and columns:
-        table = Table(matrix, repeatRows=1, hAlign="RIGHT")
+        table = Table(matrix, repeatRows=1, hAlign="RIGHT" if rtl else "LEFT")
         table.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E8EDF5")),
             ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#172033")),
@@ -241,6 +252,7 @@ def render_export(
     columns: list[dict],
     rows: list[dict],
     title: str,
+    rtl: bool = False,
 ) -> tuple[bytes, str, str]:
     """Render a bounded, already-authorized row set using a fixed handler."""
     extension, content_type = resolve_handler(handler_name)
@@ -256,11 +268,11 @@ def render_export(
     elif extension == "md":
         content = _render_markdown(normalized_columns, rows, title)
     elif extension == "xlsx":
-        content = _render_xlsx(normalized_columns, rows, title)
+        content = _render_xlsx(normalized_columns, rows, title, rtl)
     elif extension == "docx":
-        content = _render_docx(normalized_columns, rows, title)
+        content = _render_docx(normalized_columns, rows, title, rtl)
     elif extension == "pdf":
-        content = _render_pdf(normalized_columns, rows, title)
+        content = _render_pdf(normalized_columns, rows, title, rtl)
     else:
         raise ValueError("Unsupported Renderer extension.")
     return content, extension, content_type
