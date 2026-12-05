@@ -47,6 +47,7 @@ from reporting.service import (
 )
 from renderer.service import (
     MAX_EXPORT_ROWS,
+    MAX_EXPORT_CELLS,
     append_total_row,
     render_export,
     resolve_handler,
@@ -605,12 +606,19 @@ async def export_grid(
     if order_terms:
         query = query.order_by(*order_terms)
 
-    result = await session.execute(query.limit(MAX_EXPORT_ROWS + 1))
+    row_limit = min(
+        MAX_EXPORT_ROWS,
+        max(1, MAX_EXPORT_CELLS // len(requested_order)),
+    )
+    result = await session.execute(query.limit(row_limit + 1))
     rows = [dict(row) for row in result.mappings().all()]
-    if len(rows) > MAX_EXPORT_ROWS:
+    if len(rows) > row_limit:
         raise HTTPException(
             status_code=413,
-            detail=f"Export exceeds the {MAX_EXPORT_ROWS:,}-row limit. Narrow the Grid filters and try again.",
+            detail=(
+                f"Export exceeds its current limit of {row_limit:,} rows "
+                f"for {len(requested_order):,} columns. Narrow the Grid filters or reduce visible columns."
+            ),
         )
 
     columns = [
@@ -686,6 +694,15 @@ async def export_report(
 
     field_metadata = await _load_field_metadata(session, payload.source_component_name)
     columns = _validate_columns(payload.columns, field_metadata)
+    visible_column_count = sum(
+        1 for column in columns if column.get("is_visible") is True
+    )
+    if visible_column_count < 1:
+        raise HTTPException(status_code=422, detail="At least one Report Generator column must be visible.")
+    row_limit = min(
+        MAX_EXPORT_ROWS,
+        max(1, MAX_EXPORT_CELLS // visible_column_count),
+    )
     allow_advanced, allow_sql = await _filter_permissions(
         session, user_id, payload.page_key
     )
@@ -706,13 +723,16 @@ async def export_report(
         profile_id=str(current_user.profile_id),
         selected_record=payload.selected_record,
         runtime_context=payload.runtime_context,
-        limit=MAX_EXPORT_ROWS + 1,
+        limit=row_limit + 1,
         offset=0,
     )
-    if result["total"] > MAX_EXPORT_ROWS or len(result["rows"]) > MAX_EXPORT_ROWS:
+    if result["total"] > row_limit or len(result["rows"]) > row_limit:
         raise HTTPException(
             status_code=413,
-            detail=f"Export exceeds the {MAX_EXPORT_ROWS:,}-row limit. Narrow the report filters and try again.",
+            detail=(
+                f"Export exceeds its current limit of {row_limit:,} rows "
+                f"for {visible_column_count:,} columns. Narrow the report filters or reduce visible columns."
+            ),
         )
 
     report_columns = [
