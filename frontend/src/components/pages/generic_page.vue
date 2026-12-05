@@ -715,6 +715,7 @@ async function appendCurrentParentRecord() {
 }
 
 const selectedRecord = ref(null)
+const formSourceRecord = ref({})
 
 const isFunctionOnboardingSelection = computed(() => {
   const record = selectedRecord.value
@@ -871,6 +872,7 @@ const {
 } = useComponentWhere()
 
 const {
+  getKeyFields,
   resolveKey
 } = useComponentKey()
 
@@ -911,10 +913,17 @@ const formConfigApis = {
 
 const gridRuntimeConfig = computed(() => gridConfig.value || {})
 
+const formPrimaryKeyFields = ref([])
+
 const activeFormConfig = computed(() => {
-  return formConfigApis[formMode.value]?.config?.value ||
+  const config = formConfigApis[formMode.value]?.config?.value ||
     formConfigApis.view?.config?.value ||
     {}
+
+  return {
+    ...config,
+    primary_key_fields: [...formPrimaryKeyFields.value]
+  }
 })
 
 async function loadFormModeConfig(mode) {
@@ -923,6 +932,11 @@ async function loadFormModeConfig(mode) {
 
   if (baseApi?.fetchBase) await baseApi.fetchBase()
   if (configApi?.fetchConfig) await configApi.fetchConfig()
+
+  const keyMetadata = await getKeyFields(derivedFormName)
+  formPrimaryKeyFields.value = Array.isArray(keyMetadata?.fields)
+    ? keyMetadata.fields
+    : []
 }
 
 function cleanObject(obj) {
@@ -965,7 +979,7 @@ async function buildFormQueryParams() {
   const filters = await resolveWhereFilters(
     derivedFormName,
     formMode.value,
-    selectedRecord.value
+    formSourceRecord.value
   )
 
   return buildQueryParams(filters)
@@ -1179,14 +1193,72 @@ function restoreSelectedRecord() {
   }
 }
 
+function buildFormSourceRecord(currentGridRecord = null) {
+  const source = {}
+
+  for (const parent of parentRecordContext.value) {
+    Object.assign(source, parent.values || {})
+  }
+
+  Object.assign(source, navigationRecord.value || {})
+  Object.assign(source, currentGridRecord || {})
+
+  return source
+}
+
+async function buildFormInitialValues(mode, sourceRecord) {
+  const config = formConfigApis[mode]?.config?.value || {}
+  const fields = config.fields || {}
+  const allowedFields = new Set(
+    config.field_order || Object.keys(fields)
+  )
+
+  const initialValues = {}
+
+  // Matching field names are inherited from the active record context.
+  for (const field of allowedFields) {
+    const value = sourceRecord?.[field]
+
+    if (value !== undefined && value !== null) {
+      initialValues[field] = value
+    }
+  }
+
+  // Explicit component where_clause bindings take precedence over name matching.
+  const resolved = await resolveWhereFilters(
+    derivedFormName,
+    mode,
+    sourceRecord
+  )
+
+  for (const [field, value] of Object.entries(resolved || {})) {
+    if (
+      allowedFields.has(field) &&
+      value !== undefined &&
+      value !== null
+    ) {
+      initialValues[field] = value
+    }
+  }
+
+  return initialValues
+}
+
 async function openForm(mode, record = null) {
   formMode.value = mode
   formError.value = null
 
+  const targetRecord = record || selectedRecord.value || null
+  const sourceRecord = buildFormSourceRecord(targetRecord)
+  formSourceRecord.value = sourceRecord
+
   await loadFormModeConfig(mode)
 
   if (mode === 'insert') {
-    selectedRecord.value = {}
+    selectedRecord.value = await buildFormInitialValues(
+      mode,
+      sourceRecord
+    )
     selectedId.value = null
     showForm.value = true
     return
@@ -1196,8 +1268,6 @@ async function openForm(mode, record = null) {
     console.warn('generic_page: form requested without selected grid record')
     return
   }
-
-  const targetRecord = record || selectedRecord.value
 
   if (!targetRecord) {
     console.warn('generic_page: form requested without target record')
