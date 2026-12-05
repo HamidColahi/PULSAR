@@ -1209,8 +1209,6 @@ watch(
       offset.value = 0
       selectedReportRows.value = []
       selectedReportIdentities.value = []
-    } else if (props.autoRetrieveReady) {
-      runReport()
     }
   }
 )
