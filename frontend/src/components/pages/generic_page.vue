@@ -643,7 +643,12 @@ async function loadPageFeaturePermissions() {
     canManageRendererAccess.value = grants.some(grant =>
       grant.permission_code === 'SECURITY.PERMISSION.GRANT' &&
       grant.is_effective === true &&
-      (!grant.page_key || grant.page_key === props.pageTitleKey)
+      (
+        grant.scope_type === 'SYSTEM' ||
+        grant.scope_type === 'SUBSYSTEM' ||
+        !grant.page_key ||
+        grant.page_key === props.pageTitleKey
+      )
     )
   } catch (err) {
     canViewColonyGuidance.value = false
