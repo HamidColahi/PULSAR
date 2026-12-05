@@ -77,6 +77,20 @@
             <span class="hidden sm:inline">{{ colonyGuidanceTitle }}</span>
           </button>
           <button
+            v-if="canManageRendererAccess"
+            type="button"
+            class="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-border bg-panel px-3 text-xs font-semibold text-label shadow-sm transition hover:border-primary hover:text-primary"
+            title="Renderer Access Management"
+            aria-label="Renderer Access Management"
+            @click="rendererAccessOpen = true"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4">
+              <circle cx="9" cy="8" r="3" />
+              <path d="M3.5 19c.5-3 2.4-4.5 5.5-4.5 1.4 0 2.6.3 3.5.9M16 11v8m-4-4h8" />
+            </svg>
+            <span class="hidden sm:inline">Renderer Access</span>
+          </button>
+          <button
             v-if="canManageFunctionOnboarding && isFunctionOnboardingSelection"
             type="button"
             class="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-border bg-panel px-3 text-xs font-semibold text-label shadow-sm transition hover:border-primary hover:text-primary"
@@ -207,6 +221,12 @@
       :context="colonyGuidanceContext"
       @close="colonyGuidanceOpen = false"
       @completed="handleColonyActionCompleted"
+    />
+
+    <RendererAccessPanel
+      :open="rendererAccessOpen"
+      :page-key="props.pageTitleKey"
+      @close="rendererAccessOpen = false"
     />
 
     <FunctionOnboardingDialog
@@ -383,6 +403,7 @@ import FunctionResultViewer from '@/components/common/function_result_viewer.vue
 import ReportGenerator from '@/components/reporting/ReportGenerator.vue'
 import ColonyGuidancePanel from '@/components/colony/ColonyGuidancePanel.vue'
 import FunctionOnboardingDialog from '@/components/functions/FunctionOnboardingDialog.vue'
+import RendererAccessPanel from '@/components/renderer/RendererAccessPanel.vue'
 
 import {
   useTranslation
@@ -584,6 +605,8 @@ const canViewColonyGuidance = ref(false)
 const colonyGuidanceOpen = ref(false)
 const colonyGuidanceTitle = ref('Colony Guidance')
 const canManageFunctionOnboarding = ref(false)
+const canManageRendererAccess = ref(false)
+const rendererAccessOpen = ref(false)
 const functionOnboardingOpen = ref(false)
 const functionOnboardingTitle = ref('Function Onboarding')
 
@@ -597,6 +620,7 @@ async function loadFunctionOnboardingTitle() {
 async function loadPageFeaturePermissions() {
   canViewColonyGuidance.value = false
   canManageFunctionOnboarding.value = false
+  canManageRendererAccess.value = false
 
   try {
     const response = await axios.get('/permissions/me')
@@ -611,9 +635,15 @@ async function loadPageFeaturePermissions() {
       grant.permission_code === 'FUNCTION.ONBOARDING.MANAGE' &&
       grant.is_effective === true
     )
+    canManageRendererAccess.value = grants.some(grant =>
+      grant.permission_code === 'SECURITY.PERMISSION.GRANT' &&
+      grant.is_effective === true &&
+      (!grant.page_key || grant.page_key === props.pageTitleKey)
+    )
   } catch (err) {
     canViewColonyGuidance.value = false
     canManageFunctionOnboarding.value = false
+    canManageRendererAccess.value = false
     console.warn('generic_page: page feature permissions could not be resolved', err)
   }
 }
