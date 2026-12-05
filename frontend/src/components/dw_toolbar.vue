@@ -149,6 +149,7 @@
           type="button"
           role="menuitem"
           :disabled="props.rendererExporting"
+          :title="renderer.c_description || renderer.c_title"
           class="block w-full px-3 py-2 text-left text-xs text-label transition hover:bg-panel-alt disabled:opacity-50"
           @click="emitAction('renderer-select', renderer)"
         >
