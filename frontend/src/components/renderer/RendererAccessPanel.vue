@@ -8,11 +8,11 @@
       <section class="flex max-h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border bg-panel shadow-2xl">
         <header class="flex items-center gap-3 border-b border-border px-4 py-3">
           <div class="min-w-0 flex-1">
-            <h2 class="text-sm font-semibold text-label">Renderer Access Management</h2>
+            <h2 class="text-sm font-semibold text-label">{{ labels.title }}</h2>
             <p class="mt-1 truncate text-[11px] text-muted">{{ pageKey }}</p>
           </div>
-          <button type="button" class="pulsar-action" :disabled="loading" @click="loadAccess">Refresh</button>
-          <button type="button" class="pulsar-action" @click="emit('close')">Close</button>
+          <button type="button" class="pulsar-action" :disabled="loading" @click="loadAccess">{{ labels.refresh }}</button>
+          <button type="button" class="pulsar-action" @click="emit('close')">{{ labels.close }}</button>
         </header>
 
         <div v-if="error" class="mx-4 mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300" role="alert">
@@ -20,13 +20,13 @@
         </div>
 
         <div class="min-h-0 flex-1 overflow-auto p-4">
-          <div v-if="loading" class="py-8 text-center text-xs text-muted">Loading Renderer access...</div>
-          <div v-else-if="!users.length" class="py-8 text-center text-xs text-muted">No active users have access to this page.</div>
+          <div v-if="loading" class="py-8 text-center text-xs text-muted">{{ labels.loading }}</div>
+          <div v-else-if="!users.length" class="py-8 text-center text-xs text-muted">{{ labels.noUsers }}</div>
           <div v-else class="overflow-x-auto rounded-lg border border-border">
             <table class="w-full min-w-[640px] border-collapse text-xs">
               <thead class="sticky top-0 bg-panel-alt">
                 <tr>
-                  <th class="border-b border-border px-3 py-2 text-left font-semibold text-label">User ID</th>
+                  <th class="border-b border-border px-3 py-2 text-left font-semibold text-label">{{ labels.userId }}</th>
                   <th
                     v-for="renderer in renderers"
                     :key="renderer.c_renderer_type"
@@ -58,7 +58,7 @@
             </table>
           </div>
           <p class="mt-3 text-[10px] text-muted">
-            A grant takes effect only when the page Renderer capability and the Renderer type are both active.
+            {{ labels.note }}
           </p>
         </div>
       </section>
@@ -69,6 +69,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import axios from '@/utils/axiosInstance'
+import { language } from '@/stores/uiStore'
+import { useTranslation } from '@/composables/useTranslation'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -76,6 +78,16 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['close'])
+const { translate } = useTranslation()
+const labels = ref({
+  title: 'Renderer Access Management',
+  refresh: 'Refresh',
+  close: 'Close',
+  loading: 'Loading Renderer access...',
+  noUsers: 'No active users have access to this page.',
+  userId: 'User ID',
+  note: 'A grant takes effect only when the page Renderer capability and the Renderer type are both active.'
+})
 const loading = ref(false)
 const error = ref('')
 const rows = ref([])
@@ -111,6 +123,24 @@ function keyFor(userId, rendererType) {
 
 function isBusy(userId, rendererType) {
   return busyKeys.value.includes(keyFor(userId, rendererType))
+}
+
+async function loadLabels() {
+  const keys = {
+    title: 'renderer.access.management',
+    refresh: 'renderer.access.refresh',
+    close: 'renderer.access.close',
+    loading: 'renderer.access.loading',
+    noUsers: 'renderer.access.no_users',
+    userId: 'renderer.access.user_id',
+    note: 'renderer.access.grant_note'
+  }
+  const next = {}
+  for (const [name, key] of Object.entries(keys)) {
+    const value = await translate(key, language.value)
+    next[name] = value && value !== key ? value : labels.value[name]
+  }
+  labels.value = next
 }
 
 async function loadAccess() {
@@ -160,6 +190,8 @@ async function updateGrant(userId, rendererType, enabled) {
     busyKeys.value = busyKeys.value.filter(item => item !== key)
   }
 }
+
+watch(language, loadLabels, { immediate: true })
 
 watch(
   () => [props.open, props.pageKey],
