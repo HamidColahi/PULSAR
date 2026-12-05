@@ -715,6 +715,7 @@ async function appendCurrentParentRecord() {
 }
 
 const selectedRecord = ref(null)
+const gridSelectedRecord = ref(null)
 const formSourceRecord = ref({})
 const formInheritedRecord = ref({})
 const formGridSourceRecord = ref({})
@@ -1048,6 +1049,7 @@ function clearGridRecords() {
   records.value = []
   gridHasRetrieved.value = false
   selectedRecord.value = null
+  gridSelectedRecord.value = null
   selectedId.value = null
 }
 
@@ -1058,6 +1060,7 @@ function handleGridFiltersChange(filters) {
 
   if (JSON.stringify(nextFilters) !== JSON.stringify(gridSearchFilters.value)) {
     selectedRecord.value = null
+    gridSelectedRecord.value = null
     selectedId.value = null
   }
 
@@ -1148,6 +1151,7 @@ async function resolveRecordIdentity(
 
 async function handleRowSelected(row) {
   selectedRecord.value = row || null
+  gridSelectedRecord.value = row || null
   formError.value = null
 
   if (!row) {
@@ -1333,7 +1337,11 @@ async function openForm(mode, record = null) {
   formMode.value = mode
   formError.value = null
 
-  const targetRecord = record || selectedRecord.value || null
+  const targetRecord = record || (
+    mode === 'insert'
+      ? gridSelectedRecord.value
+      : selectedRecord.value
+  ) || null
   const sourceRecord = buildFormSourceRecord(targetRecord)
   formSourceRecord.value = sourceRecord
 
@@ -1606,6 +1614,7 @@ async function initializePage() {
     await loadFunctionOnboardingTitle()
 
     selectedRecord.value = null
+    gridSelectedRecord.value = null
     selectedId.value = null
 
     await fetchGridBase()
@@ -1638,6 +1647,7 @@ watch(
     await translateParentRecordContext()
 
     selectedRecord.value = null
+    gridSelectedRecord.value = null
     selectedId.value = null
     showForm.value = false
     formError.value = null
