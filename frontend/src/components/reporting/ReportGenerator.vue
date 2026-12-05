@@ -876,7 +876,13 @@ defineExpose({
 })
 
 watch(
-  [selectedReportId, columns, filters],
+  [
+    selectedReportId,
+    columns,
+    filters,
+    () => props.selectedRecord,
+    () => props.runtimeContext
+  ],
   () => {
     reportHasExecuted.value = false
   },
