@@ -66,17 +66,16 @@ INSERT payloads retain automatically populated key values when the target schema
 
 ## 6. Editable and read-only field presentation
 
-The dynamic Form provides a consistent visual distinction between fields users can change and fields they can only inspect.
+The visual distinction is applied to the complete field card, not to the text control alone.
 
-- Editable controls use the standard input surface and solid border.
-- Read-only controls use a muted panel surface and dashed border while retaining readable text contrast.
-- Disabled Select, File, and Checkbox controls retain sufficient opacity and contrast to remain legible.
-- Editable checkboxes show an interactive cursor; read-only checkboxes show a non-interactive cursor.
-- The distinction applies to Text, Date, URL, Select, Checkbox, Textarea, and File controls.
-- Primary-key fields inherit the read-only presentation because the visual state is derived from the same centralized isFieldReadonly() rule that enforces their immutability.
-- Read-only text values remain selectable and copyable; visual styling does not replace the frontend access rule or backend UPDATE protection.
+- Every field keeps the same outer border, border radius, and base layout.
+- Read-only fields use the common neutral panel surface.
+- Editable fields use a subtly lighter version of that same surface, blended with white using CSS color-mix. This remains distinguishable in both light and dark themes without introducing a separate border treatment.
+- Inner text, date, URL, select, and textarea controls are transparent and do not create a second inset surface or competing border.
+- Checkbox and file controls retain their native interaction affordances while the complete field card communicates editability.
+- Primary-key fields use the read-only card surface because the state is derived from the centralized isFieldReadonly() rule.
 
-The styles use the existing PULSAR theme variables and preserve the current focus treatment for editable controls in both light and dark themes.
+The visual cue is intentionally low-noise: the card boundary remains consistent throughout the form, while only the card surface becomes brighter when the field is editable.
 
 ## 7. Architecture trace
 
