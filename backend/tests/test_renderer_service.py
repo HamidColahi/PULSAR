@@ -65,3 +65,15 @@ def test_markdown_renderer_escapes_table_delimiters():
 
 def test_safe_filename_removes_path_and_control_characters():
     assert safe_filename("../../Payroll Report", "csv") == "Payroll_Report.csv"
+
+
+
+def test_csv_renderer_neutralizes_spreadsheet_formulas():
+    content, _, _ = render_export(
+        "renderer_csv",
+        [{"field": "user_value", "label": "Value"}],
+        [{"user_value": "  =HYPERLINK(\"https://example.invalid\")"}],
+        "Formula safety",
+    )
+    decoded = content.decode("utf-8-sig")
+    assert "'  =HYPERLINK(" in decoded
