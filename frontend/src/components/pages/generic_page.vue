@@ -978,6 +978,12 @@ async function resolveWhereFilters(
 }
 
 async function buildFormQueryParams() {
+  // INSERT does not target an existing row, so UPDATE/VIEW scope filters
+  // are not required for its data request.
+  if (formMode.value === 'insert') {
+    return {}
+  }
+
   const filters = await resolveWhereFilters(
     derivedFormName,
     formMode.value,
@@ -1252,11 +1258,26 @@ async function buildFormInitialValues(mode, sourceRecord) {
   }
 
   // Explicit component where_clause bindings take precedence over name matching.
-  const resolved = await resolveWhereFilters(
-    derivedFormName,
-    mode,
-    sourceRecord
-  )
+  // An INSERT form may be opened without a parent selection; in that case
+  // unresolved scope parameters are not required to initialize the form.
+  let resolved = {}
+
+  try {
+    resolved = await resolveWhereFilters(
+      derivedFormName,
+      mode,
+      sourceRecord
+    )
+  } catch (err) {
+    const detail = err?.response?.data?.detail || ''
+    const missingContextValue =
+      typeof detail === 'string' &&
+      (detail.includes('Required field') || detail.includes('has no value'))
+
+    if (mode !== 'insert' || !missingContextValue) {
+      throw err
+    }
+  }
 
   for (const [field, value] of Object.entries(resolved || {})) {
     const isPrimaryKey = formPrimaryKeyFields.value.includes(field)
