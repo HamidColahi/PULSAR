@@ -1716,6 +1716,11 @@ function handleRenderer() {
   rendererMenuOpen.value = !rendererMenuOpen.value
 }
 
+async function rendererText(key, fallback) {
+  const value = await translate(key, language.value)
+  return value && value !== key ? value : fallback
+}
+
 async function resolveRendererError(err) {
   const data = err?.response?.data
   if (data instanceof Blob) {
@@ -1727,13 +1732,13 @@ async function resolveRendererError(err) {
       return raw || err?.message || 'Renderer export failed.'
     }
   }
-  return data?.detail || err?.message || 'Renderer export failed.'
+  return data?.detail || err?.message || await rendererText('renderer.error.failed', 'Renderer export failed.')
 }
 
-function triggerRendererDownload(response, renderer) {
+async function triggerRendererDownload(response, renderer) {
   const blob = response.data
   if (!(blob instanceof Blob)) {
-    throw new Error('The Renderer returned an invalid file.')
+    throw new Error(await rendererText('renderer.error.invalid_file', 'The Renderer returned an invalid file.'))
   }
 
   const disposition = response.headers?.['content-disposition'] || ''
@@ -1769,12 +1774,14 @@ async function handleRendererSelect(renderer) {
 
     if (reportGeneratorEnabled.value) {
       endpoint = '/renderer/export/report'
-      payload = reportGeneratorRef.value?.getRendererPayload?.()
-      if (!payload) throw new Error('The Report Generator export context is not ready.')
+      payload = await reportGeneratorRef.value?.getRendererPayload?.()
+      if (!payload) {
+        throw new Error(await rendererText('renderer.error.report_not_ready', 'The Report Generator export context is not ready.'))
+      }
     } else {
       endpoint = '/renderer/export/grid'
       if (!gridHasRetrieved.value) {
-        throw new Error('Refresh the Grid before exporting its current result set.')
+        throw new Error(await rendererText('renderer.error.grid_refresh_required', 'Refresh the Grid before exporting its current result set.'))
       }
       const currentColumns = gridRuntimeRef.value?.getRendererColumns?.() ||
         (gridRuntimeConfig.value?.field_order || [])
@@ -1783,7 +1790,9 @@ async function handleRendererSelect(renderer) {
             field,
             label: gridRuntimeConfig.value?.translations?.[field] || field
           }))
-      if (!currentColumns.length) throw new Error('The Grid has no visible columns to export.')
+      if (!currentColumns.length) {
+        throw new Error(await rendererText('renderer.error.no_visible_columns', 'The Grid has no visible columns to export.'))
+      }
 
       const whereFilters = await resolveWhereFilters(
         derivedGridName,
@@ -1809,7 +1818,7 @@ async function handleRendererSelect(renderer) {
     const response = await axios.post(endpoint, payload, {
       responseType: 'blob'
     })
-    triggerRendererDownload(response, renderer)
+    await triggerRendererDownload(response, renderer)
   } catch (err) {
     console.error('generic_page: Renderer export failed', err)
     rendererError.value = await resolveRendererError(err)
