@@ -299,17 +299,20 @@ async def update_renderer_access(
         text(
             """
             SELECT 1
-            FROM pulsar.t_page_usracc
-            WHERE c_user_id = :target_user_id
-              AND page_key = :page_key
-              AND c_page_state = 'active'
-              AND c_page_view IS TRUE
+            FROM pulsar.t_page_usracc AS ua
+            INNER JOIN pulsar.t_user AS u
+                ON u.c_user_id = ua.c_user_id
+               AND u.c_user_active IS TRUE
+            WHERE ua.c_user_id = :target_user_id
+              AND ua.page_key = :page_key
+              AND ua.c_page_state = 'active'
+              AND ua.c_page_view IS TRUE
               AND CURRENT_TIMESTAMP >= COALESCE(
-                    c_page_acc_start,
+                    ua.c_page_acc_start,
                     '-infinity'::timestamptz
                   )
               AND CURRENT_TIMESTAMP <= COALESCE(
-                    c_page_acc_end,
+                    ua.c_page_acc_end,
                     'infinity'::timestamptz
                   )
             LIMIT 1
