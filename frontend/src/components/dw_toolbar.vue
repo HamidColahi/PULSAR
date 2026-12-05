@@ -137,10 +137,10 @@
         role="menu"
       >
         <div v-if="props.rendererLoading" class="px-3 py-2 text-xs text-muted">
-          Loading...
+          {{ translations.rendererLoading }}
         </div>
         <div v-else-if="props.rendererTypes.length === 0" class="px-3 py-2 text-xs text-muted">
-          No available formats
+          {{ translations.rendererNone }}
         </div>
         <button
           v-for="renderer in props.rendererTypes"
@@ -268,20 +268,11 @@ async function loadTranslations() {
 
   const result = {}
 
-  for (
-    const key of Object.keys(
-      translations.value
-    )
-  ) {
+  for (const [name, key] of Object.entries(translations.value)) {
     try {
-      result[key] =
-        await translate(
-          key,
-          lang
-        )
+      result[name] = await translate(key, lang)
     } catch {
-      result[key] =
-        translations.value[key]
+      result[name] = key
     }
   }
 
