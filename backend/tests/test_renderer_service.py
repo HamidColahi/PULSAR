@@ -1,3 +1,6 @@
+# Renderer service verification tests.
+# Modified: 2026-12-05 (Asia/Baku)
+
 from renderer.service import (
     HANDLER_FORMATS,
     append_total_row,
