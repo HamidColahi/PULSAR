@@ -28,7 +28,7 @@ from core.component_data import (
 from core.component_where import resolve_where_request_scope
 from general.auth.dependencies import get_current_user
 from general.user.schemas.user import UserProfileResponse
-from general.permissions.service import require_page_view_access
+from general.permissions.service import require_page_view_access, require_permission
 from reporting.routes import (
     _collect_existing_filter_nodes,
     _filter_permissions,
@@ -77,6 +77,19 @@ class ReportExportInput(BaseModel):
     runtime_context: dict[str, Any] = Field(default_factory=dict)
     field_labels: dict[str, str] = Field(default_factory=dict)
     title: str | None = Field(default=None, max_length=255)
+
+
+class RendererAccessUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    c_user_id: UUID
+    page_key: str = Field(min_length=1, max_length=255)
+    c_renderer_type: str = Field(min_length=1, max_length=80)
+    enabled: bool
+
+
+class RendererStateUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    c_state: str = Field(pattern="^(active|inactive)$")
 
 
 async def _load_authorized_renderer(
@@ -208,6 +221,173 @@ async def _render_or_report_error(
             detail="The selected Renderer could not create the requested file.",
         ) from exc
     return _response(content, extension, content_type, title)
+
+
+@router.get("/admin/access")
+async def list_renderer_access(
+    page_key: str,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """List Renderer grants for active users who hold access to one page."""
+    await require_permission(
+        session, str(current_user.id), "SECURITY.PERMISSION.GRANT", page_key
+    )
+    result = await session.execute(
+        text(
+            """
+            SELECT
+                ua.c_user_id,
+                ua.page_key,
+                rt.c_renderer_type,
+                rt.c_title,
+                rt.c_state,
+                (ra.c_user_id IS NOT NULL) AS is_granted
+            FROM pulsar.t_page_usracc AS ua
+            INNER JOIN pulsar.t_user AS u
+                ON u.c_user_id = ua.c_user_id
+               AND u.c_user_active IS TRUE
+            CROSS JOIN pulsar.t_renderer_type AS rt
+            LEFT JOIN pulsar.t_renderer_usracc AS ra
+                ON ra.c_user_id = ua.c_user_id
+               AND ra.page_key = ua.page_key
+               AND ra.c_renderer_type = rt.c_renderer_type
+            WHERE ua.page_key = :page_key
+              AND ua.c_page_state = 'active'
+            ORDER BY ua.c_user_id, rt.c_title, rt.c_renderer_type
+            """
+        ),
+        {"page_key": page_key},
+    )
+    return [
+        {**dict(row), "c_user_id": str(row["c_user_id"])}
+        for row in result.mappings().all()
+    ]
+
+
+@router.put("/admin/access")
+async def update_renderer_access(
+    payload: RendererAccessUpdate,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Grant or revoke one Renderer format for a user/page pair."""
+    user_id = str(current_user.id)
+    await require_permission(
+        session, user_id, "SECURITY.PERMISSION.GRANT", payload.page_key
+    )
+    page_result = await session.execute(
+        text(
+            """
+            SELECT 1
+            FROM pulsar.t_page_usracc
+            WHERE c_user_id = :target_user_id
+              AND page_key = :page_key
+              AND c_page_state = 'active'
+            LIMIT 1
+            """
+        ),
+        {"target_user_id": str(payload.c_user_id), "page_key": payload.page_key},
+    )
+    if page_result.scalar_one_or_none() is None:
+        raise HTTPException(
+            status_code=404,
+            detail="The target user does not have an active grant for this page.",
+        )
+    type_result = await session.execute(
+        text("SELECT 1 FROM pulsar.t_renderer_type WHERE c_renderer_type = :renderer_type"),
+        {"renderer_type": payload.c_renderer_type},
+    )
+    if type_result.scalar_one_or_none() is None:
+        raise HTTPException(status_code=404, detail="Renderer type was not found.")
+
+    await session.execute(
+        text("SELECT set_config('pulsar.log_user', :user_id, true)"),
+        {"user_id": user_id},
+    )
+    if payload.enabled:
+        await session.execute(
+            text(
+                """
+                INSERT INTO pulsar.t_renderer_usracc
+                    (c_user_id, page_key, c_renderer_type)
+                VALUES
+                    (:target_user_id, :page_key, :renderer_type)
+                ON CONFLICT (c_user_id, page_key, c_renderer_type) DO NOTHING
+                """
+            ),
+            {
+                "target_user_id": str(payload.c_user_id),
+                "page_key": payload.page_key,
+                "renderer_type": payload.c_renderer_type,
+            },
+        )
+    else:
+        await session.execute(
+            text(
+                """
+                DELETE FROM pulsar.t_renderer_usracc
+                WHERE c_user_id = :target_user_id
+                  AND page_key = :page_key
+                  AND c_renderer_type = :renderer_type
+                """
+            ),
+            {
+                "target_user_id": str(payload.c_user_id),
+                "page_key": payload.page_key,
+                "renderer_type": payload.c_renderer_type,
+            },
+        )
+    await session.commit()
+    return {
+        "c_user_id": str(payload.c_user_id),
+        "page_key": payload.page_key,
+        "c_renderer_type": payload.c_renderer_type,
+        "is_granted": payload.enabled,
+    }
+
+
+@router.patch("/admin/types/{renderer_type}/state")
+async def update_renderer_type_state(
+    renderer_type: str,
+    payload: RendererStateUpdate,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Enable or disable a registered Renderer handler."""
+    user_id = str(current_user.id)
+    await require_permission(
+        session, user_id, "SECURITY.PERMISSION.GRANT", None
+    )
+    if payload.c_state == "active":
+        result = await session.execute(
+            text("SELECT c_handler_name FROM pulsar.t_renderer_type WHERE c_renderer_type = :renderer_type"),
+            {"renderer_type": renderer_type},
+        )
+        row = result.mappings().first()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Renderer type was not found.")
+        resolve_handler(row["c_handler_name"])
+    await session.execute(
+        text("SELECT set_config('pulsar.log_user', :user_id, true)"),
+        {"user_id": user_id},
+    )
+    result = await session.execute(
+        text(
+            """
+            UPDATE pulsar.t_renderer_type
+            SET c_state = :state
+            WHERE c_renderer_type = :renderer_type
+            RETURNING c_renderer_type, c_state
+            """
+        ),
+        {"state": payload.c_state, "renderer_type": renderer_type},
+    )
+    row = result.mappings().first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Renderer type was not found.")
+    await session.commit()
+    return dict(row)
 
 
 @router.get("/types")
