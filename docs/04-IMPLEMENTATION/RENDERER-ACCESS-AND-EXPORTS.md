@@ -84,8 +84,8 @@ For saved reports, the backend revalidates the report's page and sharing access.
 
 ### Safety and resource limits
 
-- Maximum export size: **50,000 rows** per request.
-- Exceeding the limit returns HTTP 413; the user must narrow the filters.
+- Maximum export size: **50,000 rows** and **1,000,000 cells** per request. The effective row limit is reduced for wide exports and reserves space for the aggregate footer.
+- Exceeding either limit returns HTTP 413; the user must narrow the filters or reduce visible columns.
 - Handler dispatch uses a fixed backend allow-list. Database values are never imported or executed as Python code.
 - Field names are checked against component metadata and reflected table columns.
 - Downloads use attachment disposition, no-store caching, and nosniff headers.
