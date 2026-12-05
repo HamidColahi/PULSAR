@@ -78,7 +78,8 @@ def _render_csv(columns: list[dict], rows: list[dict]) -> bytes:
 
 
 def _render_markdown(columns: list[dict], rows: list[dict], title: str) -> bytes:
-    lines = [f"# {title}", "", "| " + " | ".join(_markdown_cell(c["label"]) for c in columns) + " |"]
+    safe_title = str(title or "PULSAR").replace("\\r", " ").replace("\\n", " ")
+    lines = [f"# {safe_title}", "", "| " + " | ".join(_markdown_cell(c["label"]) for c in columns) + " |"]
     lines.append("| " + " | ".join("---" for _ in columns) + " |")
     for row in rows:
         lines.append("| " + " | ".join(_markdown_cell(row.get(c["field"])) for c in columns) + " |")
