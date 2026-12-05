@@ -1,6 +1,7 @@
 # ===============================================
 # File: backend/renderer/service.py
 # Description: Allowlisted multi-format export handlers
+# Modified: 2026-12-05 (Asia/Baku)
 # In collaboration with GPT4 Chat Assistant: Bahram
 # ===============================================
 
