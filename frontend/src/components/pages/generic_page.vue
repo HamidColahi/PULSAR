@@ -159,6 +159,9 @@
               :config="gridRuntimeConfig"
               :page-config="reportPageConfig"
               :base-config="gridBase"
+              :auto-retrieve="autoRetrieve"
+              :auto-retrieve-ready="autoRetrievePreferenceReady"
+              @update:auto-retrieve="handleAutoRetrieveChange"
               :items="records"
               :runtime-context="props.runtimeContext"
               :selected-record="navigationRecord"
@@ -1003,6 +1006,18 @@ async function loadReportPageConfiguration() {
   reportGeneratorEnabled.value = reportPageConfig.value.is_enabled === true
 }
 
+async function loadReportAutoRetrievePreference() {
+  const response = await axios.get('/config/grid_preferences', {
+    params: {
+      component_name: derivedGridName,
+      field_mode: props.gridFieldMode || 'list',
+      page_key: props.pageTitleKey
+    }
+  })
+  autoRetrieve.value = response.data?.effective_auto_retrieve !== false
+  autoRetrievePreferenceReady.value = true
+}
+
 let gridRequestSequence = 0
 
 async function loadRecords(options = {}) {
@@ -1104,7 +1119,9 @@ async function handleAutoRetrieveChange(enabled) {
       enabled: autoRetrieve.value
     })
 
-    if (autoRetrieve.value) {
+    if (reportGeneratorEnabled.value) {
+      if (autoRetrieve.value) await reportGeneratorRef.value?.runReport()
+    } else if (autoRetrieve.value) {
       initialGridRetrieveStarted.value = true
       await loadRecords()
     } else {
@@ -1647,7 +1664,9 @@ async function initializePage() {
     await fetchGridConfig()
     await loadReportPageConfiguration()
 
-    if (!reportGeneratorEnabled.value) {
+    if (reportGeneratorEnabled.value) {
+      await loadReportAutoRetrievePreference()
+    } else {
       if (!derivedFormName) throw new Error('Form component name is not available')
       await formBaseApis.view.fetchBase()
       await formConfigApis.view.fetchConfig()
