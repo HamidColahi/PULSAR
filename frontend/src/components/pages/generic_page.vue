@@ -1259,10 +1259,25 @@ async function buildFormInitialValues(mode, sourceRecord) {
   )
 
   for (const [field, value] of Object.entries(resolved || {})) {
+    const isPrimaryKey = formPrimaryKeyFields.value.includes(field)
+    const hasInheritedValue = Object.prototype.hasOwnProperty.call(
+      formInheritedRecord.value,
+      field
+    )
+    const hasGridValue = Object.prototype.hasOwnProperty.call(
+      formGridSourceRecord.value,
+      field
+    )
+    const resolvesToCurrentGridKey = isPrimaryKey &&
+      hasGridValue &&
+      !hasInheritedValue &&
+      String(value) === String(formGridSourceRecord.value[field])
+
     if (
       allowedFields.has(field) &&
       value !== undefined &&
-      value !== null
+      value !== null &&
+      !resolvesToCurrentGridKey
     ) {
       initialValues[field] = value
     }
