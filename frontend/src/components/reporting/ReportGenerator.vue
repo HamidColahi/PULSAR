@@ -844,8 +844,29 @@ async function runReport(resetPage = true, force = false) {
   }
 }
 
+function getRendererPayload() {
+  const payload = reportPayload()
+  return {
+    page_key: payload.page_key,
+    source_component_name: payload.source_component_name,
+    report_id: selectedReportId.value || null,
+    columns: payload.columns,
+    filters: payload.filters,
+    selected_record: props.selectedRecord || {},
+    runtime_context: props.runtimeContext || {},
+    field_labels: Object.fromEntries(
+      columns.value.map(column => [
+        column.field_name,
+        fieldLabel(column.field_name)
+      ])
+    ),
+    title: reportTitle.value.trim() || 'PULSAR_Report'
+  }
+}
+
 defineExpose({
-  runReport: (resetPage = true) => runReport(resetPage, true)
+  runReport: (resetPage = true) => runReport(resetPage, true),
+  getRendererPayload
 })
 
 async function previousPage() {
