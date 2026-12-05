@@ -33,7 +33,8 @@ In collaboration with GPT4 Chat Assistant: Bahram
             :style="faceStyle"
             aria-hidden="true"
           >
-            <svg viewBox="0 0 64 64" class="ai-avatar-face-svg">
+            <img v-if="avatarImageUrl" :src="avatarImageUrl" :alt="text.title" class="ai-avatar-header-image" />
+            <svg v-else viewBox="0 0 64 64" class="ai-avatar-face-svg">
               <defs>
                 <linearGradient id="ai-avatar-header-skin" x1="0" y1="0" x2="1" y2="1">
                   <stop offset="0%" stop-color="var(--avatar-skin, #f8d8c4)" />
@@ -123,7 +124,8 @@ In collaboration with GPT4 Chat Assistant: Bahram
             <div class="ai-avatar-welcome-halo"></div>
 
             <div class="ai-avatar-welcome-face" :style="faceStyle">
-              <svg viewBox="0 0 160 180" class="ai-avatar-portrait">
+              <img v-if="avatarImageUrl" :src="avatarImageUrl" :alt="text.title" class="ai-avatar-portrait-image" />
+              <svg v-else viewBox="0 0 160 180" class="ai-avatar-portrait">
                 <defs>
                   <linearGradient id="ai-avatar-welcome-skin" x1="0" y1="0" x2="1" y2="1">
                     <stop offset="0%" stop-color="var(--avatar-skin-highlight, #ffe3d1)" />
@@ -380,6 +382,19 @@ const presentationDefinition = computed(() => {
   }
 
   return {}
+})
+
+const avatarImageUrl = computed(() => {
+  const imageUrl = visualDefinition.value.image_url
+
+  if (typeof imageUrl !== 'string') return ''
+
+  const normalized = imageUrl.trim()
+
+  return /^\/(?!\/)[A-Za-z0-9_./-]+$/.test(normalized)
+    && !normalized.split('/').includes('..')
+    ? normalized
+    : ''
 })
 
 const visualDefinition = computed(() => {
@@ -888,6 +903,20 @@ onBeforeUnmount(() => {
   border-radius: 15px;
   background: radial-gradient(circle at 50% 20%, #dce8f5, #879dbb 65%, #526781);
   box-shadow: 0 5px 16px color-mix(in srgb, var(--pulsar-level-accent) 22%, transparent);
+}
+
+.ai-avatar-header-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ai-avatar-portrait-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
 }
 
 .ai-avatar-face-svg {
