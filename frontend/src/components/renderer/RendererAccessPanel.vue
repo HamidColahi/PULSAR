@@ -40,7 +40,9 @@
               <tbody>
                 <tr v-for="user in users" :key="user.userId" class="border-b border-border last:border-b-0">
                   <td class="max-w-[280px] px-3 py-2 text-muted">
-                    <div class="truncate font-mono text-[10px]" :title="user.userId">{{ user.userId }}</div>
+                    <div class="truncate text-xs font-semibold text-label" :title="user.userId">{{ user.fullName || user.email || labels.userId }}</div>
+                    <div v-if="user.email && user.fullName" class="truncate text-[10px] text-muted">{{ user.email }}</div>
+                    <div class="mt-1 truncate font-mono text-[9px] text-muted" :title="user.userId">{{ user.userId }}</div>
                     <div class="mt-1 text-[10px]" :class="user.rendererEnabled ? 'text-emerald-600' : 'text-muted'">
                       {{ user.rendererEnabled ? labels.enabled : labels.disabled }}
                     </div>
@@ -118,7 +120,13 @@ const users = computed(() => {
   const grouped = new Map()
   for (const row of rows.value) {
     const userId = String(row.c_user_id)
-    if (!grouped.has(userId)) grouped.set(userId, { userId, rendererEnabled: row.page_renderer_enabled === true, grants: {} })
+    if (!grouped.has(userId)) grouped.set(userId, {
+      userId,
+      fullName: row.c_user_full_name || '',
+      email: row.c_user_email || '',
+      rendererEnabled: row.page_renderer_enabled === true,
+      grants: {}
+    })
     grouped.get(userId).grants[row.c_renderer_type] = row.is_granted === true
   }
   return [...grouped.values()]
