@@ -1135,12 +1135,10 @@ function handleGridFiltersChange(filters) {
     gridSelectedRecord.value = null
     gridSelectedId.value = null
     selectedId.value = null
+    gridHasRetrieved.value = false
   }
 
   gridSearchFilters.value = nextFilters
-  if (!autoRetrieve.value) {
-    gridHasRetrieved.value = false
-  }
 }
 
 function handleAutoRetrieveReady(enabled) {
