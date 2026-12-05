@@ -128,6 +128,8 @@ ON CONFLICT (c_group_id, page_key) DO NOTHING;
 INSERT INTO pulsar.translation_dictionary
     (item_code, language_code, translated_text)
 VALUES
+    ('navigation.hero.title', 'en', 'Your universe, connected'),
+    ('navigation.hero.title', 'fa', 'جهان یکپارچهٔ شما'),
     ('navigation.workspace', 'en', 'Workspace'),
     ('navigation.workspace', 'fa', 'محیط کاری'),
     ('navigation.workspace.subtitle', 'en', 'Your permitted pages, favorites, and recent activity'),
