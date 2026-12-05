@@ -28,5 +28,19 @@ VALUES
     ('renderer.access.page_renderer_disabled', 'en', 'Renderer disabled'),
     ('renderer.access.page_renderer_disabled', 'fa', 'Renderer غیرفعال است'),
     ('renderer.access.grant_note', 'en', 'A grant takes effect only when the page Renderer capability and the Renderer type are both active.'),
-    ('renderer.access.grant_note', 'fa', 'مجوز زمانی مؤثر است که قابلیت Renderer صفحه و نوع Renderer هر دو فعال باشند.')
+    ('renderer.access.grant_note', 'fa', 'مجوز زمانی مؤثر است که قابلیت Renderer صفحه و نوع Renderer هر دو فعال باشند.'),
+    ('renderer.error.grid_refresh_required', 'en', 'Refresh the Grid before exporting its current result set.'),
+    ('renderer.error.grid_refresh_required', 'fa', 'پیش از خروجی گرفتن، گرید را بازخوانی کنید.'),
+    ('renderer.error.report_not_ready', 'en', 'The Report Generator export context is not ready.'),
+    ('renderer.error.report_not_ready', 'fa', 'زمینه خروجی Report Generator آماده نیست.'),
+    ('renderer.error.no_visible_columns', 'en', 'The Grid has no visible columns to export.'),
+    ('renderer.error.no_visible_columns', 'fa', 'هیچ ستون قابل‌نمایشی برای خروجی گرفتن وجود ندارد.'),
+    ('renderer.error.wait_report', 'en', 'Wait for the Report Generator execution to finish.'),
+    ('renderer.error.wait_report', 'fa', 'تا پایان اجرای Report Generator صبر کنید.'),
+    ('renderer.error.run_report', 'en', 'Run the Report Generator before exporting its result set.'),
+    ('renderer.error.run_report', 'fa', 'پیش از خروجی گرفتن، Report Generator را اجرا کنید.'),
+    ('renderer.error.invalid_file', 'en', 'The Renderer returned an invalid file.'),
+    ('renderer.error.invalid_file', 'fa', 'فایل خروجی Renderer معتبر نیست.'),
+    ('renderer.error.failed', 'en', 'Renderer export failed.'),
+    ('renderer.error.failed', 'fa', 'تولید خروجی با Renderer ناموفق بود.')
 ON CONFLICT (item_code, language_code) DO NOTHING;
