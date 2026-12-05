@@ -9,11 +9,9 @@ from __future__ import annotations
 import csv
 import io
 import os
-import re
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
-from uuid import UUID
 
 MAX_EXPORT_ROWS = 50000
 
@@ -118,7 +116,6 @@ def _render_docx(columns: list[dict], rows: list[dict], title: str, rtl: bool) -
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.shared import Inches, Pt
     from docx.oxml import OxmlElement
-    from docx.oxml.ns import qn
 
     document = Document()
     section = document.sections[0]
@@ -127,7 +124,7 @@ def _render_docx(columns: list[dict], rows: list[dict], title: str, rtl: bool) -
     section.left_margin = Inches(0.45)
     section.right_margin = Inches(0.45)
     heading = document.add_heading(title, level=1)
-    heading.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    heading.alignment = WD_ALIGN_PARAGRAPH.RIGHT if rtl else WD_ALIGN_PARAGRAPH.LEFT
     table = document.add_table(rows=1, cols=max(1, len(columns)))
     table.style = "Table Grid"
     if rtl:
