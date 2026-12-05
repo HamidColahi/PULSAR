@@ -39,6 +39,9 @@
 - Colony methodology and research material required for ongoing PULSAR work is maintained in this repository; historical provenance is recorded in the relevant documents.
 
 ### Implementation
+
+- [Pali Avatar Portrait](04-IMPLEMENTATION/PALI-AVATAR-PORTRAIT.md) — Metadata-driven portrait asset and configuration for Pali Analyst.
+
 - [Colony Intelligent Development Guidance](./04-IMPLEMENTATION/COLONY-INTELLIGENT-DEVELOPMENT-GUIDANCE.md)
 - [Colony Scoring Lifecycle Integration](./04-IMPLEMENTATION/COLONY-SCORING-LIFECYCLE.md)
 - [Panel Function User Guide](./04-IMPLEMENTATION/PANEL-FUNCTION-USER-GUIDE.md)
