@@ -105,28 +105,56 @@
     </button>
 
     <!-- RENDERER -->
-    <button
-      v-if="props.c_page_renderer"
-      type="button"
-      @click="handleAction('renderer')"
-      class="pulsar-action"
-      :title="translations.renderer"
-    >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        class="h-4 w-4"
+    <div v-if="props.c_page_renderer" class="relative">
+      <button
+        type="button"
+        @click="handleAction('renderer')"
+        :disabled="props.rendererLoading || props.rendererExporting"
+        class="pulsar-action disabled:opacity-50"
+        :title="translations.renderer"
+        aria-haspopup="menu"
+        :aria-expanded="props.rendererMenuOpen"
       >
-        <rect x="3" y="4" width="18" height="16" rx="2"/>
-        <path d="M7 8h10M7 12h6M7 16h4"/>
-        <path d="M17 15l3 3"/>
-      </svg>
-      <span class="hidden text-xs font-semibold sm:inline">
-        {{ translations.renderer }}
-      </span>
-    </button>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          class="h-4 w-4"
+        >
+          <rect x="3" y="4" width="18" height="16" rx="2"/>
+          <path d="M7 8h10M7 12h6M7 16h4"/>
+          <path d="M17 15l3 3"/>
+        </svg>
+        <span class="hidden text-xs font-semibold sm:inline">
+          {{ translations.renderer }}
+        </span>
+      </button>
+
+      <div
+        v-if="props.rendererMenuOpen"
+        class="absolute left-0 top-full z-40 mt-1 min-w-44 overflow-hidden rounded-lg border border-border bg-panel py-1 shadow-xl"
+        role="menu"
+      >
+        <div v-if="props.rendererLoading" class="px-3 py-2 text-xs text-muted">
+          Loading...
+        </div>
+        <div v-else-if="props.rendererTypes.length === 0" class="px-3 py-2 text-xs text-muted">
+          No available formats
+        </div>
+        <button
+          v-for="renderer in props.rendererTypes"
+          :key="renderer.c_renderer_type"
+          type="button"
+          role="menuitem"
+          :disabled="props.rendererExporting"
+          class="block w-full px-3 py-2 text-left text-xs text-label transition hover:bg-panel-alt disabled:opacity-50"
+          @click="emitAction('renderer-select', renderer)"
+        >
+          {{ renderer.c_title }}
+        </button>
+      </div>
+    </div>
 
     <div class="flex-1"></div>
 
@@ -190,6 +218,22 @@ const props = defineProps({
   c_page_renderer: {
     type: Boolean,
     default: true
+  },
+  rendererTypes: {
+    type: Array,
+    default: () => []
+  },
+  rendererMenuOpen: {
+    type: Boolean,
+    default: false
+  },
+  rendererLoading: {
+    type: Boolean,
+    default: false
+  },
+  rendererExporting: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -199,6 +243,7 @@ const emitAction = defineEmits([
   'view',
   'delete',
   'renderer',
+  'renderer-select',
   'refresh'
 ])
 
