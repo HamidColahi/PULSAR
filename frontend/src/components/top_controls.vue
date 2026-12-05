@@ -113,6 +113,21 @@ In collaboration with GPT4 Chat Assistant: Bahram
 
       <!-- RIGHT ZONE -->
       <div class="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <!-- Global Navigation -->
+        <button
+          v-if="isAuthenticated"
+          type="button"
+          class="pulsar-icon-button"
+          aria-label="Open Navigation"
+          title="Navigation"
+          :aria-expanded="navigationWindow.isOpen.value"
+          @click="navigationWindow.toggle()"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+
         <!-- Language -->
         <select
           v-if="activeLanguages.length"
@@ -514,6 +529,12 @@ const aiAvatarWindow = inject('aiAvatarWindow')
 
 if (!aiAvatarWindow) {
   throw new Error('The global AI Avatar window provider is unavailable.')
+}
+
+const navigationWindow = inject('navigationWindow')
+
+if (!navigationWindow) {
+  throw new Error('The global Navigation window provider is unavailable.')
 }
 
 
