@@ -31,7 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_async_session
 from general.auth.dependencies import get_current_user
-from general.user.models.user import User
+from general.user.schemas.user import UserProfileResponse
 
 
 router = APIRouter(
@@ -155,7 +155,7 @@ async def get_user_access(
 async def get_renderer_types(
     pagekey: str = Query(..., description="Page key"),
     context_id: str | None = Query(None, description="Optional legacy user context identifier"),
-    current_user: User = Depends(get_current_user),
+    current_user: UserProfileResponse = Depends(get_current_user),
     session: AsyncSession = Depends(get_async_session),
 ):
     """Return active Renderer types granted to the authenticated user on one page."""
@@ -212,7 +212,7 @@ async def get_cartable_panels(
         ...,
         description="Cartable component key"
     ),
-    current_user: User = Depends(
+    current_user: UserProfileResponse = Depends(
         get_current_user
     ),
     session: AsyncSession = Depends(
