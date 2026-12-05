@@ -1424,8 +1424,13 @@ async function onFormSave(formData) {
         console.error('generic_page: saved record identity resolution failed', err)
         selectedId.value = null
       }
+
+      gridSelectedRecord.value = formMode.value === 'update'
+        ? { ...savedRecord }
+        : null
     } else {
       selectedRecord.value = null
+      gridSelectedRecord.value = null
       selectedId.value = null
     }
 
@@ -1542,6 +1547,7 @@ async function onFormDelete(deletedId) {
     await refreshGridAfterMutation()
     showForm.value = false
     selectedRecord.value = null
+    gridSelectedRecord.value = null
     selectedId.value = null
   } catch (err) {
     const messageKey = err?.response?.data?.detail?.message_key
