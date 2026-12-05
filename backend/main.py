@@ -78,6 +78,9 @@ from documentation.routes import (
 from renderer.routes import (
     router as renderer_router
 )
+from navigation.routes import (
+    router as navigation_router
+)
 
 
 # -----------------------------------------------
@@ -307,6 +310,10 @@ app.include_router(
 
 app.include_router(
     renderer_router
+)
+
+app.include_router(
+    navigation_router
 )
 
 
