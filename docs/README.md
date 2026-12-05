@@ -49,6 +49,7 @@
 - [Form Context Auto-Binding and Primary-Key Protection](./04-IMPLEMENTATION/FORM-CONTEXT-AUTO-BINDING.md) — automatic INSERT/UPDATE form initialization from parent and Grid context, immutable primary-key fields, and full-card editable/read-only visual distinction.
 - [Permission Management and Toolbar Authorization](./04-IMPLEMENTATION/PERMISSION-MANAGEMENT.md) — effective-grant visibility, scoped backend enforcement, authentication-state handling, and audit history.
 - [Missing Translation Runtime Warnings](./04-IMPLEMENTATION/MISSING-TRANSLATION-WARNINGS.md) — missing page/field translation detection, WARNING-level Runtime Error Log entries, and lookup caching.
+- [Renderer Access Management and Multi-Format Export](./04-IMPLEMENTATION/RENDERER-ACCESS-AND-EXPORTS.md) — page-scoped user grants, permission-filtered format menu, and full-result Grid/Report Generator exports to PDF, XLSX, CSV, Markdown, and DOCX.
 
 ### Verification
 - [Testing and Verification](./05-VERIFICATION/TESTING-AND-VERIFICATION.md)
