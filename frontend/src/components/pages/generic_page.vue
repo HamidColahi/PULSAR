@@ -716,6 +716,8 @@ async function appendCurrentParentRecord() {
 
 const selectedRecord = ref(null)
 const formSourceRecord = ref({})
+const formInheritedRecord = ref({})
+const formGridSourceRecord = ref({})
 
 const isFunctionOnboardingSelection = computed(() => {
   const record = selectedRecord.value
@@ -1194,16 +1196,23 @@ function restoreSelectedRecord() {
 }
 
 function buildFormSourceRecord(currentGridRecord = null) {
-  const source = {}
+  const inherited = {}
 
   for (const parent of parentRecordContext.value) {
-    Object.assign(source, parent.values || {})
+    Object.assign(inherited, parent.values || {})
   }
 
-  Object.assign(source, navigationRecord.value || {})
-  Object.assign(source, currentGridRecord || {})
+  Object.assign(inherited, navigationRecord.value || {})
 
-  return source
+  const gridSource = { ...(currentGridRecord || {}) }
+
+  formInheritedRecord.value = inherited
+  formGridSourceRecord.value = gridSource
+
+  return {
+    ...inherited,
+    ...gridSource
+  }
 }
 
 async function buildFormInitialValues(mode, sourceRecord) {
@@ -1215,9 +1224,27 @@ async function buildFormInitialValues(mode, sourceRecord) {
 
   const initialValues = {}
 
-  // Matching field names are inherited from the active record context.
+  // Parent and navigation values may initialize matching fields, including
+  // composite child keys. A selected row from this same Grid must not copy
+  // its own primary key into a new sibling record.
   for (const field of allowedFields) {
-    const value = sourceRecord?.[field]
+    const isPrimaryKey = formPrimaryKeyFields.value.includes(field)
+    const hasInheritedValue = Object.prototype.hasOwnProperty.call(
+      formInheritedRecord.value,
+      field
+    )
+    const hasGridValue = Object.prototype.hasOwnProperty.call(
+      formGridSourceRecord.value,
+      field
+    )
+
+    if (isPrimaryKey && hasGridValue && !hasInheritedValue) {
+      continue
+    }
+
+    const value = isPrimaryKey && hasInheritedValue
+      ? formInheritedRecord.value[field]
+      : sourceRecord?.[field]
 
     if (value !== undefined && value !== null) {
       initialValues[field] = value
