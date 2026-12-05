@@ -114,12 +114,19 @@ def _render_docx(columns: list[dict], rows: list[dict], title: str) -> bytes:
     heading.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     table = document.add_table(rows=1, cols=max(1, len(columns)))
     table.style = "Table Grid"
+    table_properties = table._tbl.tblPr
+    table_direction = OxmlElement("w:bidiVisual")
+    table_properties.append(table_direction)
     for index, column in enumerate(columns):
         cell = table.rows[0].cells[index]
         cell.text = str(column["label"])
         for paragraph in cell.paragraphs:
             paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+            paragraph_properties = paragraph._p.get_or_add_pPr()
+            paragraph_properties.append(OxmlElement("w:bidi"))
             for run in paragraph.runs:
+                run_properties = run._r.get_or_add_rPr()
+                run_properties.append(OxmlElement("w:rtl"))
                 run.bold = True
                 run.font.size = Pt(8)
     for row in rows:
@@ -128,7 +135,11 @@ def _render_docx(columns: list[dict], rows: list[dict], title: str) -> bytes:
             cells[index].text = _safe_value(row.get(column["field"]))
             for paragraph in cells[index].paragraphs:
                 paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                paragraph_properties = paragraph._p.get_or_add_pPr()
+                paragraph_properties.append(OxmlElement("w:bidi"))
                 for run in paragraph.runs:
+                    run_properties = run._r.get_or_add_rPr()
+                    run_properties.append(OxmlElement("w:rtl"))
                     run.font.size = Pt(8)
     output = io.BytesIO()
     document.save(output)
@@ -240,6 +251,10 @@ def render_export(
 
 
 def safe_filename(value: str, extension: str) -> str:
-    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", str(value or "PULSAR")).strip("._-")
+    raw = str(value or "PULSAR")
+    stem = "".join(
+        character if character.isalnum() or character in "._-" else "_"
+        for character in raw
+    ).strip("._-")
     stem = (stem or "PULSAR")[:100]
     return f"{stem}.{extension}"
