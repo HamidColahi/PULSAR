@@ -1,5 +1,6 @@
 from renderer.service import (
     HANDLER_FORMATS,
+    append_total_row,
     render_export,
     resolve_handler,
     safe_filename,
@@ -77,3 +78,25 @@ def test_csv_renderer_neutralizes_spreadsheet_formulas():
     )
     decoded = content.decode("utf-8-sig")
     assert "'  =HYPERLINK(" in decoded
+
+
+
+def test_aggregate_footer_is_appended_without_replacing_visible_columns():
+    columns = [
+        {"field": "name", "label": "Name"},
+        {"field": "amount", "label": "Amount"},
+    ]
+    rows = [{"name": "A", "amount": 12}, {"name": "B", "amount": 18}]
+
+    output_columns, output_rows = append_total_row(
+        columns,
+        rows,
+        {"amount": 30},
+        rtl=True,
+    )
+
+    assert output_columns[0] == {"field": "__renderer_total_label", "label": ""}
+    assert output_columns[1:] == columns
+    assert output_rows[-1]["__renderer_total_label"] == "مجموع کل"
+    assert output_rows[-1]["amount"] == 30
+    assert output_rows[-1]["name"] == ""
