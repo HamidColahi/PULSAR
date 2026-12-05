@@ -22,6 +22,7 @@ const { translate } = useTranslation()
 const translations = ref({})
 const searchText = ref('')
 const expandedGroups = ref({})
+const hasLoaded = ref(false)
 const isRtl = computed(() => languageMeta.value?.is_rtl === true)
 
 function close() {
@@ -43,7 +44,7 @@ async function loadTranslations() {
   const keys = [
     'navigation.title', 'navigation.search', 'navigation.loading',
     'navigation.no_matches', 'navigation.add_favorite',
-    'navigation.remove_favorite'
+    'navigation.remove_favorite', 'navigation.dashboard'
   ]
   const visit = groups => {
     for (const group of groups || []) {
@@ -80,9 +81,10 @@ watch(
   () => [props.open, navigation.value.groups, language.value],
   async ([isOpen]) => {
     if (!isOpen) return
-    if (!navigation.value.page_count) {
+    if (!hasLoaded.value) {
       try {
         await loadNavigation()
+        hasLoaded.value = true
       } catch {
         return
       }
@@ -96,6 +98,11 @@ watch(
   },
   { deep: true }
 )
+
+function goToDashboard() {
+  close()
+  router.push('/dashboard')
+}
 
 function toggleGroup(groupId) {
   expandedGroups.value = {
@@ -134,6 +141,13 @@ async function toggleFavorite(item) {
             </div>
             <button type="button" class="rounded-lg p-2 text-muted hover:bg-primary/10 hover:text-label" aria-label="Close navigation" @click="close">
               <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
+
+          <div class="border-b border-border p-2">
+            <button type="button" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm font-semibold text-label transition hover:bg-primary/10 hover:text-primary" @click="goToDashboard">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z" /></svg>
+              {{ t('navigation.dashboard', 'Dashboard') }}
             </button>
           </div>
 
