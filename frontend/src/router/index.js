@@ -132,7 +132,9 @@ router.beforeEach(
 )
 
 // Record authenticated dynamic-page visits for the Recent Pages workspace.
-router.afterEach(to => {
+router.afterEach((to, from, failure) => {
+  if (failure) return
+
   const pageKey = to.name === 'dynamic-page'
     ? String(to.params?.page_key || '').trim()
     : ''
