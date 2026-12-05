@@ -518,7 +518,7 @@ async def export_grid(
     field_configs = {
         field_name: metadata
         for field_name, metadata in all_field_configs.items()
-        if metadata.get("visible_in_grid") is True
+        if metadata.get("visible_in_grid") is not False
         and not _is_binary_column(Model.__table__.columns[field_name])
     }
     if not field_configs:
