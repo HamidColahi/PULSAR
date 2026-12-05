@@ -39,7 +39,12 @@
               </thead>
               <tbody>
                 <tr v-for="user in users" :key="user.userId" class="border-b border-border last:border-b-0">
-                  <td class="max-w-[280px] truncate px-3 py-2 font-mono text-[10px] text-muted" :title="user.userId">{{ user.userId }}</td>
+                  <td class="max-w-[280px] px-3 py-2 text-muted">
+                    <div class="truncate font-mono text-[10px]" :title="user.userId">{{ user.userId }}</div>
+                    <div class="mt-1 text-[10px]" :class="user.rendererEnabled ? 'text-emerald-600' : 'text-muted'">
+                      {{ user.rendererEnabled ? labels.enabled : labels.disabled }}
+                    </div>
+                  </td>
                   <td
                     v-for="renderer in renderers"
                     :key="renderer.c_renderer_type"
@@ -86,6 +91,8 @@ const labels = ref({
   loading: 'Loading Renderer access...',
   noUsers: 'No active users have access to this page.',
   userId: 'User ID',
+  enabled: 'Renderer enabled',
+  disabled: 'Renderer disabled',
   note: 'A grant takes effect only when the page Renderer capability and the Renderer type are both active.'
 })
 const loading = ref(false)
@@ -111,7 +118,7 @@ const users = computed(() => {
   const grouped = new Map()
   for (const row of rows.value) {
     const userId = String(row.c_user_id)
-    if (!grouped.has(userId)) grouped.set(userId, { userId, grants: {} })
+    if (!grouped.has(userId)) grouped.set(userId, { userId, rendererEnabled: row.page_renderer_enabled === true, grants: {} })
     grouped.get(userId).grants[row.c_renderer_type] = row.is_granted === true
   }
   return [...grouped.values()]
@@ -133,6 +140,8 @@ async function loadLabels() {
     loading: 'renderer.access.loading',
     noUsers: 'renderer.access.no_users',
     userId: 'renderer.access.user_id',
+    enabled: 'renderer.access.page_renderer_enabled',
+    disabled: 'renderer.access.page_renderer_disabled',
     note: 'renderer.access.grant_note'
   }
   const next = {}
