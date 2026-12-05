@@ -245,6 +245,8 @@ async def list_renderer_access(
             """
             SELECT
                 ua.c_user_id,
+                u.c_user_full_name,
+                u.c_user_email,
                 ua.page_key,
                 rt.c_renderer_type,
                 rt.c_title,
