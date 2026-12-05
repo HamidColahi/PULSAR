@@ -21,7 +21,7 @@ BEGIN
     WHERE dp.c_ai_presentation_id = p.c_ai_presentation_id
       AND dp.c_is_default = TRUE
       AND upper(dp.c_state) = 'ACTIVE'
-      AND d.c_definition_code = 'PULSAR_ANALYST'
+      AND d.c_definition_code = 'PULSAR_AVATAR'
       AND d.c_avatar_manager_id = 5
       AND upper(d.c_state) = 'ACTIVE';
 
@@ -29,7 +29,7 @@ BEGIN
 
     IF v_updated_count <> 1 THEN
         RAISE EXCEPTION
-            'Expected exactly one active default presentation for PULSAR_ANALYST; updated % rows.',
+            'Expected exactly one active default presentation for PULSAR_AVATAR; updated % rows.',
             v_updated_count;
     END IF;
 END;
