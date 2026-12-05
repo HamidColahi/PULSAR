@@ -20,7 +20,15 @@ const orbitStyle = computed(() => ({
 }))
 
 function advanceRotation() {
-  rotation.value = (rotation.value + 24 + Math.round(Math.random() * 22)) % 360
+  const step = 24 + Math.round(Math.random() * 22)
+
+  try {
+    const previous = Number(sessionStorage.getItem('pulsarNavigationRotation')) || 0
+    rotation.value = (previous + step) % 360
+    sessionStorage.setItem('pulsarNavigationRotation', String(rotation.value))
+  } catch {
+    rotation.value = (rotation.value + step) % 360
+  }
 }
 
 onMounted(() => {
@@ -108,7 +116,7 @@ watch(() => props.active, isActive => {
       <div class="max-w-[62%] sm:max-w-[54%]">
         <div class="mb-2 flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.28em] text-cyan-200/80">
           <span class="h-1.5 w-1.5 rounded-full bg-cyan-300 shadow-[0_0_10px_2px_rgba(103,232,249,.8)]"></span>
-          PULSAR / YOUR UNIVERSE
+          PULSAR
         </div>
         <h1 class="text-xl font-semibold leading-tight tracking-tight text-white sm:text-3xl">{{ title }}</h1>
         <p class="mt-2 max-w-sm text-[11px] leading-relaxed text-slate-200/75 sm:text-sm">{{ subtitle }}</p>
