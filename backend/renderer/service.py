@@ -14,6 +14,7 @@ from decimal import Decimal
 from typing import Any
 
 MAX_EXPORT_ROWS = 50000
+MAX_EXPORT_CELLS = 1000000
 
 HANDLER_FORMATS = {
     "renderer_pdf": ("pdf", "application/pdf"),
@@ -295,6 +296,12 @@ def render_export(
         }
         for column in columns
     ]
+    if len(rows) * len(normalized_columns) > MAX_EXPORT_CELLS:
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=413,
+            detail=f"Export exceeds the {MAX_EXPORT_CELLS:,}-cell limit. Narrow the filters or reduce visible columns.",
+        )
     if extension == "csv":
         content = _render_csv(normalized_columns, rows)
     elif extension == "md":
