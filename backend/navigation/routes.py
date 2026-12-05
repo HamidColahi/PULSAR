@@ -41,13 +41,13 @@ async def _ensure_page_access(
                   AND ua.c_page_state = 'active'
                   AND ua.c_page_view IS TRUE
                   AND pulsar.get_page_type(ua.page_key) IN ('O', 'RG')
-                  AND CURRENT_TIMESTAMP >= COALESCE(
-                        ua.c_page_acc_start,
-                        '-infinity'::timestamptz
+                  AND (
+                        ua.c_page_acc_start IS NULL
+                        OR CURRENT_TIMESTAMP >= ua.c_page_acc_start
                   )
-                  AND CURRENT_TIMESTAMP <= COALESCE(
-                        ua.c_page_acc_end,
-                        'infinity'::timestamptz
+                  AND (
+                        ua.c_page_acc_end IS NULL
+                        OR CURRENT_TIMESTAMP <= ua.c_page_acc_end
                   )
             )
             """
@@ -129,13 +129,13 @@ async def get_navigation(
               AND ua.c_page_state = 'active'
               AND ua.c_page_view IS TRUE
               AND pulsar.get_page_type(ua.page_key) IN ('O', 'RG')
-              AND CURRENT_TIMESTAMP >= COALESCE(
-                    ua.c_page_acc_start,
-                    '-infinity'::timestamptz
+              AND (
+                    ua.c_page_acc_start IS NULL
+                    OR CURRENT_TIMESTAMP >= ua.c_page_acc_start
               )
-              AND CURRENT_TIMESTAMP <= COALESCE(
-                    ua.c_page_acc_end,
-                    'infinity'::timestamptz
+              AND (
+                    ua.c_page_acc_end IS NULL
+                    OR CURRENT_TIMESTAMP <= ua.c_page_acc_end
               )
             ORDER BY group_id, item_order, title, ua.page_key
             """
