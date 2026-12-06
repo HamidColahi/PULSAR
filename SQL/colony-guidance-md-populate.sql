@@ -48,6 +48,42 @@ PUC در Product Backlog یا **PB** ثبت می‌شود. تعداد PUCها ع
 
 ---
 $colony_guidance$),
+    (4, $colony_guidance$
+## Row 4 — Use Case Elaboration
+
+### English
+Elaboration is performed for a Use Case at Sprint Backlog level. The purpose of this stage is to examine the Use Case in sufficient detail and progressively derive the inquiries and work items needed to describe its behavior and requirements. Section 6.2 describes sprint-level planning and the creation of inquiries in the Sprint Backlog. Section 6.5 states that Elaboration continues until no further inquiries are produced; completion of this process is associated with row 35.
+
+The canonical Backlog value for this row is **SB (Sprint Backlog)**, as explicitly confirmed for PULSAR. The DOCX Table 1 contains a conflicting PB entry; that entry is treated as a source-document discrepancy and does not change the approved value.
+
+### ترجمه فارسی
+مرحله Elaboration برای هر Use Case در سطح Sprint Backlog انجام می‌شود. هدف این مرحله بررسی دقیق Use Case و استخراج تدریجی Inquiryها و اقلام کاری موردنیاز برای توصیف رفتار و نیازمندی‌های آن است. بخش 6.2 برنامه‌ریزی در سطح Sprint و ایجاد Inquiryها در Sprint Backlog را شرح می‌دهد. بخش 6.5 بیان می‌کند که Elaboration تا زمانی ادامه می‌یابد که Inquiry جدیدی تولید نشود؛ پایان این فرایند با سطر ۳۵ مرتبط است.
+
+مقدار قطعی Backlog برای این سطر **SB (Sprint Backlog)** است که برای PULSAR صریحاً تأیید شده است. در Table 1 نسخه DOCX مقدار PB دیده می‌شود؛ این مورد به‌عنوان اختلاف در سند منبع ثبت می‌شود و مقدار تأییدشده را تغییر نمی‌دهد.
+
+### Glossary
+- **Elaboration:** Detailed examination and progressive refinement of a Use Case through inquiries.
+- **Sprint Backlog (SB):** The backlog in which sprint-level work and inquiries are recorded.
+- **Inquiry:** A question or work item derived during analysis and elaboration.
+
+### Terminology table
+| Term | Definition supported by the article | معادل / توضیح فارسی |
+|---|---|---|
+| Elaboration | Sprint-level examination and refinement of a Use Case | بررسی و تکمیل تدریجی Use Case در سطح Sprint |
+| Sprint Backlog | Backlog containing planned sprint work and inquiries | فهرست کارهای برنامه‌ریزی‌شده Sprint |
+| Inquiry | Work item progressively derived during Elaboration | قلم کاری یا پرسش استخراج‌شده در Elaboration |
+| Backlog | SB (approved canonical value) | SB؛ مقدار قطعی تأییدشده |
+
+### Unresolved Terminology
+- **ELB:** The article does not formally expand this abbreviation.
+- The detailed completion criteria for every individual inquiry are not fully specified.
+
+### Methodology reference
+- Section 6.2, printed pages 9–10.
+- Section 6.5, where the end of Elaboration and row 35 are discussed.
+- Table 1, printed page 13.
+- Canonical Backlog value: SB, confirmed by the user.
+$colony_guidance$),
     (7, $colony_guidance$
 ## Row 7 — Activity Diagram inquiry
 
