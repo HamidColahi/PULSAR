@@ -7,7 +7,7 @@
 
 > Source policy: no standalone Table 1 document and no external source has been used. Where the article provides narrative explanation, it is used as context. Where only Table 1 describes a row, the guidance is limited to the table fields.
 
-> Version conflict: Row 4 is SB in PDF Table 1 and PB in DOCX Table 1. Section 6.5 also describes Elaboration at Sprint Backlog level and references rows 4 and 35. This document preserves the conflict and does not decide which version should control the database.
+> **Canonical decision for Row 4:** The approved Backlog value is `SB` (Sprint Backlog). The DOCX Table 1 contains a conflicting `PB` value, but the user's explicit source decision establishes `SB` as the value to use in PULSAR. Section 6.5 is also consistent with Elaboration at Sprint Backlog level.
 
 
 ---
@@ -142,7 +142,7 @@ The row updates a Use Case from Create to Ready. Section 6.2 describes a Use Cas
 
 ### English
 
-Section 6.2 describes Elaboration as sprint-level planning and progressive inquiry creation. Section 6.5 says Elaboration continues at SB level until no more inquiries are produced. PDF and DOCX disagree on this row's Backlog.
+Section 6.2 describes Elaboration as sprint-level planning and progressive inquiry creation. Section 6.5 says Elaboration continues at SB level until no more inquiries are produced. The approved Backlog value for this row is SB.
 
 ### ترجمه فارسی
 
@@ -170,7 +170,7 @@ Section 6.2 describes Elaboration as sprint-level planning and progressive inqui
 
 ### Unresolved Terminology
 
-- SOURCE CONFLICT: PDF Table 1 says SB; DOCX Table 1 says PB. Section 6.5 refers to Elaboration at SB level and rows 4 and 35. Do not resolve without an explicit source decision. ELB is not formally expanded.
+- CANONICAL VALUE: SB, as explicitly confirmed by the user. The DOCX's PB entry is treated as a source-document discrepancy, not as the PULSAR value. Section 6.5 supports Elaboration at SB level and refers to rows 4 and 35. ELB is not formally expanded in the article.
 
 ### Methodology reference
 
@@ -1580,7 +1580,7 @@ Completes the design of the Condition Table inquiry and names the resulting arti
 
 ## Editorial notes
 
-1. Row 4 has an explicit PDF/DOCX conflict (SB versus PB); do not silently normalize it.
+1. Row 4 uses the user-approved canonical Backlog value SB. The DOCX's PB entry remains a documented source discrepancy and must not override this decision.
 2. ELB, Actor Introduction, Input Report, Include, Extend, Decision Matrix, and Condition Table Report are not all fully defined in Section 6 and remain unresolved where indicated.
 3. For rows described only by Table 1, the text is a controlled explanation of the listed event, inquiry, action, and state transition—not an invented business rule.
 4. Structured columns in pulsar.table_1 remain authoritative for deterministic matching and execution. This Markdown is explanatory guidance only.
