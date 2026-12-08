@@ -20,20 +20,17 @@ No new editor or parallel modal workflow is introduced.
 
 Rendering format is field metadata, not a database column type. The default is `TEXT`.
 
-Set `content_format` in the relevant field entry under the component's field configuration (the field metadata delivered through `config.fields`):
+The setting is stored in `pulsar.components_config.content_format`, scoped by the existing composite key `(component_name, field_name, field_mode)`. Run `SQL/grid_content_format.sql` once to add the column and its default. Then update only the target Grid/list field row. For example:
 
-```json
-{
-  "fields": {
-    "c_description": {
-      "content_format": "MARKDOWN"
-    },
-    "c_internal_note": {
-      "content_format": "TEXT"
-    }
-  }
-}
+```sql
+UPDATE pulsar.components_config
+SET content_format = 'MARKDOWN'
+WHERE component_name = 'page_t_example_grid'
+  AND field_name = 'c_description'
+  AND field_mode = 'list';
 ```
+
+Replace the component and field names with the actual Grid component and database field. The backend field-configuration API exposes this value as `config.fields[field].content_format`.
 
 Supported values:
 
@@ -68,7 +65,7 @@ This implementation is scoped to the Dynamic Grid's existing expanded-field work
 - `content_format` is presentation metadata and does not change SQL types, query semantics, search, sorting, or export behavior.
 - The Grid's existing double-click behavior remains universal and does not require field-specific event handlers.
 - Existing Grid/list read-only behavior and mode-based editor rules are not redefined by this feature.
-- No database migration is required when the field configuration is already stored in the component metadata payload.
+- The one-time migration `SQL/grid_content_format.sql` adds the dedicated metadata column; no business-table alteration is required.
 
 ## Verification boundary
 
