@@ -9,7 +9,7 @@ Modified: 2026-11-16 Asia/Baku
 
 <template>
   <div
-    :dir="effectiveFormIsRtl ? 'rtl' : 'ltr'"
+    :dir="isRtl ? 'rtl' : 'ltr'"
     class="pulsar-surface mx-auto w-full max-w-5xl p-4 sm:p-5"
   >
     <div class="mb-1 flex items-center justify-between gap-3">
