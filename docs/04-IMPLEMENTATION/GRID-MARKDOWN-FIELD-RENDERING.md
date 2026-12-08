@@ -47,7 +47,7 @@ Unknown or missing values safely fall back to `TEXT`. The setting is per compone
 ## Runtime behavior
 
 1. A user double-clicks a Grid cell.
-2. The Grid passes the formatted field value, label, current mode, and `content_format` to the existing field expander.
+2. The compact Grid cell remains a single-line value; the Grid passes the formatted field value, label, current mode, and `content_format` to the existing field expander on double-click.
 3. For `TEXT`, the existing plain-text viewer/editor is retained.
 4. For `MARKDOWN`, the expanded dialog renders headings, paragraphs, lists, links, tables, blockquotes, and code blocks.
 5. In an editable mode, Markdown offers Preview and Edit Markdown tabs. The existing mode-based editability rule is preserved.
