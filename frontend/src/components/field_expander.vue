@@ -340,7 +340,7 @@ onBeforeUnmount(() => {
               type="button"
               class="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-input"
               title="Close"
-            aria-label="Close"
+              aria-label="Close"
               @click="close"
             >
               ×
