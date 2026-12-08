@@ -16,8 +16,7 @@ import {
 
 import {
   darkMode,
-  language,
-  languageMeta
+  language
 } from '@/stores/uiStore'
 
 import { marked } from 'marked'
@@ -60,7 +59,7 @@ const props = defineProps({
 
   isRtl: {
     type: Boolean,
-    default: null
+    default: false
   }
 })
 
@@ -87,34 +86,7 @@ const localValue = ref(
 // Computed
 // --------------------------------------------------
 
-function detectTextDirection(value) {
-  const source = normalizeValue(value)
-
-  for (const character of source) {
-    if (/\\p{Script=Arabic}|\\p{Script=Hebrew}|\\p{Script=Syriac}|\\p{Script=Thaana}|\\p{Script=Nko}/u.test(character)) {
-      return true
-    }
-
-    if (/\\p{L}/u.test(character)) {
-      return false
-    }
-  }
-
-  return null
-}
-
-const resolvedIsRtl = computed(() => {
-  if (typeof props.isRtl === 'boolean') {
-    return props.isRtl
-  }
-
-  const source = isEditable.value
-    ? localValue.value
-    : displayValue.value
-  const detectedDirection = detectTextDirection(source)
-
-  return detectedDirection ?? (languageMeta.value?.is_rtl === true)
-})
+const resolvedIsRtl = computed(() => props.isRtl === true)
 
 const normalizedMode = computed(() => {
   return String(
@@ -352,20 +324,23 @@ onBeforeUnmount(() => {
           <textarea
             v-if="isEditable && (!isMarkdown || !markdownPreview)"
             v-model="localValue"
-            class="min-h-[55vh] w-full resize-y rounded-xl border border-border bg-input p-3 text-sm leading-6 text-input outline-none focus:border-primary"
+            :dir="resolvedIsRtl ? 'rtl' : 'ltr'"
+            class="min-h-[55vh] w-full resize-y rounded-xl border border-border bg-input p-3 text-start text-sm leading-6 text-input outline-none focus:border-primary"
             spellcheck="false"
             autofocus
           />
 
           <article
             v-else-if="isMarkdown"
-            class="markdown-content min-h-[55vh] w-full break-words rounded-xl border border-border bg-input p-5 text-sm leading-7 text-input"
+            :dir="resolvedIsRtl ? 'rtl' : 'ltr'"
+            class="markdown-content min-h-[55vh] w-full break-words rounded-xl border border-border bg-input p-5 text-start text-sm leading-7 text-input"
             v-html="renderedMarkdown"
           />
 
           <div
             v-else
-            class="min-h-[55vh] w-full whitespace-pre-wrap break-words rounded-xl border border-border bg-input p-3 text-sm leading-6 text-input"
+            :dir="resolvedIsRtl ? 'rtl' : 'ltr'"
+            class="min-h-[55vh] w-full whitespace-pre-wrap break-words rounded-xl border border-border bg-input p-3 text-start text-sm leading-6 text-input"
           >
             {{ displayValue }}
           </div>
@@ -460,7 +435,7 @@ Important Learning Points:
 5. View/list/delete modes are rendered as read-only content.
 6. Insert/update/edit modes use a large textarea editor.
 7. Long content has independent vertical scrolling.
-8. The component supports RTL/LTR through the existing UI language metadata.
+8. The component applies RTL/LTR explicitly from the field-level is_rtl metadata.
 9. Escape closes the viewer/editor.
 10. Ctrl+Enter saves editable content.
 11. The component is reusable by both Dynamic Grid and Dynamic Form.
