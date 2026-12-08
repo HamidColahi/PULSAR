@@ -24,7 +24,7 @@ import DOMPurify from 'dompurify'
 
 import TopControls from '@/components/top_controls.vue'
 import axios from '@/utils/axiosInstance'
-import { language } from '@/stores/uiStore'
+import { language, languageMeta } from '@/stores/uiStore'
 import { useTranslation } from '@/composables/useTranslation'
 
 const route = useRoute()
@@ -32,6 +32,23 @@ const router = useRouter()
 const { translate } = useTranslation()
 
 const labels = ref({})
+
+const markdownDirectionOverride = ref(null)
+
+const markdownIsRtl = computed(
+  () => markdownDirectionOverride.value ?? languageMeta.value?.is_rtl === true
+)
+
+const markdownDirectionTitle = computed(() => {
+  const key = markdownIsRtl.value
+    ? 'documentation.switchToLtr'
+    : 'documentation.switchToRtl'
+  return labels.value[key] || labelFallbacks[key]
+})
+
+function toggleMarkdownDirection() {
+  markdownDirectionOverride.value = !markdownIsRtl.value
+}
 
 const labelFallbacks = {
   'documentation.manager': 'PULSAR Documentation',
@@ -65,7 +82,9 @@ const labelFallbacks = {
   'documentation.reloadFile': 'Reload file',
   'documentation.loadTreeError': 'Unable to load the documentation tree.',
   'documentation.loadFileError': 'Unable to read this Markdown document.',
-  'documentation.saveError': 'Unable to save the documentation file.'
+  'documentation.saveError': 'Unable to save the documentation file.',
+  'documentation.switchToLtr': 'Switch Markdown direction to LTR',
+  'documentation.switchToRtl': 'Switch Markdown direction to RTL'
 }
 
 async function loadTranslations() {
@@ -745,6 +764,43 @@ onUnmounted(() => {
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5">
+              <button
+                v-if="selectedPath && selectedPath.toLowerCase().endsWith('.md')"
+                type="button"
+                class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-label transition hover:border-focus hover:bg-panel-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                :title="markdownDirectionTitle"
+                :aria-label="markdownDirectionTitle"
+                :aria-pressed="markdownDirectionOverride !== null"
+                @click="toggleMarkdownDirection"
+              >
+                <svg
+                  v-if="markdownIsRtl"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="h-4 w-4"
+                  aria-hidden="true"
+                >
+                  <path d="M4 6h16M4 10h11M4 14h16M4 18h11" />
+                </svg>
+                <svg
+                  v-else
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="h-4 w-4"
+                  aria-hidden="true"
+                >
+                  <path d="M4 6h16M9 10h11M4 14h16M9 18h11" />
+                </svg>
+              </button>
+
               <span
                 v-if="gitStatus"
                 class="rounded-md border border-border px-2 py-1 text-[10px] text-muted"
@@ -835,6 +891,7 @@ onUnmounted(() => {
                   v-model="documentContent"
                   spellcheck="false"
                   class="min-h-[420px] flex-1 resize-y bg-transparent p-4 font-mono text-xs leading-6 text-label outline-none"
+                  :dir="markdownIsRtl ? 'rtl' : 'ltr'"
                   @keydown="handleEditorKeydown"
                 ></textarea>
               </div>
@@ -842,12 +899,22 @@ onUnmounted(() => {
                 <div class="border-b border-border px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted">
                   {{ labels['documentation.livePreview'] || labelFallbacks['documentation.livePreview'] }}
                 </div>
-                <article class="markdown-preview p-5" dir="auto" v-html="renderedMarkdown" @click="handlePreviewClick"></article>
+                <article
+                  class="markdown-preview p-5"
+                  :dir="markdownIsRtl ? 'rtl' : 'ltr'"
+                  v-html="renderedMarkdown"
+                  @click="handlePreviewClick"
+                ></article>
               </div>
             </div>
 
             <div v-else class="min-h-[60vh] flex-1 overflow-y-auto">
-              <article class="markdown-preview p-5 sm:p-8" dir="auto" v-html="renderedMarkdown" @click="handlePreviewClick"></article>
+              <article
+                class="markdown-preview p-5 sm:p-8"
+                :dir="markdownIsRtl ? 'rtl' : 'ltr'"
+                v-html="renderedMarkdown"
+                @click="handlePreviewClick"
+              ></article>
             </div>
           </template>
         </section>
