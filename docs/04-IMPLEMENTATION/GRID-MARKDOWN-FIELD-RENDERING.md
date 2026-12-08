@@ -77,6 +77,8 @@ The same `is_rtl` metadata is applied in all four Dynamic Form modes:
 
 The Form loads field configuration for the active mode. Therefore, the metadata key remains scoped to the existing component/field/mode identity. No separate Form-specific direction setting is introduced.
 
+A direction-toggle icon is also available in the Dynamic Form header. It switches every field in the currently open form between RTL and LTR, including the expanded-field dialog. This is a temporary runtime override: it does not update `components_config.is_rtl` or persist after the form mode/component changes. When no override is active, each field uses its own `is_rtl` metadata value.
+
 ## Runtime behavior
 
 1. A user double-clicks a Grid cell.
@@ -101,6 +103,7 @@ This implementation covers Dynamic Grid and Dynamic Form. Report Generator has a
 - `content_format` and `is_rtl` are presentation metadata and do not change SQL types, query semantics, search, sorting, or export behavior.
 - The Grid's existing double-click behavior remains universal and does not require field-specific event handlers.
 - Dynamic Form reuses the same field expander and applies the same per-field direction to its ordinary controls.
+- The Dynamic Form header toggle temporarily overrides field-level direction for the current form only; it never mutates developer metadata.
 - Existing Grid/list read-only behavior and mode-based editor rules are not redefined by this feature.
 - The one-time migration `SQL/grid_content_format.sql` adds the dedicated metadata column; no business-table alteration is required.
 
