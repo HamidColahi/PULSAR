@@ -158,7 +158,8 @@ const expandedField = ref({
   field: null,
   label: '',
   value: '',
-  contentFormat: 'TEXT'
+  contentFormat: 'TEXT',
+  isRtl: false
 })
 
 const lang = computed(
@@ -265,7 +266,8 @@ function openExpandedField(item, col) {
     ),
     contentFormat: String(
       props.config?.fields?.[col.field]?.content_format || col.content_format || 'TEXT'
-    ).toUpperCase()
+    ).toUpperCase(),
+    isRtl: props.config?.fields?.[col.field]?.is_rtl === true
   }
 }
 
@@ -275,7 +277,8 @@ function closeExpandedField() {
     field: null,
     label: '',
     value: '',
-    contentFormat: 'TEXT'
+    contentFormat: 'TEXT',
+    isRtl: false
   }
 }
 
@@ -1939,6 +1942,7 @@ onBeforeUnmount(() => {
       :label="expandedField.label"
       :mode="props.mode"
       :content-format="expandedField.contentFormat"
+      :is-rtl="expandedField.isRtl"
       @update:open="
         value => {
           if (!value) {
