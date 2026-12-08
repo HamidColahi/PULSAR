@@ -9,7 +9,7 @@ Modified: 2026-11-16 Asia/Baku
 
 <template>
   <div
-    :dir="isRtl ? 'rtl' : 'ltr'"
+    :dir="effectiveFormIsRtl ? 'rtl' : 'ltr'"
     class="pulsar-surface mx-auto w-full max-w-5xl p-4 sm:p-5"
   >
     <div class="mb-1 flex items-center justify-between gap-3">
@@ -20,14 +20,52 @@ Modified: 2026-11-16 Asia/Baku
         </div>
       </div>
 
-      <span class="pulsar-status">
-        {{ fieldOrder.length }}
-        {{
-          fieldOrder.length === 1
-            ? (translations.field || 'field')
-            : (translations.fields || 'fields')
-        }}
-      </span>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          class="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted transition-colors hover:bg-hover hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          :title="formDirectionToggleTitle"
+          :aria-label="formDirectionToggleTitle"
+          :aria-pressed="formDirectionOverride !== null"
+          @click="toggleFormDirection"
+        >
+          <svg
+            v-if="effectiveFormIsRtl"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="h-4 w-4"
+            aria-hidden="true"
+          >
+            <path d="M4 6h16M4 10h11M4 14h16M4 18h11" />
+          </svg>
+          <svg
+            v-else
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="h-4 w-4"
+            aria-hidden="true"
+          >
+            <path d="M4 6h16M9 10h11M4 14h16M9 18h11" />
+          </svg>
+        </button>
+
+        <span class="pulsar-status">
+          {{ fieldOrder.length }}
+          {{
+            fieldOrder.length === 1
+              ? (translations.field || 'field')
+              : (translations.fields || 'fields')
+          }}
+        </span>
+      </div>
     </div>
 
     <dw_form_toolbar
@@ -77,6 +115,7 @@ Modified: 2026-11-16 Asia/Baku
         <div
           v-if="!hiddenFields.includes(field)"
           class="form-field-card rounded-xl border border-border p-3"
+          :dir="getFieldDirection(field)"
           :class="isFieldReadonly(field) ? 'field-card-readonly' : 'field-card-editable'"
           @dblclick.stop="openExpandedField(field)"
         >
@@ -336,6 +375,22 @@ const isRtl = computed(
   () => languageMeta.value?.is_rtl === true
 )
 
+const formDirectionOverride = ref(null)
+
+const effectiveFormIsRtl = computed(
+  () => formDirectionOverride.value ?? isRtl.value
+)
+
+const formDirectionToggleTitle = computed(
+  () => effectiveFormIsRtl.value
+    ? translations.value.switch_to_ltr || 'Switch form direction to LTR'
+    : translations.value.switch_to_rtl || 'Switch form direction to RTL'
+)
+
+function toggleFormDirection() {
+  formDirectionOverride.value = !effectiveFormIsRtl.value
+}
+
 const calendarCode = computed(
   () => languageMeta.value?.calendar_code || 'gregorian'
 )
@@ -351,9 +406,11 @@ function getDatePlaceholder() {
 }
 
 function getFieldDirection(field) {
-  return fieldMeta.value[field]?.is_rtl === true
-    ? 'rtl'
-    : 'ltr'
+  const isRtl = formDirectionOverride.value !== null
+    ? formDirectionOverride.value
+    : fieldMeta.value[field]?.is_rtl === true
+
+  return isRtl ? 'rtl' : 'ltr'
 }
 
 // --------------------------------------------------
@@ -905,7 +962,7 @@ function openExpandedField(field) {
   expandedField.mode = isFieldReadonly(field)
     ? 'view'
     : 'edit'
-  expandedField.isRtl = fieldMeta.value[field]?.is_rtl === true
+  expandedField.isRtl = getFieldDirection(field) === 'rtl'
 
   expandedField.open = true
 }
@@ -980,7 +1037,9 @@ async function loadTranslations() {
     'download_file',
     'file_too_large',
     'invalid_file_type',
-    'no_file_selected'
+    'no_file_selected',
+    'switch_to_ltr',
+    'switch_to_rtl'
   ]
 
   for (const key of uiKeys) {
@@ -1201,6 +1260,16 @@ watch(
 watch(
   language,
   loadTranslations
+)
+
+watch(
+  [
+    () => props.mode,
+    () => props.componentName
+  ],
+  () => {
+    formDirectionOverride.value = null
+  }
 )
 
 // --------------------------------------------------
