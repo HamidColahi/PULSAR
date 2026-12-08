@@ -53,7 +53,7 @@ Unknown or missing values safely fall back to `TEXT`. The setting is per compone
 5. In an editable mode, Markdown offers Preview and Edit Markdown tabs. The existing mode-based editability rule is preserved.
 6. Escape, close, and the existing save event behavior remain unchanged.
 
-The same Grid component is used in the Report Generator runtime, so the format metadata is also available there whenever the field is included in its result columns.
+This implementation is scoped to the Dynamic Grid's existing expanded-field workflow. Report Generator has a separate rendering path and is not changed by this feature.
 
 ## Security
 
