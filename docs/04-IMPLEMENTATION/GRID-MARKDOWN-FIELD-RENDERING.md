@@ -30,7 +30,7 @@ WHERE component_name = 'page_t_example_grid'
   AND field_mode = 'list';
 ```
 
-Replace the component and field names with the actual Grid component and database field. The backend field-configuration API exposes this value as `config.fields[field].content_format`.
+Replace the component and field names with the actual Grid component and database field. The backend field-configuration API exposes this value as `config.fields[field].content_format`. Text direction is configured independently in `pulsar.components_config.is_rtl` and exposed as `config.fields[field].is_rtl`.
 
 Supported values:
 
@@ -41,10 +41,33 @@ Supported values:
 
 Unknown or missing values safely fall back to `TEXT`. The setting is per component field, so the same physical `TEXT` column can be rendered differently in different components without changing stored data.
 
+## Text direction
+
+The direction is explicit per component field and independent of the current UI language:
+
+| `is_rtl` | Behavior |
+|---|---|
+| `TRUE` | RTL direction and start-aligned text. |
+| `FALSE` | LTR direction and start-aligned text. |
+
+The database column is `BOOLEAN NOT NULL DEFAULT FALSE`. The backend exposes it as a non-null boolean. The Grid passes the configured value to the shared field expander for both plain text and Markdown. Direction is not inferred from content or the user's interface language. Code blocks remain LTR for source readability.
+
+Example:
+
+```sql
+UPDATE pulsar.components_config
+SET is_rtl = TRUE
+WHERE component_name = 'page_t_example_grid'
+  AND field_name = 'c_description'
+  AND field_mode = 'list';
+```
+
+Set `is_rtl = FALSE` to restore LTR.
+
 ## Runtime behavior
 
 1. A user double-clicks a Grid cell.
-2. The compact Grid cell remains a single-line value; the Grid passes the formatted field value, label, current mode, and `content_format` to the existing field expander on double-click.
+2. The compact Grid cell remains a single-line value; the Grid passes the formatted field value, label, current mode, `content_format`, and `is_rtl` to the existing field expander on double-click.
 3. For `TEXT`, the existing plain-text viewer/editor is retained.
 4. For `MARKDOWN`, the expanded dialog renders headings, paragraphs, lists, links, tables, blockquotes, and code blocks.
 5. In an editable mode, Markdown offers Preview and Edit Markdown tabs. The existing mode-based editability rule is preserved.
@@ -62,11 +85,11 @@ This implementation is scoped to the Dynamic Grid's existing expanded-field work
 ## Data and architecture boundaries
 
 - Database storage remains plain `TEXT`; no HTML is stored or generated during persistence.
-- `content_format` is presentation metadata and does not change SQL types, query semantics, search, sorting, or export behavior.
+- `content_format` and `is_rtl` are presentation metadata and do not change SQL types, query semantics, search, sorting, or export behavior.
 - The Grid's existing double-click behavior remains universal and does not require field-specific event handlers.
 - Existing Grid/list read-only behavior and mode-based editor rules are not redefined by this feature.
 - The one-time migration `SQL/grid_content_format.sql` adds the dedicated metadata column; no business-table alteration is required.
 
 ## Verification boundary
 
-Source changes are committed to the active PULSAR development branch. A local `yarn build` and browser checks for TEXT/MARKDOWN, RTL/LTR, and editable/read-only modes are still required before marking the feature locally verified.
+Source changes are committed to the active PULSAR development branch. A local `yarn build` and browser checks for TEXT/MARKDOWN, explicit RTL/LTR, and editable/read-only modes are still required before marking the feature locally verified.
