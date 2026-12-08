@@ -56,7 +56,7 @@ class ComponentFieldConfig(BaseModel):
     field_sort_order: int | None = None
     aggregate_enabled: bool = False
     content_format: str = "TEXT"
-    is_rtl: bool | None = None
+    is_rtl: bool = False
     grid_width_px: int | None = None
     grid_min_width_px: int | None = None
     grid_max_width_px: int | None = None
@@ -298,7 +298,7 @@ async def read_component_config(
                 field_sort_order=config.field_sort_order,
                 aggregate_enabled=bool(config.aggregate_enabled),
                 content_format=str(config.content_format or "TEXT").upper(),
-                is_rtl=config.is_rtl,
+                is_rtl=bool(config.is_rtl),
                 grid_width_px=config.grid_width_px,
                 grid_min_width_px=config.grid_min_width_px,
                 grid_max_width_px=config.grid_max_width_px,
