@@ -381,11 +381,26 @@ const effectiveFormIsRtl = computed(
   () => formDirectionOverride.value ?? isRtl.value
 )
 
-const formDirectionToggleTitle = computed(
-  () => effectiveFormIsRtl.value
-    ? translations.value.switch_to_ltr || 'Switch form direction to LTR'
-    : translations.value.switch_to_rtl || 'Switch form direction to RTL'
-)
+const formDirectionToggleTitle = computed(() => {
+  const key = effectiveFormIsRtl.value
+    ? 'switch_to_ltr'
+    : 'switch_to_rtl'
+  const translated = translations.value[key]
+
+  if (translated && translated !== key) {
+    return translated
+  }
+
+  if (language.value === 'fa') {
+    return effectiveFormIsRtl.value
+      ? 'تغییر جهت فرم به چپ‌به‌راست'
+      : 'تغییر جهت فرم به راست‌به‌چپ'
+  }
+
+  return effectiveFormIsRtl.value
+    ? 'Switch form direction to LTR'
+    : 'Switch form direction to RTL'
+})
 
 function toggleFormDirection() {
   formDirectionOverride.value = !effectiveFormIsRtl.value
