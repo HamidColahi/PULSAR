@@ -56,6 +56,11 @@ const props = defineProps({
   contentFormat: {
     type: String,
     default: 'TEXT'
+  },
+
+  isRtl: {
+    type: Boolean,
+    default: null
   }
 })
 
@@ -82,10 +87,33 @@ const localValue = ref(
 // Computed
 // --------------------------------------------------
 
-const isRtl = computed(() => {
-  return (
-    languageMeta.value?.is_rtl === true
-  )
+function detectTextDirection(value) {
+  const source = normalizeValue(value)
+
+  for (const character of source) {
+    if (/\\p{Script=Arabic}|\\p{Script=Hebrew}|\\p{Script=Syriac}|\\p{Script=Thaana}|\\p{Script=Nko}/u.test(character)) {
+      return true
+    }
+
+    if (/\\p{L}/u.test(character)) {
+      return false
+    }
+  }
+
+  return null
+}
+
+const resolvedIsRtl = computed(() => {
+  if (typeof props.isRtl === 'boolean') {
+    return props.isRtl
+  }
+
+  const source = isEditable.value
+    ? localValue.value
+    : displayValue.value
+  const detectedDirection = detectTextDirection(source)
+
+  return detectedDirection ?? (languageMeta.value?.is_rtl === true)
 })
 
 const normalizedMode = computed(() => {
@@ -259,7 +287,7 @@ onBeforeUnmount(() => {
     <div
       v-if="open"
       :class="{ dark: darkMode }"
-      :dir="isRtl ? 'rtl' : 'ltr'"
+      :dir="resolvedIsRtl ? 'rtl' : 'ltr'"
       class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-[2px]"
       @mousedown.self="close"
     >
