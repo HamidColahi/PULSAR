@@ -49,6 +49,7 @@
 - [Panel Function User Guide](./04-IMPLEMENTATION/PANEL-FUNCTION-USER-GUIDE.md)
 - [Panel Function Parameter Binding Design](./04-IMPLEMENTATION/PANEL-FUNCTION-PARAMETER-BINDING-DESIGN.md)
 - [Support and Feedback Inbox](./04-IMPLEMENTATION/SUPPORT-AND-FEEDBACK-INBOX.md) — asynchronous reports, formal support responses, image/screenshot attachments, permissions, lifecycle, unread badge, and page-specific status indicator.
+- [Grid Markdown Field Rendering](./04-IMPLEMENTATION/GRID-MARKDOWN-FIELD-RENDERING.md) — per-field TEXT/MARKDOWN presentation in the existing expanded Grid viewer, with sanitized Markdown preview.
 - [Grid Auto Retrieve and Server-Side Search](./04-IMPLEMENTATION/GRID-AUTO-RETRIEVE.md) — developer defaults, per-user overrides, manual refresh behavior, Report Generator execution gating, and metadata-authorized database filtering.
 - [PULSAR Documentation Manager](./04-IMPLEMENTATION/DOCUMENTATION-MANAGER.md) — in-app Markdown browsing, sanitized preview, permission-controlled editing, optimistic concurrency, and Git history comparison.
 - [Form Context Auto-Binding and Primary-Key Protection](./04-IMPLEMENTATION/FORM-CONTEXT-AUTO-BINDING.md) — automatic INSERT/UPDATE form initialization from parent and Grid context, immutable primary-key fields, and full-card editable/read-only visual distinction.
