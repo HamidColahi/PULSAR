@@ -77,7 +77,7 @@ The same `is_rtl` metadata is applied in all four Dynamic Form modes:
 
 The Form loads field configuration for the active mode. Therefore, the metadata key remains scoped to the existing component/field/mode identity. No separate Form-specific direction setting is introduced.
 
-A direction-toggle icon is also available in the Dynamic Form header. It switches every field in the currently open form between RTL and LTR, including the expanded-field dialog. This is a temporary runtime override: it does not update `components_config.is_rtl` or persist after the form mode/component changes. When no override is active, each field uses its own `is_rtl` metadata value.
+A direction-toggle icon is also available in the Dynamic Form header. It switches the text direction of every field in the currently open form between RTL and LTR, including the expanded-field dialog, without mirroring the form's overall layout. This is a temporary runtime override: it does not update `components_config.is_rtl` or persist after the form mode/component changes. When no override is active, each field uses its own `is_rtl` metadata value.
 
 ## Runtime behavior
 
