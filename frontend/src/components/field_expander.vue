@@ -20,6 +20,14 @@ import {
   languageMeta
 } from '@/stores/uiStore'
 
+import { marked } from 'marked'
+import DOMPurify from 'dompurify'
+
+marked.setOptions({
+  gfm: true,
+  breaks: true
+})
+
 // --------------------------------------------------
 // Props
 // --------------------------------------------------
@@ -111,7 +119,10 @@ const renderedMarkdown = computed(() => {
     return ''
   }
 
-  const html = marked.parse(displayValue.value)
+  const source = isEditable.value
+    ? localValue.value
+    : displayValue.value
+  const html = marked.parse(source)
   return DOMPurify.sanitize(html, {
     USE_PROFILES: { html: true }
   })
