@@ -43,6 +43,11 @@ const props = defineProps({
   open: {
     type: Boolean,
     default: false
+  },
+
+  contentFormat: {
+    type: String,
+    default: 'TEXT'
   }
 })
 
@@ -96,6 +101,33 @@ const displayValue = computed(() => {
     props.modelValue
   )
 })
+
+const isMarkdown = computed(() => {
+  return String(props.contentFormat || 'TEXT').toUpperCase() === 'MARKDOWN'
+})
+
+const renderedMarkdown = computed(() => {
+  if (!isMarkdown.value) {
+    return ''
+  }
+
+  const html = marked.parse(displayValue.value)
+  return DOMPurify.sanitize(html, {
+    USE_PROFILES: { html: true }
+  })
+})
+
+const markdownPreview = ref(true)
+
+watch(
+  () => [props.open, props.contentFormat],
+  ([open]) => {
+    if (open) {
+      markdownPreview.value = true
+      localValue.value = normalizeValue(props.modelValue)
+    }
+  }
+)
 
 // --------------------------------------------------
 // Value normalization
@@ -250,12 +282,46 @@ onBeforeUnmount(() => {
         <div
           class="min-h-0 flex-1 overflow-y-auto p-4"
         >
+          <div
+            v-if="isMarkdown && isEditable"
+            class="mb-3 flex items-center gap-2"
+            role="tablist"
+            aria-label="Markdown editor mode"
+          >
+            <button
+              type="button"
+              class="rounded-lg px-3 py-1.5 text-xs font-medium transition-colors"
+              :class="markdownPreview ? 'bg-primary text-white' : 'bg-hover text-label'"
+              role="tab"
+              :aria-selected="markdownPreview"
+              @click="markdownPreview = true"
+            >
+              {{ language === 'fa' ? 'پیش‌نمایش' : 'Preview' }}
+            </button>
+            <button
+              type="button"
+              class="rounded-lg px-3 py-1.5 text-xs font-medium transition-colors"
+              :class="!markdownPreview ? 'bg-primary text-white' : 'bg-hover text-label'"
+              role="tab"
+              :aria-selected="!markdownPreview"
+              @click="markdownPreview = false"
+            >
+              {{ language === 'fa' ? 'ویرایش Markdown' : 'Edit Markdown' }}
+            </button>
+          </div>
+
           <textarea
-            v-if="isEditable"
+            v-if="isEditable && (!isMarkdown || !markdownPreview)"
             v-model="localValue"
             class="min-h-[55vh] w-full resize-y rounded-xl border border-border bg-input p-3 text-sm leading-6 text-input outline-none focus:border-primary"
             spellcheck="false"
             autofocus
+          />
+
+          <article
+            v-else-if="isMarkdown"
+            class="markdown-content min-h-[55vh] w-full break-words rounded-xl border border-border bg-input p-5 text-sm leading-7 text-input"
+            v-html="renderedMarkdown"
           />
 
           <div
@@ -298,6 +364,53 @@ onBeforeUnmount(() => {
     </div>
   </Teleport>
 </template>
+
+<style scoped>
+.markdown-content :deep(h1),
+.markdown-content :deep(h2),
+.markdown-content :deep(h3),
+.markdown-content :deep(h4) {
+  margin: 1.1em 0 0.55em;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.markdown-content :deep(h1) { font-size: 1.45rem; }
+.markdown-content :deep(h2) { font-size: 1.25rem; }
+.markdown-content :deep(h3) { font-size: 1.1rem; }
+
+.markdown-content :deep(p) { margin: 0.65em 0; }
+.markdown-content :deep(ul) { list-style: disc; padding-inline-start: 1.5rem; margin: 0.65em 0; }
+.markdown-content :deep(ol) { list-style: decimal; padding-inline-start: 1.5rem; margin: 0.65em 0; }
+.markdown-content :deep(blockquote) {
+  border-inline-start: 3px solid var(--color-primary);
+  margin: 0.8em 0;
+  padding-inline-start: 0.9rem;
+  color: var(--color-muted);
+}
+.markdown-content :deep(pre) {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 0.65rem;
+  padding: 0.9rem;
+  background: var(--color-panel);
+  direction: ltr;
+  text-align: left;
+}
+.markdown-content :deep(code) {
+  border-radius: 0.25rem;
+  background: var(--color-hover);
+  padding: 0.1rem 0.25rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.markdown-content :deep(pre code) { background: transparent; padding: 0; }
+.markdown-content :deep(table) { width: 100%; border-collapse: collapse; margin: 0.8em 0; }
+.markdown-content :deep(th),
+.markdown-content :deep(td) { border: 1px solid var(--color-border); padding: 0.45rem 0.65rem; text-align: start; }
+.markdown-content :deep(th) { background: var(--color-hover); font-weight: 700; }
+.markdown-content :deep(a) { color: var(--color-primary); text-decoration: underline; }
+.markdown-content :deep(hr) { border-color: var(--color-border); margin: 1rem 0; }
+</style>
 
 <!--
 Important Learning Points:
