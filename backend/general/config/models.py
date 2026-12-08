@@ -49,6 +49,7 @@ class ComponentsConfig(Base):
     field_sort_order = Column(Integer, nullable=True)
     aggregate_enabled = Column(Boolean, nullable=False, server_default=text("false"))
     content_format = Column(Text, nullable=False, server_default=text("'TEXT'"))
+    is_rtl = Column(Boolean, nullable=True)
     grid_width_px = Column(Integer, nullable=True)
     grid_min_width_px = Column(Integer, nullable=True)
     grid_max_width_px = Column(Integer, nullable=True)
