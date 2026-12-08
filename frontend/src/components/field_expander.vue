@@ -86,7 +86,27 @@ const localValue = ref(
 // Computed
 // --------------------------------------------------
 
-const resolvedIsRtl = computed(() => props.isRtl === true)
+const directionOverride = ref(null)
+
+const resolvedIsRtl = computed(
+  () => directionOverride.value ?? props.isRtl === true
+)
+
+const directionToggleTitle = computed(() => {
+  if (language.value === 'fa') {
+    return resolvedIsRtl.value
+      ? 'تغییر جهت به چپ‌به‌راست'
+      : 'تغییر جهت به راست‌به‌چپ'
+  }
+
+  return resolvedIsRtl.value
+    ? 'Switch direction to LTR'
+    : 'Switch direction to RTL'
+})
+
+function toggleDirection() {
+  directionOverride.value = !resolvedIsRtl.value
+}
 
 const normalizedMode = computed(() => {
   return String(
@@ -136,6 +156,7 @@ watch(
     if (open) {
       markdownPreview.value = true
       localValue.value = normalizeValue(props.modelValue)
+      directionOverride.value = null
     }
   }
 )
@@ -278,15 +299,53 @@ onBeforeUnmount(() => {
             {{ label || 'Field' }}
           </div>
 
-          <button
-            type="button"
-            class="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-input"
-            title="Close"
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              class="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted transition-colors hover:bg-hover hover:text-input focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+              :title="directionToggleTitle"
+              :aria-label="directionToggleTitle"
+              :aria-pressed="directionOverride !== null"
+              @click="toggleDirection"
+            >
+              <svg
+                v-if="resolvedIsRtl"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="h-4 w-4"
+                aria-hidden="true"
+              >
+                <path d="M4 6h16M4 10h11M4 14h16M4 18h11" />
+              </svg>
+              <svg
+                v-else
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="h-4 w-4"
+                aria-hidden="true"
+              >
+                <path d="M4 6h16M9 10h11M4 14h16M9 18h11" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              class="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-input"
+              title="Close"
             aria-label="Close"
-            @click="close"
-          >
-            ×
-          </button>
+              @click="close"
+            >
+              ×
+            </button>
+          </div>
         </div>
 
         <!-- Content -->
