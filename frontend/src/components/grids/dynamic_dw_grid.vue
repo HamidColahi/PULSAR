@@ -157,7 +157,8 @@ const expandedField = ref({
   open: false,
   field: null,
   label: '',
-  value: ''
+  value: '',
+  contentFormat: 'TEXT'
 })
 
 const lang = computed(
@@ -261,7 +262,10 @@ function openExpandedField(item, col) {
     value: formatValue(
       item,
       col
-    )
+    ),
+    contentFormat: String(
+      props.config?.fields?.[col.field]?.content_format || col.content_format || 'TEXT'
+    ).toUpperCase()
   }
 }
 
@@ -270,7 +274,8 @@ function closeExpandedField() {
     open: false,
     field: null,
     label: '',
-    value: ''
+    value: '',
+    contentFormat: 'TEXT'
   }
 }
 
@@ -1270,7 +1275,8 @@ const fields = computed(() => {
           full_label: fullLabel,
           header_height_px: Number(column.header_height_px) || null,
           type: meta.control_type || meta.type || 'text',
-          control_type: meta.control_type || meta.type || 'text'
+          control_type: meta.control_type || meta.type || 'text',
+          content_format: String(meta.content_format || 'TEXT').toUpperCase()
         }
       })
   }
@@ -1290,7 +1296,8 @@ const fields = computed(() => {
         max_width_px: getColumnSizing(field).maxWidth,
         header_height_px: headerHeightPx.value,
         type: meta.control_type || meta.type || 'text',
-        control_type: meta.control_type || meta.type || 'text'
+        control_type: meta.control_type || meta.type || 'text',
+        content_format: String(meta.content_format || 'TEXT').toUpperCase()
       }
     })
 })
@@ -1931,6 +1938,7 @@ onBeforeUnmount(() => {
       :modelValue="expandedField.value"
       :label="expandedField.label"
       :mode="props.mode"
+      :content-format="expandedField.contentFormat"
       @update:open="
         value => {
           if (!value) {
