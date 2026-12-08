@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented in the shared Grid field-expansion workflow. Local frontend build and browser verification remain pending.
+Implemented in the Dynamic Grid expanded-field workflow and Dynamic Form controls/expanded-field workflow. Local frontend build and browser verification remain pending.
 
 ## Purpose
 
@@ -50,7 +50,7 @@ The direction is explicit per component field and independent of the current UI 
 | `TRUE` | RTL direction and start-aligned text. |
 | `FALSE` | LTR direction and start-aligned text. |
 
-The database column is `BOOLEAN NOT NULL DEFAULT FALSE`. The backend exposes it as a non-null boolean. The Grid passes the configured value to the shared field expander for both plain text and Markdown. Direction is not inferred from content or the user's interface language. Code blocks remain LTR for source readability.
+The database column is `BOOLEAN NOT NULL DEFAULT FALSE`. The backend exposes it as a non-null boolean. The Grid and Dynamic Form pass the configured value to the shared field expander. Dynamic Form also applies the field direction to its text, URL, date, textarea, and select controls. The form configuration is loaded separately for `insert`, `view`, `update`, and `delete`, so the setting is resolved from the active mode's component metadata. Direction is not inferred from content or the user's interface language. Code blocks remain LTR for source readability.
 
 Example:
 
@@ -64,6 +64,19 @@ WHERE component_name = 'page_t_example_grid'
 
 Set `is_rtl = FALSE` to restore LTR.
 
+## Dynamic Form behavior
+
+The same `is_rtl` metadata is applied in all four Dynamic Form modes:
+
+| Form mode | Behavior |
+|---|---|
+| `view` | Read-only controls and expanded values use the configured direction. |
+| `insert` | Editable controls and expanded editor use the configured direction. |
+| `update` | Editable controls and expanded editor use the configured direction. |
+| `delete` | Read-only controls and expanded values use the configured direction. |
+
+The Form loads field configuration for the active mode. Therefore, the metadata key remains scoped to the existing component/field/mode identity. No separate Form-specific direction setting is introduced.
+
 ## Runtime behavior
 
 1. A user double-clicks a Grid cell.
@@ -73,7 +86,7 @@ Set `is_rtl = FALSE` to restore LTR.
 5. In an editable mode, Markdown offers Preview and Edit Markdown tabs. The existing mode-based editability rule is preserved.
 6. Escape, close, and the existing save event behavior remain unchanged.
 
-This implementation is scoped to the Dynamic Grid's existing expanded-field workflow. Report Generator has a separate rendering path and is not changed by this feature.
+This implementation covers Dynamic Grid and Dynamic Form. Report Generator has a separate rendering path and is not changed by this feature.
 
 ## Security
 
@@ -87,6 +100,7 @@ This implementation is scoped to the Dynamic Grid's existing expanded-field work
 - Database storage remains plain `TEXT`; no HTML is stored or generated during persistence.
 - `content_format` and `is_rtl` are presentation metadata and do not change SQL types, query semantics, search, sorting, or export behavior.
 - The Grid's existing double-click behavior remains universal and does not require field-specific event handlers.
+- Dynamic Form reuses the same field expander and applies the same per-field direction to its ordinary controls.
 - Existing Grid/list read-only behavior and mode-based editor rules are not redefined by this feature.
 - The one-time migration `SQL/grid_content_format.sql` adds the dedicated metadata column; no business-table alteration is required.
 
