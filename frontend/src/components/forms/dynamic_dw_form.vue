@@ -340,10 +340,6 @@ const calendarCode = computed(
   () => languageMeta.value?.calendar_code || 'gregorian'
 )
 
-const dateInputDirection = computed(
-  () => isRtl.value ? 'rtl' : 'ltr'
-)
-
 function getDateInputType() {
   return calendarCode.value === 'gregorian'
     ? 'date'
