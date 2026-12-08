@@ -108,7 +108,7 @@ Modified: 2026-11-16 Asia/Baku
             :type="getDateInputType()"
             :placeholder="getDatePlaceholder()"
             :readonly="isFieldReadonly(field)"
-            :dir="dateInputDirection"
+            :dir="getFieldDirection(field)"
             :class="getFieldControlClass(field)"
           />
 
@@ -117,6 +117,7 @@ Modified: 2026-11-16 Asia/Baku
             v-model="form[field]"
             type="url"
             :readonly="isFieldReadonly(field)"
+            :dir="getFieldDirection(field)"
             :class="getFieldControlClass(field)"
           />
 
@@ -126,6 +127,7 @@ Modified: 2026-11-16 Asia/Baku
             "
             v-model="form[field]"
             :disabled="isFieldReadonly(field)"
+            :dir="getFieldDirection(field)"
             :class="getFieldControlClass(field)"
           >
             <option value=""></option>
@@ -151,6 +153,7 @@ Modified: 2026-11-16 Asia/Baku
             v-else-if="fieldTypes[field] === 'textarea'"
             v-model="form[field]"
             :readonly="isFieldReadonly(field)"
+            :dir="getFieldDirection(field)"
             :class="getFieldControlClass(field)"
             rows="3"
           ></textarea>
@@ -222,6 +225,7 @@ Modified: 2026-11-16 Asia/Baku
             v-model="form[field]"
             type="text"
             :readonly="isFieldReadonly(field)"
+            :dir="getFieldDirection(field)"
             :class="getFieldControlClass(field)"
           />
 
@@ -240,6 +244,7 @@ Modified: 2026-11-16 Asia/Baku
       :model-value="expandedField.value"
       :label="expandedField.label"
       :mode="expandedField.mode"
+      :is-rtl="expandedField.isRtl"
       @update:open="expandedField.open = $event"
       @update:model-value="onExpandedInput"
       @save="onExpandedSave"
@@ -319,7 +324,8 @@ const expandedField = reactive({
   field: null,
   value: '',
   label: '',
-  mode: 'view'
+  mode: 'view',
+  isRtl: false
 })
 
 // --------------------------------------------------
@@ -346,6 +352,12 @@ function getDateInputType() {
 
 function getDatePlaceholder() {
   return languageMeta.value?.date_format || 'YYYY-MM-DD'
+}
+
+function getFieldDirection(field) {
+  return fieldMeta.value[field]?.is_rtl === true
+    ? 'rtl'
+    : 'ltr'
 }
 
 // --------------------------------------------------
@@ -897,6 +909,7 @@ function openExpandedField(field) {
   expandedField.mode = isFieldReadonly(field)
     ? 'view'
     : 'edit'
+  expandedField.isRtl = fieldMeta.value[field]?.is_rtl === true
 
   expandedField.open = true
 }
@@ -928,6 +941,7 @@ function closeExpandedField() {
   expandedField.value = ''
   expandedField.label = ''
   expandedField.mode = 'view'
+  expandedField.isRtl = false
 }
 
 // --------------------------------------------------
