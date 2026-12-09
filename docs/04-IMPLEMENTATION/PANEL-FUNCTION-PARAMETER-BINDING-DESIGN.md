@@ -346,3 +346,56 @@ The operation is transactional and idempotent. It does not create Panel placemen
 ### 11.4 Verification status
 
 The implementation and focused unit tests are committed to `feature/colony-deterministic-guidance`. Repository source inspection confirms the route, metadata preservation, UI action, translation seed, and tests are present. Runtime verification against the user's PostgreSQL database, backend test execution, and frontend build remain deployment tasks and must not be inferred from the source commit alone.
+
+
+## 12. Just-in-time Panel Binding Provisioning — 2026-12-10
+
+### Decision
+
+Panel Function preparation now provisions a missing per-Panel parameter binding only when the corresponding Function parameter contains an explicit, valid `panel_binding` declaration. Parameter names are never used to infer source fields.
+
+### Runtime flow
+
+1. The frontend calls `POST /functions/prepare` before requesting USER_INPUT metadata.
+2. The endpoint independently verifies the authenticated user's active Function grant, active Cartable Panel placement, and host-page access.
+3. The backend reads the registered Function parameter contract.
+4. For each IN/VARIADIC parameter with explicit `panel_binding` metadata:
+   - An identical active binding is preserved.
+   - A missing binding is inserted idempotently.
+   - An inactive or conflicting row is preserved and causes a conflict response.
+   - Invalid or unsupported declarations are rejected; no guessed binding is created.
+5. The frontend then calls `GET /functions/metadata`, which remains read-only and can expose newly provisioned USER_INPUT controls.
+6. The execution endpoint repeats the provisioning check as a defensive safeguard before loading bindings and resolving values.
+
+### Supported declaration
+
+```json
+{
+  "name": "p_function_name",
+  "type": "text",
+  "mode": "IN",
+  "required": true,
+  "panel_binding": {
+    "source_type": "SELECTED_RECORD",
+    "source_path": "function_name",
+    "binding_options": {}
+  }
+}
+```
+
+Supported source types remain `SELECTED_RECORD`, `PARENT_RECORD`, `RUNTIME_CONTEXT`, `PROFILE`, `STATIC`, and `USER_INPUT`. PROFILE paths are restricted to `user_id`, `email`, and `profile_id`. STATIC requires a non-NULL JSON value. Field-based sources require a validated explicit path.
+
+### Safety and transaction behavior
+
+- Provisioning runs only after backend authorization; frontend visibility is not trusted.
+- Database writes use bound values and a transaction-local `pulsar.log_user` audit context.
+- The composite Panel/parameter key and `ON CONFLICT DO NOTHING` protect concurrent preparation requests.
+- Insertions are verified against the persisted row before the operation succeeds.
+- Existing custom or inactive rows are never overwritten or reactivated.
+- Parameters without explicit declarations remain unresolved when required; optional parameters remain eligible for PostgreSQL defaults.
+- Preparation commits only the binding metadata changes. It does not activate Functions, grant access, alter Panel placement, or execute the Function.
+- `GET /functions/metadata` remains read-only; the mutating preparation step uses POST.
+
+### Verification status
+
+Source changes and focused unit tests have been added to the implementation branch. Runtime verification against the target PostgreSQL database, backend test execution, and frontend build are pending deployment validation.
