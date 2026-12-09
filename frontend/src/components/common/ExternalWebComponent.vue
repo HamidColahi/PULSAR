@@ -17,6 +17,26 @@
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 
+const moduleLoads = new Map()
+
+function loadModule(definition) {
+  const key = definition.module_url
+  if (moduleLoads.has(key)) return moduleLoads.get(key)
+
+  const promise = new Promise((resolve, reject) => {
+    const script = document.createElement('script')
+    script.type = 'module'
+    script.src = definition.module_url
+    script.integrity = definition.integrity
+    script.crossOrigin = 'anonymous'
+    script.onload = () => resolve()
+    script.onerror = () => reject(new Error('External component module failed integrity or network loading.'))
+    document.head.appendChild(script)
+  })
+  moduleLoads.set(key, promise)
+  return promise
+}
+
 const props = defineProps({
   component: { type: Object, required: true },
   runtimeContext: { type: Object, default: () => ({}) }
@@ -63,11 +83,14 @@ async function mountComponent() {
     if (!/^https:\/\//i.test(definition.module_url)) {
       throw new Error('External component module must use HTTPS.')
     }
-    if (!customElements.get(definition.tag_name)) {
-      await import(/* @vite-ignore */ definition.module_url)
+    if (!definition.integrity || !/^sha(256|384|512)-/.test(definition.integrity)) {
+      throw new Error('External component requires a valid Subresource Integrity hash.')
     }
     if (!customElements.get(definition.tag_name)) {
-      await customElements.whenDefined(definition.tag_name)
+      await loadModule(definition)
+    }
+    if (!customElements.get(definition.tag_name)) {
+      throw new Error(`Module did not register custom element: ${definition.tag_name}`)
     }
     if (!active || !host.value) return
 
