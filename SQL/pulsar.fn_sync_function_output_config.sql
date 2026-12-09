@@ -352,7 +352,7 @@ WHERE fd.function_name = 'fn_sync_function_output_config'
   AND jsonb_typeof(fd.parameter_definition) = 'array'
   AND EXISTS (
       SELECT 1
-      FROM jsonb_array_elements(fd.parameter_definition) AS parameter_item
+      FROM jsonb_array_elements(fd.parameter_definition) AS parameter_rows(parameter_item)
       WHERE parameter_item ->> 'name' = 'p_function_name'
         AND NOT (parameter_item ? 'panel_binding')
   );
