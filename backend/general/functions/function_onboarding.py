@@ -1037,99 +1037,37 @@ async def provision_function_onboarding(
     client_ip = http_request.client.host if http_request.client else None
 
     try:
-        # Output Configuration: create one deterministic default only when none is active.
-        existing_output_result = await session.execute(
+        # Delegate Output Configuration provisioning to the canonical SQL synchronizer.
+        output_sync_result = await session.execute(
             text("""
-                SELECT config_code, is_default
-                FROM pulsar.t_function_output_config
-                WHERE schema_name = :schema_name
-                  AND function_name = :function_name
-                  AND is_active IS TRUE
-                ORDER BY is_default DESC, priority, config_code
+                SELECT pulsar.fn_sync_function_output_config(:function_name) AS result
             """),
-            {"schema_name": definition["schema_name"], "function_name": function_name},
+            {"function_name": function_name},
         )
-        existing_outputs = [dict(row) for row in existing_output_result.mappings().all()]
-        if any(row.get("is_default") is True for row in existing_outputs):
-            unchanged_output_configs.extend(
-                str(row["config_code"]) for row in existing_outputs
-            )
-            profile = None
-        else:
-            profile = resolve_output_profile(definition.get("output_definition"))
-            if profile is None:
-                unresolved_output.append({
-                    "code": "OUTPUT_CONFIGURATION",
-                    "reason": "The Function output contract has no deterministic supported presentation profile.",
-                })
-            else:
-                safe_identity = re.sub(
-                    r"[^A-Z0-9_]+",
-                    "_",
-                    f"{definition['schema_name']}_{function_name}".upper(),
-                ).strip("_")
-                config_code = f"FUNCTION_{safe_identity}_AUTO"[:100]
-                config_group = f"FUNCTION_{safe_identity}_AUTO"[:100]
-                insert_result = await session.execute(
-                    text("""
-                        INSERT INTO pulsar.t_function_output_config
-                        (
-                            config_code, config_group, schema_name, function_name,
-                            match_condition, output_type_code, renderer_key,
-                            presentation_code, label_code, display_options,
-                            is_default, priority, is_active
-                        )
-                        VALUES
-                        (
-                            :config_code, :config_group, :schema_name, :function_name,
-                            '{}'::jsonb, :output_type_code, :renderer_key,
-                            :presentation_code, NULL, CAST(:display_options AS jsonb),
-                            TRUE, 10, TRUE
-                        )
-                        ON CONFLICT DO NOTHING
-                        RETURNING config_code
-                    """),
-                    {
-                        "config_code": config_code,
-                        "config_group": config_group,
-                        "schema_name": definition["schema_name"],
-                        "function_name": function_name,
-                        "output_type_code": profile["output_type_code"],
-                        "renderer_key": profile["renderer_key"],
-                        "presentation_code": profile["presentation_code"],
-                        "display_options": json.dumps(profile["display_options"]),
-                    },
+        output_sync = output_sync_result.scalar_one()
+        output_status = str(output_sync.get("status") or "").upper()
+        if output_status == "CREATED":
+            created_output_configs.append(str(output_sync.get("config_code")))
+        elif output_status == "UNCHANGED":
+            existing_configs = output_sync.get("output_configurations") or []
+            if existing_configs:
+                unchanged_output_configs.extend(
+                    str(item.get("config_code"))
+                    for item in existing_configs
+                    if item.get("config_code")
                 )
-                inserted_code = insert_result.scalar_one_or_none()
-                if inserted_code:
-                    created_output_configs.append(str(inserted_code))
-                else:
-                    verify_result = await session.execute(
-                        text("""
-                            SELECT config_code, schema_name, function_name,
-                                   output_type_code, renderer_key, presentation_code,
-                                   display_options, is_default, is_active
-                            FROM pulsar.t_function_output_config
-                            WHERE config_code = :config_code
-                        """),
-                        {"config_code": config_code},
-                    )
-                    existing = verify_result.mappings().first()
-                    if existing is None or (
-                        existing["schema_name"] != definition["schema_name"]
-                        or existing["function_name"] != function_name
-                        or existing["output_type_code"] != profile["output_type_code"]
-                        or existing["renderer_key"] != profile["renderer_key"]
-                        or existing["presentation_code"] != profile["presentation_code"]
-                        or existing["is_active"] is not True
-                        or existing["is_default"] is not True
-                    ):
-                        unresolved_output.append({
-                            "code": "OUTPUT_CONFIGURATION_CONFLICT",
-                            "reason": "The deterministic config_code already exists with a different or inactive configuration; it was not overwritten.",
-                        })
-                    else:
-                        unchanged_output_configs.append(str(existing["config_code"]))
+            elif output_sync.get("config_code"):
+                unchanged_output_configs.append(str(output_sync["config_code"]))
+            else:
+                unchanged_output_configs.append(function_name)
+        else:
+            unresolved_output.append({
+                "code": "OUTPUT_CONFIGURATION",
+                "reason": str(
+                    output_sync.get("reason")
+                    or "The SQL synchronizer could not resolve a supported output configuration."
+                ),
+            })
 
         # Panel bindings: only explicit parameter_definition.panel_binding declarations are eligible.
         panel_result = await session.execute(
