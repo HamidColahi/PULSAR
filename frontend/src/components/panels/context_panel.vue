@@ -115,6 +115,15 @@ Last Modified: 2026-11-27 22:08 (Asia/Baku)
             </div>
           </button>
         </div>
+        <div v-if="externalPanelComponents.length" class="mt-3 space-y-3 border-t border-border pt-3">
+          <ExternalWebComponent
+            v-for="item in externalPanelComponents"
+            :key="item.component_key + ':' + item.slot"
+            :component="item"
+            :runtime-context="runtimeContext"
+            @component-error="payload => console.error('ContextPanel: external component failed', payload)"
+          />
+        </div>
       </div>
     </div>
 
@@ -173,6 +182,7 @@ import {
 } from 'vue'
 
 import { useRouter } from 'vue-router'
+import ExternalWebComponent from '@/components/common/ExternalWebComponent.vue'
 
 import {
 
@@ -246,6 +256,11 @@ const props = defineProps({
     default: () => ({})
 
   },
+  externalComponents: {
+    type: Array,
+    default: () => []
+  },
+
 
   initialWidth: {
 
@@ -364,8 +379,12 @@ const isRtl = computed(() => {
 
 })
 
+const externalPanelComponents = computed(() =>
+  props.externalComponents.filter(item => item?.placement === 'PANEL')
+)
+
 const hasPanelContent = computed(() => {
-  return !loading.value && accessList.value.length > 0
+  return !loading.value && (accessList.value.length > 0 || externalPanelComponents.value.length > 0)
 })
 
 function handlePanelMouseEnter() {

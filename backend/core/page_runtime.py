@@ -23,6 +23,45 @@ from general.user.models.user import User
 
 router = APIRouter()
 
+
+@router.get("/dashboard-runtime")
+async def get_dashboard_runtime(
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_async_session),
+):
+    """Resolve globally configured dashboard Web Components for an authenticated user."""
+    result = await session.execute(
+        text(
+            """
+            SELECT
+                registry.component_key,
+                registry.tag_name,
+                registry.module_url,
+                registry.integrity,
+                placement.item ->> 'placement' AS placement,
+                COALESCE(placement.item ->> 'slot', 'main') AS slot,
+                placement.item ->> 'height' AS height,
+                placement.item ->> 'min_height' AS min_height,
+                COALESCE(placement.item -> 'attributes', '{}'::jsonb) AS attributes,
+                COALESCE(placement.item -> 'properties', '{}'::jsonb) AS properties,
+                COALESCE(placement.item -> 'events', '[]'::jsonb) AS events,
+                COALESCE((placement.item ->> 'ordering_index')::integer, 1000) AS ordering_index
+            FROM pulsar.dynamic_page AS page
+            CROSS JOIN LATERAL jsonb_array_elements(
+                COALESCE(page.c_external_components, '[]'::jsonb)
+            ) AS placement(item)
+            INNER JOIN pulsar.external_component_registry AS registry
+                ON registry.component_key = placement.item ->> 'component_key'
+               AND registry.c_state = 'active'
+            WHERE page.page_key = 'dashboard_page'
+              AND COALESCE(placement.item ->> 'enabled', 'true') = 'true'
+              AND placement.item ->> 'placement' = 'DASHBOARD'
+            ORDER BY ordering_index, registry.component_key
+            """
+        )
+    )
+    return {"external_components": [dict(row) for row in result.mappings().all()]}
+
 # -----------------------------------------------
 # Page Runtime
 # -----------------------------------------------

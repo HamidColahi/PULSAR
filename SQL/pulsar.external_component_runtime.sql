@@ -35,3 +35,8 @@ ALTER TABLE pulsar.dynamic_page
 
 COMMENT ON COLUMN pulsar.dynamic_page.c_external_components IS
     'Ordered external Web Component placements for PAGE, PANEL, or DASHBOARD runtime slots. Each entry references a trusted component_key in external_component_registry.';
+
+-- The authenticated workspace dashboard uses this metadata row as its configuration owner.
+INSERT INTO pulsar.dynamic_page (page_key, page_type, page_level, "Page_desc")
+VALUES ('dashboard_page', 'O', 'C', 'PULSAR Workspace Dashboard')
+ON CONFLICT (page_key) DO NOTHING;

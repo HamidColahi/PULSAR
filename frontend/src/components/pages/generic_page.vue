@@ -121,6 +121,7 @@
             :selectedRecord="selectedRecord"
             :parentRecordContext="parentRecordContext"
             :runtimeContext="props.runtimeContext"
+            :externalComponents="props.externalComponents"
             @open-function="handleOpenFunction"
           />
 
@@ -459,6 +460,7 @@ const props = defineProps({
   formFieldMode: { type: String, default: 'view' },
   where_clause: { type: [Object, String], default: () => ({}) },
   runtimeContext: { type: Object, default: () => ({}) },
+  externalComponents: { type: Array, default: () => [] },
   visualLevel: { type: Number, default: null }
 })
 

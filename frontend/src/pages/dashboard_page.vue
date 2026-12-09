@@ -12,11 +12,27 @@ import TopControls from '@/components/top_controls.vue'
 import PulsarNavigationHero from '@/components/navigation/PulsarNavigationHero.vue'
 import { useNavigation } from '@/composables/useNavigation'
 import { useTranslation } from '@/composables/useTranslation'
+import axios from '@/utils/axiosInstance'
+import ExternalWebComponent from '@/components/common/ExternalWebComponent.vue'
 
 const router = useRouter()
 const { navigation, loading, loadError, loadNavigation, setFavorite } = useNavigation()
 const { translate } = useTranslation()
 const translations = ref({})
+const externalComponents = ref([])
+const externalComponentsError = ref(null)
+
+async function loadExternalComponents() {
+  try {
+    const response = await axios.get('/page/dashboard-runtime')
+    externalComponents.value = (response.data?.external_components || []).filter(item => item.placement === 'DASHBOARD')
+    externalComponentsError.value = null
+  } catch (error) {
+    externalComponents.value = []
+    externalComponentsError.value = error?.response?.data?.detail || 'Dashboard components could not be loaded'
+    console.error('dashboard_page: external component loading failed', error)
+  }
+}
 
 const uiKeys = [
   'navigation.workspace', 'navigation.workspace.subtitle', 'navigation.hero.title',
@@ -70,12 +86,25 @@ async function toggleFavorite(item) {
 }
 
 loadNavigation().catch(() => {})
+loadExternalComponents()
 </script>
 
 <template>
   <div :class="{ dark: darkMode }" class="pulsar-shell min-h-screen">
     <TopControls pageTitleKey="dashboard_page" />
     <main class="mx-auto w-full max-w-[1500px] px-3 pb-8 pt-20 sm:px-5">
+      <section v-if="externalComponents.length" class="mb-4 grid grid-cols-1 gap-4">
+        <ExternalWebComponent
+          v-for="item in externalComponents"
+          :key="item.component_key + ':' + item.slot"
+          :component="item"
+          :runtime-context="{}"
+          @component-error="payload => console.error('Dashboard external component failed', payload)"
+        />
+      </section>
+      <div v-if="externalComponentsError" class="mb-3 text-xs text-rose-500" role="status">
+        {{ externalComponentsError }}
+      </div>
       <PulsarNavigationHero
         :title="t('navigation.hero.title', 'Your universe, connected')"
         :subtitle="t('navigation.workspace.subtitle', 'Your permitted pages, favorites, and recent activity')"

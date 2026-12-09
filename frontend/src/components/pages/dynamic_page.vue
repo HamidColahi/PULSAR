@@ -28,6 +28,7 @@
       :pageTitleKey="pageKey"
       :pageLevel="runtime?.page_level"
       :runtimeContext="runtimeContext"
+      :externalComponents="runtime?.external_components || []"
       :c_page_view="pageAccess.c_page_view"
       :c_page_insert="pageAccess.c_page_insert"
       :c_page_update="pageAccess.c_page_update"
