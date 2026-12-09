@@ -102,7 +102,7 @@ COMMENT ON COLUMN pulsar.t_function_output_config.updated_at
 CREATE INDEX IF NOT EXISTS ix_function_output_config_function
     ON pulsar.t_function_output_config USING btree
     (schema_name COLLATE pg_catalog."default" ASC NULLS LAST, function_name COLLATE pg_catalog."default" ASC NULLS LAST)
-    TABLESPACE pg_default
+
     WHERE is_active = true;
 -- Index: ix_function_output_config_group
 
@@ -111,7 +111,7 @@ CREATE INDEX IF NOT EXISTS ix_function_output_config_function
 CREATE INDEX IF NOT EXISTS ix_function_output_config_group
     ON pulsar.t_function_output_config USING btree
     (config_group COLLATE pg_catalog."default" ASC NULLS LAST, priority ASC NULLS LAST)
-    TABLESPACE pg_default
+
     WHERE is_active = true;
 -- Index: ux_function_output_config_default
 
@@ -120,5 +120,5 @@ CREATE INDEX IF NOT EXISTS ix_function_output_config_group
 CREATE UNIQUE INDEX IF NOT EXISTS ux_function_output_config_default
     ON pulsar.t_function_output_config USING btree
     (config_group COLLATE pg_catalog."default" ASC NULLS LAST)
-    TABLESPACE pg_default
+
     WHERE is_active = true AND is_default = true;
