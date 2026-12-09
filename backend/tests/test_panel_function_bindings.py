@@ -8,6 +8,7 @@ from general.functions.function_executor import (
     PanelFunctionRequest,
     _read_binding_path,
     _resolve_panel_binding,
+    _declared_panel_binding,
 )
 
 
@@ -174,3 +175,65 @@ def test_unknown_binding_source_is_rejected():
             SimpleNamespace(id="user-1", email="user@example.com", profile_id=7),
         )
     assert exc.value.status_code == 500
+
+
+
+def test_explicit_panel_binding_metadata_is_normalized():
+    declaration = _declared_panel_binding({
+        "name": "p_function_name",
+        "panel_binding": {
+            "source_type": "SELECTED_RECORD",
+            "source_path": "function_name",
+            "binding_options": {"trim": True},
+        },
+    })
+
+    assert declaration == {
+        "source_type": "SELECTED_RECORD",
+        "source_path": "function_name",
+        "static_value": None,
+        "binding_options": {"trim": True},
+    }
+
+
+def test_missing_panel_binding_metadata_is_not_inferred():
+    assert _declared_panel_binding({
+        "name": "p_function_name",
+        "type": "text",
+        "required": True,
+    }) is None
+
+
+def test_invalid_panel_binding_metadata_is_rejected():
+    with pytest.raises(HTTPException) as exc:
+        _declared_panel_binding({
+            "name": "p_function_name",
+            "panel_binding": {
+                "source_type": "SELECTED_RECORD",
+                "source_path": "",
+            },
+        })
+    assert exc.value.status_code == 409
+
+
+def test_profile_panel_binding_rejects_unapproved_fields():
+    with pytest.raises(HTTPException) as exc:
+        _declared_panel_binding({
+            "name": "p_secret",
+            "panel_binding": {
+                "source_type": "PROFILE",
+                "source_path": "password",
+            },
+        })
+    assert exc.value.status_code == 409
+
+
+def test_static_panel_binding_requires_explicit_value():
+    with pytest.raises(HTTPException) as exc:
+        _declared_panel_binding({
+            "name": "p_options",
+            "panel_binding": {
+                "source_type": "STATIC",
+            },
+        })
+    assert exc.value.status_code == 409
