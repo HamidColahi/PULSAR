@@ -1,5 +1,6 @@
-from fastapi import HTTPException
 from inspect import getsource
+
+from fastapi import HTTPException
 
 from general.functions.function_onboarding import (
     FunctionOnboardingBinding,
