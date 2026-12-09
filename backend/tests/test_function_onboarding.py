@@ -1,4 +1,5 @@
 from fastapi import HTTPException
+from inspect import getsource
 
 from general.functions.function_onboarding import (
     FunctionOnboardingBinding,
@@ -7,6 +8,7 @@ from general.functions.function_onboarding import (
     resolve_output_profile,
     resolve_parameter_panel_binding,
     validate_binding_source,
+    provision_function_onboarding,
 )
 
 
@@ -214,3 +216,11 @@ def test_panel_binding_uses_explicit_metadata_without_name_inference():
         "static_value": None,
         "binding_options": {},
     }
+
+
+
+def test_onboarding_output_provisioning_delegates_to_sql_synchronizer():
+    source = getsource(provision_function_onboarding)
+
+    assert "pulsar.fn_sync_function_output_config" in source
+    assert "INSERT INTO pulsar.t_function_output_config" not in source
