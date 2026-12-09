@@ -545,6 +545,91 @@ async def _load_output_configuration(
 
 
 
+@router.post("/functions/prepare")
+async def prepare_panel_function(
+    request: PanelFunctionRequest,
+    session: AsyncSession = Depends(get_async_session),
+    current_user: Any = Depends(get_current_user),
+):
+    """Provision explicit Panel bindings before presenting USER_INPUT controls."""
+    function_name = request.function_name.strip()
+    cartable_key = (request.cartable_key or "").strip()
+    if not function_name or not cartable_key:
+        raise HTTPException(
+            status_code=400,
+            detail="Function name and Cartable key are required.",
+        )
+
+    authorization_result = await session.execute(
+        text("""
+            SELECT 1
+            FROM pulsar.t_cartable_panel cp
+            INNER JOIN pulsar.t_function_usracc fa
+                ON fa.function_name = cp.c_panel_key
+               AND fa.c_user_id = :user_id
+            INNER JOIN pulsar.t_page_usracc pa
+                ON pa.page_key = cp.c_cartable_key
+               AND pa.c_user_id = :user_id
+            WHERE cp.c_cartable_key = :cartable_key
+              AND cp.c_panel_key = :function_name
+              AND cp.c_panel_type = 'FUNCTION'
+              AND cp.c_panel_state = 'active'
+              AND fa.c_func_state = 'active'
+              AND fa.c_func_renderer IS TRUE
+              AND CURRENT_TIMESTAMP BETWEEN fa.c_func_acc_start AND fa.c_func_acc_end
+              AND pa.c_page_state = 'active'
+              AND pa.c_page_view IS TRUE
+              AND CURRENT_TIMESTAMP BETWEEN pa.c_page_acc_start AND pa.c_page_acc_end
+            LIMIT 1
+        """),
+        {
+            "user_id": current_user.id,
+            "cartable_key": cartable_key,
+            "function_name": function_name,
+        },
+    )
+    if authorization_result.first() is None:
+        raise HTTPException(
+            status_code=403,
+            detail="Function Panel access denied.",
+        )
+
+    definition_result = await session.execute(
+        text("""
+            SELECT parameter_definition, state, is_active
+            FROM pulsar.t_function_definition
+            WHERE function_name = :function_name
+        """),
+        {"function_name": function_name},
+    )
+    definition = definition_result.mappings().first()
+    if definition is None:
+        raise HTTPException(status_code=404, detail="Function metadata was not found.")
+    if definition["state"] != "ACTIVE" or not definition["is_active"]:
+        raise HTTPException(status_code=403, detail="Function is not active.")
+    if not isinstance(definition["parameter_definition"], list):
+        raise HTTPException(status_code=500, detail="Invalid function parameter metadata.")
+
+    try:
+        created = await _ensure_panel_parameter_bindings(
+            session=session,
+            cartable_key=cartable_key,
+            function_name=function_name,
+            parameter_definition=definition["parameter_definition"],
+            current_user=current_user,
+        )
+        await session.commit()
+        return {
+            "status": "SUCCESS",
+            "function_name": function_name,
+            "cartable_key": cartable_key,
+            "created_bindings": created,
+        }
+    except Exception:
+        await session.rollback()
+        raise
+
+
 @router.get("/functions/metadata")
 async def get_panel_function_metadata(
     cartable_key: str,
@@ -598,17 +683,9 @@ async def get_panel_function_metadata(
     if definition["state"] != "ACTIVE" or not definition["is_active"]:
         raise HTTPException(status_code=403, detail="Function is not active.")
 
-    await _ensure_panel_parameter_bindings(
-        session=session,
-        cartable_key=cartable_key,
-        function_name=function_name,
-        parameter_definition=definition["parameter_definition"] or [],
-        current_user=current_user,
-    )
     bindings = await _load_panel_parameter_bindings(
         session, cartable_key, function_name
     )
-    await session.commit()
     declared_names = {
         item.get("name") for item in (definition["parameter_definition"] or [])
         if isinstance(item, dict)
