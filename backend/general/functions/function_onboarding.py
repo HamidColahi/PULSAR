@@ -291,7 +291,7 @@ SCALAR_COLLECTION_TYPES = {
 
 
 def resolve_output_profile(output_definition: Any) -> dict[str, Any] | None:
-    """Resolve only output profiles whose presentation is deterministic."""
+    """Provide a unit-test compatibility oracle; runtime provisioning delegates to SQL."""
     if not isinstance(output_definition, dict):
         return None
     kind = str(output_definition.get("kind") or "").strip().lower()
