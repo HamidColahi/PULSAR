@@ -322,6 +322,41 @@ VALUES
 )
 ON CONFLICT (function_name) DO NOTHING;
 
+-- Declare the deterministic Panel source in Function metadata so runtime
+-- preparation can recreate a missing per-Panel row without inferring names.
+UPDATE pulsar.t_function_definition fd
+SET parameter_definition = (
+    SELECT COALESCE(
+        jsonb_agg(
+            CASE
+                WHEN parameter_item ->> 'name' = 'p_function_name'
+                     AND NOT (parameter_item ? 'panel_binding')
+                THEN parameter_item || jsonb_build_object(
+                    'panel_binding',
+                    jsonb_build_object(
+                        'source_type', 'SELECTED_RECORD',
+                        'source_path', 'function_name',
+                        'binding_options', '{}'::jsonb
+                    )
+                )
+                ELSE parameter_item
+            END
+            ORDER BY parameter_ordinality
+        ),
+        '[]'::jsonb
+    )
+    FROM jsonb_array_elements(fd.parameter_definition)
+         WITH ORDINALITY AS parameter_rows(parameter_item, parameter_ordinality)
+)
+WHERE fd.function_name = 'fn_sync_function_output_config'
+  AND jsonb_typeof(fd.parameter_definition) = 'array'
+  AND EXISTS (
+      SELECT 1
+      FROM jsonb_array_elements(fd.parameter_definition) AS parameter_item
+      WHERE parameter_item ->> 'name' = 'p_function_name'
+        AND NOT (parameter_item ? 'panel_binding')
+  );
+
 -- Bootstrap a renderer configuration for this synchronization Function itself.
 INSERT INTO pulsar.t_function_output_config
 (
