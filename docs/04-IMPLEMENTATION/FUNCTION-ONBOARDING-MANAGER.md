@@ -1,7 +1,7 @@
 # PULSAR Function Onboarding Manager
 
 - Component: PULSAR Function Onboarding Manager (P-FOM)
-- Status: Read-only validation, deterministic Output Configuration provisioning, explicit-metadata Panel Binding provisioning, reviewed manual binding application, and Support & Feedback developer handoff implemented. Structured developer-response application, binding replacement, and P-FOM checkpoints are not yet implemented.
+- Status: Read-only validation, deterministic SQL-backed Output Configuration synchronization, explicit-metadata Panel Binding provisioning, reviewed manual binding application, and Support & Feedback developer handoff implemented. Database deployment and runtime verification of `fn_sync_function_output_config` remain pending. Structured developer-response application, binding replacement, and P-FOM checkpoints are not yet implemented.
 - Branch: `feature/colony-deterministic-guidance`
 - Date: 2026-12-09
 - Governing standards: PULSAR Golden Basics GB-01–GB-24 and PULSAR Development Manifest.
@@ -65,12 +65,14 @@ Support requests are asynchronous formal reports, not chat sessions. The current
 
 ## 5. Deployment
 
-1. Deploy the backend code.
-2. Apply `SQL/function_onboarding_permission.sql` and `SQL/function_onboarding_translations.sql`.
-3. Grant `FUNCTION.ONBOARDING.MANAGE` to trusted developers through the existing Permission Manager.
-4. Ensure the developer has active view access to the page hosting the Function Definitions Grid.
-5. Pull the branch and build the frontend.
-6. Select a Function row and run validation.
+1. Apply prerequisite Function registry, output configuration, Panel binding, and metadata synchronization SQL objects.
+2. Apply `SQL/pulsar.fn_sync_function_output_config.sql`; it installs and registers the synchronizer as `DRAFT`/inactive, seeds its own JSON output configuration, and adds its parameter binding only when the existing active Function Definitions Panel is present. It does not create a Panel or grant permissions.
+3. Apply `SQL/function_output_config_sync_translations.sql`.
+4. Apply `SQL/function_onboarding_permission.sql` and `SQL/function_onboarding_translations.sql`.
+5. Grant `FUNCTION.ONBOARDING.MANAGE` to trusted developers through the existing Permission Manager.
+6. Ensure the developer has active view access to the page hosting the Function Definitions Grid.
+7. Pull the branch and build the frontend.
+8. Select a Function row and run validation.
 
 ## 6. Parameter Binding application
 
@@ -95,6 +97,16 @@ Provisioning reads `t_function_definition.output_definition` and creates a singl
 | `kind=scalar` | `value` | `json-view` | `value` |
 
 The generated `config_code` and `config_group` are deterministic and function-scoped. Existing active default configurations are preserved. When active configurations exist but none is default, provisioning creates a separate default configuration rather than modifying existing rows. Unknown custom collection types, unsupported, or void output contracts are reported as unresolved and are not guessed. Scalar `SETOF` outputs use JSON presentation because the table renderer requires object rows. A conflicting existing deterministic code is preserved and reported.
+
+### Canonical SQL Output Configuration synchronization
+
+`pulsar.fn_sync_function_output_config(text)` is the canonical database implementation for deterministic Output Configuration provisioning. It reads the registered `output_definition`, resolves only the supported profiles in the table above, and returns `CREATED`, `UNCHANGED`, or `UNRESOLVED` with structured details. It does not execute the target Function, modify its lifecycle state, or overwrite existing configurations.
+
+`POST /functions/onboarding/provision` delegates its Output Configuration stage to this SQL function; the Python endpoint no longer maintains a second independent profile-to-configuration insert path. The endpoint retains responsibility for permission checks, contract verification, and explicit Panel Binding provisioning.
+
+The SQL deployment file also registers its own source from `pg_get_functiondef`, adds an English `COMMENT ON FUNCTION`, and starts the registry entry in `DRAFT` with `is_active = FALSE`. A self-output configuration is seeded so the synchronizer can render its own JSON result. Its Panel parameter binding is inserted only if the existing active `page_t_function_definition_grid` Function Panel is already present. No Panel, access grant, or Function activation is created.
+
+See [Function Output Configuration Synchronizer](./FUNCTION-OUTPUT-CONFIG-SYNC.md) for the implementation trace and verification checklist.
 
 ### Explicit Panel Binding metadata
 
