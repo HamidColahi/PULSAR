@@ -288,3 +288,61 @@ The example keys above are illustrative only; actual Cartable keys, Function nam
 - `OUT` parameters are not passed as inputs; `INOUT` remains unsupported.
 - The frontend currently uses basic text, number, date, and checkbox controls. Rich select/autocomplete controls and field-level validation rules remain future extensions.
 - The implementation has not yet been executed against the live PostgreSQL schema or a representative set of registered Functions. Apply the SQL migration first, then run backend tests and frontend build, followed by authorization and end-to-end binding tests.
+
+
+## 11. Function Onboarding integration update — 2026-12-09
+
+This addendum supersedes earlier audit statements in this document where they describe the Function metadata synchronization trigger as absent or Panel parameter mapping as requiring implicit name matching. Those statements describe the earlier audited revision, not the current branch state.
+
+### 11.1 Current source-of-truth boundary
+
+- `t_function_definition.parameter_definition` remains the canonical Function parameter contract.
+- Each parameter may optionally carry a developer-authored `panel_binding` object.
+- `t_cartable_panel_function_parameter` remains the persisted per-Cartable binding used by the runtime.
+- The Function parameter name is never used to infer a source field.
+- A binding is provisioned automatically only when its source is explicitly declared in `parameter_definition[].panel_binding`.
+- Required parameters without a declaration are reported as unresolved. Optional parameters without a declaration remain unbound so PostgreSQL defaults can apply.
+
+Example metadata:
+
+```json
+{
+  "name": "p_project_id",
+  "type": "bigint",
+  "mode": "IN",
+  "required": true,
+  "panel_binding": {
+    "source_type": "SELECTED_RECORD",
+    "source_path": "c_project_id",
+    "binding_options": {}
+  }
+}
+```
+
+Supported source types are `SELECTED_RECORD`, `PARENT_RECORD`, `RUNTIME_CONTEXT`, `PROFILE`, `STATIC`, and `USER_INPUT`. Source metadata is validated before any row is inserted.
+
+### 11.2 Metadata synchronization preservation
+
+`SQL/pulsar.trg_sync_function_definition_metadata.sql` defines the source synchronization trigger. The trigger delegates parameter and output contract extraction to the synchronization functions.
+
+`SQL/pulsar.fn_sync_function_parameters.sql` now preserves the existing `panel_binding` object for a parameter with the same exact name while rebuilding the database signature metadata. This is necessary because source parsing owns the PostgreSQL contract, whereas the binding declaration is developer-authored policy. A source synchronization must not erase that policy.
+
+### 11.3 Onboarding provisioning operation
+
+`POST /functions/onboarding/provision` is the explicit, permission-checked provisioning operation. The validation endpoint remains read-only. Provisioning first checks that the registered function resolves to exactly one normal PostgreSQL function and that its stored contract matches `pg_catalog`.
+
+It then:
+
+1. Creates a deterministic active default Output Configuration when no active default exists and the output contract maps to a supported profile.
+2. Creates missing Panel binding rows only from explicit `panel_binding` declarations.
+3. Reports identical existing rows as unchanged.
+4. Preserves conflicting, inactive, or manually configured rows and reports them as unresolved.
+5. Returns separate `created`, `unchanged`, and `unresolved` collections for output configurations and bindings.
+
+The deterministic output profiles currently cover JSON/JSONB documents, row collections (`record`/`TABLE`), known scalar-element SETOF collections (JSON presentation), and scalar outputs. Unknown custom collection types and void outputs are not guessed.
+
+The operation is transactional and idempotent. It does not create Panel placements, grant permissions, activate a Function, replace existing metadata, or execute the Function.
+
+### 11.4 Verification status
+
+The implementation and focused unit tests are committed to `feature/colony-deterministic-guidance`. Repository source inspection confirms the route, metadata preservation, UI action, translation seed, and tests are present. Runtime verification against the user's PostgreSQL database, backend test execution, and frontend build remain deployment tasks and must not be inferred from the source commit alone.

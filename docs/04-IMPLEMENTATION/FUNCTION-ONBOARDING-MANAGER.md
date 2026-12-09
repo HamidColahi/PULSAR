@@ -1,9 +1,9 @@
 # PULSAR Function Onboarding Manager
 
 - Component: PULSAR Function Onboarding Manager (P-FOM)
-- Status: Read-only validation, Support & Feedback developer handoff, and reviewed transactional insertion of missing required Panel parameter bindings implemented. Automated metadata generation, structured developer-response application, binding replacement, and P-FOM checkpoints are not yet implemented.
+- Status: Read-only validation, deterministic Output Configuration provisioning, explicit-metadata Panel Binding provisioning, reviewed manual binding application, and Support & Feedback developer handoff implemented. Structured developer-response application, binding replacement, and P-FOM checkpoints are not yet implemented.
 - Branch: `feature/colony-deterministic-guidance`
-- Date: 2026-12-04
+- Date: 2026-12-09
 - Governing standards: PULSAR Golden Basics GB-01–GB-24 and PULSAR Development Manifest.
 
 ## 1. Purpose
@@ -33,7 +33,7 @@ The endpoint requires authenticated page-view access and the system permission `
 
 ## 3. Safety boundary
 
-The validation endpoint is read-only. The separate binding-application endpoint performs only the explicitly reviewed inserts described below. Neither endpoint executes the selected PostgreSQL Function.
+The validation endpoint is read-only. The separate provisioning endpoint creates only deterministic output configurations and bindings whose source is explicitly declared in parameter metadata. The reviewed binding-application endpoint remains available for developer-approved mappings not yet declared in metadata. No endpoint executes the selected PostgreSQL Function.
 
 The binding-application endpoint:
 
@@ -66,7 +66,7 @@ Support requests are asynchronous formal reports, not chat sessions. The current
 ## 5. Deployment
 
 1. Deploy the backend code.
-2. Apply `SQL/function_onboarding_permission.sql`.
+2. Apply `SQL/function_onboarding_permission.sql` and `SQL/function_onboarding_translations.sql`.
 3. Grant `FUNCTION.ONBOARDING.MANAGE` to trusted developers through the existing Permission Manager.
 4. Ensure the developer has active view access to the page hosting the Function Definitions Grid.
 5. Pull the branch and build the frontend.
@@ -80,7 +80,49 @@ The Function Onboarding dialog lets the authorized user select a target Cartable
 
 The apply endpoint is `POST /functions/onboarding/bindings/apply`. It is insert-only by design: identical active records are idempotently reported as unchanged, while conflicting or inactive existing records require manual review. A successful apply is followed by a fresh validation run. No Function execution is performed.
 
-## 7. Validation response
+## 7. Automatic provisioning
+
+The provisioning endpoint is `POST /functions/onboarding/provision`. It is a separate, permission-checked operation; validation itself remains read-only. The Function Onboarding dialog exposes an explicit **Apply automatic setup** action and refreshes validation after provisioning.
+
+### Output Configuration rules
+
+Provisioning reads `t_function_definition.output_definition` and creates a single active default configuration only when the output can be mapped deterministically:
+
+| Output contract | Output type | Renderer | Presentation |
+|---|---|---|---|
+| `kind=document`, `data_type=json/jsonb` | `json` | `json-view` | `json` |
+| `kind=collection`, `data_type=record/table` | `table` | `data-grid` | `table` |\n| `kind=collection`, known PostgreSQL scalar element type | `json` | `json-view` | `json` |
+| `kind=scalar` | `value` | `json-view` | `value` |
+
+The generated `config_code` and `config_group` are deterministic and function-scoped. Existing active default configurations are preserved. When active configurations exist but none is default, provisioning creates a separate default configuration rather than modifying existing rows. Unknown custom collection types, unsupported, or void output contracts are reported as unresolved and are not guessed. Scalar `SETOF` outputs use JSON presentation because the table renderer requires object rows. A conflicting existing deterministic code is preserved and reported.
+
+### Explicit Panel Binding metadata
+
+A parameter may declare a `panel_binding` object inside its `parameter_definition` entry. `fn_sync_function_parameters` preserves this developer-authored object by parameter name when it refreshes the database signature metadata, so a source-code synchronization does not silently erase the binding policy. For example:
+
+```json
+{
+  "name": "p_project_id",
+  "type": "bigint",
+  "mode": "IN",
+  "required": true,
+  "panel_binding": {
+    "source_type": "SELECTED_RECORD",
+    "source_path": "c_project_id",
+    "binding_options": {}
+  }
+}
+```
+
+Supported source types are `SELECTED_RECORD`, `PARENT_RECORD`, `RUNTIME_CONTEXT`, `PROFILE`, `STATIC`, and `USER_INPUT`. `STATIC` declarations use `static_value` instead of `source_path`. Profile paths are restricted to the supported profile fields. The Function parameter name is never used to infer a source path.
+
+For each existing active `FUNCTION` Panel placement, provisioning inserts only declared bindings. Required input parameters without declarations or an existing active binding are returned in `panel_bindings.unresolved`; an existing active binding without a metadata declaration is preserved and reported as unchanged. Optional parameters without a declaration or existing binding remain unbound so PostgreSQL defaults can apply. Existing identical active rows are reported as unchanged. Different or inactive existing rows are never overwritten and are reported for manual review. Non-FUNCTION and inactive Panel entries are not modified.
+
+### Idempotency and transaction boundary
+
+Provisioning uses deterministic configuration identifiers, conflict-safe inserts, post-insert verification, and one transaction. Repeating the operation does not create duplicate configurations or bindings, change valid existing rows, replace conflicting values, activate the Function, or execute it. The response separately reports `created`, `unchanged`, and `unresolved` items for output configurations and Panel bindings.
+
+## 8. Validation response
 
 The validation response includes:
 
@@ -88,20 +130,20 @@ The validation response includes:
 - `checks`: machine-readable validation results.
 - `developer_questions`: explicit unresolved decisions.
 - `execution_performed`: always `false`.
-- `database_mutations_performed`: always `false` for validation. The separate apply endpoint reports whether it inserted binding rows.
+- `database_mutations_performed`: always `false` for validation. The separate `/provision` and `/bindings/apply` endpoints report their own mutations.
 
-## 8. Next implementation stages
+## 9. Next implementation stages
 
 1. Define a structured developer response contract and validate responses received through Support & Feedback.
 2. Generate a proposed Cartable Panel configuration from approved developer decisions when no Panel placement exists.
 3. Add controlled, explicitly approved replacement/deactivation of existing parameter bindings.
-4. Generate output configuration proposals from approved developer decisions.
+4. Extend deterministic profiles only for additional renderers and presentation contracts that have explicit runtime support.
 5. Add P-FOM-specific workflow checkpoints and structured developer-response application.
 6. Run non-executing runtime readiness checks.
 7. Add controlled test execution only where the Function's side-effect contract and environment permit it.
 8. Produce a final evidence-backed readiness report.
 
-## 9. English–Persian glossary
+## 10. English–Persian glossary
 
 - Function Onboarding — آماده‌سازی فانکشن
 - Contract Validation — اعتبارسنجی قرارداد

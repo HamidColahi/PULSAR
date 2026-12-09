@@ -1,12 +1,13 @@
 # ===============================================
 # File: Pulsar/backend/general/functions/function_onboarding.py
-# Description: Function Panel validation and reviewed parameter binding application
-# Modified: 2026-12-04 (Asia/Baku)
+# Description: Function Onboarding validation and deterministic metadata provisioning
+# Modified: 2026-12-09 (Asia/Baku)
 # In collaboration with GPT4 Chat Assistant: Bahram
 # ===============================================
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
@@ -254,6 +255,108 @@ def _check(
     if details:
         result["details"] = details
     return result
+
+
+OUTPUT_PROFILES = {
+    "document": {
+        "output_type_code": "json",
+        "renderer_key": "json-view",
+        "presentation_code": "json",
+        "display_options": {"pretty": True},
+    },
+    "collection": {
+        "output_type_code": "table",
+        "renderer_key": "data-grid",
+        "presentation_code": "table",
+        "display_options": {},
+    },
+    "scalar": {
+        "output_type_code": "value",
+        "renderer_key": "json-view",
+        "presentation_code": "value",
+        "display_options": {},
+    },
+}
+
+
+SCALAR_COLLECTION_TYPES = {
+    "smallint", "integer", "bigint", "numeric", "real",
+    "double precision", "boolean", "text", "character varying",
+    "character", "date", "time", "time without time zone",
+    "time with time zone", "timestamp",
+    "timestamp without time zone", "timestamp with time zone",
+    "interval", "uuid", "bytea", "json", "jsonb", "xml",
+    "inet", "cidr", "macaddr", "money",
+}
+
+
+def resolve_output_profile(output_definition: Any) -> dict[str, Any] | None:
+    """Resolve only output profiles whose presentation is deterministic."""
+    if not isinstance(output_definition, dict):
+        return None
+    kind = str(output_definition.get("kind") or "").strip().lower()
+    data_type = normalize_postgres_type(output_definition.get("data_type"))
+    if kind == "none" or data_type == "void":
+        return None
+    if kind == "collection":
+        if data_type in {"record", "table"}:
+            return dict(OUTPUT_PROFILES["collection"])
+        if data_type in SCALAR_COLLECTION_TYPES:
+            return {
+                "output_type_code": "json",
+                "renderer_key": "json-view",
+                "presentation_code": "json",
+                "display_options": {"pretty": True},
+            }
+        return None
+    profile = OUTPUT_PROFILES.get(kind)
+    if profile is None:
+        return None
+    if kind == "document" and data_type not in {"json", "jsonb"}:
+        return None
+    return dict(profile)
+
+
+def resolve_parameter_panel_binding(parameter: dict[str, Any]) -> dict[str, Any] | None:
+    """Read an explicit panel_binding declaration without inferring from names."""
+    declaration = parameter.get("panel_binding")
+    if declaration is None:
+        return None
+    if not isinstance(declaration, dict):
+        raise HTTPException(
+            status_code=409,
+            detail=f"panel_binding metadata for '{parameter.get('name')}' must be an object.",
+        )
+    source_type = declaration.get("source_type")
+    source_path = declaration.get("source_path")
+    binding_options = declaration.get("binding_options", {})
+    if not isinstance(source_type, str) or (
+        source_path is not None and not isinstance(source_path, str)
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail=f"panel_binding source metadata for '{parameter.get('name')}' has invalid types.",
+        )
+    if not isinstance(binding_options, dict):
+        raise HTTPException(
+            status_code=409,
+            detail=f"panel_binding binding_options for '{parameter.get('name')}' must be an object.",
+        )
+    binding = FunctionOnboardingBinding(
+        parameter_name=str(parameter.get("name") or ""),
+        source_type=source_type,
+        source_path=source_path,
+        static_value=declaration.get("static_value"),
+        binding_options=binding_options,
+    )
+    source_path = validate_binding_source(binding)
+    return {
+        "parameter_name": binding.parameter_name,
+        "source_type": binding.source_type.strip().upper(),
+        "source_path": source_path,
+        "static_value": binding.static_value,
+        "binding_options": binding.binding_options,
+    }
 
 
 @router.post("/validate")
@@ -808,6 +911,433 @@ async def validate_function_onboarding(
             if overall_status == "NEEDS_DEVELOPER_INPUT"
             else "Review the validation report and continue with controlled Panel configuration."
         ),
+    }
+
+
+@router.post("/provision")
+async def provision_function_onboarding(
+    request: FunctionOnboardingValidationRequest,
+    http_request: Request,
+    session: AsyncSession = Depends(get_async_session),
+    current_user: Any = Depends(get_current_user),
+):
+    """Provision deterministic output configs and explicitly declared Panel bindings."""
+    function_name = request.function_name.strip()
+    page_key = request.page_key.strip()
+    if not function_name or not page_key:
+        raise HTTPException(status_code=422, detail="Function name and source page key are required.")
+    if not getattr(current_user, "is_active", False):
+        raise HTTPException(status_code=403, detail="Your account is inactive.")
+
+    await require_page_view_access(session, str(current_user.id), page_key)
+    await require_permission(
+        session=session,
+        user_id=str(current_user.id),
+        permission_code=ONBOARDING_PERMISSION,
+        page_key=page_key,
+    )
+
+    definition_result = await session.execute(
+        text("""
+            SELECT function_name, schema_name, return_type, parameter_definition,
+                   output_definition, state, is_active, c_pb_id
+            FROM pulsar.t_function_definition
+            WHERE function_name = :function_name
+        """),
+        {"function_name": function_name},
+    )
+    definition_row = definition_result.mappings().first()
+    if definition_row is None:
+        raise HTTPException(status_code=404, detail="Function definition was not found.")
+    definition = dict(definition_row)
+    if request.selected_pb_id is not None and (
+        definition["c_pb_id"] is None
+        or int(definition["c_pb_id"]) != request.selected_pb_id
+    ):
+        raise HTTPException(status_code=409, detail="Function Product Backlog context does not match.")
+
+    catalog_result = await session.execute(
+        text("""
+            SELECT
+                p.pronargdefaults AS default_count,
+                ARRAY(
+                    SELECT p.proargnames[argument_mode.ordinality]
+                    FROM unnest(
+                        COALESCE(
+                            p.proargmodes,
+                            array_fill('i'::"char", ARRAY[p.pronargs])
+                        )
+                    ) WITH ORDINALITY
+                      AS argument_mode(mode, ordinality)
+                    WHERE argument_mode.mode IN ('i', 'b', 'v')
+                    ORDER BY argument_mode.ordinality
+                ) AS parameter_names,
+                ARRAY(
+                    SELECT format_type(argument_type.argument_type, NULL)
+                    FROM unnest(
+                        COALESCE(p.proallargtypes, p.proargtypes::oid[])
+                    ) WITH ORDINALITY
+                      AS argument_type(argument_type, ordinality)
+                    INNER JOIN unnest(
+                        COALESCE(
+                            p.proargmodes,
+                            array_fill('i'::"char", ARRAY[p.pronargs])
+                        )
+                    ) WITH ORDINALITY
+                      AS argument_mode(mode, ordinality)
+                        USING (ordinality)
+                    WHERE argument_mode.mode IN ('i', 'b', 'v')
+                    ORDER BY argument_type.ordinality
+                ) AS parameter_types,
+                pg_get_function_result(p.oid) AS return_type,
+                p.prokind::text AS function_kind
+            FROM pg_catalog.pg_proc p
+            INNER JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = :schema_name
+              AND p.proname = :function_name
+            ORDER BY p.oid
+        """),
+        {
+            "schema_name": definition["schema_name"],
+            "function_name": function_name,
+        },
+    )
+    catalog_rows = [dict(row) for row in catalog_result.mappings().all()]
+    if (
+        len(catalog_rows) != 1
+        or str(catalog_rows[0].get("function_kind") or "").strip().lower() != "f"
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="Provisioning requires exactly one installed normal PostgreSQL Function.",
+        )
+    contract_failures = [
+        item for item in compare_function_contract(definition, catalog_rows[0])
+        if item.get("status") == "BLOCKED"
+    ]
+    if contract_failures:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "Function contract validation failed; no onboarding metadata was provisioned.",
+                "checks": contract_failures,
+            },
+        )
+
+    # Provisioning never activates or changes the lifecycle state of a Function.
+    if not isinstance(definition.get("parameter_definition"), list):
+        raise HTTPException(status_code=409, detail="Function parameter metadata must be a JSON array.")
+
+    created_output_configs: list[str] = []
+    unchanged_output_configs: list[str] = []
+    unresolved_output: list[dict[str, str]] = []
+    created_bindings: list[dict[str, str]] = []
+    unchanged_bindings: list[dict[str, str]] = []
+    unresolved_bindings: list[dict[str, str]] = []
+    client_ip = http_request.client.host if http_request.client else None
+
+    try:
+        # Output Configuration: create one deterministic default only when none is active.
+        existing_output_result = await session.execute(
+            text("""
+                SELECT config_code, is_default
+                FROM pulsar.t_function_output_config
+                WHERE schema_name = :schema_name
+                  AND function_name = :function_name
+                  AND is_active IS TRUE
+                ORDER BY is_default DESC, priority, config_code
+            """),
+            {"schema_name": definition["schema_name"], "function_name": function_name},
+        )
+        existing_outputs = [dict(row) for row in existing_output_result.mappings().all()]
+        if any(row.get("is_default") is True for row in existing_outputs):
+            unchanged_output_configs.extend(
+                str(row["config_code"]) for row in existing_outputs
+            )
+            profile = None
+        else:
+            profile = resolve_output_profile(definition.get("output_definition"))
+            if profile is None:
+                unresolved_output.append({
+                    "code": "OUTPUT_CONFIGURATION",
+                    "reason": "The Function output contract has no deterministic supported presentation profile.",
+                })
+            else:
+                safe_identity = re.sub(
+                    r"[^A-Z0-9_]+",
+                    "_",
+                    f"{definition['schema_name']}_{function_name}".upper(),
+                ).strip("_")
+                config_code = f"FUNCTION_{safe_identity}_AUTO"[:100]
+                config_group = f"FUNCTION_{safe_identity}_AUTO"[:100]
+                insert_result = await session.execute(
+                    text("""
+                        INSERT INTO pulsar.t_function_output_config
+                        (
+                            config_code, config_group, schema_name, function_name,
+                            match_condition, output_type_code, renderer_key,
+                            presentation_code, label_code, display_options,
+                            is_default, priority, is_active
+                        )
+                        VALUES
+                        (
+                            :config_code, :config_group, :schema_name, :function_name,
+                            '{}'::jsonb, :output_type_code, :renderer_key,
+                            :presentation_code, NULL, CAST(:display_options AS jsonb),
+                            TRUE, 10, TRUE
+                        )
+                        ON CONFLICT DO NOTHING
+                        RETURNING config_code
+                    """),
+                    {
+                        "config_code": config_code,
+                        "config_group": config_group,
+                        "schema_name": definition["schema_name"],
+                        "function_name": function_name,
+                        "output_type_code": profile["output_type_code"],
+                        "renderer_key": profile["renderer_key"],
+                        "presentation_code": profile["presentation_code"],
+                        "display_options": json.dumps(profile["display_options"]),
+                    },
+                )
+                inserted_code = insert_result.scalar_one_or_none()
+                if inserted_code:
+                    created_output_configs.append(str(inserted_code))
+                else:
+                    verify_result = await session.execute(
+                        text("""
+                            SELECT config_code, schema_name, function_name,
+                                   output_type_code, renderer_key, presentation_code,
+                                   display_options, is_default, is_active
+                            FROM pulsar.t_function_output_config
+                            WHERE config_code = :config_code
+                        """),
+                        {"config_code": config_code},
+                    )
+                    existing = verify_result.mappings().first()
+                    if existing is None or (
+                        existing["schema_name"] != definition["schema_name"]
+                        or existing["function_name"] != function_name
+                        or existing["output_type_code"] != profile["output_type_code"]
+                        or existing["renderer_key"] != profile["renderer_key"]
+                        or existing["presentation_code"] != profile["presentation_code"]
+                        or existing["is_active"] is not True
+                        or existing["is_default"] is not True
+                    ):
+                        unresolved_output.append({
+                            "code": "OUTPUT_CONFIGURATION_CONFLICT",
+                            "reason": "The deterministic config_code already exists with a different or inactive configuration; it was not overwritten.",
+                        })
+                    else:
+                        unchanged_output_configs.append(str(existing["config_code"]))
+
+        # Panel bindings: only explicit parameter_definition.panel_binding declarations are eligible.
+        panel_result = await session.execute(
+            text("""
+                SELECT c_cartable_key, c_panel_key
+                FROM pulsar.t_cartable_panel
+                WHERE c_panel_key = :function_name
+                  AND c_panel_type = 'FUNCTION'
+                  AND c_panel_state = 'active'
+                ORDER BY c_cartable_key
+            """),
+            {"function_name": function_name},
+        )
+        panels = [dict(row) for row in panel_result.mappings().all()]
+        parameters = [
+            item for item in definition["parameter_definition"]
+            if isinstance(item, dict)
+            and str(item.get("mode", "IN")).upper() in {"IN", "VARIADIC"}
+        ]
+        for panel in panels:
+            cartable_key = str(panel["c_cartable_key"])
+            await require_page_view_access(
+                session=session,
+                user_id=str(current_user.id),
+                page_key=cartable_key,
+            )
+            for parameter in parameters:
+                name = str(parameter.get("name") or "")
+                if not name:
+                    unresolved_bindings.append({
+                        "cartable_key": cartable_key,
+                        "parameter_name": "",
+                        "reason": "Function parameter metadata contains an empty name.",
+                    })
+                    continue
+                try:
+                    declaration = resolve_parameter_panel_binding(parameter)
+                except HTTPException as exc:
+                    unresolved_bindings.append({
+                        "cartable_key": cartable_key,
+                        "parameter_name": name,
+                        "reason": str(exc.detail),
+                    })
+                    continue
+                if declaration is None:
+                    if parameter.get("required", True):
+                        configured_result = await session.execute(
+                            text("""
+                                SELECT is_active
+                                FROM pulsar.t_cartable_panel_function_parameter
+                                WHERE c_cartable_key = :cartable_key
+                                  AND c_panel_key = :function_name
+                                  AND parameter_name = :parameter_name
+                            """),
+                            {
+                                "cartable_key": cartable_key,
+                                "function_name": function_name,
+                                "parameter_name": name,
+                            },
+                        )
+                        configured = configured_result.mappings().first()
+                        if configured is not None and configured["is_active"] is True:
+                            unchanged_bindings.append({
+                                "cartable_key": cartable_key,
+                                "parameter_name": name,
+                            })
+                        else:
+                            unresolved_bindings.append({
+                                "cartable_key": cartable_key,
+                                "parameter_name": name,
+                                "reason": (
+                                    "An inactive binding requires manual review."
+                                    if configured is not None
+                                    else "No explicit panel_binding metadata or existing active binding is available."
+                                ),
+                            })
+                    continue
+
+                existing_result = await session.execute(
+                    text("""
+                        SELECT source_type, source_path, static_value,
+                               binding_options, is_active
+                        FROM pulsar.t_cartable_panel_function_parameter
+                        WHERE c_cartable_key = :cartable_key
+                          AND c_panel_key = :function_name
+                          AND parameter_name = :parameter_name
+                    """),
+                    {
+                        "cartable_key": cartable_key,
+                        "function_name": function_name,
+                        "parameter_name": name,
+                    },
+                )
+                current = existing_result.mappings().first()
+                if current is not None:
+                    same = (
+                        current["source_type"] == declaration["source_type"]
+                        and current["source_path"] == declaration["source_path"]
+                        and current["static_value"] == declaration["static_value"]
+                        and (current["binding_options"] or {}) == declaration["binding_options"]
+                        and current["is_active"] is True
+                    )
+                    if same:
+                        unchanged_bindings.append({
+                            "cartable_key": cartable_key,
+                            "parameter_name": name,
+                        })
+                    else:
+                        unresolved_bindings.append({
+                            "cartable_key": cartable_key,
+                            "parameter_name": name,
+                            "reason": "An existing binding differs or is inactive; it was preserved for manual review.",
+                        })
+                    continue
+
+                await session.execute(
+                    text("SELECT set_config('pulsar.log_user', :user_id, true)"),
+                    {"user_id": str(current_user.id)},
+                )
+                binding_insert_result = await session.execute(
+                    text("""
+                        INSERT INTO pulsar.t_cartable_panel_function_parameter
+                        (
+                            c_cartable_key, c_panel_key, parameter_name,
+                            source_type, source_path, static_value,
+                            binding_options, is_active, log_state, log_user, log_ip
+                        )
+                        VALUES
+                        (
+                            :cartable_key, :function_name, :parameter_name,
+                            :source_type, :source_path,
+                            CASE WHEN :has_static_value THEN CAST(:static_value AS jsonb) ELSE NULL END,
+                            CAST(:binding_options AS jsonb), TRUE, 'inserted', :log_user, :log_ip
+                        )
+                        ON CONFLICT (c_cartable_key, c_panel_key, parameter_name) DO NOTHING
+                        RETURNING parameter_name
+                    """),
+                    {
+                        "cartable_key": cartable_key,
+                        "function_name": function_name,
+                        "parameter_name": name,
+                        "source_type": declaration["source_type"],
+                        "source_path": declaration["source_path"],
+                        "has_static_value": declaration["source_type"] == "STATIC",
+                        "static_value": json.dumps(declaration["static_value"], ensure_ascii=False),
+                        "binding_options": json.dumps(declaration["binding_options"], ensure_ascii=False),
+                        "log_user": str(current_user.id),
+                        "log_ip": client_ip,
+                    },
+                )
+                inserted_binding = binding_insert_result.scalar_one_or_none()
+                verify_result = await session.execute(
+                    text("""
+                        SELECT source_type, source_path, static_value,
+                               binding_options, is_active
+                        FROM pulsar.t_cartable_panel_function_parameter
+                        WHERE c_cartable_key = :cartable_key
+                          AND c_panel_key = :function_name
+                          AND parameter_name = :parameter_name
+                    """),
+                    {
+                        "cartable_key": cartable_key,
+                        "function_name": function_name,
+                        "parameter_name": name,
+                    },
+                )
+                saved = verify_result.mappings().first()
+                if saved is not None and (
+                    saved["source_type"] == declaration["source_type"]
+                    and saved["source_path"] == declaration["source_path"]
+                    and saved["static_value"] == declaration["static_value"]
+                    and (saved["binding_options"] or {}) == declaration["binding_options"]
+                    and saved["is_active"] is True
+                ):
+                    target_collection = (
+                        created_bindings if inserted_binding else unchanged_bindings
+                    )
+                    target_collection.append({
+                        "cartable_key": cartable_key,
+                        "parameter_name": name,
+                    })
+                else:
+                    unresolved_bindings.append({
+                        "cartable_key": cartable_key,
+                        "parameter_name": name,
+                        "reason": "A concurrent or conflicting binding exists; no existing value was overwritten.",
+                    })
+
+        await session.commit()
+    except Exception:
+        await session.rollback()
+        raise
+
+    return {
+        "status": "SUCCESS" if not unresolved_output and not unresolved_bindings else "NEEDS_DEVELOPER_INPUT",
+        "function_name": function_name,
+        "output_configurations": {
+            "created": created_output_configs,
+            "unchanged": unchanged_output_configs,
+            "unresolved": unresolved_output,
+        },
+        "panel_bindings": {
+            "created": created_bindings,
+            "unchanged": unchanged_bindings,
+            "unresolved": unresolved_bindings,
+        },
+        "execution_performed": False,
+        "database_mutations_performed": bool(created_output_configs or created_bindings),
     }
 
 

@@ -32,13 +32,21 @@ DECLARE
     v_has_default boolean;
     v_definition jsonb := '[]'::jsonb;
     v_entry jsonb;
+    v_existing_definition jsonb := '[]'::jsonb;
+    v_existing_entry jsonb;
 BEGIN
     IF NULLIF(BTRIM(p_function_name), '') IS NULL THEN
         RAISE EXCEPTION 'Function name is required';
     END IF;
 
-    SELECT fd.schema_name, fd.source_code
-    INTO v_schema_name, v_source_code
+    SELECT
+        fd.schema_name,
+        fd.source_code,
+        COALESCE(fd.parameter_definition, '[]'::jsonb)
+    INTO
+        v_schema_name,
+        v_source_code,
+        v_existing_definition
     FROM pulsar.t_function_definition fd
     WHERE fd.function_name = p_function_name;
 
@@ -345,6 +353,26 @@ BEGIN
             );
         END IF;
 
+        /*
+         * Preserve explicitly configured Panel binding metadata when the
+         * source signature is synchronized. Source parsing owns the
+         * parameter contract, not the developer-authored binding policy.
+         */
+        v_existing_entry := NULL;
+        SELECT existing_parameter
+        INTO v_existing_entry
+        FROM jsonb_array_elements(v_existing_definition)
+            AS existing_parameters(existing_parameter)
+        WHERE existing_parameter ->> 'name' = v_param_name
+        LIMIT 1;
+
+        IF jsonb_typeof(v_existing_entry -> 'panel_binding') = 'object' THEN
+            v_entry := v_entry || jsonb_build_object(
+                'panel_binding',
+                v_existing_entry -> 'panel_binding'
+            );
+        END IF;
+
         v_definition := v_definition || jsonb_build_array(v_entry);
     END LOOP;
 
@@ -369,4 +397,4 @@ ALTER FUNCTION pulsar.fn_sync_function_parameters(text)
     OWNER TO postgres;
 
 COMMENT ON FUNCTION pulsar.fn_sync_function_parameters(text)
-    IS 'Extract function parameter metadata from stored source code and synchronize parameter_definition after successful parsing.';
+    IS 'Extracts Function parameter metadata from stored source code, synchronizes the PostgreSQL contract, and preserves developer-authored panel_binding metadata by exact parameter name.';

@@ -1,9 +1,9 @@
 <!--
  File: Pulsar/frontend/src/components/functions/FunctionOnboardingDialog.vue
- Description: Function Onboarding validation and reviewed Panel binding setup
+ Description: Function Onboarding validation and automatic metadata provisioning
  Author: MHKolahi@gmail.com
  In collaboration with GPT4 Chat Assistant: Bahram
- Last Modified: 2026-12-04 (Asia/Baku)
+ Last Modified: 2026-12-09 (Asia/Baku)
 -->
 <template>
   <Teleport to="body">
@@ -140,6 +140,7 @@
                       v-model="bindingDrafts[parameter.name].source_type"
                       class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label"
                     >
+                      <option value="" disabled>{{ labels.selectSourceType }}</option>
                       <option value="SELECTED_RECORD">SELECTED_RECORD</option>
                       <option value="PARENT_RECORD">PARENT_RECORD</option>
                       <option value="RUNTIME_CONTEXT">RUNTIME_CONTEXT</option>
@@ -221,6 +222,19 @@
               {{ developerRequestError }}
             </div>
 
+            <div v-if="provisionMessage" class="rounded-lg border border-emerald-300 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-900 dark:text-emerald-300" role="status">
+              {{ provisionMessage }}
+            </div>
+            <div v-if="provisionError" class="rounded-lg border border-amber-300 px-3 py-2 text-xs text-amber-800 dark:border-amber-900 dark:text-amber-300" role="alert">
+              {{ provisionError }}
+            </div>
+            <section v-if="provisionDetails.length" class="space-y-2 rounded-lg border border-amber-300/70 p-3 dark:border-amber-900/60">
+              <h3 class="text-xs font-bold text-label">{{ labels.provisionUnresolvedDetails }}</h3>
+              <article v-for="(item, index) in provisionDetails" :key="index" class="rounded-md bg-surface-secondary p-2 text-xs leading-5 text-muted">
+                <div class="font-semibold text-label">{{ item.category }} · {{ item.code || item.cartable_key }} <span v-if="item.parameter_name">· {{ item.parameter_name }}</span></div>
+                <p>{{ item.reason }}</p>
+              </article>
+            </section>
             <div class="rounded-lg border border-border bg-surface-secondary px-3 py-2 text-xs leading-5 text-muted">
               {{ report.next_step }}
             </div>
@@ -236,9 +250,18 @@
         <footer class="flex justify-between gap-2 border-t border-border px-4 py-3">
           <div class="flex flex-wrap gap-2">
             <button
+              v-if="report"
+              type="button"
+              class="rounded-lg border border-primary px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/5 disabled:opacity-50"
+              :disabled="loading || provisioning || requestSending"
+              @click="provisionAutomaticSetup"
+            >
+              {{ provisioning ? labels.provisioning : labels.provisionAutomatic }}
+            </button>
+            <button
               type="button"
               class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-label hover:border-primary"
-              :disabled="loading || requestSending"
+              :disabled="loading || provisioning || requestSending"
               @click="validate"
             >
               {{ labels.validate }}
@@ -293,6 +316,10 @@ const bindingDrafts = ref({})
 const bindingApplying = ref(false)
 const bindingApplyError = ref(null)
 const bindingApplyMessage = ref(null)
+const provisioning = ref(false)
+const provisionError = ref(null)
+const provisionMessage = ref(null)
+const provisionDetails = ref([])
 const bindingTargets = computed(() => report.value?.binding_targets || [])
 const selectedBindingTarget = computed(() =>
   bindingTargets.value.find(item => item.cartable_key === selectedCartableKey.value) || null
@@ -313,7 +340,7 @@ const canApplyBindings = computed(() => {
   if (!configured.length) return false
   return configured.every(parameter => {
     const draft = bindingDrafts.value[parameter.name]
-    if (!draft) return false
+    if (!draft || !['SELECTED_RECORD', 'PARENT_RECORD', 'RUNTIME_CONTEXT', 'PROFILE', 'STATIC', 'USER_INPUT'].includes(draft.source_type)) return false
     if (['STATIC', 'USER_INPUT'].includes(draft.source_type)) {
       if (draft.source_type === 'USER_INPUT') return true
       try {
@@ -363,12 +390,22 @@ const labels = ref({
   optional: 'Optional',
   configureOptional: 'Configure',
   sourceType: 'Source Type',
+  selectSourceType: 'Select a source type',
   sourcePath: 'Source Path',
   staticJsonValue: 'Static JSON Value',
   applyBindings: 'Review and Insert Bindings',
   applyingBindings: 'Applying...',
   bindingApplyFailed: 'Parameter bindings could not be saved.',
-  bindingApplySucceeded: 'Parameter bindings were inserted successfully.'
+  bindingApplySucceeded: 'Parameter bindings were inserted successfully.',
+  provisionAutomatic: 'Apply automatic setup',
+  provisioning: 'Applying automatic setup...',
+  provisionComplete: 'Automatic setup completed.',
+  provisionOutputs: 'Output Configurations',
+  provisionBindings: 'Panel Bindings',
+  created: 'created',
+  unchanged: 'unchanged',
+  unresolved: 'unresolved',
+  provisionUnresolvedDetails: 'Unresolved provisioning items'
 })
 
 async function loadLabels() {
@@ -402,12 +439,22 @@ async function loadLabels() {
     optional: ['pulsar.function.onboarding.optional', 'Optional'],
     configureOptional: ['pulsar.function.onboarding.configure_optional', 'Configure'],
     sourceType: ['pulsar.function.onboarding.source_type', 'Source Type'],
+    selectSourceType: ['pulsar.function.onboarding.select_source_type', 'Select a source type'],
     sourcePath: ['pulsar.function.onboarding.source_path', 'Source Path'],
     staticJsonValue: ['pulsar.function.onboarding.static_json_value', 'Static JSON Value'],
     applyBindings: ['pulsar.function.onboarding.apply_bindings', 'Review and Insert Bindings'],
     applyingBindings: ['pulsar.function.onboarding.applying_bindings', 'Applying...'],
     bindingApplyFailed: ['pulsar.function.onboarding.binding_apply_failed', 'Parameter bindings could not be saved.'],
-    bindingApplySucceeded: ['pulsar.function.onboarding.binding_apply_succeeded', 'Parameter bindings were inserted successfully.']
+    bindingApplySucceeded: ['pulsar.function.onboarding.binding_apply_succeeded', 'Parameter bindings were inserted successfully.'],
+    provisionAutomatic: ['pulsar.function.onboarding.provision_automatic', 'Apply automatic setup'],
+    provisioning: ['pulsar.function.onboarding.provisioning', 'Applying automatic setup...'],
+    provisionComplete: ['pulsar.function.onboarding.provision_complete', 'Automatic setup completed.'],
+    provisionOutputs: ['pulsar.function.onboarding.provision_outputs', 'Output Configurations'],
+    provisionBindings: ['pulsar.function.onboarding.provision_bindings', 'Panel Bindings'],
+    created: ['pulsar.function.onboarding.created', 'created'],
+    unchanged: ['pulsar.function.onboarding.unchanged', 'unchanged'],
+    unresolved: ['pulsar.function.onboarding.unresolved', 'unresolved'],
+    provisionUnresolvedDetails: ['pulsar.function.onboarding.provision_unresolved_details', 'Unresolved provisioning items']
   }
   for (const [name, [key, fallback]] of Object.entries(definitions)) {
     const value = await translate(key, language.value)
@@ -442,7 +489,7 @@ function initializeBindingDrafts() {
   for (const parameter of parameters) {
     drafts[parameter.name] = {
       enabled: parameter.required === true,
-      source_type: 'SELECTED_RECORD',
+      source_type: '',
       source_path: '',
       static_value: ''
     }
@@ -495,6 +542,44 @@ async function applyBindings() {
         err?.message || labels.value.bindingApplyFailed
   } finally {
     bindingApplying.value = false
+  }
+}
+
+async function provisionAutomaticSetup() {
+  if (!report.value || provisioning.value) return
+
+  provisioning.value = true
+  provisionError.value = null
+  provisionMessage.value = null
+  provisionDetails.value = []
+
+  try {
+    const response = await axios.post('/functions/onboarding/provision', {
+      function_name: report.value.function.function_name,
+      page_key: props.pageKey,
+      selected_pb_id: props.selectedPbId ? Number(props.selectedPbId) : null
+    })
+    const result = response.data || {}
+    const output = result.output_configurations || {}
+    const bindings = result.panel_bindings || {}
+    provisionDetails.value = [
+      ...(output.unresolved || []).map(item => ({ ...item, category: labels.value.provisionOutputs })),
+      ...(bindings.unresolved || []).map(item => ({ ...item, category: labels.value.provisionBindings }))
+    ]
+    provisionMessage.value = [
+      labels.value.provisionComplete,
+      `${labels.value.provisionOutputs}: +${(output.created || []).length} ${labels.value.created}, ${(output.unchanged || []).length} ${labels.value.unchanged}, ${(output.unresolved || []).length} ${labels.value.unresolved}`,
+      `${labels.value.provisionBindings}: +${(bindings.created || []).length} ${labels.value.created}, ${(bindings.unchanged || []).length} ${labels.value.unchanged}, ${(bindings.unresolved || []).length} ${labels.value.unresolved}`
+    ].join(' · ')
+    await validate()
+  } catch (err) {
+    const detail = err?.response?.data?.detail
+    provisionError.value = typeof detail === 'string'
+      ? detail
+      : detail?.message || (detail ? JSON.stringify(detail) : null) ||
+        err?.message || 'Automatic Function Onboarding provisioning failed.'
+  } finally {
+    provisioning.value = false
   }
 }
 

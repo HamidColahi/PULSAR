@@ -4,6 +4,8 @@ from general.functions.function_onboarding import (
     FunctionOnboardingBinding,
     compare_function_contract,
     normalize_postgres_type,
+    resolve_output_profile,
+    resolve_parameter_panel_binding,
     validate_binding_source,
 )
 
@@ -139,3 +141,76 @@ def test_binding_source_requires_static_json_value():
         assert False, "Expected HTTPException"
     except HTTPException as exc:
         assert exc.status_code == 422
+
+
+
+def test_output_profile_resolves_json_document():
+    profile = resolve_output_profile({
+        "kind": "document",
+        "data_type": "jsonb",
+        "nullable": True,
+    })
+
+    assert profile is not None
+    assert profile["output_type_code"] == "json"
+    assert profile["renderer_key"] == "json-view"
+
+
+def test_output_profile_resolves_collection_as_table():
+    profile = resolve_output_profile({
+        "kind": "collection",
+        "data_type": "record",
+        "nullable": True,
+    })
+
+    assert profile is not None
+    assert profile["output_type_code"] == "table"
+    assert profile["renderer_key"] == "data-grid"
+
+
+def test_output_profile_uses_json_for_scalar_set_returning_functions():
+    profile = resolve_output_profile({
+        "kind": "collection",
+        "data_type": "bigint",
+        "nullable": True,
+    })
+
+    assert profile is not None
+    assert profile["output_type_code"] == "json"
+    assert profile["renderer_key"] == "json-view"
+
+
+def test_output_profile_does_not_guess_unknown_or_void_outputs():
+    assert resolve_output_profile({"kind": "none", "data_type": "void"}) is None
+    assert resolve_output_profile({"kind": "unknown", "data_type": "custom_type"}) is None
+    assert resolve_output_profile(None) is None
+
+
+def test_panel_binding_requires_explicit_metadata():
+    assert resolve_parameter_panel_binding({
+        "name": "p_project_id",
+        "type": "bigint",
+        "mode": "IN",
+        "required": True,
+    }) is None
+
+
+def test_panel_binding_uses_explicit_metadata_without_name_inference():
+    binding = resolve_parameter_panel_binding({
+        "name": "p_project_id",
+        "type": "bigint",
+        "mode": "IN",
+        "required": True,
+        "panel_binding": {
+            "source_type": "SELECTED_RECORD",
+            "source_path": "c_project_id",
+        },
+    })
+
+    assert binding == {
+        "parameter_name": "p_project_id",
+        "source_type": "SELECTED_RECORD",
+        "source_path": "c_project_id",
+        "static_value": None,
+        "binding_options": {},
+    }
