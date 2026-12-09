@@ -1,8 +1,8 @@
 # PULSAR Development Manifest
 
 **Document ID:** PULSAR-MAN-001  
-**Version:** 1.0  
-**Date:** 2026-12-02  
+**Version:** 1.1  
+**Date:** 2026-12-09  
 **Status:** Adopted working baseline  
 **Scope:** PULSAR platform engineering and evolution  
 **Source basis:** Golden Basics (GB-01–GB-24), Colony methodology material migrated into PULSAR, and the PULSAR project decisions  
@@ -93,6 +93,10 @@ Mandatory requirements:
 8. Verify the installed signature, English function comment, repository source, metadata, both translations, and relevant behavior. Report actual test evidence and any deployment steps not yet performed.
 
 NewFunc is complete only when the database object, repository metadata, translations, documentation comment, and verification evidence are aligned.
+
+### 2.17 Separate output contracts from presentation configuration
+
+A Function's return contract and its presentation configuration are separate metadata responsibilities. Synchronizing `output_definition` must not silently create, replace, or mutate renderer configurations. Presentation provisioning must consume the registered output contract, use only explicitly supported deterministic profiles, preserve existing custom configurations, and report unsupported contracts as unresolved. Where the same provisioning capability is exposed through SQL and an application workflow, one implementation must be canonical and the other must delegate to it rather than maintain divergent mapping logic.
 
 ## 3. Colony-specific boundary
 
