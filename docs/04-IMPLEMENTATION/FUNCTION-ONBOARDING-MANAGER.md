@@ -93,7 +93,8 @@ Provisioning reads `t_function_definition.output_definition` and creates a singl
 | Output contract | Output type | Renderer | Presentation |
 |---|---|---|---|
 | `kind=document`, `data_type=json/jsonb` | `json` | `json-view` | `json` |
-| `kind=collection`, `data_type=record/table` | `table` | `data-grid` | `table` |\n| `kind=collection`, known PostgreSQL scalar element type | `json` | `json-view` | `json` |
+| `kind=collection`, `data_type=record/table` | `table` | `data-grid` | `table` |
+| `kind=collection`, known PostgreSQL scalar element type | `json` | `json-view` | `json` |
 | `kind=scalar` | `value` | `json-view` | `value` |
 
 The generated `config_code` and `config_group` are deterministic and function-scoped. Existing active default configurations are preserved. When active configurations exist but none is default, provisioning creates a separate default configuration rather than modifying existing rows. Unknown custom collection types, unsupported, or void output contracts are reported as unresolved and are not guessed. Scalar `SETOF` outputs use JSON presentation because the table renderer requires object rows. A conflicting existing deterministic code is preserved and reported.
