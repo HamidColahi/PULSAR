@@ -356,3 +356,38 @@ VALUES
     TRUE
 )
 ON CONFLICT DO NOTHING;
+
+-- Bind the synchronizer to the existing Function Definitions Panel when present.
+-- No Panel placement or permission is created by this seed.
+INSERT INTO pulsar.t_cartable_panel_function_parameter
+(
+    c_cartable_key,
+    c_panel_key,
+    parameter_name,
+    source_type,
+    source_path,
+    binding_options,
+    is_active,
+    log_state,
+    log_user
+)
+SELECT
+    'page_t_function_definition_grid',
+    'fn_sync_function_output_config',
+    'p_function_name',
+    'SELECTED_RECORD',
+    'function_name',
+    '{}'::jsonb,
+    TRUE,
+    'inserted',
+    CURRENT_USER
+WHERE EXISTS
+(
+    SELECT 1
+    FROM pulsar.t_cartable_panel
+    WHERE c_cartable_key = 'page_t_function_definition_grid'
+      AND c_panel_key = 'fn_sync_function_output_config'
+      AND c_panel_type = 'FUNCTION'
+      AND c_panel_state = 'active'
+)
+ON CONFLICT (c_cartable_key, c_panel_key, parameter_name) DO NOTHING;
