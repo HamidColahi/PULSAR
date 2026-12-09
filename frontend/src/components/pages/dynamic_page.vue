@@ -14,24 +14,36 @@
     {{ error }}
   </div>
 
-  <div v-else-if="!gridName" class="p-4 text-red-500">
-    No grid component configured for page: {{ pageKey }}
+  <div v-else-if="!gridName && pageExternalComponents.length === 0" class="p-4 text-red-500">
+    No Grid or external Web Component is configured for page: {{ pageKey }}
   </div>
 
-  <generic_page
-    v-else
-    :gridComponent="dynamicGrid"
-    :formComponent="dynamicForm"
-    :gridName="gridName"
-    :formName="formName"
-    :pageTitleKey="pageKey"
-    :pageLevel="runtime?.page_level"
-    :runtimeContext="runtimeContext"
-    :c_page_view="pageAccess.c_page_view"
-    :c_page_insert="pageAccess.c_page_insert"
-    :c_page_update="pageAccess.c_page_update"
-    :c_page_delete="pageAccess.c_page_delete"
-  />
+  <template v-else>
+    <generic_page
+      v-if="gridName"
+      :gridComponent="dynamicGrid"
+      :formComponent="dynamicForm"
+      :gridName="gridName"
+      :formName="formName"
+      :pageTitleKey="pageKey"
+      :pageLevel="runtime?.page_level"
+      :runtimeContext="runtimeContext"
+      :c_page_view="pageAccess.c_page_view"
+      :c_page_insert="pageAccess.c_page_insert"
+      :c_page_update="pageAccess.c_page_update"
+      :c_page_delete="pageAccess.c_page_delete"
+    />
+    <main v-if="pageExternalComponents.length" class="mx-auto flex min-h-screen w-full max-w-[1800px] flex-col gap-4 px-3 pb-6 pt-20 sm:px-5">
+      <ExternalWebComponent
+        v-for="item in pageExternalComponents"
+        :key="item.component_key + ':' + item.slot"
+        :component="item"
+        :runtime-context="runtimeContext"
+        @component-event="handleExternalComponentEvent"
+        @component-error="handleExternalComponentError"
+      />
+    </main>
+  </template>
 </template>
 
 <script setup>
@@ -44,6 +56,7 @@ import {
   useRoute
 } from 'vue-router'
 import generic_page from '@/components/pages/generic_page.vue'
+import ExternalWebComponent from '@/components/common/ExternalWebComponent.vue'
 import dynamicGrid from '@/components/grids/dynamic_dw_grid.vue'
 import dynamicForm from '@/components/forms/dynamic_dw_form.vue'
 import {
@@ -159,6 +172,19 @@ const navigationContext = computed(() => {
 const components = computed(() => {
   return runtime.value?.components || []
 })
+
+const pageExternalComponents = computed(() =>
+  (runtime.value?.external_components || [])
+    .filter(item => item.placement === 'PAGE')
+)
+
+function handleExternalComponentEvent(payload) {
+  console.info('dynamic_page: external component event', payload)
+}
+
+function handleExternalComponentError(payload) {
+  console.error('dynamic_page: external component error', payload)
+}
 
 // =================================================
 // Runtime Context

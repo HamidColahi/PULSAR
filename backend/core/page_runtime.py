@@ -186,6 +186,46 @@ async def get_page_runtime(
                 field_mode
             )
 
+    # -----------------------------------------
+    # Resolve trusted external Web Components
+    # -----------------------------------------
+    external_sql = text(
+        """
+        SELECT
+            registry.component_key,
+            registry.tag_name,
+            registry.module_url,
+            registry.integrity,
+            placement.item ->> 'placement' AS placement,
+            COALESCE(placement.item ->> 'slot', 'main') AS slot,
+            placement.item ->> 'height' AS height,
+            placement.item ->> 'min_height' AS min_height,
+            COALESCE(placement.item -> 'attributes', '{}'::jsonb) AS attributes,
+            COALESCE(placement.item -> 'properties', '{}'::jsonb) AS properties,
+            COALESCE(placement.item -> 'events', '[]'::jsonb) AS events,
+            COALESCE((placement.item ->> 'ordering_index')::integer, 1000) AS ordering_index
+        FROM pulsar.dynamic_page AS page
+        CROSS JOIN LATERAL jsonb_array_elements(
+            COALESCE(page.c_external_components, '[]'::jsonb)
+        ) AS placement(item)
+        INNER JOIN pulsar.external_component_registry AS registry
+            ON registry.component_key = placement.item ->> 'component_key'
+           AND registry.c_state = 'active'
+        WHERE page.page_key = :page_key
+          AND COALESCE(placement.item ->> 'enabled', 'true') = 'true'
+        ORDER BY ordering_index, registry.component_key
+        """
+    )
+    external_result = await session.execute(
+        external_sql,
+        {"page_key": page_key}
+    )
+    external_components = [
+        {**dict(row), "page_key": page_key}
+        for row in external_result.mappings().all()
+        if row["placement"] in ("PAGE", "PANEL", "DASHBOARD")
+    ]
+
     return {
         "page_key":
             page_key,
@@ -222,7 +262,8 @@ async def get_page_runtime(
         "components":
             list(
                 components.values()
-            )
+            ),
+        "external_components": external_components
     }
 
 # -----------------------------------------------
