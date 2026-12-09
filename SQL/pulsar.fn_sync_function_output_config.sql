@@ -96,7 +96,7 @@ BEGIN
     v_data_type := LOWER(
         REGEXP_REPLACE(
             BTRIM(COALESCE(v_output_definition ->> 'data_type', '')),
-            '[[:space:]]*\([[:space:]]*[0-9]+([[:space:]]*,[[:space:]]*[0-9]+)?[[:space:]]*\)',
+            '[[:space:]]*[(][[:space:]]*[0-9]+([[:space:]]*,[[:space:]]*[0-9]+)?[[:space:]]*[)]',
             '',
             'g'
         )
