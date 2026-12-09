@@ -58,7 +58,29 @@ BEGIN
      */
     v_match := regexp_match(
         v_source_code,
-        '(?is)\\mRETURNS[[:space:]]+(.+)
+        '(?is)\\mRETURNS[[:space:]]+(.+)'
+    );
+
+    IF v_match IS NULL THEN
+        RAISE EXCEPTION
+            'Could not extract RETURNS clause for function "%"',
+            p_function_name;
+    END IF;
+
+    v_returns_clause := BTRIM(
+        regexp_replace(
+            v_match[1],
+            '(?is)[[:space:]]+\\m(LANGUAGE|AS)\\M.*',
+            ''
+        )
+    );
+
+    IF v_returns_clause = BTRIM(v_match[1]) THEN
+        RAISE EXCEPTION
+            'Could not identify the end of the RETURNS clause for function "%"',
+            p_function_name;
+    END IF;
+
     v_return_type := regexp_replace(
         v_returns_clause,
         '[[:space:]]+',
