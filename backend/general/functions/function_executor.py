@@ -185,7 +185,7 @@ def _declared_panel_binding(parameter: dict[str, Any]) -> dict[str, Any] | None:
     else:
         source_path = None
 
-    if source_type == "STATIC" and "static_value" not in declaration:
+    if source_type == "STATIC" and declaration.get("static_value") is None:
         raise HTTPException(
             status_code=409,
             detail=f"STATIC binding '{parameter.get('name')}' requires static_value.",
