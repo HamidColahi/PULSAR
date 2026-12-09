@@ -126,3 +126,8 @@ Documentation remains a required part of each material implementation or archite
 This document is the active engineering manifest for PULSAR. Any source material retained from the former PULSAR-COLONY repository is historical provenance only; the maintained and operational interpretation is the version stored in PULSAR/docs. Do not direct ongoing implementation or documentation updates to the archived repository.
 
 The detailed PULSAR Golden Basics (GB-01 through GB-24) are maintained in [Golden Basics for PULSAR](./GOLDEN-BASICS.md).
+
+
+### 2.18 Provision Panel bindings only from explicit metadata
+
+Panel parameter bindings are contextual configuration for a specific Cartable Function Panel, while the Function parameter contract remains global. Runtime preparation may create a missing binding only when the corresponding parameter declares a valid `panel_binding` source explicitly. Parameter names must never be used to infer source fields. Identical active bindings remain unchanged; inactive or conflicting rows are preserved and surfaced for review. Required parameters without explicit metadata remain unresolved, and optional unbound parameters may use PostgreSQL defaults. Provisioning must run behind backend authorization, be idempotent and transactional, and must not create Panel placements, grant permissions, activate Functions, or execute a Function.
