@@ -168,17 +168,64 @@ async def get_navigation(
     recent_result = await session.execute(
         text(
             """
-            SELECT page_key, c_last_opened_at, c_open_count
-            FROM pulsar.t_user_navigation_recent
-            WHERE c_user_id = CAST(:user_id AS uuid)
-            ORDER BY c_last_opened_at DESC
+            SELECT
+                recent.page_key,
+                recent.c_last_opened_at,
+                recent.c_open_count,
+                pulsar.get_page_level(ua.page_key) AS page_level,
+                COALESCE(
+                    NULLIF(BTRIM(ni.c_title), ''),
+                    NULLIF(BTRIM(dp."Page_desc"::text), ''),
+                    ua.page_key
+                ) AS title,
+                COALESCE(ni.c_icon, 'file-text') AS icon,
+                COALESCE(ni.c_order, 9990) AS item_order,
+                COALESCE(ni.c_group_id, general_group.c_group_id) AS group_id
+            FROM pulsar.t_user_navigation_recent recent
+            INNER JOIN pulsar.t_page_usracc ua
+                ON ua.c_user_id = recent.c_user_id
+               AND ua.page_key = recent.page_key
+            LEFT JOIN pulsar.dynamic_page dp
+                ON dp.page_key = ua.page_key
+            LEFT JOIN LATERAL (
+                SELECT item.c_group_id, item.c_title, item.c_icon, item.c_order
+                FROM pulsar.t_navigation_item item
+                WHERE item.page_key = ua.page_key
+                  AND item.c_state = 'active'
+                  AND EXISTS (
+                      SELECT 1
+                      FROM pulsar.t_navigation_group active_group
+                      WHERE active_group.c_group_id = item.c_group_id
+                        AND active_group.c_state = 'active'
+                  )
+                ORDER BY item.c_order, item.c_navigation_item_id
+                LIMIT 1
+            ) ni ON TRUE
+            CROSS JOIN LATERAL (
+                SELECT c_group_id
+                FROM pulsar.t_navigation_group
+                WHERE c_group_code = 'GENERAL'
+                  AND c_state = 'active'
+                LIMIT 1
+            ) general_group
+            WHERE recent.c_user_id = CAST(:user_id AS uuid)
+              AND ua.c_page_state = 'active'
+              AND ua.c_page_view IS TRUE
+              AND (
+                    ua.c_page_acc_start IS NULL
+                    OR CURRENT_TIMESTAMP >= ua.c_page_acc_start
+              )
+              AND (
+                    ua.c_page_acc_end IS NULL
+                    OR CURRENT_TIMESTAMP <= ua.c_page_acc_end
+              )
+            ORDER BY recent.c_last_opened_at DESC
             LIMIT 12
             """
         ),
         {"user_id": user_id},
     )
     recent_rows = [dict(row) for row in recent_result.mappings().all()]
-    page_by_key = {row["page_key"]: row for row in page_rows}
 
     for page in page_rows:
         page["is_favorite"] = page["page_key"] in favorites
@@ -211,12 +258,16 @@ async def get_navigation(
 
     recent = [
         {
-            **page_by_key[row["page_key"]],
+            "page_key": row["page_key"],
+            "page_level": row["page_level"],
+            "title": row["title"],
+            "icon": row["icon"],
+            "item_order": row["item_order"],
+            "group_id": row["group_id"],
             "last_opened_at": row["c_last_opened_at"],
             "open_count": row["c_open_count"],
         }
         for row in recent_rows
-        if row["page_key"] in page_by_key
     ]
 
     return {
