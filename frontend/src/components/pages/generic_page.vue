@@ -519,6 +519,10 @@ async function handleOpenFunction(payload) {
   showPanelFunctionDialog.value = true
 
   try {
+    await axios.post('/functions/prepare', {
+      cartable_key: payload.cartableKey,
+      function_name: payload.functionName
+    })
     const response = await axios.get('/functions/metadata', {
       params: {
         cartable_key: payload.cartableKey,
