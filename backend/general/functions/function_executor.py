@@ -284,6 +284,7 @@ async def _ensure_panel_parameter_bindings(
                     TRUE, 'inserted', :log_user
                 )
                 ON CONFLICT (c_cartable_key, c_panel_key, parameter_name) DO NOTHING
+                RETURNING parameter_name
             """),
             {
                 "cartable_key": cartable_key,
@@ -326,7 +327,8 @@ async def _ensure_panel_parameter_bindings(
                     "was preserved; automatic provisioning did not overwrite it."
                 ),
             )
-        created.append(parameter_name)
+        if binding_insert_result.scalar_one_or_none() is not None:
+            created.append(parameter_name)
 
     return created
 
