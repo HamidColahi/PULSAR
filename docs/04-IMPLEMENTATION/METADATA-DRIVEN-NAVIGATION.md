@@ -11,7 +11,7 @@ Replace the flat Dashboard page-button collection with a structured navigation w
 - A global collapsible navigation drawer is available from the shared toolbar on every authenticated page.
 - Quick search in the global drawer filters the currently authorized page list by translated title and page key.
 - Users can add or remove page Favorites.
-- Recent Pages are recorded when an authenticated user enters a dynamic page.
+- Recent Pages are recorded when an authenticated user enters a dynamic page, including authorized subpages opened through Context Panels.
 - Dashboard opens with a compact, animated PULSAR hero: a luminous pulsar, spiral-galaxy arms, star field, and cyan/violet nebula gradients. Its orbital artwork advances to a slightly different angle whenever the Dashboard is entered. Available-page, Favorite, and Recent counts are compact glass-style metric chips inside the hero rather than large standalone cards.
 - The hero tagline is resolved through the translation dictionary; the PULSAR brand wordmark remains left-anchored and untranslated in every locale.
 - The hero respects the operating system's reduced-motion preference; the orbital rotation transition and ambient twinkle animations are disabled when requested.
@@ -37,14 +37,14 @@ A page without an active placement is placed in General by the API. Multiple act
 1. GET /navigation loads active groups and only the pages the authenticated user can currently view.
 2. The API filters using t_page_usracc, active state, page-view permission, page type, and access validity dates.
 3. The Dashboard renders the returned metadata and localizes UI labels through the translation runtime.
-4. PUT /navigation/favorites/{page_key} persists a Favorite after rechecking page-view access.
-5. POST /navigation/recent/{page_key} records a visit after rechecking page-view access.
-6. The Vue Router calls the Recent endpoint after a successful dynamic-page navigation.
+4. PUT /navigation/favorites/{page_key} persists a Favorite after rechecking page-view access for top-level and Report Generator pages.
+5. POST /navigation/recent/{page_key} records a visit after rechecking active page-view access. Recent tracking also accepts subpage types when the user has a direct active page-view grant.
+6. The Recent query independently revalidates the page grant and returns metadata for authorized subpages, without exposing those subpages as top-level navigation entries.
 
 ## Security boundary
 
 - The API derives the user identity from the authenticated JWT dependency; it does not trust a client-supplied user ID.
-- Navigation data is filtered by current page-view authorization.
+- Top-level navigation entries are filtered by current page-view authorization and supported top-level page types. Recent entries independently require an active, currently valid page-view grant, including for subpages.
 - Favorite and Recent writes independently revalidate access.
 - Navigation visibility is not an authorization grant. Existing backend page/runtime permission checks remain authoritative.
 - The migration does not insert or modify t_page_usracc grants.
@@ -67,5 +67,5 @@ Source changes are committed, but no local database migration, API integration t
 - /navigation returns only active, currently viewable pages.
 - Favorite add/remove persists across sessions.
 - Opening a dynamic page updates Recent Pages.
-- Revoking page-view access removes the page from navigation and blocks Favorite/Recent writes.
+- Revoking page-view access removes the page from navigation and blocks Favorite/Recent writes; authorized subpages opened through Context Panels appear in Recent without being added to the top-level menu.
 - English and Persian labels resolve through the translation dictionary.
