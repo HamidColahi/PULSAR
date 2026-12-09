@@ -54,7 +54,7 @@ BEGIN
             p_function_name;
     END IF;
 
-    IF jsonb_typeof(v_output_definition) <> 'object' THEN
+    IF jsonb_typeof(v_output_definition) IS DISTINCT FROM 'object' THEN
         RETURN jsonb_build_object(
             'function_name', p_function_name,
             'schema_name', v_schema_name,
