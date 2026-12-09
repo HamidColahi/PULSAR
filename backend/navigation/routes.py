@@ -29,6 +29,8 @@ async def _ensure_page_access(
     session: AsyncSession,
     user_id: str,
     page_key: str,
+    *,
+    allow_subpages: bool = False,
 ) -> None:
     result = await session.execute(
         text(
@@ -40,7 +42,10 @@ async def _ensure_page_access(
                   AND ua.page_key = :page_key
                   AND ua.c_page_state = 'active'
                   AND ua.c_page_view IS TRUE
-                  AND pulsar.get_page_type(ua.page_key) IN ('O', 'RG')
+                  AND (
+                        :allow_subpages IS TRUE
+                        OR pulsar.get_page_type(ua.page_key) IN ('O', 'RG')
+                  )
                   AND (
                         ua.c_page_acc_start IS NULL
                         OR CURRENT_TIMESTAMP >= ua.c_page_acc_start
@@ -52,7 +57,11 @@ async def _ensure_page_access(
             )
             """
         ),
-        {"user_id": user_id, "page_key": page_key},
+        {
+            "user_id": user_id,
+            "page_key": page_key,
+            "allow_subpages": allow_subpages,
+        },
     )
     if not bool(result.scalar()):
         raise HTTPException(
@@ -268,7 +277,12 @@ async def record_recent_page(
 ):
     """Record a visit only after verifying current page-view access."""
     user_id = str(current_user.id)
-    await _ensure_page_access(session, user_id, page_key)
+    await _ensure_page_access(
+        session,
+        user_id,
+        page_key,
+        allow_subpages=True,
+    )
 
     await session.execute(
         text(
