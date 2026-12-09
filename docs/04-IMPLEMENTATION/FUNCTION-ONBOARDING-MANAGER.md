@@ -164,3 +164,18 @@ The validation response includes:
 - Parameter Binding — اتصال پارامتر به منبع داده
 - Read-only Validation — اعتبارسنجی فقط‌خواندنی
 - Readiness Report — گزارش آمادگی
+
+
+## Runtime Panel Binding Provisioning — 2026-12-10
+
+Function Onboarding's explicit `panel_binding` metadata is now consumed by Panel runtime preparation.
+
+- `POST /functions/prepare` runs after a Function Panel is opened and before USER_INPUT metadata is loaded.
+- The endpoint rechecks the authenticated user's active Function grant, active Cartable Panel placement, and host-page access.
+- Missing bindings are inserted only when the Function parameter explicitly declares a valid `panel_binding`.
+- Identical active bindings remain unchanged. Inactive or conflicting rows are never overwritten or reactivated.
+- `GET /functions/metadata` remains read-only.
+- `POST /functions/execute` repeats the provisioning check defensively before resolving parameter values.
+- Required parameters without explicit declarations remain unresolved. Optional parameters remain eligible for PostgreSQL defaults.
+
+Provisioning is idempotent and uses the existing composite key, conflict-safe insertion, persisted-row verification, and transaction-local audit user context. It does not create Panel placements, grant permissions, activate Functions, or execute a Function during preparation.
