@@ -247,18 +247,7 @@ BEGIN
      * ON CONFLICT may have matched either the deterministic config code
      * or the active-default-per-group index. Verify instead of overwriting.
      */
-    SELECT
-        c.output_config_id,
-        c.config_code,
-        c.config_group,
-        c.schema_name,
-        c.function_name,
-        c.output_type_code,
-        c.renderer_key,
-        c.presentation_code,
-        c.display_options,
-        c.is_default,
-        c.is_active
+    SELECT to_jsonb(c)
     INTO v_existing_config
     FROM pulsar.t_function_output_config c
     WHERE c.config_code = v_config_code;
