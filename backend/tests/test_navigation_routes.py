@@ -68,4 +68,4 @@ async def test_recent_tracking_can_record_authorized_subpages():
     )
 
     assert session.parameters["allow_subpages"] is True
-    assert ":allow_subpages IS TRUE" in session.statement
+    assert "CAST(:allow_subpages AS BOOLEAN) IS TRUE" in session.statement
