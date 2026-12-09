@@ -881,9 +881,12 @@ function isFieldReadonly(field) {
 }
 
 function getFieldControlClass(field) {
-  return isFieldReadonly(field)
-    ? 'input-readonly'
-    : 'input-editable'
+  return [
+    'input',
+    isFieldReadonly(field)
+      ? 'input-readonly'
+      : 'input-editable'
+  ]
 }
 
 function getCheckboxClass(field) {
