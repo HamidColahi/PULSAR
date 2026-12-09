@@ -136,7 +136,7 @@ PANEL_BINDING_SOURCE_TYPES = {
     "USER_INPUT",
 }
 PANEL_BINDING_PATH_PATTERN = re.compile(
-    r"^[A-Za-z_][A-Za-z0-9_]*(?:\\.(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]+))*$"
+    r"^[A-Za-z_][A-Za-z0-9_]*(?:\.(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]+))*$"
 )
 
 
@@ -265,7 +265,7 @@ async def _ensure_panel_parameter_bindings(
             text("SELECT set_config('pulsar.log_user', :user_id, true)"),
             {"user_id": str(current_user.id)},
         )
-        await session.execute(
+        binding_insert_result = await session.execute(
             text("""
                 INSERT INTO pulsar.t_cartable_panel_function_parameter
                 (
