@@ -43,7 +43,7 @@ async def _ensure_page_access(
                   AND ua.c_page_state = 'active'
                   AND ua.c_page_view IS TRUE
                   AND (
-                        :allow_subpages IS TRUE
+                        CAST(:allow_subpages AS BOOLEAN) IS TRUE
                         OR pulsar.get_page_type(ua.page_key) IN ('O', 'RG')
                   )
                   AND (
