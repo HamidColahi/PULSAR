@@ -237,6 +237,65 @@ async def _render_or_report_error(
     return _response(content, extension, content_type, title)
 
 
+@router.get("/admin/pages")
+async def list_renderer_admin_pages(
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """List dynamic pages covered by the caller's effective permission-grant authority."""
+    result = await session.execute(
+        text(
+            """
+            SELECT DISTINCT
+                dp.page_key,
+                COALESCE(NULLIF(BTRIM(dp."Page_desc"::text), ''), dp.page_key) AS page_title
+            FROM pulsar.dynamic_page AS dp
+            WHERE pulsar.get_page_type(dp.page_key) IN ('O', 'RG')
+              AND EXISTS (
+                    SELECT 1
+                    FROM pulsar.t_permit_usracc AS grant_row
+                    INNER JOIN pulsar.t_permission AS admin_permission
+                        ON admin_permission.permission_id = grant_row.permission_id
+                       AND admin_permission.permission_code = grant_row.permission_code
+                    WHERE grant_row.c_user_id = :user_id
+                      AND admin_permission.permission_code = 'SECURITY.PERMISSION.GRANT'
+                      AND admin_permission.is_active IS TRUE
+                      AND grant_row.is_active IS TRUE
+                      AND grant_row.valid_from <= CURRENT_TIMESTAMP
+                      AND (
+                            grant_row.valid_until IS NULL
+                            OR CURRENT_TIMESTAMP < grant_row.valid_until
+                      )
+                      AND (
+                            admin_permission.scope_type = 'SYSTEM'
+                            OR (
+                                admin_permission.scope_type = 'SUBSYSTEM'
+                                AND EXISTS (
+                                    SELECT 1
+                                    FROM pulsar.t_permission AS page_definition
+                                    WHERE page_definition.scope_type = 'PAGE'
+                                      AND page_definition.page_key = dp.page_key
+                                      AND page_definition.is_active IS TRUE
+                                      AND page_definition.subsystem_key = COALESCE(
+                                          admin_permission.subsystem_key,
+                                          admin_permission.scope_key
+                                      )
+                                )
+                            )
+                            OR (
+                                admin_permission.scope_type = 'PAGE'
+                                AND admin_permission.page_key = dp.page_key
+                            )
+                      )
+              )
+            ORDER BY page_title, dp.page_key
+            """
+        ),
+        {"user_id": str(current_user.id)},
+    )
+    return [dict(row) for row in result.mappings().all()]
+
+
 @router.get("/admin/access")
 async def list_renderer_access(
     page_key: str,
