@@ -209,10 +209,15 @@
       :function-result="panelFunctionResult"
       :function-loading="panelFunctionLoading"
       :function-error="panelFunctionError"
+      :function-inputs="panelFunctionInputs"
+      :function-input-values="panelFunctionInputValues"
+      :function-input-labels="panelFunctionInputLabels"
       :initial-tab="colonyWorkspaceInitialTab"
       @close="colonyGuidanceOpen = false"
       @completed="handleColonyActionCompleted"
       @run-function="handleColonyRunFunction"
+      @submit-function-inputs="submitPanelFunctionInputs"
+      @update-function-input="handleColonyFunctionInputUpdate"
     />
 
     <FunctionOnboardingDialog
@@ -650,6 +655,11 @@ async function loadColonyGuidanceTitle() {
 function openColonyWorkspace() {
   colonyWorkspaceInitialTab.value = 'guidance'
   colonyGuidanceOpen.value = true
+}
+
+function handleColonyFunctionInputUpdate(payload) {
+  if (!payload?.name) return
+  panelFunctionInputValues.value[payload.name] = payload.value
 }
 
 async function handleColonyRunFunction(pbId) {
