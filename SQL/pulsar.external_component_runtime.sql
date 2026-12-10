@@ -13,15 +13,40 @@ CREATE TABLE IF NOT EXISTS pulsar.external_component_registry
         CHECK (tag_name ~ '^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$'),
     CONSTRAINT external_component_registry_state_ck
         CHECK (c_state IN ('active', 'inactive')),
-    CONSTRAINT external_component_registry_https_ck
-        CHECK (module_url ~ '^https://')
+    CONSTRAINT external_component_registry_module_url_ck
+        CHECK (
+            module_url ~* '^https://'
+            OR (
+                module_url ~ '^/[^/]'
+                AND module_url !~ '(^|/)[.][.]?(/|$)'
+                AND module_url !~ '[?#]'
+            )
+        )
 );
+
+-- Replace the original HTTPS-only constraint on already provisioned databases.
+ALTER TABLE pulsar.external_component_registry
+    DROP CONSTRAINT IF EXISTS external_component_registry_https_ck;
+
+ALTER TABLE pulsar.external_component_registry
+    DROP CONSTRAINT IF EXISTS external_component_registry_module_url_ck;
+
+ALTER TABLE pulsar.external_component_registry
+    ADD CONSTRAINT external_component_registry_module_url_ck
+    CHECK (
+        module_url ~* '^https://'
+        OR (
+            module_url ~ '^/[^/]'
+            AND module_url !~ '(^|/)[.][.]?(/|$)'
+            AND module_url !~ '[?#]'
+        )
+    );
 
 COMMENT ON TABLE pulsar.external_component_registry IS
     'Trusted registry of independently developed Web Component modules allowed in PULSAR runtime.';
 
 COMMENT ON COLUMN pulsar.external_component_registry.module_url IS
-    'HTTPS module URL approved for runtime loading; never supplied directly by page metadata.';
+    'Approved HTTPS or same-origin root-relative module URL; never supplied directly by page metadata.';
 
 ALTER TABLE pulsar.dynamic_page
     ADD COLUMN IF NOT EXISTS c_external_components jsonb NOT NULL DEFAULT '[]'::jsonb;
