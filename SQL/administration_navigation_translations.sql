@@ -33,6 +33,8 @@ VALUES
     ('administration.open', 'en', 'Open'),
     ('administration.open', 'fa', 'باز کردن'),
     ('administration.searchPages', 'en', 'Search pages...'),
+    ('administration.noPageMatches', 'en', 'No pages match this search.'),
+    ('administration.noPageMatches', 'fa', 'صفحه‌ای با این عبارت جستجو یافت نشد.'),
     ('administration.searchPages', 'fa', 'جستجوی صفحات...'),
     ('administration.selectPage', 'en', 'Select a page'),
     ('administration.selectPage', 'fa', 'انتخاب صفحه'),
