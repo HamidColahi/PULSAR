@@ -56,6 +56,7 @@ defineProps({
           {{ pageTitle(item) }}
         </button>
         <button
+          v-if="!item.is_admin_action"
           type="button"
           class="rounded-md p-1.5 text-muted hover:text-amber-500"
           :title="item.is_favorite ? translate('navigation.remove_favorite', 'Remove favorite') : translate('navigation.add_favorite', 'Add favorite')"
