@@ -160,7 +160,7 @@ async def get_external_component_manager_access(
     session: AsyncSession = Depends(get_async_session),
 ):
     await _require_manager_access(session, str(current_user.id))
-    return {"can_view": True, "can_update": True}
+    return {"can_view": True}
 
 
 @router.get("/catalog")
