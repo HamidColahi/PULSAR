@@ -19,6 +19,32 @@ import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 
 const moduleLoads = new Map()
 
+function isAllowedModuleUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return false
+
+  if (/^https:\/\//i.test(value)) {
+    try {
+      return new URL(value).protocol === 'https:'
+    } catch {
+      return false
+    }
+  }
+
+  if (!value.startsWith('/') || value.startsWith('//')) return false
+
+  try {
+    const resolved = new URL(value, window.location.origin)
+    const hasTraversalSegment = value.split('/').some(segment => segment === '.' || segment === '..')
+    return (
+      resolved.origin === window.location.origin &&
+      resolved.pathname === value &&
+      !hasTraversalSegment
+    )
+  } catch {
+    return false
+  }
+}
+
 function loadModule(definition) {
   const key = definition.module_url
   if (moduleLoads.has(key)) return moduleLoads.get(key)
@@ -80,8 +106,8 @@ async function mountComponent() {
   if (!host.value || !definition?.tag_name || !definition?.module_url) return
 
   try {
-    if (!/^https:\/\//i.test(definition.module_url)) {
-      throw new Error('External component module must use HTTPS.')
+    if (!isAllowedModuleUrl(definition.module_url)) {
+      throw new Error('External component module must use HTTPS or a safe same-origin root-relative path.')
     }
     if (!definition.integrity || !/^sha(256|384|512)-/.test(definition.integrity)) {
       throw new Error('External component requires a valid Subresource Integrity hash.')
