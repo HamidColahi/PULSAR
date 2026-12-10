@@ -143,7 +143,7 @@ This test exercises the page runtime resolution, PANEL placement filtering, Cont
 
 Placement metadata can now be maintained through the authenticated PULSAR page at `/external-components`; routine placement changes no longer require direct JSONB edits.
 
-The manager is registered as the metadata page `page_external_component_manager`. The migration creates this `dynamic_page` row. Access is controlled through the existing `pulsar.t_page_usracc` mechanism:
+The manager is registered as the internal metadata page `page_external_component_manager` with page type `S`, keeping it out of ordinary `O`/`RG` navigation. The migration creates this `dynamic_page` row. The Dashboard exposes a shortcut only to users with update access. Access is controlled through the existing `pulsar.t_page_usracc` mechanism:
 
 - `c_page_view = true` is required to read the manager catalog and placements.
 - `c_page_update = true` is additionally required to save placement changes.
