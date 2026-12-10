@@ -19,6 +19,7 @@ const components = ref([])
 const selectedPageKey = ref('')
 const placements = ref([])
 const revision = ref('')
+const canEdit = ref(false)
 const loading = ref(true)
 const saving = ref(false)
 const errorMessage = ref('')
@@ -289,6 +290,7 @@ async function loadCatalog() {
     const response = await axios.get('/external-components/manager/catalog')
     pages.value = response.data.pages || []
     components.value = response.data.components || []
+    canEdit.value = response.data.can_update === true
     if (!selectedPageKey.value && pages.value.length) {
       selectedPageKey.value = pages.value.some(item => item.page_key === 'dashboard_page')
         ? 'dashboard_page'
@@ -344,7 +346,7 @@ onMounted(() => {
               </option>
             </select>
           </label>
-          <button type="button" :disabled="loading || !activeComponents.length" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40" @click="openNewPlacement">
+          <button type="button" :disabled="loading || !canEdit || !activeComponents.length" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40" @click="openNewPlacement">
             + {{ labels.add }}
           </button>
         </div>
@@ -369,14 +371,14 @@ onMounted(() => {
               <p class="mt-1 truncate text-xs text-muted">{{ item.slot || 'main' }} · {{ labels.order }}: {{ item.ordering_index ?? 1000 }}</p>
             </div>
             <div class="flex items-center gap-2">
-              <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs text-label hover:border-primary hover:text-primary" @click="editPlacement(item, index)">{{ labels.edit }}</button>
-              <button type="button" class="rounded-lg border border-rose-500/30 px-3 py-1.5 text-xs text-rose-500 hover:bg-rose-500/5" @click="removePlacement(index)">{{ labels.remove }}</button>
+              <button v-if="canEdit" type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs text-label hover:border-primary hover:text-primary" @click="editPlacement(item, index)">{{ labels.edit }}</button>
+              <button v-if="canEdit" type="button" class="rounded-lg border border-rose-500/30 px-3 py-1.5 text-xs text-rose-500 hover:bg-rose-500/5" @click="removePlacement(index)">{{ labels.remove }}</button>
             </div>
           </article>
         </div>
       </section>
 
-      <section v-if="editorOpen" class="pulsar-surface mt-4 p-4 sm:p-5">
+      <section v-if="editorOpen && canEdit" class="pulsar-surface mt-4 p-4 sm:p-5">
         <div class="mb-4 flex items-center justify-between gap-2">
           <h2 class="text-base font-bold text-label">{{ editingIndex >= 0 ? labels.edit : labels.newPlacement }}</h2>
           <button type="button" class="text-sm text-muted hover:text-label" @click="editorOpen = false">{{ labels.cancel }}</button>
