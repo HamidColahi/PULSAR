@@ -56,6 +56,7 @@ const fallbackLabels = computed(() => isPersian.value ? {
   edit: 'ویرایش',
   remove: 'حذف',
   noPlacements: 'برای این صفحه Placementای تعریف نشده است.',
+  noPlacementMatches: 'Placementای با این عبارت جستجو یافت نشد.',
   loading: 'در حال بارگذاری...',
   saving: 'در حال ذخیره...',
   saved: 'تنظیمات با موفقیت ذخیره شد.',
@@ -97,6 +98,7 @@ const fallbackLabels = computed(() => isPersian.value ? {
   edit: 'Edit',
   remove: 'Remove',
   noPlacements: 'No placements are configured for this page.',
+  noPlacementMatches: 'No placements match this search.',
   loading: 'Loading...',
   saving: 'Saving...',
   saved: 'Placement metadata saved successfully.',
@@ -392,6 +394,7 @@ onMounted(() => {
         </div>
         <div v-if="loading" class="px-4 py-10 text-center text-sm text-muted">{{ labels.loading }}</div>
         <div v-else-if="!placements.length" class="px-4 py-10 text-center text-sm text-muted">{{ labels.noPlacements }}</div>
+        <div v-else-if="!filteredPlacements.length" class="px-4 py-10 text-center text-sm text-muted">{{ labels.noPlacementMatches }}</div>
         <div v-else class="divide-y divide-border">
           <article v-for="item in filteredPlacements" :key="item.component_key + ':' + item.placement + ':' + item.slot" class="flex flex-wrap items-center gap-3 px-4 py-3">
             <div class="min-w-0 flex-1">
