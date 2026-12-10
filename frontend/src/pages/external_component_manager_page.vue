@@ -307,7 +307,10 @@ watch(selectedPageKey, (next, previous) => {
   if (next && previous && next !== previous) loadPlacements()
 })
 
-onMounted(() => {\n  loadTranslations()\n  loadCatalog()\n})
+onMounted(() => {
+  loadTranslations()
+  loadCatalog()
+})
 </script>
 
 <template>
