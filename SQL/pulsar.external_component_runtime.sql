@@ -65,3 +65,17 @@ COMMENT ON COLUMN pulsar.dynamic_page.c_external_components IS
 INSERT INTO pulsar.dynamic_page (page_key, page_type, page_level, "Page_desc")
 VALUES ('dashboard_page', 'O', 'C', 'PULSAR Workspace Dashboard')
 ON CONFLICT (page_key) DO NOTHING;
+
+
+-- Register the metadata-driven placement manager as a permission-controlled page.
+INSERT INTO pulsar.dynamic_page (page_key, page_type, page_level, "Page_desc")
+VALUES (
+    'page_external_component_manager',
+    'O',
+    'C',
+    'External Web Component Placement Manager'
+)
+ON CONFLICT (page_key) DO NOTHING;
+
+COMMENT ON COLUMN pulsar.dynamic_page.c_external_components IS
+    'Ordered external Web Component placements for PAGE, PANEL, or DASHBOARD runtime slots. Managed through the External Component Manager page; each entry references a trusted active component_key.';
