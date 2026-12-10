@@ -169,10 +169,33 @@
               <p class="mt-1 text-xs leading-5 text-muted">{{ labels.analysisDescription || 'Run the registered Colony guidance Panel Function for the selected Product Backlog. Its configured output and Pali Analyst are displayed below.' }}</p>
               <p class="mt-2 text-xs font-medium text-primary">{{ selectedPbId ? 'PB #' + selectedPbId : (labels.noPbSelected || 'Select a Product Backlog first.') }}</p>
             </div>
-            <button type="button" class="shrink-0 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50" :disabled="!selectedPbId || functionLoading" @click="$emit('run-function', selectedPbId)">
+            <button v-if="functionInputs.length === 0" type="button" class="shrink-0 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50" :disabled="!selectedPbId || functionLoading" @click="$emit('run-function', selectedPbId)">
               {{ functionLoading ? (labels.processing || 'Processing...') : (labels.runFunction || 'Run Colony Guidance Function') }}
             </button>
           </div>
+          <form v-if="functionInputs.length" class="mt-4 space-y-3" @submit.prevent="$emit('submit-function-inputs')">
+            <div v-for="parameter in functionInputs" :key="parameter.name" class="space-y-1">
+              <label :for="'colony-function-' + parameter.name" class="block text-xs font-semibold text-label">
+                {{ functionInputLabels[parameter.name] || parameter.name }}
+                <span v-if="parameter.required" class="text-red-500">*</span>
+              </label>
+              <input
+                :id="'colony-function-' + parameter.name"
+                :type="inputType(parameter)"
+                :checked="inputType(parameter) === 'checkbox' ? functionInputValues[parameter.name] === true : undefined"
+                :value="inputType(parameter) === 'checkbox' ? undefined : functionInputValues[parameter.name]"
+                :required="parameter.required"
+                class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-sm text-label outline-none focus:border-primary"
+                @input="updateInput(parameter, $event)"
+                @change="updateInput(parameter, $event)"
+              />
+            </div>
+            <div class="flex justify-end">
+              <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white disabled:opacity-50" :disabled="functionLoading">
+                {{ functionLoading ? (labels.processing || 'Processing...') : (labels.runFunction || 'Run Colony Guidance Function') }}
+              </button>
+            </div>
+          </form>
           <p v-if="functionError" class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300" role="alert">{{ functionError }}</p>
         </section>
 
@@ -204,10 +227,13 @@ const props = defineProps({
   functionResult: { type: Object, default: null },
   functionLoading: { type: Boolean, default: false },
   functionError: { type: String, default: null },
+  functionInputs: { type: Array, default: () => [] },
+  functionInputValues: { type: Object, default: () => ({}) },
+  functionInputLabels: { type: Object, default: () => ({}) },
   initialTab: { type: String, default: 'guidance' }
 })
 
-const emit = defineEmits(['close', 'completed', 'run-function'])
+const emit = defineEmits(['close', 'completed', 'run-function', 'submit-function-inputs', 'update-function-input'])
 const { translate, currentLanguage } = useTranslation()
 const labels = ref({})
 const activeTab = ref(props.initialTab === 'analysis' ? 'analysis' : 'guidance')
@@ -222,6 +248,26 @@ let requestSequence = 0
 
 const isRtl = computed(() => languageMeta.value?.is_rtl === true)
 const activeGuidance = computed(() => selectedGuidance.value || guidance.value)
+
+function inputType(parameter) {
+  const control = String(parameter.control || '').toLowerCase()
+  if (control === 'checkbox' || control === 'boolean') return 'checkbox'
+  if (control === 'date') return 'date'
+  if (control === 'number') return 'number'
+  const type = String(parameter.type || '').toLowerCase()
+  if (/^(smallint|integer|bigint|numeric|decimal|real|double precision)/.test(type)) return 'number'
+  if (type === 'date') return 'date'
+  if (type === 'boolean') return 'checkbox'
+  return 'text'
+}
+
+function updateInput(parameter, event) {
+  const value = inputType(parameter) === 'checkbox'
+    ? event.target.checked
+    : event.target.value
+  emit('update-function-input', { name: parameter.name, value })
+}
+
 const contextSummary = computed(() => {
   const context = props.context || {}
   return context.context_type === 'SB'
