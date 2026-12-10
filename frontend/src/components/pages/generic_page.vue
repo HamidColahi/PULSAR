@@ -217,6 +217,7 @@
       @close="colonyGuidanceOpen = false"
       @completed="handleColonyActionCompleted"
       @run-function="handleColonyRunFunction"
+      @pb-selected="handleColonyPbSelected"
       @submit-function-inputs="submitPanelFunctionInputs"
       @update-function-input="handleColonyFunctionInputUpdate"
     />
@@ -656,6 +657,15 @@ async function loadColonyGuidanceTitle() {
 function openColonyWorkspace() {
   colonyWorkspaceInitialTab.value = 'guidance'
   colonyGuidanceOpen.value = true
+}
+
+function handleColonyPbSelected() {
+  if (panelFunctionLoading.value) return
+  resetPanelFunctionState()
+  panelFunctionInputs.value = []
+  panelFunctionInputValues.value = {}
+  panelFunctionInputLabels.value = {}
+  pendingPanelFunctionPayload.value = null
 }
 
 function handleColonyFunctionInputUpdate(payload) {
