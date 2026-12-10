@@ -103,7 +103,7 @@ const labels = computed(() => isPersian.value ? {
 
 const selectedPage = computed(() => pages.value.find(item => item.page_key === selectedPageKey.value))
 const isDashboard = computed(() => selectedPageKey.value === 'dashboard_page')
-const activeComponents = computed(() => components.value.filter(item => item.c_state === 'active'))
+const activeComponents = computed(() => components.value.filter(item => item.c_state === 'active'))\nconst inactiveComponents = computed(() => components.value.length - activeComponents.value.length)
 
 const form = ref({
   component_key: '',
@@ -168,7 +168,7 @@ function parseObject(value) {
   return parsed
 }
 
-function buildPlacement() {
+function buildPlacement(existing = {}) {
   if (!form.value.component_key) throw new Error(labels.value.chooseComponent)
   if (!String(form.value.slot || '').trim()) throw new Error(labels.value.slotRequired)
 
@@ -329,7 +329,7 @@ onMounted(loadCatalog)
             + {{ labels.add }}
           </button>
         </div>
-        <p class="mt-2 text-xs text-muted">{{ labels.registry }}: {{ activeComponents.length }} {{ labels.active.toLowerCase() }} / {{ components.length }} {{ labels.inactive.toLowerCase() }}</p>
+        <p class="mt-2 text-xs text-muted">{{ labels.registry }}: {{ activeComponents.length }} {{ labels.active.toLowerCase() }} / {{ inactiveComponents }} {{ labels.inactive.toLowerCase() }}</p>
       </section>
 
       <section class="pulsar-surface overflow-hidden">
