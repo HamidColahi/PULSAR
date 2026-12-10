@@ -94,7 +94,7 @@ async def _validate_placements(
                 """
                 SELECT component_key
                 FROM pulsar.external_component_registry
-                WHERE component_key = ANY(:component_keys)
+                WHERE component_key = ANY(CAST(:component_keys AS text[]))
                   AND c_state = 'active'
                 """
             ),
