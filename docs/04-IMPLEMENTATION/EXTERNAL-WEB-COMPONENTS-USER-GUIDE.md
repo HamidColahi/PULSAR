@@ -1,9 +1,9 @@
 # External Web Components in PULSAR
 
 **Document ID:** PULSAR-IMPL-EWC-001  
-**Version:** 1.0  
+**Version:** 1.1  
 **Date:** 2026-12-10  
-**Status:** Implemented; Context Panel smoke test verified  
+**Status:** Runtime implemented; Context Panel smoke test verified; placement manager implementation pending local verification  
 **Scope:** Architecture, registration, configuration, integration, and operation of external Web Components  
 **Governing standards:** PULSAR Golden Basics (GB-01–GB-24) and PULSAR Development Manifest  
 **Canonical language:** English  
@@ -403,3 +403,45 @@ These are future capabilities and must not be treated as implemented behavior. A
 ---
 
 **Documentation status:** The Context Panel smoke test described in this document was executed successfully in the user's environment on 2026-12-10. Other integrations and future capabilities are not implied to have the same verification status.
+
+
+## 14. Manage placements through the PULSAR UI
+
+Use the External Component Manager instead of editing `c_external_components` manually:
+
+1. Open `/external-components` while signed in.
+2. Select the target page. The `dashboard_page` entry represents the workspace dashboard.
+3. Select **Add Placement**, or edit an existing placement.
+4. Choose an active registered component and its placement type:
+   - `PAGE` — dynamic page content.
+   - `PANEL` — Context Panel.
+   - `DASHBOARD` — workspace dashboard; available only for `dashboard_page`.
+5. Configure the slot identity, display order, enabled state, attributes, properties, events, and optional height values.
+6. Save. The manager validates the metadata and updates the selected page.
+
+The manager supports editing, enabling/disabling, and removing placement entries. It does not register JavaScript modules or edit registry security fields. Registering a new component, changing its module URL or SRI, and activating/deactivating its registry entry remain controlled deployment tasks.
+
+### 14.1 Access control
+
+The SQL migration registers the manager page:
+
+`page_external_component_manager`
+
+Grant the intended administrators active page access through PULSAR's existing page-access management:
+
+- View access (`c_page_view`) is required to open and read the manager.
+- Update access (`c_page_update`) is required to save changes.
+
+The backend enforces these grants independently of the frontend route. Authentication alone does not grant management access.
+
+### 14.2 Concurrent updates
+
+The manager uses a revision hash for the placement array. If another administrator changes the same page after it has been loaded, the save is rejected with HTTP 409. Reload the selected page and reapply the intended change; do not retry using the stale revision.
+
+### 14.3 Placement validation
+
+The API rejects unknown or inactive registry keys, invalid placement values, duplicate component/placement/slot identities, invalid order values, malformed attributes/properties objects, and invalid event names. `DASHBOARD` is accepted only for `dashboard_page`; the dashboard metadata row accepts only `DASHBOARD` entries.
+
+## 15. Updated implementation status
+
+The placement manager API, authenticated frontend route, UI editor, manager metadata page, and documentation are implemented in the repository. The previously recorded Context Panel smoke test remains verified. The new manager UI/API workflow still requires execution of the updated SQL migration, assignment of manager page permissions, and local end-to-end testing before it can be marked verified.
