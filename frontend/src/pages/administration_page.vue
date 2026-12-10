@@ -148,29 +148,16 @@ async function loadAccess() {
   loading.value = true
   error.value = ''
   try {
-    const [permissionResponse, navigationResponse, componentResponse] = await Promise.all([
+    const [permissionResponse, rendererPagesResponse, componentResponse] = await Promise.all([
       axios.get('/permissions/me'),
-      axios.get('/navigation'),
-      axios.get('/external-components/manager/access').catch(() => ({ data: { can_update: false } }))
+      axios.get('/renderer/admin/pages').catch(() => ({ data: [] })),
+      axios.get('/external-components/manager/access').catch(() => ({ data: { can_view: false } }))
     ])
     grants.value = Array.isArray(permissionResponse.data) ? permissionResponse.data : []
-    const allPages = []
-    const visit = groups => {
-      for (const group of groups || []) {
-        allPages.push(...(group.items || []))
-        visit(group.children || [])
-      }
+    pages.value = Array.isArray(rendererPagesResponse.data) ? rendererPagesResponse.data : []
+    if (selectedPageKey.value && !pages.value.some(item => item.page_key === selectedPageKey.value)) {
+      selectedPageKey.value = ''
     }
-    visit(navigationResponse.data?.groups || [])
-    const allowedKeys = new Set()
-    for (const grant of rendererGrants.value) {
-      if (grant.scope_type === 'SYSTEM' || grant.scope_type === 'SUBSYSTEM') {
-        allPages.forEach(item => allowedKeys.add(item.page_key))
-      } else if (grant.scope_type === 'PAGE' && grant.page_key) {
-        allowedKeys.add(grant.page_key)
-      }
-    }
-    pages.value = allPages.filter(item => allowedKeys.has(item.page_key))
     canAccessExternalComponents.value = componentResponse.data?.can_view === true
     if (selectedPageKey.value && !pages.value.some(item => item.page_key === selectedPageKey.value)) {
       selectedPageKey.value = ''
