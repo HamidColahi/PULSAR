@@ -128,3 +128,12 @@ Events are currently surfaced by the PULSAR host as component events for diagnos
 - The browser loads only active registry entries and requires SRI.
 - The Web Component runs in the same browser origin and is **not a security sandbox**. Use trusted code only. Use a separately isolated iframe when a hard isolation boundary is required.
 - The dashboard uses the `dashboard_page` metadata row. The migration creates that row if it does not exist.
+
+
+## Context Panel smoke test
+
+The repository smoke-test script `SQL/seed_external_component_smoke_test.sql` registers the independent `PULSAR_HELLO_CARD` module and places it in the Context Panel of `page_t_cln_project_grid`. It also removes only this smoke-test component's previous Dashboard placement; other configured Dashboard and page placements are preserved.
+
+Run the script after the external component runtime migration and the module deployment. Open the Project page (`page_t_cln_project_grid`), then open or pin its Context Panel. The card should render below the Cartable panel entries. Clicking its button dispatches `pulsar-action`; the Context Panel host reports the event in the browser console with the `ContextPanel: external component event` prefix.
+
+This test exercises the page runtime resolution, PANEL placement filtering, Context Panel visibility, module loading, SRI validation, and Custom DOM event forwarding. It does not require a selected Grid record for the Web Component itself.
