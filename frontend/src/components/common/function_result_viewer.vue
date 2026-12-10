@@ -403,10 +403,14 @@ const props = defineProps({
   title: {
     type: String,
     default: ''
+  },
+  autoOpenPaliAnalyst: {
+    type: Boolean,
+    default: false
   }
 })
 
-const paliAnalystEnabled = ref(false)
+const paliAnalystEnabled = ref(props.autoOpenPaliAnalyst)
 const showStructuredRaw = ref(false)
 
 const hasPaliAnalyst = computed(() => {
@@ -424,8 +428,21 @@ const avatarManagerDescription = computed(() => (
 ))
 
 watch(hasPaliAnalyst, enabled => {
-  if (!enabled) paliAnalystEnabled.value = false
+  if (!enabled) {
+    paliAnalystEnabled.value = false
+  } else if (props.autoOpenPaliAnalyst) {
+    paliAnalystEnabled.value = true
+  }
 })
+
+watch(
+  () => props.autoOpenPaliAnalyst,
+  enabled => {
+    if (enabled && hasPaliAnalyst.value) {
+      paliAnalystEnabled.value = true
+    }
+  }
+)
 
 const SUPPORTED_DISPLAY_TYPES = new Set([
   'json',
