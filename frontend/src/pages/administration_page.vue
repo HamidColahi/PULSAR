@@ -49,6 +49,7 @@
             <option value="">{{ labels.selectPage }}</option>
             <option v-for="page in filteredPages" :key="page.page_key" :value="page.page_key">{{ page.page_title }} · {{ page.page_key }}</option>
           </select>
+          <p v-if="pageQuery && !filteredPages.length" class="text-[10px] text-muted">{{ labels.noPageMatches }}</p>
           <button type="button" class="w-full rounded-lg border border-border px-3 py-2 text-xs font-semibold text-label hover:border-primary disabled:opacity-40" :disabled="!selectedPageKey" @click="rendererAccessOpen = true">{{ labels.manageRendererAccess }}</button>
         </div>
       </article>
@@ -109,6 +110,7 @@ const labels = ref({
   externalComponentsDescription: 'Manage registered external component placements.',
   open: 'Open',
   searchPages: 'Search pages...',
+  noPageMatches: 'No pages match this search.',
   selectPage: 'Select a page',
   manageRendererAccess: 'Manage Renderer Access',
   noAccess: 'You do not have access to Administration.',
