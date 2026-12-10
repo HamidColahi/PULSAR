@@ -6,7 +6,7 @@
 
 ## مسیر Navigation
 
-گزینه Administration در گروه موجود **Navigation → Administration** برای کاربرانی نمایش داده می‌شود که دست‌کم یکی از شرایط زیر را داشته باشند:
+گزینه **Administration Workspace** در گروه موجود **Navigation → Administration** برای کاربرانی نمایش داده می‌شود که دست‌کم یکی از شرایط زیر را داشته باشند:
 
 - مجوز مؤثر `SECURITY.PERMISSION.GRANT`.
 - دسترسی مشاهده فعال به `page_external_component_manager`.
