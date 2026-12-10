@@ -34,60 +34,82 @@ BEGIN
     END IF;
 
     /*
-     * Step 1: Synchronize table metadata.
-     * Include ordinary and partitioned tables.
+     * Step 1: Register or refresh every table in the target schema.
+     * Complete this set-based upsert before synchronizing any fields.
      */
-    FOR v_table IN
-        SELECT
-            c.oid AS table_oid,
-            n.nspname AS schema_name,
-            c.relname AS table_name,
-            obj_description(c.oid, 'pg_class') AS table_comment
-        FROM pg_class c
-        JOIN pg_namespace n
-            ON n.oid = c.relnamespace
-        WHERE n.nspname = p_schema_name
-          AND c.relkind IN ('r', 'p')
-        ORDER BY c.relname
-    LOOP
-        INSERT INTO pulsar.t_data_model
-        (
-            c_model_name,
-            c_model_type,
-            c_schema_name,
-            c_object_name,
-            c_title,
-            c_description,
-            c_state,
-            c_pb_id
-        )
-        VALUES
-        (
-            v_table.schema_name || '.' || v_table.table_name,
-            'TABLE',
-            v_table.schema_name,
-            v_table.table_name,
-            v_table.table_comment,
-            NULL,
-            'ACTIVE',
-            p_pb_id
-        )
-        ON CONFLICT (c_schema_name, c_object_name)
-        DO UPDATE SET
-            c_model_name = EXCLUDED.c_model_name,
-            c_model_type = EXCLUDED.c_model_type,
-            c_title = COALESCE(
-                EXCLUDED.c_title,
-                pulsar.t_data_model.c_title
-            ),
-            c_state = 'ACTIVE',
-            c_pb_id = EXCLUDED.c_pb_id,
-            c_updated_at = CURRENT_TIMESTAMP
-        RETURNING c_data_model_id
-        INTO v_data_model_id;
+    INSERT INTO pulsar.t_data_model
+    (
+        c_model_name,
+        c_model_type,
+        c_schema_name,
+        c_object_name,
+        c_title,
+        c_description,
+        c_state,
+        c_pb_id
+    )
+    SELECT
+        n.nspname || '.' || c.relname,
+        'TABLE',
+        n.nspname,
+        c.relname,
+        obj_description(c.oid, 'pg_class'),
+        NULL,
+        'ACTIVE',
+        p_pb_id
+    FROM pg_class c
+    JOIN pg_namespace n
+        ON n.oid = c.relnamespace
+    WHERE n.nspname = p_schema_name
+      AND c.relkind IN ('r', 'p')
+    ORDER BY c.relname
+    ON CONFLICT (c_schema_name, c_object_name)
+    DO UPDATE SET
+        c_model_name = EXCLUDED.c_model_name,
+        c_model_type = EXCLUDED.c_model_type,
+        c_title = COALESCE(
+            EXCLUDED.c_title,
+            pulsar.t_data_model.c_title
+        ),
+        c_state = 'ACTIVE',
+        c_pb_id = EXCLUDED.c_pb_id,
+        c_updated_at = CURRENT_TIMESTAMP;
 
-        v_table_count := v_table_count + 1;
-    END LOOP;
+    GET DIAGNOSTICS v_table_count = ROW_COUNT;
+
+    /*
+     * Step 1A: Verify that every physical table now has a Data Model record.
+     * Fail explicitly rather than silently skipping fields in Step 2.
+     */
+    SELECT COUNT(*)
+    INTO v_table_count
+    FROM pg_class c
+    JOIN pg_namespace n
+        ON n.oid = c.relnamespace
+    WHERE n.nspname = p_schema_name
+      AND c.relkind IN ('r', 'p')
+      AND NOT EXISTS
+      (
+          SELECT 1
+          FROM pulsar.t_data_model dm
+          WHERE dm.c_schema_name = n.nspname
+            AND dm.c_object_name = c.relname
+      );
+
+    IF v_table_count > 0 THEN
+        RAISE EXCEPTION
+            'Data Model registration incomplete: % table(s) in schema "%" are not registered.',
+            v_table_count,
+            p_schema_name;
+    END IF;
+
+    SELECT COUNT(*)
+    INTO v_table_count
+    FROM pg_class c
+    JOIN pg_namespace n
+        ON n.oid = c.relnamespace
+    WHERE n.nspname = p_schema_name
+      AND c.relkind IN ('r', 'p');
 
     /*
      * Step 2: Synchronize table fields.
