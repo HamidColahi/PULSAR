@@ -240,13 +240,45 @@ async def _render_or_report_error(
 @router.get("/admin/access")
 async def list_renderer_access(
     page_key: str,
+    search: str = "",
+    limit: int = 50,
+    offset: int = 0,
     current_user: UserProfileResponse = Depends(get_current_user),
     session: AsyncSession = Depends(get_audited_session),
 ):
-    """List Renderer grants for active users who hold access to one page."""
+    """Return a searchable, paginated Renderer grant list for one authorized page."""
     await require_permission(
         session, str(current_user.id), "SECURITY.PERMISSION.GRANT", page_key
     )
+    safe_limit = min(max(limit, 1), 100)
+    safe_offset = max(offset, 0)
+    search_term = search.strip()
+
+    count_result = await session.execute(
+        text(
+            """
+            SELECT COUNT(DISTINCT ua.c_user_id)
+            FROM pulsar.t_page_usracc AS ua
+            INNER JOIN pulsar.t_user AS u
+                ON u.c_user_id = ua.c_user_id
+               AND u.c_user_active IS TRUE
+            WHERE ua.page_key = :page_key
+              AND ua.c_page_state = 'active'
+              AND ua.c_page_view IS TRUE
+              AND CURRENT_TIMESTAMP >= COALESCE(ua.c_page_acc_start, '-infinity'::timestamptz)
+              AND CURRENT_TIMESTAMP <= COALESCE(ua.c_page_acc_end, 'infinity'::timestamptz)
+              AND (
+                    :search_term = ''
+                    OR u.c_user_full_name ILIKE '%' || :search_term || '%'
+                    OR u.c_user_email ILIKE '%' || :search_term || '%'
+                    OR CAST(ua.c_user_id AS text) ILIKE '%' || :search_term || '%'
+              )
+            """
+        ),
+        {"page_key": page_key, "search_term": search_term},
+    )
+    total = int(count_result.scalar() or 0)
+
     result = await session.execute(
         text(
             """
@@ -272,23 +304,35 @@ async def list_renderer_access(
             WHERE ua.page_key = :page_key
               AND ua.c_page_state = 'active'
               AND ua.c_page_view IS TRUE
-              AND CURRENT_TIMESTAMP >= COALESCE(
-                    ua.c_page_acc_start,
-                    '-infinity'::timestamptz
-                  )
-              AND CURRENT_TIMESTAMP <= COALESCE(
-                    ua.c_page_acc_end,
-                    'infinity'::timestamptz
-                  )
-            ORDER BY ua.c_user_id, rt.c_title, rt.c_renderer_type
+              AND CURRENT_TIMESTAMP >= COALESCE(ua.c_page_acc_start, '-infinity'::timestamptz)
+              AND CURRENT_TIMESTAMP <= COALESCE(ua.c_page_acc_end, 'infinity'::timestamptz)
+              AND (
+                    :search_term = ''
+                    OR u.c_user_full_name ILIKE '%' || :search_term || '%'
+                    OR u.c_user_email ILIKE '%' || :search_term || '%'
+                    OR CAST(ua.c_user_id AS text) ILIKE '%' || :search_term || '%'
+              )
+            ORDER BY u.c_user_full_name, u.c_user_email, rt.c_title, rt.c_renderer_type
+            LIMIT :limit OFFSET :offset
             """
         ),
-        {"page_key": page_key},
+        {
+            "page_key": page_key,
+            "search_term": search_term,
+            "limit": safe_limit * 20,
+            "offset": safe_offset * safe_limit * 20,
+        },
     )
-    return [
+    items = [
         {**dict(row), "c_user_id": str(row["c_user_id"])}
         for row in result.mappings().all()
     ]
+    return {
+        "items": items,
+        "total": total,
+        "limit": safe_limit,
+        "offset": safe_offset,
+    }
 
 
 @router.put("/admin/access")
