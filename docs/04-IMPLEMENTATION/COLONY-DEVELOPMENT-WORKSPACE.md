@@ -26,7 +26,9 @@ The Colony toolbar action opens a full-screen modal workspace with two sections:
 - PB selection in the guidance section supplies the selected PB ID to the function execution context.
 - For users with effective `COLONY.GUIDANCE.VIEW`, the duplicate `pulsar.fn_colony_guidance` Context Panel entry is hidden because the toolbar workspace is the unified entry point. If the function is invoked through a stale panel state, it is routed into **PB Analysis & Pali**. Users who have the Panel Function grant but not the workspace permission retain the normal generic Panel Function dialog.
 - Other Panel Functions continue to use the generic Panel Function dialog.
-- The function still uses its registered Panel metadata, parameter bindings, backend authorization, and execution endpoint.
+- The function identity and Cartable key are supplied by the authorized Context Panel metadata event; the workspace does not synthesize a function name or guess its Cartable mapping.
+- If no authorized Panel Function registration is returned for the current Cartable, execution is disabled with an explanatory message rather than attempting an unauthorized call.
+- The Colony workspace automatically opens the configured Pali Analyst when the output metadata contains both an Avatar Manager ID and an Output Configuration ID.
 
 ## Security
 
