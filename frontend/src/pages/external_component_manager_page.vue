@@ -103,7 +103,8 @@ const labels = computed(() => isPersian.value ? {
 
 const selectedPage = computed(() => pages.value.find(item => item.page_key === selectedPageKey.value))
 const isDashboard = computed(() => selectedPageKey.value === 'dashboard_page')
-const activeComponents = computed(() => components.value.filter(item => item.c_state === 'active'))\nconst inactiveComponents = computed(() => components.value.length - activeComponents.value.length)
+const activeComponents = computed(() => components.value.filter(item => item.c_state === 'active'))
+const inactiveComponents = computed(() => components.value.length - activeComponents.value.length)
 
 const form = ref({
   component_key: '',
