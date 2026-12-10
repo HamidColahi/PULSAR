@@ -137,3 +137,34 @@ The repository smoke-test script `SQL/seed_external_component_smoke_test.sql` re
 Run the script after the external component runtime migration and the module deployment. Open the Project page (`page_t_cln_project_grid`), then open or pin its Context Panel. The card should render below the Cartable panel entries. Clicking its button dispatches `pulsar-action`; the Context Panel host reports the event in the browser console with the `ContextPanel: external component event` prefix.
 
 This test exercises the page runtime resolution, PANEL placement filtering, Context Panel visibility, module loading, SRI validation, and Custom DOM event forwarding. It does not require a selected Grid record for the Web Component itself.
+
+
+## Placement Manager
+
+Placement metadata can now be maintained through the authenticated PULSAR page at `/external-components`; routine placement changes no longer require direct JSONB edits.
+
+The manager is registered as the metadata page `page_external_component_manager`. The migration creates this `dynamic_page` row. Access is controlled through the existing `pulsar.t_page_usracc` mechanism:
+
+- `c_page_view = true` is required to read the manager catalog and placements.
+- `c_page_update = true` is additionally required to save placement changes.
+- Grant these permissions to the intended administrators through the existing PULSAR page-access workflow. The manager does not grant itself access.
+
+The manager API exposes the registered component catalog and available dynamic pages, then reads or replaces the selected page's `c_external_components` array. The API validates active registry references, placement values, Dashboard/page consistency, slot uniqueness, ordering values, JSON object fields, and event names.
+
+Each read returns a SHA-256 revision of the canonical placement array. A save must submit the revision it originally read. If another administrator has changed the metadata in the meantime, the API returns HTTP 409 instead of silently overwriting the newer configuration.
+
+Supported operations in the manager:
+
+1. Select a target dynamic page, including `dashboard_page`.
+2. Add, edit, enable/disable, or remove a placement.
+3. Choose `PAGE`, `PANEL`, or `DASHBOARD` (Dashboard is restricted to `dashboard_page`).
+4. Set slot, display order, HTML attributes, JavaScript properties, subscribed DOM events, and optional dimensions.
+
+The manager changes placement metadata only. Registration, module URL, SRI, Custom Element tag, and registry activation remain trusted deployment operations in `pulsar.external_component_registry`; they are not editable through this placement UI.
+
+Implementation files:
+
+- `backend/external_components/routes.py` — authenticated catalog and placement management API.
+- `frontend/src/pages/external_component_manager_page.vue` — placement editor.
+- `frontend/src/router/index.js` — authenticated `/external-components` route.
+- `SQL/pulsar.external_component_runtime.sql` — manager metadata page registration.
