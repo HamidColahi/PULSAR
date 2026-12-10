@@ -106,6 +106,7 @@ const translatedLabels = ref({})
 const labels = computed(() => ({ ...fallbackLabels.value, ...translatedLabels.value }))
 
 async function loadTranslations() {
+  translatedLabels.value = {}
   const keys = Object.keys(fallbackLabels.value)
   const entries = await Promise.all(keys.map(async key => {
     const value = await translate(`external_components.manager.${key}`, language.value, 'Default')
@@ -116,7 +117,6 @@ async function loadTranslations() {
 
 watch(language, loadTranslations)
 
-const selectedPage = computed(() => pages.value.find(item => item.page_key === selectedPageKey.value))
 const isDashboard = computed(() => selectedPageKey.value === 'dashboard_page')
 const activeComponents = computed(() => components.value.filter(item => item.c_state === 'active'))
 const inactiveComponents = computed(() => components.value.length - activeComponents.value.length)
@@ -308,7 +308,7 @@ watch(selectedPageKey, (next, previous) => {
 })
 
 onMounted(() => {
-  loadTranslations()
+  loadTranslations().catch(error => console.warn('ExternalComponentManager: translations unavailable', error))
   loadCatalog()
 })
 </script>
