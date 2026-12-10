@@ -160,7 +160,23 @@ async def get_external_component_manager_access(
     session: AsyncSession = Depends(get_async_session),
 ):
     await _require_manager_access(session, str(current_user.id))
-    return {"can_view": True}
+    result = await session.execute(
+        text(
+            """
+            SELECT c_page_update
+            FROM pulsar.t_page_usracc
+            WHERE c_user_id = :user_id
+              AND page_key = :page_key
+              AND c_page_state = 'active'
+              AND CURRENT_TIMESTAMP >= COALESCE(c_page_acc_start, '-infinity'::timestamptz)
+              AND CURRENT_TIMESTAMP <= COALESCE(c_page_acc_end, 'infinity'::timestamptz)
+            LIMIT 1
+            """
+        ),
+        {"user_id": str(current_user.id), "page_key": MANAGER_PAGE_KEY},
+    )
+    access = result.mappings().first()
+    return {"can_view": True, "can_update": bool(access and access["c_page_update"])}
 
 
 @router.get("/catalog")
