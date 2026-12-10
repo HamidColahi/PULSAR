@@ -387,7 +387,7 @@ onMounted(() => {
         <div v-if="loading" class="px-4 py-10 text-center text-sm text-muted">{{ labels.loading }}</div>
         <div v-else-if="!placements.length" class="px-4 py-10 text-center text-sm text-muted">{{ labels.noPlacements }}</div>
         <div v-else class="divide-y divide-border">
-          <article v-for="(item, index) in filteredPlacements" :key="item.component_key + ':' + item.placement + ':' + item.slot" class="flex flex-wrap items-center gap-3 px-4 py-3">
+          <article v-for="item in filteredPlacements" :key="item.component_key + ':' + item.placement + ':' + item.slot" class="flex flex-wrap items-center gap-3 px-4 py-3">
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
                 <strong class="truncate text-sm text-label">{{ item.component_key }}</strong>
@@ -397,8 +397,8 @@ onMounted(() => {
               <p class="mt-1 truncate text-xs text-muted">{{ item.slot || 'main' }} · {{ labels.order }}: {{ item.ordering_index ?? 1000 }}</p>
             </div>
             <div class="flex items-center gap-2">
-              <button v-if="canEdit" type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs text-label hover:border-primary hover:text-primary" @click="editPlacement(item, index)">{{ labels.edit }}</button>
-              <button v-if="canEdit" type="button" class="rounded-lg border border-rose-500/30 px-3 py-1.5 text-xs text-rose-500 hover:bg-rose-500/5" @click="removePlacement(index)">{{ labels.remove }}</button>
+              <button v-if="canEdit" type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs text-label hover:border-primary hover:text-primary" @click="editPlacement(item, item._sourceIndex)">{{ labels.edit }}</button>
+              <button v-if="canEdit" type="button" class="rounded-lg border border-rose-500/30 px-3 py-1.5 text-xs text-rose-500 hover:bg-rose-500/5" @click="removePlacement(item._sourceIndex)">{{ labels.remove }}</button>
             </div>
           </article>
         </div>
