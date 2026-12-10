@@ -109,12 +109,16 @@ async def get_navigation(
                 ) AS title,
                 COALESCE(ni.c_icon, 'file-text') AS icon,
                 COALESCE(ni.c_order, 9990) AS item_order,
-                COALESCE(ni.c_group_id, general_group.c_group_id) AS group_id
+                COALESCE(ni.c_group_id, general_group.c_group_id) AS group_id,
+                ni.c_action_key AS action_key,
+                ni.c_route_path AS route_path,
+                (ni.c_action_key IS NOT NULL) AS is_action
             FROM pulsar.t_page_usracc ua
             LEFT JOIN pulsar.dynamic_page dp
                 ON dp.page_key = ua.page_key
             LEFT JOIN LATERAL (
-                SELECT item.c_group_id, item.c_title, item.c_icon, item.c_order
+                SELECT item.c_group_id, item.c_title, item.c_icon, item.c_order,
+                       item.c_action_key, item.c_route_path
                 FROM pulsar.t_navigation_item item
                 WHERE item.page_key = ua.page_key
                   AND item.c_state = 'active'
@@ -152,6 +156,72 @@ async def get_navigation(
         {"user_id": user_id},
     )
     page_rows = [dict(row) for row in page_result.mappings().all()]
+
+    action_result = await session.execute(
+        text(
+            """
+            SELECT
+                item.page_key,
+                NULL::integer AS page_level,
+                COALESCE(NULLIF(BTRIM(item.c_title), ''), item.c_action_key) AS title,
+                COALESCE(item.c_icon, 'settings') AS icon,
+                item.c_order AS item_order,
+                item.c_group_id AS group_id,
+                item.c_action_key AS action_key,
+                item.c_route_path AS route_path,
+                TRUE AS is_action
+            FROM pulsar.t_navigation_item AS item
+            INNER JOIN pulsar.t_navigation_group AS nav_group
+                ON nav_group.c_group_id = item.c_group_id
+               AND nav_group.c_state = 'active'
+            WHERE item.c_state = 'active'
+              AND item.c_action_key IS NOT NULL
+              AND (
+                    (
+                        item.c_permission_code IS NOT NULL
+                        AND EXISTS (
+                            SELECT 1
+                            FROM pulsar.t_permit_usracc AS grant_row
+                            INNER JOIN pulsar.t_permission AS permission_row
+                                ON permission_row.permission_id = grant_row.permission_id
+                               AND permission_row.permission_code = grant_row.permission_code
+                            WHERE grant_row.c_user_id = :user_id
+                              AND permission_row.permission_code = item.c_permission_code
+                              AND permission_row.is_active IS TRUE
+                              AND grant_row.is_active IS TRUE
+                              AND grant_row.valid_from <= CURRENT_TIMESTAMP
+                              AND (
+                                    grant_row.valid_until IS NULL
+                                    OR CURRENT_TIMESTAMP < grant_row.valid_until
+                              )
+                        )
+                    )
+                    OR (
+                        item.c_access_page_key IS NOT NULL
+                        AND EXISTS (
+                            SELECT 1
+                            FROM pulsar.t_page_usracc AS access_row
+                            WHERE access_row.c_user_id = :user_id
+                              AND access_row.page_key = item.c_access_page_key
+                              AND access_row.c_page_state = 'active'
+                              AND access_row.c_page_view IS TRUE
+                              AND CURRENT_TIMESTAMP >= COALESCE(
+                                    access_row.c_page_acc_start,
+                                    '-infinity'::timestamptz
+                              )
+                              AND CURRENT_TIMESTAMP <= COALESCE(
+                                    access_row.c_page_acc_end,
+                                    'infinity'::timestamptz
+                              )
+                        )
+                    )
+              )
+            ORDER BY item.c_order, title, item.page_key
+            """
+        ),
+        {"user_id": user_id},
+    )
+    page_rows.extend(dict(row) for row in action_result.mappings().all())
 
     favorite_result = await session.execute(
         text(
