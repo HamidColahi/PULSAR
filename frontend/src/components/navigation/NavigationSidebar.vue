@@ -127,7 +127,7 @@ async function loadAdministrationAccess() {
     const grants = Array.isArray(permissionResponse.data) ? permissionResponse.data : []
     canOpenAdministration.value = grants.some(item =>
       item.permission_code === 'SECURITY.PERMISSION.GRANT' && item.is_effective === true
-    ) || componentResponse.data?.can_update === true
+    ) || componentResponse.data?.can_view === true
   } catch {
     canOpenAdministration.value = false
   }
