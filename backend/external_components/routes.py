@@ -154,6 +154,15 @@ async def _validate_placements(
                 raise HTTPException(status_code=422, detail=f"events must contain valid lowercase DOM event names at index {index}.")
 
 
+@router.get("/access")
+async def get_external_component_manager_access(
+    current_user=Depends(get_current_user),
+    session: AsyncSession = Depends(get_async_session),
+):
+    await _require_manager_access(session, str(current_user.id))
+    return {"can_view": True, "can_update": True}
+
+
 @router.get("/catalog")
 async def get_external_component_manager_catalog(
     current_user=Depends(get_current_user),
