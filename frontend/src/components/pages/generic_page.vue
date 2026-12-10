@@ -110,6 +110,7 @@
             :externalComponents="props.externalComponents"
             :unifiedColonyGuidance="canViewColonyGuidance"
             @open-function="handleOpenFunction"
+            @colony-guidance-function="handleColonyFunctionMetadata"
           />
 
           <main
@@ -213,7 +214,7 @@
       :function-inputs="panelFunctionInputs"
       :function-input-values="panelFunctionInputValues"
       :function-input-labels="panelFunctionInputLabels"
-      :can-run-function="!!selectedRecord"
+      :can-run-function="!!selectedRecord && !!colonyGuidanceFunction"
       :initial-tab="colonyWorkspaceInitialTab"
       @close="colonyGuidanceOpen = false"
       @completed="handleColonyActionCompleted"
@@ -611,6 +612,7 @@ function resetPanelFunction() {
 
 const navigationRecord = ref(null)
 const canViewColonyGuidance = ref(false)
+const colonyGuidanceFunction = ref(null)
 const colonyGuidanceOpen = ref(false)
 const colonyGuidanceTitle = ref('Colony Development Workspace')
 const colonyWorkspaceInitialTab = ref('guidance')
@@ -661,6 +663,15 @@ function openColonyWorkspace() {
   colonyGuidanceOpen.value = true
 }
 
+function handleColonyFunctionMetadata(payload) {
+  colonyGuidanceFunction.value =
+    payload &&
+    typeof payload.functionName === 'string' &&
+    typeof payload.cartableKey === 'string'
+      ? payload
+      : null
+}
+
 function handleColonyPbSelected() {
   if (panelFunctionLoading.value) return
   resetPanelFunctionState()
@@ -695,9 +706,17 @@ async function handleColonyRunFunction(pbId) {
     c_pb_id: selectedPbId
   }
 
+  const registeredFunction = colonyGuidanceFunction.value
+  if (!registeredFunction) {
+    panelFunctionError.value =
+      'The registered Colony Guidance Panel Function is not available for this Cartable or user.'
+    colonyWorkspaceInitialTab.value = 'analysis'
+    return
+  }
+
   await handleOpenFunction({
-    functionName: 'pulsar.fn_colony_guidance',
-    cartableKey: props.pageTitleKey,
+    functionName: registeredFunction.functionName,
+    cartableKey: registeredFunction.cartableKey,
     context: {
       context_id: String(contextPanelId.value || ''),
       source_component: derivedGridName || null,
@@ -715,6 +734,7 @@ async function handleColonyActionCompleted() {
 
 watch(() => props.pageTitleKey, async () => {
   colonyGuidanceOpen.value = false
+  colonyGuidanceFunction.value = null
   functionOnboardingOpen.value = false
   await loadPageFeaturePermissions()
   await loadColonyGuidanceTitle()
