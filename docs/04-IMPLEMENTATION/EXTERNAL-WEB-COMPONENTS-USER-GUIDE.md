@@ -398,6 +398,9 @@ These are future capabilities and must not be treated as implemented behavior. A
 - `frontend/src/components/pages/dynamic_page.vue` — dynamic page integration.
 - `frontend/src/components/pages/generic_page.vue` — Context Panel integration.
 - `frontend/src/pages/dashboard_page.vue` — Dashboard integration.
+- `backend/external_components/routes.py` — authenticated placement manager API.
+- `frontend/src/pages/external_component_manager_page.vue` — metadata-driven placement editor.
+- `frontend/src/router/index.js` — authenticated manager route.
 - `docs/04-IMPLEMENTATION/EXTERNAL-WEB-COMPONENT-RUNTIME.md` — runtime implementation details.
 
 ---
