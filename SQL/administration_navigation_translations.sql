@@ -46,6 +46,8 @@ VALUES
     ('security.permissionSearch', 'fa', 'جستجوی کد، عنوان، محدوده یا صفحه...'),
     ('security.historySearch', 'en', 'Search permission history...'),
     ('security.historySearch', 'fa', 'جستجو در سوابق مجوز...'),
+    ('renderer.access.no_matches', 'en', 'No users match this search.'),
+    ('renderer.access.no_matches', 'fa', 'کاربری با این عبارت جستجو یافت نشد.'),
     ('renderer.access.search_users', 'en', 'Search name, email or user ID...'),
     ('renderer.access.search_users', 'fa', 'جستجوی نام، ایمیل یا شناسه کاربر...'),
     ('renderer.access.search', 'en', 'Search'),
