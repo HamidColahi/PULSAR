@@ -99,6 +99,7 @@ loadExternalComponents()
           :key="item.component_key + ':' + item.slot"
           :component="item"
           :runtime-context="{}"
+          @component-event="payload => console.info('Dashboard external component event', payload)"
           @component-error="payload => console.error('Dashboard external component failed', payload)"
         />
       </section>
