@@ -71,7 +71,7 @@ ON CONFLICT (page_key) DO NOTHING;
 INSERT INTO pulsar.dynamic_page (page_key, page_type, page_level, "Page_desc")
 VALUES (
     'page_external_component_manager',
-    'O',
+    'S',
     'C',
     'External Web Component Placement Manager'
 )
