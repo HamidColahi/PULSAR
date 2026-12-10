@@ -88,7 +88,7 @@ Last Modified: 2026-12-10 (Asia/Baku)
       <div class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-2.5">
         <div class="space-y-1.5">
           <button
-            v-for="item in accessList"
+            v-for="item in visibleAccessList"
             :key="`${item.panelType}:${item.panelKey}`"
             type="button"
             :disabled="!hasSelectedRecord"
@@ -262,6 +262,10 @@ const props = defineProps({
     default: () => []
   },
 
+  unifiedColonyGuidance: {
+    type: Boolean,
+    default: false
+  },
 
   initialWidth: {
 
@@ -384,8 +388,18 @@ const externalPanelComponents = computed(() =>
   props.externalComponents.filter(item => item?.placement === 'PANEL')
 )
 
+const visibleAccessList = computed(() =>
+  accessList.value.filter(item => {
+    const isColonyGuidanceFunction =
+      item?.panelType === 'FUNCTION' &&
+      String(item.panelKey || '').toLowerCase().endsWith('fn_colony_guidance')
+
+    return !(props.unifiedColonyGuidance && isColonyGuidanceFunction)
+  })
+)
+
 const hasPanelContent = computed(() => {
-  return !loading.value && (accessList.value.length > 0 || externalPanelComponents.value.length > 0)
+  return !loading.value && (visibleAccessList.value.length > 0 || externalPanelComponents.value.length > 0)
 })
 
 function handlePanelMouseEnter() {
