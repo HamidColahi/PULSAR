@@ -34,6 +34,8 @@ const fallbackLabels = computed(() => isPersian.value ? {
   back: 'بازگشت به داشبورد',
   page: 'صفحه مقصد',
   searchPages: 'جستجوی صفحه یا کلید صفحه...',
+  noPageMatches: 'صفحه‌ای با این عبارت یافت نشد.',
+  noComponentMatches: 'کامپاننت فعالی با این عبارت یافت نشد.',
   searchComponents: 'جستجوی کامپاننت...',
   searchPlacements: 'جستجوی کامپاننت، Slot یا نوع Placement...',
   add: 'افزودن Placement',
@@ -76,6 +78,8 @@ const fallbackLabels = computed(() => isPersian.value ? {
   back: 'Back to Dashboard',
   page: 'Target page',
   searchPages: 'Search page or page key...',
+  noPageMatches: 'No pages match this search.',
+  noComponentMatches: 'No active components match this search.',
   searchComponents: 'Search components...',
   searchPlacements: 'Search component, slot or placement...',
   add: 'Add Placement',
@@ -373,6 +377,7 @@ onMounted(() => {
                 {{ page.page_title }} ({{ page.page_key }})
               </option>
             </select>
+            <span v-if="pageQuery && !filteredPages.length" class="mt-1 block text-[10px] text-muted">{{ labels.noPageMatches }}</span>
           </label>
           <button type="button" :disabled="loading || !canEdit || !revision || !activeComponents.length" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40" @click="openNewPlacement">
             + {{ labels.add }}
@@ -427,6 +432,7 @@ onMounted(() => {
                 {{ component.component_key }} — {{ component.tag_name }}
               </option>
             </select>
+            <span v-if="componentQuery && !filteredActiveComponents.length" class="mt-1 block text-[10px] text-muted">{{ labels.noComponentMatches }}</span>
           </label>
           <label class="block">
             <span class="mb-1.5 block text-xs font-semibold text-muted">{{ labels.placement }}</span>
