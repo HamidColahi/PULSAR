@@ -26,7 +26,9 @@
 - انتخاب PB در بخش راهنما، شناسه PB انتخاب‌شده را به Context اجرای فانکشن منتقل می‌کند.
 - برای کاربرانی که مجوز مؤثر `COLONY.GUIDANCE.VIEW` دارند، گزینه‌ی تکراری `pulsar.fn_colony_guidance` از Context Panel پنهان می‌شود؛ زیرا آیکن Workspace نقطه ورود یکپارچه است. اگر این فانکشن از وضعیت قدیمی پنل فراخوانی شود، به بخش **PB Analysis & Pali** هدایت خواهد شد. کاربرانی که مجوز اجرای Panel Function را دارند ولی مجوز Workspace را ندارند، همچنان پنجره‌ی عمومی Panel Function را دریافت می‌کنند.
 - سایر Panel Functionها همچنان از پنجره‌ی عمومی قبلی استفاده می‌کنند.
-- Metadata ثبت‌شده‌ی Panel، Binding پارامترها، مجوزهای Backend و Endpoint اجرا بدون تغییر حفظ می‌شوند.
+- نام فانکشن و Cartable Key از Metadata واقعی و مجاز Context Panel دریافت می‌شوند؛ Workspace نام فانکشن را Hardcode نمی‌کند و Cartable را حدس نمی‌زند.
+- اگر برای Cartable جاری ثبت مجاز Panel Function دریافت نشود، اجرای فانکشن غیرفعال می‌شود و پیام توضیحی نمایش داده می‌شود؛ درخواست غیرمجاز ارسال نخواهد شد.
+- اگر Metadata خروجی شامل Avatar Manager ID و Output Configuration ID معتبر باشد، Pali Analyst به‌صورت خودکار در Workspace باز می‌شود.
 
 ## امنیت
 
