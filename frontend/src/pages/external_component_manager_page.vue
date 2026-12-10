@@ -34,6 +34,7 @@ const fallbackLabels = computed(() => isPersian.value ? {
   back: 'بازگشت به داشبورد',
   page: 'صفحه مقصد',
   add: 'افزودن Placement',
+  reload: 'بارگذاری مجدد',
   component: 'کامپاننت',
   placement: 'محل نمایش',
   pageContent: 'محتوای صفحه',
@@ -71,6 +72,7 @@ const fallbackLabels = computed(() => isPersian.value ? {
   back: 'Back to Dashboard',
   page: 'Target page',
   add: 'Add Placement',
+  reload: 'Reload',
   component: 'Component',
   placement: 'Placement',
   pageContent: 'Page content',
@@ -346,7 +348,7 @@ onMounted(() => {
               </option>
             </select>
           </label>
-          <button type="button" :disabled="loading || !canEdit || !activeComponents.length" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40" @click="openNewPlacement">
+          <button type="button" :disabled="loading || !canEdit || !revision || !activeComponents.length" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40" @click="openNewPlacement">
             + {{ labels.add }}
           </button>
         </div>
@@ -356,7 +358,10 @@ onMounted(() => {
       <section class="pulsar-surface overflow-hidden">
         <div class="flex items-center justify-between border-b border-border px-4 py-3">
           <h2 class="text-sm font-bold text-label">{{ labels.placements }}</h2>
-          <span class="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">{{ placements.length }}</span>
+          <div class="flex items-center gap-2">
+            <span class="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">{{ placements.length }}</span>
+            <button type="button" :disabled="loading" class="rounded-lg border border-border px-2.5 py-1.5 text-xs text-label disabled:opacity-40" @click="loadPlacements">{{ labels.reload }}</button>
+          </div>
         </div>
         <div v-if="loading" class="px-4 py-10 text-center text-sm text-muted">{{ labels.loading }}</div>
         <div v-else-if="!placements.length" class="px-4 py-10 text-center text-sm text-muted">{{ labels.noPlacements }}</div>
