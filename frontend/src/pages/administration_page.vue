@@ -149,7 +149,7 @@ async function loadAccess() {
   error.value = ''
   try {
     const [permissionResponse, rendererPagesResponse, componentResponse] = await Promise.all([
-      axios.get('/permissions/me'),
+      axios.get('/permissions/me').catch(() => ({ data: [] })),
       axios.get('/renderer/admin/pages').catch(() => ({ data: [] })),
       axios.get('/external-components/manager/access').catch(() => ({ data: { can_view: false } }))
     ])
