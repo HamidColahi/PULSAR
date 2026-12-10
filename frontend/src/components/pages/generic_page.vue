@@ -620,7 +620,6 @@ async function loadPageFeaturePermissions() {
   } catch (err) {
     canViewColonyGuidance.value = false
     canManageFunctionOnboarding.value = false
-    canManageRendererAccess.value = false
     console.warn('generic_page: page feature permissions could not be resolved', err)
   }
 }
