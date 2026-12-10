@@ -217,6 +217,7 @@ async function loadAccess() {
     totalUsers.value = Number(response.data?.total || 0)
   } catch (err) {
     rows.value = []
+    totalUsers.value = 0
     error.value = err?.response?.data?.detail?.message ||
       err?.response?.data?.detail ||
       err?.message ||
