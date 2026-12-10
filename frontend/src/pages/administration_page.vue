@@ -67,7 +67,7 @@
       </article>
     </section>
 
-    <div v-if="!loading && !canManagePermissions && !canManageRenderer && !canManageExternalComponents" class="rounded-xl border border-border bg-panel px-4 py-10 text-center text-sm text-muted">
+    <div v-if="!loading && !canManagePermissions && !canManageRenderer && !canAccessExternalComponents" class="rounded-xl border border-border bg-panel px-4 py-10 text-center text-sm text-muted">
       {{ labels.noAccess }}
     </div>
 
@@ -94,7 +94,7 @@ const grants = ref([])
 const pages = ref([])
 const pageQuery = ref('')
 const selectedPageKey = ref('')
-const canManageExternalComponents = ref(false)
+const canAccessExternalComponents = ref(false)
 const permissionManagerOpen = ref(false)
 const rendererAccessOpen = ref(false)
 const labels = ref({
@@ -171,14 +171,14 @@ async function loadAccess() {
       }
     }
     pages.value = allPages.filter(item => allowedKeys.has(item.page_key))
-    canManageExternalComponents.value = componentResponse.data?.can_update === true
+    canAccessExternalComponents.value = componentResponse.data?.can_view === true
     if (selectedPageKey.value && !pages.value.some(item => item.page_key === selectedPageKey.value)) {
       selectedPageKey.value = ''
     }
   } catch (err) {
     grants.value = []
     pages.value = []
-    canManageExternalComponents.value = false
+    canAccessExternalComponents.value = false
     error.value = err?.response?.data?.detail || err?.message || labels.value.error
   } finally {
     loading.value = false
