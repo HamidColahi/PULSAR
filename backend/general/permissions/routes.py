@@ -250,6 +250,7 @@ async def lookup_permission_target_users(
               AND (
                     c_user_email ILIKE :search
                     OR c_user_full_name ILIKE :search
+                    OR CAST(c_user_id AS text) ILIKE :search
               )
             ORDER BY c_user_full_name NULLS LAST, c_user_email
             LIMIT 20
