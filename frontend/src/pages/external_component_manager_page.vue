@@ -122,6 +122,23 @@ watch(language, loadTranslations)
 
 const isDashboard = computed(() => selectedPageKey.value === 'dashboard_page')
 const activeComponents = computed(() => components.value.filter(item => item.c_state === 'active'))
+const filteredPages = computed(() => {
+  const query = pageQuery.value.trim().toLocaleLowerCase()
+  if (!query) return pages.value
+  return pages.value.filter(item => (item.page_title + ' ' + item.page_key).toLocaleLowerCase().includes(query))
+})
+const filteredActiveComponents = computed(() => {
+  const query = componentQuery.value.trim().toLocaleLowerCase()
+  if (!query) return activeComponents.value
+  return activeComponents.value.filter(item => (item.component_key + ' ' + item.tag_name + ' ' + (item.c_description || '')).toLocaleLowerCase().includes(query))
+})
+const filteredPlacements = computed(() => {
+  const query = placementQuery.value.trim().toLocaleLowerCase()
+  if (!query) return placements.value.map((item, index) => ({ ...item, _sourceIndex: index }))
+  return placements.value
+    .map((item, index) => ({ ...item, _sourceIndex: index }))
+    .filter(item => [item.component_key, item.placement, item.slot, String(item.ordering_index), String(item.enabled)].filter(Boolean).join(' ').toLocaleLowerCase().includes(query))
+})
 const inactiveComponents = computed(() => components.value.length - activeComponents.value.length)
 
 const form = ref({
@@ -342,8 +359,9 @@ onMounted(() => {
         <div class="grid grid-cols-1 items-end gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
           <label class="block min-w-0">
             <span class="mb-1.5 block text-xs font-semibold text-muted">{{ labels.page }}</span>
+            <input v-model="pageQuery" type="search" class="mb-2 w-full rounded-xl border border-border bg-panel px-3 py-2 text-xs text-label" :placeholder="labels.searchPages" />
             <select v-model="selectedPageKey" class="w-full rounded-xl border border-border bg-panel px-3 py-2.5 text-sm text-label outline-none focus:border-primary">
-              <option v-for="page in pages" :key="page.page_key" :value="page.page_key">
+              <option v-for="page in filteredPages" :key="page.page_key" :value="page.page_key">
                 {{ page.page_title }} ({{ page.page_key }})
               </option>
             </select>
@@ -363,10 +381,13 @@ onMounted(() => {
             <button type="button" :disabled="loading" class="rounded-lg border border-border px-2.5 py-1.5 text-xs text-label disabled:opacity-40" @click="loadPlacements">{{ labels.reload }}</button>
           </div>
         </div>
+        <div class="border-b border-border p-3">
+          <input v-model="placementQuery" type="search" class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label" :placeholder="labels.searchPlacements" />
+        </div>
         <div v-if="loading" class="px-4 py-10 text-center text-sm text-muted">{{ labels.loading }}</div>
         <div v-else-if="!placements.length" class="px-4 py-10 text-center text-sm text-muted">{{ labels.noPlacements }}</div>
         <div v-else class="divide-y divide-border">
-          <article v-for="(item, index) in placements" :key="item.component_key + ':' + item.placement + ':' + item.slot" class="flex flex-wrap items-center gap-3 px-4 py-3">
+          <article v-for="(item, index) in filteredPlacements" :key="item.component_key + ':' + item.placement + ':' + item.slot" class="flex flex-wrap items-center gap-3 px-4 py-3">
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
                 <strong class="truncate text-sm text-label">{{ item.component_key }}</strong>
@@ -391,8 +412,9 @@ onMounted(() => {
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <label class="block">
             <span class="mb-1.5 block text-xs font-semibold text-muted">{{ labels.component }}</span>
+            <input v-model="componentQuery" type="search" class="mb-2 w-full rounded-xl border border-border bg-panel px-3 py-2 text-xs text-label" :placeholder="labels.searchComponents" />
             <select v-model="form.component_key" class="w-full rounded-xl border border-border bg-panel px-3 py-2.5 text-sm text-label">
-              <option v-for="component in activeComponents" :key="component.component_key" :value="component.component_key">
+              <option v-for="component in filteredActiveComponents" :key="component.component_key" :value="component.component_key">
                 {{ component.component_key }} — {{ component.tag_name }}
               </option>
             </select>
