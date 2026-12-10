@@ -44,6 +44,8 @@ VALUES
     ('administration.loading', 'fa', 'در حال بارگذاری...'),
     ('administration.error', 'en', 'Unable to load Administration access.'),
     ('administration.error', 'fa', 'بارگذاری دسترسی‌های مدیریت امکان‌پذیر نیست.'),
+    ('security.userSearch', 'en', 'Search user name, email or ID...'),
+    ('security.userSearch', 'fa', 'جستجوی نام، ایمیل یا شناسه کاربر...'),
     ('security.permissionSearch', 'en', 'Search code, title, scope or page...'),
     ('security.permissionSearch', 'fa', 'جستجوی کد، عنوان، محدوده یا صفحه...'),
     ('security.historySearch', 'en', 'Search permission history...'),
