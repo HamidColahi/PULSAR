@@ -47,7 +47,7 @@
           <input v-model="pageQuery" type="search" class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label" :placeholder="labels.searchPages" />
           <select v-model="selectedPageKey" class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label">
             <option value="">{{ labels.selectPage }}</option>
-            <option v-for="page in filteredPages" :key="page.page_key" :value="page.page_key">{{ page.title }} · {{ page.page_key }}</option>
+            <option v-for="page in filteredPages" :key="page.page_key" :value="page.page_key">{{ page.page_title }} · {{ page.page_key }}</option>
           </select>
           <button type="button" class="w-full rounded-lg border border-border px-3 py-2 text-xs font-semibold text-label hover:border-primary disabled:opacity-40" :disabled="!selectedPageKey" @click="rendererAccessOpen = true">{{ labels.manageRendererAccess }}</button>
         </div>
@@ -140,7 +140,7 @@ const filteredPages = computed(() => {
   const query = pageQuery.value.trim().toLocaleLowerCase()
   if (!query) return pages.value
   return pages.value.filter(item =>
-    (item.title + ' ' + item.page_key).toLocaleLowerCase().includes(query)
+    (item.page_title + ' ' + item.page_key).toLocaleLowerCase().includes(query)
   )
 })
 
@@ -159,9 +159,6 @@ async function loadAccess() {
       selectedPageKey.value = ''
     }
     canAccessExternalComponents.value = componentResponse.data?.can_view === true
-    if (selectedPageKey.value && !pages.value.some(item => item.page_key === selectedPageKey.value)) {
-      selectedPageKey.value = ''
-    }
   } catch (err) {
     grants.value = []
     pages.value = []
