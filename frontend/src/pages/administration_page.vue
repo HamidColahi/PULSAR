@@ -53,7 +53,7 @@
         </div>
       </article>
 
-      <article v-if="canManageExternalComponents" class="rounded-2xl border border-border bg-panel p-4 shadow-sm">
+      <article v-if="canAccessExternalComponents" class="rounded-2xl border border-border bg-panel p-4 shadow-sm">
         <div class="flex items-center gap-3">
           <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9h8M8 13h5M8 17h3"/></svg>
