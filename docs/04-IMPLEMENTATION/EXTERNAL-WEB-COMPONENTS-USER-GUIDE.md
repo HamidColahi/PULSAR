@@ -3,7 +3,7 @@
 **Document ID:** PULSAR-IMPL-EWC-001  
 **Version:** 1.1  
 **Date:** 2026-12-10  
-**Status:** Runtime implemented; Context Panel smoke test verified; placement manager implementation pending local verification  
+**Status:** Runtime implemented; Context Panel smoke test verified; placement manager implemented and awaiting local verification  
 **Scope:** Architecture, registration, configuration, integration, and operation of external Web Components  
 **Governing standards:** PULSAR Golden Basics (GB-01–GB-24) and PULSAR Development Manifest  
 **Canonical language:** English  
@@ -362,7 +362,7 @@ The current implementation does not provide:
 - A sandbox for external JavaScript.
 - Automatic access to arbitrary selected Grid records or business data.
 - A privileged event-to-backend-action bridge.
-- A visual placement editor or component marketplace.
+- A component marketplace or automatic version negotiation.
 - Automatic version negotiation or dependency isolation between modules.
 
 These are future capabilities and must not be treated as implemented behavior. Any extension must preserve the registry trust boundary, explicit authorization, metadata-driven placement, and existing PULSAR responsibilities.
