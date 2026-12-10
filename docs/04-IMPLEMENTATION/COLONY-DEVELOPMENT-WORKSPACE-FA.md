@@ -24,7 +24,7 @@
 
 - Context از صفحه Colony، رکورد انتخاب‌شده در Grid، رکورد ناوبری، Runtime Context و Parent Record Context استخراج می‌شود.
 - انتخاب PB در بخش راهنما، شناسه PB انتخاب‌شده را به Context اجرای فانکشن منتقل می‌کند.
-- اجرای `pulsar.fn_colony_guidance` از Context Panel نیز همین Workspace را مستقیماً در بخش **PB Analysis & Pali** باز می‌کند.
+- برای کاربرانی که مجوز مؤثر `COLONY.GUIDANCE.VIEW` دارند، گزینه‌ی تکراری `pulsar.fn_colony_guidance` از Context Panel پنهان می‌شود؛ زیرا آیکن Workspace نقطه ورود یکپارچه است. اگر این فانکشن از وضعیت قدیمی پنل فراخوانی شود، به بخش **PB Analysis & Pali** هدایت خواهد شد. کاربرانی که مجوز اجرای Panel Function را دارند ولی مجوز Workspace را ندارند، همچنان پنجره‌ی عمومی Panel Function را دریافت می‌کنند.
 - سایر Panel Functionها همچنان از پنجره‌ی عمومی قبلی استفاده می‌کنند.
 - Metadata ثبت‌شده‌ی Panel، Binding پارامترها، مجوزهای Backend و Endpoint اجرا بدون تغییر حفظ می‌شوند.
 
