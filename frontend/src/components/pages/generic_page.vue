@@ -108,6 +108,7 @@
             :parentRecordContext="parentRecordContext"
             :runtimeContext="props.runtimeContext"
             :externalComponents="props.externalComponents"
+            :unifiedColonyGuidance="canViewColonyGuidance"
             @open-function="handleOpenFunction"
           />
 
@@ -506,6 +507,7 @@ async function handleOpenFunction(payload) {
   if (panelFunctionLoading.value) return
 
   const isColonyGuidanceFunction =
+    canViewColonyGuidance.value &&
     String(payload.functionName || '').toLowerCase().endsWith('fn_colony_guidance')
 
   resetPanelFunctionState()
