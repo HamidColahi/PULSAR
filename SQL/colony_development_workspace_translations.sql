@@ -20,6 +20,8 @@ VALUES
     ('pulsar.colony.workspace.run_function', 'fa', 'اجرای فانکشن راهنمای Colony'),
     ('pulsar.colony.workspace.no_pb_selected', 'en', 'Select a Product Backlog first.'),
     ('pulsar.colony.workspace.no_pb_selected', 'fa', 'ابتدا یک Product Backlog انتخاب کنید.'),
+    ('pulsar.colony.workspace.select_grid_record', 'en', 'Select a Grid record to execute this Panel Function.'),
+    ('pulsar.colony.workspace.select_grid_record', 'fa', 'برای اجرای این Panel Function ابتدا یک رکورد از Grid انتخاب کنید.'),
     ('pulsar.colony.workspace.analysis_empty', 'en', 'Run the Colony Guidance Function to load its structured report and Pali Analyst.'),
     ('pulsar.colony.workspace.analysis_empty', 'fa', 'برای دریافت گزارش ساخت‌یافته و تحلیلگر Pali، فانکشن راهنمای Colony را اجرا کنید.')
 ON CONFLICT (item_code, language_code)
