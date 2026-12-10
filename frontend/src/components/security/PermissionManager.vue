@@ -57,6 +57,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                   {{ permission.permission_code }} · {{ permission.localized_title || permission.permission_title }}{{ permission.page_key ? ' · ' + permission.page_key : '' }}
                 </option>
               </select>
+              <p v-if="permissionQuery && !filteredManageableCatalog.length" class="text-[10px] text-muted">{{ labels.noPermissionMatches }}</p>
               <p v-if="selectedPermission" class="text-[10px] text-muted">
                 {{ labels.scope }}: {{ selectedPermission.scope_type }}{{ selectedPermission.scope_key ? ' / ' + selectedPermission.scope_key : '' }}
               </p>
@@ -96,6 +97,9 @@ In collaboration with GPT4 Chat Assistant: Bahram
 
             <div v-else-if="history.length === 0" class="rounded-lg border border-dashed border-border px-3 py-8 text-center text-xs text-muted">
               {{ labels.noGrants }}
+            </div>
+            <div v-else-if="filteredHistory.length === 0" class="rounded-lg border border-dashed border-border px-3 py-8 text-center text-xs text-muted">
+              {{ labels.noHistoryMatches }}
             </div>
 
             <div v-else class="space-y-2">
@@ -232,6 +236,8 @@ const translationKeys = {
   selectPermission: 'security.selectPermission',
   permissionSearch: 'security.permissionSearch',
   historySearch: 'security.historySearch',
+  noPermissionMatches: 'security.noPermissionMatches',
+  noHistoryMatches: 'security.noHistoryMatches',
   scope: 'security.scope',
   startAt: 'security.startAt',
   endAt: 'security.endAt',
