@@ -184,7 +184,7 @@
                 :type="inputType(parameter)"
                 :checked="inputType(parameter) === 'checkbox' ? functionInputValues[parameter.name] === true : undefined"
                 :value="inputType(parameter) === 'checkbox' ? undefined : functionInputValues[parameter.name]"
-                :required="parameter.required"
+                :required="parameter.required && inputType(parameter) !== 'checkbox'"
                 class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-sm text-label outline-none focus:border-primary"
                 @input="updateInput(parameter, $event)"
                 @change="updateInput(parameter, $event)"
