@@ -423,9 +423,7 @@ The manager supports editing, enabling/disabling, and removing placement entries
 
 ### 14.1 Access control
 
-The SQL migration registers the manager page:
-
-`page_external_component_manager`
+The SQL migration registers the internal page `page_external_component_manager` with page type `S`, so it is not listed as an ordinary dynamic page in workspace navigation. The Dashboard shows the manager shortcut only to users with update access.
 
 Grant the intended administrators active page access through PULSAR's existing page-access management:
 
