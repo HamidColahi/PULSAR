@@ -212,6 +212,7 @@
       :function-inputs="panelFunctionInputs"
       :function-input-values="panelFunctionInputValues"
       :function-input-labels="panelFunctionInputLabels"
+      :can-run-function="!!selectedRecord"
       :initial-tab="colonyWorkspaceInitialTab"
       @close="colonyGuidanceOpen = false"
       @completed="handleColonyActionCompleted"
