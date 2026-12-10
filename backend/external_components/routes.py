@@ -115,11 +115,14 @@ async def _validate_placements(
 
         component_key = str(item.get("component_key", "")).strip()
         placement = item.get("placement")
-        slot = str(item.get("slot", "main")).strip()
+        slot_value = item.get("slot", "main")
+        if not isinstance(slot_value, str):
+            raise HTTPException(status_code=422, detail=f"Invalid slot at index {index}.")
+        slot = slot_value.strip()
 
         if not component_key or item.get("component_key") != component_key:
             raise HTTPException(status_code=422, detail=f"Invalid component_key at index {index}.")
-        if placement not in PLACEMENTS:
+        if not isinstance(placement, str) or placement not in PLACEMENTS:
             raise HTTPException(status_code=422, detail=f"Invalid placement value at index {index}.")
         if not slot or len(slot) > 160:
             raise HTTPException(status_code=422, detail=f"Placement slot at index {index} must contain 1 to 160 characters.")
