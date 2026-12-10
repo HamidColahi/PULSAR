@@ -1,9 +1,9 @@
 # کامپوننت‌های وب خارجی در پالسار
 
 **شناسه سند:** PULSAR-IMPL-EWC-001-FA  
-**نسخه:** 1.0  
+**نسخه:** 1.1  
 **تاریخ:** 2026-12-10  
-**وضعیت:** پیاده‌سازی‌شده؛ آزمون اولیه Context Panel با موفقیت تأیید شده است  
+**وضعیت:** Runtime پیاده‌سازی‌شده و آزمون Context Panel تأییدشده؛ Placement Manager پیاده‌سازی‌شده و در انتظار آزمون محلی  
 **دامنه:** معرفی معماری، ثبت، پیکربندی، یکپارچه‌سازی و بهره‌برداری از کامپوننت‌های وب خارجی  
 **استانداردهای حاکم:** اصول Golden Basics پالسار (GB-01 تا GB-24) و PULSAR Development Manifest  
 **سند مرجع انگلیسی:** [External Web Components in PULSAR](./EXTERNAL-WEB-COMPONENTS-USER-GUIDE.md)  
@@ -422,6 +422,9 @@ ContextPanel: external component event
 - `frontend/src/components/pages/dynamic_page.vue` — یکپارچه‌سازی صفحه پویا.
 - `frontend/src/components/pages/generic_page.vue` — یکپارچه‌سازی Context Panel.
 - `frontend/src/pages/dashboard_page.vue` — یکپارچه‌سازی داشبورد.
+- `backend/external_components/routes.py` — API احراز هویت‌شده مدیریت Placement.
+- `frontend/src/pages/external_component_manager_page.vue` — رابط مدیریت Metadata-driven محل استقرار.
+- `frontend/src/router/index.js` — مسیر احراز هویت‌شده صفحه مدیریت.
 - `docs/04-IMPLEMENTATION/EXTERNAL-WEB-COMPONENT-RUNTIME.md` — جزئیات پیاده‌سازی Runtime.
 
 ---
