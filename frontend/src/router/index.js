@@ -70,6 +70,15 @@ const routes = [
       requiresAuth: true
     }
   },
+  {
+    path: '/external-components',
+    name: 'external-component-manager',
+    component: () =>
+      import('@/pages/external_component_manager_page.vue'),
+    meta: {
+      requiresAuth: true
+    }
+  },
   // ----------------------------------------
   // Dynamic Page Runtime
   // ----------------------------------------
