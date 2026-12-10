@@ -50,9 +50,10 @@ In collaboration with GPT4 Chat Assistant: Bahram
 
             <div class="space-y-1">
               <label class="text-[10px] text-muted">{{ labels.permission }}</label>
+              <input v-model="permissionQuery" type="search" class="w-full rounded-lg border border-border bg-panel px-2.5 py-2 text-xs" :placeholder="labels.permissionSearch" />
               <select v-model="permissionId" class="w-full rounded-lg border border-border bg-panel px-2.5 py-2 text-xs">
                 <option value="">{{ labels.selectPermission }}</option>
-                <option v-for="permission in manageableCatalog" :key="permission.permission_id" :value="String(permission.permission_id)">
+                <option v-for="permission in filteredManageableCatalog" :key="permission.permission_id" :value="String(permission.permission_id)">
                   {{ permission.permission_code }} · {{ permission.localized_title || permission.permission_title }}{{ permission.page_key ? ' · ' + permission.page_key : '' }}
                 </option>
               </select>
@@ -87,6 +88,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
               <h3 class="text-xs font-semibold text-label">{{ labels.history }}</h3>
               <span v-if="selectedUser" class="truncate text-[10px] text-muted">{{ selectedUser.c_user_email }}</span>
             </div>
+            <input v-if="selectedUser" v-model="historyQuery" type="search" class="w-full rounded-lg border border-border bg-panel px-2.5 py-2 text-xs" :placeholder="labels.historySearch" />
 
             <div v-if="!selectedUser" class="rounded-lg border border-dashed border-border px-3 py-8 text-center text-xs text-muted">
               {{ labels.selectUserFirst }}
@@ -97,7 +99,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
             </div>
 
             <div v-else class="space-y-2">
-              <article v-for="grant in history" :key="grant.permit_id" class="rounded-lg border border-border p-2.5">
+              <article v-for="grant in filteredHistory" :key="grant.permit_id" class="rounded-lg border border-border p-2.5">
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0">
                     <div class="break-all text-xs font-semibold text-label">{{ grant.permission_code }}</div>
@@ -208,6 +210,8 @@ const users = ref([])
 const selectedUser = ref(null)
 const selectedUserId = ref('')
 const permissionId = ref('')
+const permissionQuery = ref('')
+const historyQuery = ref('')
 const catalog = ref([])
 const adminGrants = ref([])
 const history = ref([])
@@ -226,6 +230,8 @@ const translationKeys = {
   selectedUser: 'security.selectedUser',
   permission: 'security.permission',
   selectPermission: 'security.selectPermission',
+  permissionSearch: 'security.permissionSearch',
+  historySearch: 'security.historySearch',
   scope: 'security.scope',
   startAt: 'security.startAt',
   endAt: 'security.endAt',
@@ -307,6 +313,42 @@ const manageableCatalog = computed(() => {
       ) return true
       return false
     })
+  )
+})
+
+const filteredManageableCatalog = computed(() => {
+  const query = permissionQuery.value.trim().toLocaleLowerCase()
+  if (!query) return manageableCatalog.value
+  return manageableCatalog.value.filter(item =>
+    [
+      item.permission_code,
+      item.localized_title,
+      item.permission_title,
+      item.scope_type,
+      item.scope_key,
+      item.subsystem_key,
+      item.page_key
+    ].filter(Boolean).join(' ').toLocaleLowerCase().includes(query)
+  )
+})
+
+const filteredHistory = computed(() => {
+  const query = historyQuery.value.trim().toLocaleLowerCase()
+  if (!query) return history.value
+  return history.value.filter(item =>
+    [
+      item.permission_code,
+      item.permission_title,
+      item.page_key,
+      item.scope_key,
+      item.scope_type,
+      item.granted_by_name,
+      item.granted_by_email,
+      item.granted_by,
+      item.grant_reason,
+      item.revoked_by_name,
+      item.revoked_by_email
+    ].filter(Boolean).join(' ').toLocaleLowerCase().includes(query)
   )
 })
 
