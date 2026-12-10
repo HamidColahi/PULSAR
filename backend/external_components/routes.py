@@ -197,6 +197,22 @@ async def get_external_component_manager_catalog(
         ),
         {"manager_page_key": MANAGER_PAGE_KEY},
     )
+    access_result = await session.execute(
+        text(
+            """
+            SELECT c_page_update
+            FROM pulsar.t_page_usracc
+            WHERE c_user_id = :user_id
+              AND page_key = :page_key
+              AND c_page_state = 'active'
+              AND CURRENT_TIMESTAMP >= COALESCE(c_page_acc_start, '-infinity'::timestamptz)
+              AND CURRENT_TIMESTAMP <= COALESCE(c_page_acc_end, 'infinity'::timestamptz)
+            LIMIT 1
+            """
+        ),
+        {"user_id": str(current_user.id), "page_key": MANAGER_PAGE_KEY},
+    )
+    manager_access = access_result.mappings().first()
     registry_result = await session.execute(
         text(
             """
@@ -210,6 +226,7 @@ async def get_external_component_manager_catalog(
         "pages": [dict(row) for row in pages_result.mappings().all()],
         "components": [dict(row) for row in registry_result.mappings().all()],
         "manager_page_key": MANAGER_PAGE_KEY,
+        "can_update": bool(manager_access and manager_access["c_page_update"]),
     }
 
 
