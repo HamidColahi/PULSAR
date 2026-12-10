@@ -36,7 +36,7 @@
             <button type="button" class="pulsar-action" :disabled="loading" @click="applySearch">{{ labels.search }}</button>
           </div>
           <div v-if="loading" class="py-8 text-center text-xs text-muted">{{ labels.loading }}</div>
-          <div v-else-if="!users.length" class="py-8 text-center text-xs text-muted">{{ labels.noUsers }}</div>
+          <div v-else-if="!users.length" class="py-8 text-center text-xs text-muted">{{ appliedSearch ? labels.noMatches : labels.noUsers }}</div>
           <div v-else class="overflow-x-auto rounded-lg border border-border">
             <table class="w-full min-w-[640px] border-collapse text-xs">
               <thead class="sticky top-0 bg-panel-alt">
@@ -114,6 +114,7 @@ const labels = ref({
   close: 'Close',
   loading: 'Loading Renderer access...',
   noUsers: 'No active users have access to this page.',
+  noMatches: 'No users match this search.',
   userId: 'User ID',
   searchUsers: 'Search name, email or user ID...',
   search: 'Search',
@@ -180,6 +181,7 @@ async function loadLabels() {
     close: 'renderer.access.close',
     loading: 'renderer.access.loading',
     noUsers: 'renderer.access.no_users',
+    noMatches: 'renderer.access.no_matches',
     userId: 'renderer.access.user_id',
     enabled: 'renderer.access.page_renderer_enabled',
     disabled: 'renderer.access.page_renderer_disabled',
@@ -267,8 +269,15 @@ watch(language, loadLabels, { immediate: true })
 
 watch(
   () => [props.open, props.pageKey],
-  ([isOpen]) => {
-    if (isOpen) loadAccess()
+  ([isOpen], previous) => {
+    if (isOpen) {
+      if (previous && previous[1] !== props.pageKey) {
+        searchQuery.value = ''
+        appliedSearch.value = ''
+        page.value = 0
+      }
+      loadAccess()
+    }
   },
   { immediate: true }
 )
