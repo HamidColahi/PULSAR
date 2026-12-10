@@ -12,13 +12,13 @@ The current runtime supports three metadata placement values:
 
 ## Trust boundary
 
-A page definition cannot provide an arbitrary executable URL. Every component must first be registered in `pulsar.external_component_registry`. Runtime resolution joins the page metadata to an active registry entry and returns the registered tag name, HTTPS module URL, and Subresource Integrity (SRI) hash.
+A page definition cannot provide an arbitrary executable URL. Every component must first be registered in `pulsar.external_component_registry`. Runtime resolution joins the page metadata to an active registry entry and returns the registered tag name, approved module URL, and Subresource Integrity (SRI) hash. Module URLs may use HTTPS or a safe same-origin root-relative path (for example, `/external-components/widget.js`). Root-relative paths cannot be protocol-relative, contain dot traversal segments, or include a query string or fragment.
 
 The module is loaded as an ES module script with SRI. The module must synchronously register its custom element using `customElements.define()`. Registry changes should be treated as code deployment and reviewed accordingly. Do not register untrusted third-party modules.
 
 ## 1. Register the component
 
-The module URL must be HTTPS and the integrity value must be a valid SHA-256, SHA-384, or SHA-512 SRI digest.
+The module URL must use HTTPS or a safe same-origin root-relative path. The integrity value must be a valid SHA-256, SHA-384, or SHA-512 SRI digest. Same-origin paths are useful for locally served assets; HTTPS remains available for separately hosted modules.
 
 ```sql
 INSERT INTO pulsar.external_component_registry
@@ -27,14 +27,14 @@ VALUES
     (
         'sales-kpi',
         'sales-kpi-widget',
-        'https://static.example.com/widgets/sales-kpi-widget.js',
+        '/external-components/sales-kpi-widget.js',
         'sha384-REPLACE_WITH_REAL_BASE64_DIGEST',
         'active',
         'Sales KPI widget'
     );
 ```
 
-Replace the example URL and digest with the deployed module and its actual SRI hash.
+Replace the example URL and digest with the deployed module path or HTTPS URL and its actual SRI hash.
 
 ## 2. Define its placement in dynamic_page
 
@@ -122,6 +122,7 @@ Events are currently surfaced by the PULSAR host as component events for diagnos
 ## Runtime behavior and limitations
 
 - Existing Grid/Form page rendering remains unchanged.
+- A page with no `pulsar.dynamic_components` rows is valid when it has at least one enabled, active external component placement. A page with neither standard nor external components still returns 404.
 - A page may be configured with external components without a Grid.
 - The backend resolves the current page permissions using the authenticated user; external metadata does not grant data access.
 - The browser loads only active registry entries and requires SRI.
