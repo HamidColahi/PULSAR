@@ -21,16 +21,6 @@ const { translate } = useTranslation()
 const translations = ref({})
 const externalComponents = ref([])
 const externalComponentsError = ref(null)
-const canManageExternalComponents = ref(false)
-
-async function loadExternalComponentManagerAccess() {
-  try {
-    const response = await axios.get('/external-components/manager/access')
-    canManageExternalComponents.value = response.data?.can_update === true
-  } catch {
-    canManageExternalComponents.value = false
-  }
-}
 
 async function loadExternalComponents() {
   try {
@@ -51,7 +41,6 @@ const uiKeys = [
   'navigation.personal_shortcuts', 'navigation.no_favorites',
   'navigation.recent_description', 'navigation.no_recent',
   'navigation.visits', 'navigation.remove_favorite', 'navigation.workspace.loading',
-  'external_components.manager.open'
 ]
 
 async function loadTranslations() {
@@ -98,22 +87,12 @@ async function toggleFavorite(item) {
 
 loadNavigation().catch(() => {})
 loadExternalComponents()
-loadExternalComponentManagerAccess()
 </script>
 
 <template>
   <div :class="{ dark: darkMode }" class="pulsar-shell min-h-screen">
     <TopControls pageTitleKey="dashboard_page" />
     <main class="mx-auto w-full max-w-[1500px] px-3 pb-8 pt-20 sm:px-5">
-      <div v-if="canManageExternalComponents" class="mb-3 flex justify-end">
-        <button
-          type="button"
-          class="rounded-xl border border-border px-3 py-2 text-xs font-semibold text-label transition hover:border-primary hover:text-primary"
-          @click="router.push('/external-components')"
-        >
-          {{ t('external_components.manager.open', 'Manage external components') }}
-        </button>
-      </div>
       <section v-if="externalComponents.length" class="mb-4 grid grid-cols-1 gap-4">
         <ExternalWebComponent
           v-for="item in externalComponents"
