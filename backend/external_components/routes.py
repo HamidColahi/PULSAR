@@ -17,6 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_async_session
+from core.audit_context import get_audited_session
 from general.auth.dependencies import get_current_user
 
 router = APIRouter(prefix="/external-components/manager", tags=["External Component Manager"])
@@ -258,7 +259,7 @@ async def get_external_component_placements(
 async def update_external_component_placements(
     payload: PlacementUpdate,
     current_user=Depends(get_current_user),
-    session: AsyncSession = Depends(get_async_session),
+    session: AsyncSession = Depends(get_audited_session),
 ):
     await _require_manager_access(session, str(current_user.id), write=True)
 
