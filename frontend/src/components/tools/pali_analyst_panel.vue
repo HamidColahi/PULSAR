@@ -1,11 +1,11 @@
 <!--
 File: Pulsar/frontend/src/components/tools/pali_analyst_panel.vue
 Description: Metadata-driven interactive Pali Analyst for Function output evidence
-Change Date: 2026-11-23 (Asia/Baku)
+Change Date: 2026-12-11 (Asia/Baku)
 In collaboration with GPT4 Chat Assistant: Bahram
 -->
 <template>
-  <aside class="pali-analyst-panel" dir="ltr">
+  <aside class="pali-analyst-panel" :dir="isRtl ? 'rtl' : 'ltr'">
     <header class="pali-header">
       <div class="min-w-0">
         <h3 class="pali-title">{{ managerDescription || t('aiAnalysis') }}</h3>
@@ -27,6 +27,20 @@ In collaboration with GPT4 Chat Assistant: Bahram
         <span class="pali-monitor-indicator" :class="{ 'is-online': systemMetricsOnline }"></span>
       </div>
       <div class="pali-header-actions">
+        <button
+          type="button"
+          class="pali-direction-toggle"
+          :title="isRtl ? 'Right-to-left' : 'Left-to-right'"
+          :aria-label="isRtl ? 'Switch to left-to-right' : 'Switch to right-to-left'"
+          :aria-pressed="isRtl"
+          @click="toggleTextDirection"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 7h12l-3-3M15 7l-3 3" />
+            <path d="M21 17H9l3-3M9 17l3 3" />
+          </svg>
+          <span>{{ isRtl ? 'RTL' : 'LTR' }}</span>
+        </button>
         <span v-if="copyFeedback" class="pali-copy-feedback" role="status">
           {{ copyFeedback }}
         </span>
@@ -379,6 +393,29 @@ const activeEvidence = ref(null)
 const reviewNote = ref('')
 const userQuestion = ref('')
 const copyFeedback = ref('')
+
+function readSavedTextDirection() {
+  try {
+    return localStorage.getItem('pulsar.paliAnalyst.textDirection') === 'rtl'
+  } catch {
+    return false
+  }
+}
+
+const isRtl = ref(readSavedTextDirection())
+
+function toggleTextDirection() {
+  isRtl.value = !isRtl.value
+
+  try {
+    localStorage.setItem(
+      'pulsar.paliAnalyst.textDirection',
+      isRtl.value ? 'rtl' : 'ltr'
+    )
+  } catch (exception) {
+    console.warn('Pali Analyst text direction preference could not be saved.', exception)
+  }
+}
 
 const metadata = computed(() => props.display?.metadata || {})
 
@@ -1342,6 +1379,37 @@ watch(
   flex: 0 0 auto;
   align-items: center;
   gap: 6px;
+}
+.pali-direction-toggle {
+  display: inline-flex;
+  min-width: 54px;
+  height: 30px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid var(--border-color, #dbe1ea);
+  border-radius: 8px;
+  background: var(--surface-secondary, #f8fafc);
+  color: var(--text-secondary, #6b7280);
+  padding: 0 7px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+.pali-direction-toggle:hover {
+  border-color: var(--chart-color, #2563eb);
+  background: var(--surface-primary, #fff);
+  color: var(--text-primary, #1f2937);
+}
+.pali-direction-toggle:focus-visible {
+  outline: 2px solid var(--chart-color, #2563eb);
+  outline-offset: 2px;
+}
+.pali-direction-toggle svg {
+  width: 15px;
+  height: 15px;
 }
 .pali-copy,
 .pali-close {
