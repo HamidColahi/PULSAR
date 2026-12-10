@@ -25,6 +25,16 @@
         </div>
 
         <div class="min-h-0 flex-1 overflow-auto p-4">
+          <div class="mb-3 flex flex-wrap items-center gap-2">
+            <input
+              v-model="searchQuery"
+              type="search"
+              class="min-w-[220px] flex-1 rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label"
+              :placeholder="labels.searchUsers"
+              @keyup.enter="applySearch"
+            />
+            <button type="button" class="pulsar-action" :disabled="loading" @click="applySearch">{{ labels.search }}</button>
+          </div>
           <div v-if="loading" class="py-8 text-center text-xs text-muted">{{ labels.loading }}</div>
           <div v-else-if="!users.length" class="py-8 text-center text-xs text-muted">{{ labels.noUsers }}</div>
           <div v-else class="overflow-x-auto rounded-lg border border-border">
@@ -69,6 +79,13 @@
               </tbody>
             </table>
           </div>
+          <div v-if="totalUsers > pageSize" class="mt-3 flex items-center justify-between gap-2 text-[10px] text-muted">
+            <span>{{ totalUsers }} · {{ labels.page }} {{ page + 1 }} / {{ totalPages }}</span>
+            <div class="flex gap-2">
+              <button type="button" class="pulsar-action" :disabled="loading || page === 0" @click="changePage(-1)">{{ labels.previous }}</button>
+              <button type="button" class="pulsar-action" :disabled="loading || page + 1 >= totalPages" @click="changePage(1)">{{ labels.next }}</button>
+            </div>
+          </div>
           <p class="mt-3 text-[10px] text-muted">
             {{ labels.note }}
           </p>
@@ -98,6 +115,11 @@ const labels = ref({
   loading: 'Loading Renderer access...',
   noUsers: 'No active users have access to this page.',
   userId: 'User ID',
+  searchUsers: 'Search name, email or user ID...',
+  search: 'Search',
+  page: 'Page',
+  previous: 'Previous',
+  next: 'Next',
   enabled: 'Renderer enabled',
   disabled: 'Renderer disabled',
   note: 'A grant takes effect only when the page Renderer capability and the Renderer type are both active.'
@@ -106,6 +128,12 @@ const loading = ref(false)
 const error = ref('')
 const rows = ref([])
 const busyKeys = ref([])
+const searchQuery = ref('')
+const appliedSearch = ref('')
+const page = ref(0)
+const pageSize = 50
+const totalUsers = ref(0)
+const totalPages = computed(() => Math.max(1, Math.ceil(totalUsers.value / pageSize)))
 
 const renderers = computed(() => {
   const unique = new Map()
@@ -155,7 +183,12 @@ async function loadLabels() {
     userId: 'renderer.access.user_id',
     enabled: 'renderer.access.page_renderer_enabled',
     disabled: 'renderer.access.page_renderer_disabled',
-    note: 'renderer.access.grant_note'
+    note: 'renderer.access.grant_note',
+    searchUsers: 'renderer.access.search_users',
+    search: 'renderer.access.search',
+    page: 'renderer.access.page',
+    previous: 'renderer.access.previous',
+    next: 'renderer.access.next'
   }
   const next = {}
   for (const [name, key] of Object.entries(keys)) {
@@ -171,9 +204,15 @@ async function loadAccess() {
   error.value = ''
   try {
     const response = await axios.get('/renderer/admin/access', {
-      params: { page_key: props.pageKey }
+      params: {
+        page_key: props.pageKey,
+        search: appliedSearch.value,
+        limit: pageSize,
+        offset: page.value
+      }
     })
-    rows.value = Array.isArray(response.data) ? response.data : []
+    rows.value = Array.isArray(response.data?.items) ? response.data.items : []
+    totalUsers.value = Number(response.data?.total || 0)
   } catch (err) {
     rows.value = []
     error.value = err?.response?.data?.detail?.message ||
@@ -183,6 +222,17 @@ async function loadAccess() {
   } finally {
     loading.value = false
   }
+}
+
+async function applySearch() {
+  appliedSearch.value = searchQuery.value.trim()
+  page.value = 0
+  await loadAccess()
+}
+
+async function changePage(delta) {
+  page.value = Math.max(0, Math.min(totalPages.value - 1, page.value + delta))
+  await loadAccess()
 }
 
 async function updateGrant(userId, rendererType, enabled) {
