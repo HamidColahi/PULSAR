@@ -282,45 +282,55 @@ async def list_renderer_access(
     result = await session.execute(
         text(
             """
+            WITH target_users AS (
+                SELECT
+                    ua.c_user_id,
+                    ua.page_key,
+                    ua.c_page_renderer,
+                    u.c_user_full_name,
+                    u.c_user_email
+                FROM pulsar.t_page_usracc AS ua
+                INNER JOIN pulsar.t_user AS u
+                    ON u.c_user_id = ua.c_user_id
+                   AND u.c_user_active IS TRUE
+                WHERE ua.page_key = :page_key
+                  AND ua.c_page_state = 'active'
+                  AND ua.c_page_view IS TRUE
+                  AND CURRENT_TIMESTAMP >= COALESCE(ua.c_page_acc_start, '-infinity'::timestamptz)
+                  AND CURRENT_TIMESTAMP <= COALESCE(ua.c_page_acc_end, 'infinity'::timestamptz)
+                  AND (
+                        :search_term = ''
+                        OR u.c_user_full_name ILIKE '%' || :search_term || '%'
+                        OR u.c_user_email ILIKE '%' || :search_term || '%'
+                        OR CAST(ua.c_user_id AS text) ILIKE '%' || :search_term || '%'
+                  )
+                ORDER BY u.c_user_full_name, u.c_user_email, ua.c_user_id
+                LIMIT :limit OFFSET :offset
+            )
             SELECT
-                ua.c_user_id,
-                u.c_user_full_name,
-                u.c_user_email,
-                ua.page_key,
+                target.c_user_id,
+                target.c_user_full_name,
+                target.c_user_email,
+                target.page_key,
                 rt.c_renderer_type,
                 rt.c_title,
                 rt.c_state,
-                ua.c_page_renderer AS page_renderer_enabled,
+                target.c_page_renderer AS page_renderer_enabled,
                 (ra.c_user_id IS NOT NULL) AS is_granted
-            FROM pulsar.t_page_usracc AS ua
-            INNER JOIN pulsar.t_user AS u
-                ON u.c_user_id = ua.c_user_id
-               AND u.c_user_active IS TRUE
+            FROM target_users AS target
             CROSS JOIN pulsar.t_renderer_type AS rt
             LEFT JOIN pulsar.t_renderer_usracc AS ra
-                ON ra.c_user_id = ua.c_user_id
-               AND ra.page_key = ua.page_key
+                ON ra.c_user_id = target.c_user_id
+               AND ra.page_key = target.page_key
                AND ra.c_renderer_type = rt.c_renderer_type
-            WHERE ua.page_key = :page_key
-              AND ua.c_page_state = 'active'
-              AND ua.c_page_view IS TRUE
-              AND CURRENT_TIMESTAMP >= COALESCE(ua.c_page_acc_start, '-infinity'::timestamptz)
-              AND CURRENT_TIMESTAMP <= COALESCE(ua.c_page_acc_end, 'infinity'::timestamptz)
-              AND (
-                    :search_term = ''
-                    OR u.c_user_full_name ILIKE '%' || :search_term || '%'
-                    OR u.c_user_email ILIKE '%' || :search_term || '%'
-                    OR CAST(ua.c_user_id AS text) ILIKE '%' || :search_term || '%'
-              )
-            ORDER BY u.c_user_full_name, u.c_user_email, rt.c_title, rt.c_renderer_type
-            LIMIT :limit OFFSET :offset
+            ORDER BY target.c_user_full_name, target.c_user_email, rt.c_title, rt.c_renderer_type
             """
         ),
         {
             "page_key": page_key,
             "search_term": search_term,
-            "limit": safe_limit * 20,
-            "offset": safe_offset * safe_limit * 20,
+            "limit": safe_limit,
+            "offset": safe_offset * safe_limit,
         },
     )
     items = [
