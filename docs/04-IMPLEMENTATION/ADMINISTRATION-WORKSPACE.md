@@ -38,7 +38,7 @@ The page is an authenticated frontend route. Each management API continues to en
 
 ## Translation migration
 
-Run `SQL/administration_navigation_translations.sql` after pulling the branch. It upserts English and Persian labels for the Administration workspace and the new search controls. It does not grant permissions or modify navigation access.
+After pulling the branch, run `SQL/navigation_metadata.sql` first. It adds the navigation-action metadata columns and registers the Administration Workspace action idempotently. Then run `SQL/administration_navigation_translations.sql` to upsert English and Persian labels for the workspace and search controls. Neither migration grants permissions.
 
 ## Verification status
 
