@@ -653,7 +653,6 @@ async function loadUserPermissions() {
       return
     }
 
-    canManagePermissions.value = false
     canViewSourceTrace.value = false
     canViewSupportInbox.value = false
     canViewDocumentation.value = false
