@@ -10,8 +10,10 @@ import { useRouter } from 'vue-router'
 import TopControls from '@/components/top_controls.vue'
 import axios from '@/utils/axiosInstance'
 import { darkMode, language } from '@/stores/uiStore'
+import { useTranslation } from '@/composables/useTranslation'
 
 const router = useRouter()
+const { translate } = useTranslation()
 const pages = ref([])
 const components = ref([])
 const selectedPageKey = ref('')
@@ -25,7 +27,7 @@ const editorOpen = ref(false)
 const editingIndex = ref(-1)
 
 const isPersian = computed(() => String(language.value || '').toLowerCase().startsWith('fa'))
-const labels = computed(() => isPersian.value ? {
+const fallbackLabels = computed(() => isPersian.value ? {
   title: 'مدیریت کامپاننت‌های خارجی',
   subtitle: 'تعریف محل نمایش کامپاننت‌های ثبت‌شده در صفحات، پنل زمینه و داشبورد.',
   back: 'بازگشت به داشبورد',
@@ -100,6 +102,19 @@ const labels = computed(() => isPersian.value ? {
   orderHint: 'Lower numbers are rendered first.',
   accessDenied: 'You do not have access to manage external components.'
 })
+const translatedLabels = ref({})
+const labels = computed(() => ({ ...fallbackLabels.value, ...translatedLabels.value }))
+
+async function loadTranslations() {
+  const keys = Object.keys(fallbackLabels.value)
+  const entries = await Promise.all(keys.map(async key => {
+    const value = await translate(`external_components.manager.${key}`, language.value, 'Default')
+    return [key, value]
+  }))
+  translatedLabels.value = Object.fromEntries(entries.filter(([key, value]) => value && value !== `external_components.manager.${key}`))
+}
+
+watch(language, loadTranslations)
 
 const selectedPage = computed(() => pages.value.find(item => item.page_key === selectedPageKey.value))
 const isDashboard = computed(() => selectedPageKey.value === 'dashboard_page')
@@ -292,7 +307,7 @@ watch(selectedPageKey, (next, previous) => {
   if (next && previous && next !== previous) loadPlacements()
 })
 
-onMounted(loadCatalog)
+onMounted(() => {\n  loadTranslations()\n  loadCatalog()\n})
 </script>
 
 <template>
