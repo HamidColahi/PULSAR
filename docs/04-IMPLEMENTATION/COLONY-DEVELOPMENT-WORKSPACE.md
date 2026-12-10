@@ -24,7 +24,7 @@ The Colony toolbar action opens a full-screen modal workspace with two sections:
 
 - The workspace context is derived from the current Colony page, selected Grid record, navigation record, runtime context, and parent-record context.
 - PB selection in the guidance section supplies the selected PB ID to the function execution context.
-- Invoking `pulsar.fn_colony_guidance` from the Context Panel opens the same workspace directly on **PB Analysis & Pali**.
+- For users with effective `COLONY.GUIDANCE.VIEW`, the duplicate `pulsar.fn_colony_guidance` Context Panel entry is hidden because the toolbar workspace is the unified entry point. If the function is invoked through a stale panel state, it is routed into **PB Analysis & Pali**. Users who have the Panel Function grant but not the workspace permission retain the normal generic Panel Function dialog.
 - Other Panel Functions continue to use the generic Panel Function dialog.
 - The function still uses its registered Panel metadata, parameter bindings, backend authorization, and execution endpoint.
 
