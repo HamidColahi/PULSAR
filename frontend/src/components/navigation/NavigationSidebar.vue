@@ -121,8 +121,8 @@ async function loadAdministrationAccess() {
   canOpenAdministration.value = false
   try {
     const [permissionResponse, componentResponse] = await Promise.all([
-      axios.get('/permissions/me'),
-      axios.get('/external-components/manager/access').catch(() => ({ data: { can_update: false } }))
+      axios.get('/permissions/me').catch(() => ({ data: [] })),
+      axios.get('/external-components/manager/access').catch(() => ({ data: { can_view: false } }))
     ])
     const grants = Array.isArray(permissionResponse.data) ? permissionResponse.data : []
     canOpenAdministration.value = grants.some(item =>
