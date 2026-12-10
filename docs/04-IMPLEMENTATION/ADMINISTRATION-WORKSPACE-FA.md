@@ -40,7 +40,11 @@
 
 ## مهاجرت ترجمه‌ها
 
-پس از Pull شاخه، فایل زیر را اجرا کن:
+پس از Pull شاخه، ابتدا Migration زیر را اجرا کن تا Action مربوط به Administration در Metadata منو ثبت شود:
+
+`SQL/navigation_metadata.sql`
+
+سپس Migration ترجمه‌ها را اجرا کن:
 
 `SQL/administration_navigation_translations.sql`
 
