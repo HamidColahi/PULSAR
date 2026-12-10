@@ -104,7 +104,7 @@
               type="button"
               class="flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-start text-sm hover:border-primary"
               :class="selectedPbId === item.c_pb_id ? 'border-primary bg-primary/5' : 'border-border'"
-              :disabled="loading || executing"
+              :disabled="loading || executing || functionLoading"
               @click="selectPb(item.c_pb_id)"
             >
               <span class="min-w-0">
@@ -235,7 +235,7 @@ const props = defineProps({
   initialTab: { type: String, default: 'guidance' }
 })
 
-const emit = defineEmits(['close', 'completed', 'run-function', 'submit-function-inputs', 'update-function-input'])
+const emit = defineEmits(['close', 'completed', 'run-function', 'submit-function-inputs', 'update-function-input', 'pb-selected'])
 const { translate, currentLanguage } = useTranslation()
 const labels = ref({})
 const activeTab = ref(props.initialTab === 'analysis' ? 'analysis' : 'guidance')
@@ -365,7 +365,8 @@ async function loadGuidance() {
 }
 
 async function selectPb(pbId) {
-  if (loading.value || executing.value || !pbId) return
+  if (loading.value || executing.value || props.functionLoading || !pbId) return
+  emit('pb-selected', pbId)
   const sequence = ++requestSequence
   loading.value = true
   error.value = null
