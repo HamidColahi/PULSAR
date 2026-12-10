@@ -27,6 +27,10 @@ const successMessage = ref('')
 const editorOpen = ref(false)
 const editingIndex = ref(-1)
 
+const pageQuery = ref('')
+const componentQuery = ref('')
+const placementQuery = ref('')
+
 const isPersian = computed(() => String(language.value || '').toLowerCase().startsWith('fa'))
 const fallbackLabels = computed(() => isPersian.value ? {
   title: 'مدیریت کامپاننت‌های خارجی',
