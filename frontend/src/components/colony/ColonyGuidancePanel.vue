@@ -208,6 +208,7 @@
           :loading="functionLoading"
           :error="functionError || null"
           :title="functionResult?.display?.title || labels.workspaceAnalysis || 'Colony PB Analysis'"
+          :auto-open-pali-analyst="true"
         />
         <div v-else-if="!functionError" class="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted">{{ labels.analysisEmpty || 'Run the Colony Guidance Function to load its structured report and Pali Analyst.' }}</div>
       </div>
