@@ -169,7 +169,7 @@
               <p class="mt-1 text-xs leading-5 text-muted">{{ labels.analysisDescription || 'Run the registered Colony guidance Panel Function for the selected Product Backlog. Its configured output and Pali Analyst are displayed below.' }}</p>
               <p class="mt-2 text-xs font-medium text-primary">{{ selectedPbId ? 'PB #' + selectedPbId : (labels.noPbSelected || 'Select a Product Backlog first.') }}</p>
             </div>
-            <button v-if="functionInputs.length === 0" type="button" class="shrink-0 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50" :disabled="!selectedPbId || functionLoading" @click="$emit('run-function', selectedPbId)">
+            <button v-if="functionInputs.length === 0" type="button" class="shrink-0 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50" :disabled="!selectedPbId || !canRunFunction || functionLoading" @click="$emit('run-function', selectedPbId)">
               {{ functionLoading ? (labels.processing || 'Processing...') : (labels.runFunction || 'Run Colony Guidance Function') }}
             </button>
           </div>
@@ -196,6 +196,7 @@
               </button>
             </div>
           </form>
+          <p v-if="!canRunFunction" class="mt-3 text-xs text-muted">{{ labels.selectGridRecord || 'Select a Grid record to execute this Panel Function.' }}</p>
           <p v-if="functionError" class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300" role="alert">{{ functionError }}</p>
         </section>
 
@@ -230,6 +231,7 @@ const props = defineProps({
   functionInputs: { type: Array, default: () => [] },
   functionInputValues: { type: Object, default: () => ({}) },
   functionInputLabels: { type: Object, default: () => ({}) },
+  canRunFunction: { type: Boolean, default: false },
   initialTab: { type: String, default: 'guidance' }
 })
 
@@ -305,6 +307,7 @@ const LABEL_CODES = {
   analysisDescription: 'pulsar.colony.workspace.analysis_description',
   runFunction: 'pulsar.colony.workspace.run_function',
   noPbSelected: 'pulsar.colony.workspace.no_pb_selected',
+  selectGridRecord: 'pulsar.colony.workspace.select_grid_record',
   analysisEmpty: 'pulsar.colony.workspace.analysis_empty'
 }
 
