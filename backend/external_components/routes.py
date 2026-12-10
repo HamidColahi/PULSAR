@@ -244,12 +244,13 @@ async def update_external_component_placements(
 
     await _validate_placements(session, payload.page_key, payload.placements)
 
-    await session.execute(
+    saved_result = await session.execute(
         text(
             """
             UPDATE pulsar.dynamic_page
             SET c_external_components = CAST(:placements AS jsonb)
             WHERE page_key = :page_key
+            RETURNING c_external_components
             """
         ),
         {
@@ -257,10 +258,12 @@ async def update_external_component_placements(
             "placements": json.dumps(payload.placements, ensure_ascii=False),
         },
     )
+    saved_row = saved_result.mappings().one()
+    saved_placements = saved_row["c_external_components"] or []
     await session.commit()
     return {
         "saved": True,
         "page_key": payload.page_key,
-        "placements": payload.placements,
-        "revision": _revision(payload.placements),
+        "placements": saved_placements,
+        "revision": _revision(saved_placements),
     }
