@@ -4,7 +4,7 @@
  Description: Dynamic page runtime resolver with metadata-driven Panel Function and file handling
  Author: MHKolahi@gmail.com
  In collaboration with GPT4 Chat Assistant: Bahram
- Last Modified: 2026-12-05 (Asia/Baku)
+ Last Modified: 2026-12-11 (Asia/Baku)
 -->
 <template>
   <div
@@ -67,7 +67,7 @@
             :aria-label="colonyGuidanceTitle"
             :title="colonyGuidanceTitle"
             :aria-expanded="colonyGuidanceOpen"
-            @click="colonyGuidanceOpen = !colonyGuidanceOpen"
+            @click="openColonyWorkspace"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4">
               <path d="M12 3v2m0 14v2M3 12h2m14 0h2" />
@@ -206,8 +206,13 @@
     <ColonyGuidancePanel
       v-if="colonyGuidanceOpen && canViewColonyGuidance && colonyGuidanceContext"
       :context="colonyGuidanceContext"
+      :function-result="panelFunctionResult"
+      :function-loading="panelFunctionLoading"
+      :function-error="panelFunctionError"
+      :initial-tab="colonyWorkspaceInitialTab"
       @close="colonyGuidanceOpen = false"
       @completed="handleColonyActionCompleted"
+      @run-function="handleColonyRunFunction"
     />
 
     <FunctionOnboardingDialog
@@ -493,11 +498,21 @@ const {
 async function handleOpenFunction(payload) {
   if (panelFunctionLoading.value) return
 
+  const isColonyGuidanceFunction =
+    String(payload.functionName || '').toLowerCase().endsWith('fn_colony_guidance')
+
   resetPanelFunctionState()
   panelFunctionInputs.value = []
   panelFunctionInputValues.value = {}
   panelFunctionInputLabels.value = {}
-  showPanelFunctionDialog.value = true
+
+  if (isColonyGuidanceFunction) {
+    colonyWorkspaceInitialTab.value = 'analysis'
+    colonyGuidanceOpen.value = true
+    showPanelFunctionDialog.value = false
+  } else {
+    showPanelFunctionDialog.value = true
+  }
 
   try {
     await axios.post('/functions/prepare', {
@@ -588,7 +603,8 @@ function resetPanelFunction() {
 const navigationRecord = ref(null)
 const canViewColonyGuidance = ref(false)
 const colonyGuidanceOpen = ref(false)
-const colonyGuidanceTitle = ref('Colony Guidance')
+const colonyGuidanceTitle = ref('Colony Development Workspace')
+const colonyWorkspaceInitialTab = ref('guidance')
 const canManageFunctionOnboarding = ref(false)
 const functionOnboardingOpen = ref(false)
 const functionOnboardingTitle = ref('Function Onboarding')
@@ -625,7 +641,49 @@ async function loadPageFeaturePermissions() {
 }
 
 async function loadColonyGuidanceTitle() {
-  colonyGuidanceTitle.value = await translate('pulsar.colony.guidance.open', language.value)
+  const key = 'pulsar.colony.workspace.open'
+  const translated = await translate(key, language.value)
+  colonyGuidanceTitle.value =
+    translated && translated !== key ? translated : 'Colony Development Workspace'
+}
+
+function openColonyWorkspace() {
+  colonyWorkspaceInitialTab.value = 'guidance'
+  colonyGuidanceOpen.value = true
+}
+
+async function handleColonyRunFunction(pbId) {
+  if (!selectedRecord.value || !colonyGuidanceContext.value) {
+    panelFunctionError.value = 'Select a Grid record before running the Colony Guidance Function.'
+    colonyWorkspaceInitialTab.value = 'analysis'
+    return
+  }
+
+  const selectedPbId = Number(pbId || colonyGuidanceContext.value.pb_id)
+  if (!Number.isInteger(selectedPbId) || selectedPbId < 1) {
+    panelFunctionError.value = 'Select a valid Product Backlog before running the analysis.'
+    colonyWorkspaceInitialTab.value = 'analysis'
+    return
+  }
+
+  const selectedFunctionRecord = {
+    ...selectedRecord.value,
+    c_project_id: colonyGuidanceContext.value.project_id,
+    c_pb_id: selectedPbId
+  }
+
+  await handleOpenFunction({
+    functionName: 'pulsar.fn_colony_guidance',
+    cartableKey: props.pageTitleKey,
+    context: {
+      context_id: String(contextPanelId.value || ''),
+      source_component: derivedGridName || null,
+      parent_record_context: Array.isArray(parentRecordContext.value)
+        ? parentRecordContext.value
+        : []
+    },
+    selectedRecord: selectedFunctionRecord
+  })
 }
 
 async function handleColonyActionCompleted() {
@@ -1949,9 +2007,10 @@ watch(language, async () => {
 // 52. generic_page does not hard-code binary database fields or table names.
 // 53. Colony Guidance visibility is resolved through the effective permission catalog.
 // 54. Colony Guidance context is derived from current, navigation, and runtime record context.
-// 55. Colony Guidance is opened explicitly and rendered outside the Grid layout.
-// 56. Function Onboarding is exposed only for a selected Function registry record and an effective onboarding permission.
-// 57. Function Onboarding validation is delegated to its independent backend workflow and does not execute or mutate the selected Function.
+// 55. Colony Development Workspace unifies read-only guidance, registered PB Panel Function execution, and the configured Pali Analyst result view.
+// 56. The Colony Guidance Panel Function is routed into the unified workspace; other Panel Functions retain the generic result dialog.
+// 57. Function Onboarding is exposed only for a selected Function registry record and an effective onboarding permission.
+// 58. Function Onboarding validation is delegated to its independent backend workflow and does not execute or mutate the selected Function.
 </script>
 
 <style scoped>
