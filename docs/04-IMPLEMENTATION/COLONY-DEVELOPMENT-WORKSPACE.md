@@ -1,0 +1,51 @@
+# Colony Development Workspace
+
+- **Status:** Implemented in the frontend; local runtime verification pending.
+- **Scope:** One authorized entry point for Colony development guidance, Product Backlog (PB) guidance execution, and the configured Pali Analyst experience.
+
+## User Experience
+
+The Colony toolbar action opens a full-screen modal workspace with two sections:
+
+1. **Development Guidance**
+   - Loads the existing read-only project/PB/SB development options.
+   - Shows the current assessment, backlog summary, warnings, and recommended actions.
+   - Allows the developer to inspect a PB and refresh its guidance.
+   - Keeps existing explicit Colony action confirmation and execution behavior.
+
+2. **PB Analysis & Pali**
+   - Runs the registered `pulsar.fn_colony_guidance` Panel Function for the selected PB.
+   - Uses the existing `/functions/prepare`, `/functions/metadata`, and `/functions/execute` workflow.
+   - Renders the function's configured output through `FunctionResultViewer`.
+   - The Pali Analyst control remains governed by the output metadata (avatar manager and output configuration IDs); it is not hard-coded into the workspace.
+   - If the function metadata declares user-input parameters, the inputs are rendered inside this workspace and submitted through the existing Panel Function handler.
+
+## Context and Routing
+
+- The workspace context is derived from the current Colony page, selected Grid record, navigation record, runtime context, and parent-record context.
+- PB selection in the guidance section supplies the selected PB ID to the function execution context.
+- Invoking `pulsar.fn_colony_guidance` from the Context Panel opens the same workspace directly on **PB Analysis & Pali**.
+- Other Panel Functions continue to use the generic Panel Function dialog.
+- The function still uses its registered Panel metadata, parameter bindings, backend authorization, and execution endpoint.
+
+## Security
+
+- The toolbar entry is shown only when the effective `COLONY.GUIDANCE.VIEW` permission is present on a Colony page and a valid project context exists.
+- Existing Colony API authorization remains authoritative.
+- Panel Function authorization and parameter-binding validation remain server-side. The workspace does not bypass the registered Panel Function workflow.
+
+## Deployment
+
+Run the translation migration after pulling the branch:
+
+```bash
+psql -d <database> -f SQL/colony_development_workspace_translations.sql
+```
+
+The migration is idempotent and upserts English and Persian labels.
+
+## Verification Status
+
+- GitHub source updates committed.
+- No local frontend build, browser test, backend execution, or SQL migration was run by the assistant.
+- End-to-end verification is pending in the user's PULSAR environment.
