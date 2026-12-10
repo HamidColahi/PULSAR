@@ -25,8 +25,8 @@ const canManageExternalComponents = ref(false)
 
 async function loadExternalComponentManagerAccess() {
   try {
-    await axios.get('/external-components/manager/access')
-    canManageExternalComponents.value = true
+    const response = await axios.get('/external-components/manager/access')
+    canManageExternalComponents.value = response.data?.can_update === true
   } catch {
     canManageExternalComponents.value = false
   }
