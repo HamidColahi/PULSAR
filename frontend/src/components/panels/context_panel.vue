@@ -296,7 +296,8 @@ const props = defineProps({
 
 
 const emit = defineEmits([
-  'open-function'
+  'open-function',
+  'colony-guidance-function'
 ])
 
 
@@ -644,7 +645,20 @@ async function loadPanel() {
 
     )
 
+    const colonyGuidanceFunction = accessList.value.find(item =>
+      item?.panelType === 'FUNCTION' &&
+      String(item.panelKey || '').toLowerCase().endsWith('fn_colony_guidance')
+    )
 
+    emit(
+      'colony-guidance-function',
+      colonyGuidanceFunction
+        ? {
+            functionName: colonyGuidanceFunction.panelKey,
+            cartableKey: props.cartableKey
+          }
+        : null
+    )
 
     await loadTranslations()
     await loadPageRecordCounts()
@@ -661,6 +675,7 @@ async function loadPanel() {
     )
 
     translations.value = {}
+    emit('colony-guidance-function', null)
 
   }
 
