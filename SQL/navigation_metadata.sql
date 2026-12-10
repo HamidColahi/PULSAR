@@ -48,6 +48,17 @@ CREATE TABLE IF NOT EXISTS pulsar.t_navigation_item
 CREATE INDEX IF NOT EXISTS ix_navigation_item_page
     ON pulsar.t_navigation_item(page_key, c_state);
 
+-- Navigation actions are metadata-driven entries that route to application workspaces.
+ALTER TABLE pulsar.t_navigation_item
+    ADD COLUMN IF NOT EXISTS c_action_key VARCHAR(100) NULL,
+    ADD COLUMN IF NOT EXISTS c_route_path VARCHAR(500) NULL,
+    ADD COLUMN IF NOT EXISTS c_permission_code VARCHAR(150) NULL,
+    ADD COLUMN IF NOT EXISTS c_access_page_key VARCHAR(255) NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_navigation_item_group_action
+    ON pulsar.t_navigation_item(c_group_id, c_action_key)
+    WHERE c_action_key IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS pulsar.t_user_navigation_favorite
 (
     c_user_id UUID NOT NULL,
@@ -86,6 +97,45 @@ VALUES
     ('ADMIN', 'Administration', 'shield-check', 40, 'active'),
     ('DEVELOPMENT', 'Development & Documentation', 'code', 50, 'active')
 ON CONFLICT (c_group_code) DO NOTHING;
+
+-- Centralized Administration workspace is a navigation action, not a dynamic page.
+INSERT INTO pulsar.t_navigation_item
+    (
+        c_group_id,
+        page_key,
+        c_title,
+        c_icon,
+        c_order,
+        c_state,
+        c_action_key,
+        c_route_path,
+        c_permission_code,
+        c_access_page_key
+    )
+SELECT
+    c_group_id,
+    '__administration_workspace__',
+    'Administration Workspace',
+    'shield-check',
+    10,
+    'active',
+    'ADMINISTRATION_WORKSPACE',
+    '/administration',
+    'SECURITY.PERMISSION.GRANT',
+    'page_external_component_manager'
+FROM pulsar.t_navigation_group
+WHERE c_group_code = 'ADMIN'
+  AND c_state = 'active'
+ON CONFLICT (c_group_id, page_key)
+DO UPDATE SET
+    c_title = EXCLUDED.c_title,
+    c_icon = EXCLUDED.c_icon,
+    c_order = EXCLUDED.c_order,
+    c_state = EXCLUDED.c_state,
+    c_action_key = EXCLUDED.c_action_key,
+    c_route_path = EXCLUDED.c_route_path,
+    c_permission_code = EXCLUDED.c_permission_code,
+    c_access_page_key = EXCLUDED.c_access_page_key;
 
 
 -- Initial page placement is metadata configuration, not frontend routing logic.
