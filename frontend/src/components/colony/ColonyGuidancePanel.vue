@@ -196,7 +196,8 @@
               </button>
             </div>
           </form>
-          <p v-if="!canRunFunction" class="mt-3 text-xs text-muted">{{ labels.selectGridRecord || 'Select a Grid record to execute this Panel Function.' }} {{ labels.functionUnavailable || 'The registered Colony Guidance Panel Function is not available for this Cartable or user.' }}</p>
+          <p v-if="!hasSelectedRecord" class="mt-3 text-xs text-muted">{{ labels.selectGridRecord || 'Select a Grid record to execute this Panel Function.' }}</p>
+          <p v-else-if="!canRunFunction" class="mt-3 text-xs text-muted">{{ labels.functionUnavailable || 'The registered Colony Guidance Panel Function is not available for this Cartable or user.' }}</p>
           <p v-if="functionError" class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300" role="alert">{{ functionError }}</p>
         </section>
 
@@ -233,6 +234,7 @@ const props = defineProps({
   functionInputValues: { type: Object, default: () => ({}) },
   functionInputLabels: { type: Object, default: () => ({}) },
   canRunFunction: { type: Boolean, default: false },
+  hasSelectedRecord: { type: Boolean, default: false },
   initialTab: { type: String, default: 'guidance' }
 })
 
