@@ -79,6 +79,15 @@ const routes = [
       requiresAuth: true
     }
   },
+  {
+    path: '/administration',
+    name: 'administration',
+    component: () =>
+      import('@/pages/administration_page.vue'),
+    meta: {
+      requiresAuth: true
+    }
+  },
   // ----------------------------------------
   // Dynamic Page Runtime
   // ----------------------------------------
