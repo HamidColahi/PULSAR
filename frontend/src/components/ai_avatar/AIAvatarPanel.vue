@@ -2,7 +2,7 @@
 <!-- ===============================================
 File: frontend/src/components/ai_avatar/AIAvatarPanel.vue
 Description: Persistent AI Avatar chat panel with metadata-driven digital human presentation
-Change Date: 2026-10-23 15:10; Timezone: Asia/Baku
+Change Date: 2026-12-11; Timezone: Asia/Baku
 Author: MHKolahi@gmail.com
 In collaboration with GPT4 Chat Assistant: Bahram
 =============================================== -->
@@ -91,6 +91,22 @@ In collaboration with GPT4 Chat Assistant: Bahram
             </p>
           </div>
         </div>
+
+        <button
+          type="button"
+          class="ai-avatar-icon-button ai-avatar-direction-toggle flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 text-muted transition focus:outline-none focus:ring-2 focus:ring-focus"
+          :aria-label="isRtl ? 'Switch to left-to-right' : 'Switch to right-to-left'"
+          :title="isRtl ? 'Right-to-left' : 'Left-to-right'"
+          :aria-pressed="isRtl"
+          @pointerdown.stop
+          @click="toggleTextDirection"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true">
+            <path d="M3 7h12l-3-3M15 7l-3 3" />
+            <path d="M21 17H9l3-3M9 17l3 3" />
+          </svg>
+          <span class="text-[10px] font-bold tracking-wide">{{ isRtl ? 'RTL' : 'LTR' }}</span>
+        </button>
 
         <button
           type="button"
@@ -356,7 +372,36 @@ const dimensions = ref({ width: 420, height: 680 })
 const isDragging = ref(false)
 const isResizing = ref(false)
 
-const isRtl = computed(() => languageMeta.value?.is_rtl === true)
+function readSavedTextDirection() {
+  try {
+    const savedDirection = localStorage.getItem('pulsar.aiAvatar.textDirection')
+    return savedDirection === 'rtl' || savedDirection === 'ltr'
+      ? savedDirection
+      : null
+  } catch {
+    return null
+  }
+}
+
+const textDirectionPreference = ref(readSavedTextDirection())
+const isRtl = computed(() => (
+  textDirectionPreference.value === null
+    ? languageMeta.value?.is_rtl === true
+    : textDirectionPreference.value === 'rtl'
+))
+
+function toggleTextDirection() {
+  textDirectionPreference.value = isRtl.value ? 'ltr' : 'rtl'
+
+  try {
+    localStorage.setItem(
+      'pulsar.aiAvatar.textDirection',
+      textDirectionPreference.value
+    )
+  } catch (exception) {
+    console.warn('AI Avatar text direction preference could not be saved.', exception)
+  }
+}
 
 const definitionCode = computed(
   () => props.definitionCode.trim() || avatar.value?.definition_code || ''
