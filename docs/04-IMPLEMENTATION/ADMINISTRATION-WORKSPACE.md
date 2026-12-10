@@ -6,7 +6,7 @@
 
 ## Navigation
 
-The Administration entry is added to the existing metadata-driven **Navigation → Administration** group for users who hold at least one of:
+The **Administration Workspace** entry is added to the existing metadata-driven **Navigation → Administration** group for users who hold at least one of:
 
 - An effective `SECURITY.PERMISSION.GRANT` permission.
 - Active view access to `page_external_component_manager`.
