@@ -30,7 +30,7 @@ SET c_external_components =
             FROM jsonb_array_elements(
                 COALESCE(page.c_external_components, '[]'::jsonb)
             ) AS existing(item)
-            WHERE item ->> 'component_key' <> 'PULSAR_HELLO_CARD'
+            WHERE item ->> 'component_key' IS DISTINCT FROM 'PULSAR_HELLO_CARD'
         ),
         '[]'::jsonb
     )
