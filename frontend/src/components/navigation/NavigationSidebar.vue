@@ -47,7 +47,7 @@ async function loadTranslations() {
   const keys = [
     'navigation.title', 'navigation.search', 'navigation.loading',
     'navigation.no_matches', 'navigation.add_favorite',
-    'navigation.remove_favorite', 'navigation.dashboard', 'navigation.available_pages', 'navigation.administration'
+    'navigation.remove_favorite', 'navigation.dashboard', 'navigation.available_pages', 'navigation.administration', 'navigation.administration_workspace'
   ]
   const visit = groups => {
     for (const group of groups || []) {
