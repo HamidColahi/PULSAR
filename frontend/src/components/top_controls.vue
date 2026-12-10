@@ -197,27 +197,6 @@ In collaboration with GPT4 Chat Assistant: Bahram
           ></span>
         </div>
 
-        <!-- Permission Management -->
-        <button
-          v-if="isAuthenticated && canManagePermissions"
-          type="button"
-          class="pulsar-icon-button"
-          :aria-label="permissionManagerTitle"
-          :title="permissionManagerTitle"
-          :aria-expanded="permissionManagerOpen"
-          @click="permissionManagerOpen = !permissionManagerOpen"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            class="h-5 w-5"
-          >
-            <path d="M12 3 4.5 6v5.2c0 4.7 3.2 8 7.5 9.8 4.3-1.8 7.5-5.1 7.5-9.8V6L12 3Z" />
-            <path d="m8.5 12 2.2 2.2 4.8-5" />
-          </svg>
-        </button>
 
         <!-- Documentation Manager -->
         <button
@@ -405,7 +384,6 @@ In collaboration with GPT4 Chat Assistant: Bahram
   </header>
 
   <SourceTracePanel v-model="sourceTraceOpen" />
-  <PermissionManager v-model="permissionManagerOpen" />
   <SupportFeedbackPanel
     v-model="supportPanelOpen"
     mode="user"
@@ -434,7 +412,6 @@ import {
 import { useRoute, useRouter } from 'vue-router'
 
 import SourceTracePanel from '@/components/tools/source_trace_panel.vue'
-import PermissionManager from '@/components/security/PermissionManager.vue'
 import SupportFeedbackPanel from '@/components/support/SupportFeedbackPanel.vue'
 import axios from '@/utils/axiosInstance'
 import { useSystemMetrics } from '@/composables/useSystemMetrics'
@@ -545,7 +522,6 @@ if (!navigationWindow) {
 const translatedPageTitle = ref('')
 const aiAvatarTitle = ref('AI Avatar')
 const sourceTraceOpen = ref(false)
-const permissionManagerOpen = ref(false)
 const supportPanelOpen = ref(false)
 const supportInboxOpen = ref(false)
 const supportUnreadCount = ref(0)
@@ -553,10 +529,8 @@ const supportPageStatus = ref('')
 const canViewSupportInbox = ref(false)
 const canViewDocumentation = ref(false)
 let supportStatusRefreshHandle = null
-const canManagePermissions = ref(false)
 let permissionLoadSequence = 0
 const canViewSourceTrace = ref(false)
-const permissionManagerTitle = ref('')
 const documentationTitle = ref('PULSAR Documentation')
 const navigationTitle = ref('Navigation')
 
@@ -642,7 +616,6 @@ async function loadUserPermissions() {
   const requestSequence = ++permissionLoadSequence
 
   if (!isAuthenticated.value) {
-    canManagePermissions.value = false
     canViewSourceTrace.value = false
     canViewSupportInbox.value = false
     canViewDocumentation.value = false
@@ -665,9 +638,6 @@ async function loadUserPermissions() {
         .map(grant => grant.permission_code)
     )
 
-    canManagePermissions.value = effectivePermissions.has(
-      'SECURITY.PERMISSION.GRANT'
-    )
     canViewSourceTrace.value = effectivePermissions.has(
       'SOURCE_TRACE.VIEW'
     )
@@ -735,13 +705,6 @@ async function loadSupportPageStatus() {
   } catch {
     supportPageStatus.value = ''
   }
-}
-
-async function updatePermissionManagerTitle() {
-  permissionManagerTitle.value = await translate(
-    'security.permissionManager',
-    language.value
-  )
 }
 
 async function updateDocumentationTitle() {
@@ -942,7 +905,6 @@ async function toggleAIAvatar() {
 onMounted(async () => {
   applyThemeLevel(colorIntensity.value)
   updateAIAvatarTitle()
-  await updatePermissionManagerTitle()
   await updateDocumentationTitle()
   await updateNavigationTitle()
   await loadUserPermissions()
@@ -986,11 +948,6 @@ watch(
 
 watch(
   () => language.value,
-  updatePermissionManagerTitle
-)
-
-watch(
-  () => language.value,
   updateDocumentationTitle
 )
 
@@ -1000,21 +957,8 @@ watch(
 )
 
 watch(
-  permissionManagerOpen,
-  async isOpen => {
-    if (!isOpen && isAuthenticated.value) {
-      await loadUserPermissions()
-    }
-  }
-)
-
-watch(
   isAuthenticated,
   async authenticated => {
-    if (!authenticated) {
-      permissionManagerOpen.value = false
-    }
-
     await loadUserPermissions()
 
     if (authenticated) {
