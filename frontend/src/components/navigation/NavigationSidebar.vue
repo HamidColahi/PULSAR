@@ -7,6 +7,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import axios from '@/utils/axiosInstance'
 import { language, languageMeta, userIdentity } from '@/stores/uiStore'
 import { useNavigation } from '@/composables/useNavigation'
 import { useTranslation } from '@/composables/useTranslation'
@@ -21,6 +22,7 @@ const { navigation, loading, loadError, loadNavigation, setFavorite } = useNavig
 const { translate } = useTranslation()
 const translations = ref({})
 const searchText = ref('')
+const canOpenAdministration = ref(false)
 const expandedGroups = ref({})
 const isRtl = computed(() => languageMeta.value?.is_rtl === true)
 
@@ -34,6 +36,7 @@ function t(key, fallback) {
 }
 
 function pageTitle(item) {
+  if (item.is_admin_action) return t('navigation.administration', 'Administration')
   const translated = translations.value[item.page_key]
   return translated && translated !== item.page_key
     ? translated
@@ -44,7 +47,7 @@ async function loadTranslations() {
   const keys = [
     'navigation.title', 'navigation.search', 'navigation.loading',
     'navigation.no_matches', 'navigation.add_favorite',
-    'navigation.remove_favorite', 'navigation.dashboard', 'navigation.available_pages'
+    'navigation.remove_favorite', 'navigation.dashboard', 'navigation.available_pages', 'navigation.administration'
   ]
   const visit = groups => {
     for (const group of groups || []) {
@@ -61,7 +64,11 @@ async function loadTranslations() {
 }
 
 function filterGroup(group, query) {
-  const items = (group.items || []).filter(item =>
+  const sourceItems = [...(group.items || [])]
+  if (group.group_code === 'ADMIN' && canOpenAdministration.value) {
+    sourceItems.push({ page_key: '__administration__', title: 'Administration', is_admin_action: true })
+  }
+  const items = sourceItems.filter(item =>
     !query || `${pageTitle(item)} ${item.page_key}`.toLowerCase().includes(query)
   )
   const children = (group.children || [])
@@ -83,6 +90,7 @@ watch(
     if (!isOpen) return
     try {
       await loadNavigation()
+      await loadAdministrationAccess()
       await loadTranslations()
       const next = { ...expandedGroups.value }
       for (const group of navigation.value.groups || []) {
@@ -109,6 +117,22 @@ function goToDashboard() {
   router.push('/dashboard')
 }
 
+async function loadAdministrationAccess() {
+  canOpenAdministration.value = false
+  try {
+    const [permissionResponse, componentResponse] = await Promise.all([
+      axios.get('/permissions/me'),
+      axios.get('/external-components/manager/access').catch(() => ({ data: { can_update: false } }))
+    ])
+    const grants = Array.isArray(permissionResponse.data) ? permissionResponse.data : []
+    canOpenAdministration.value = grants.some(item =>
+      item.permission_code === 'SECURITY.PERMISSION.GRANT' && item.is_effective === true
+    ) || componentResponse.data?.can_update === true
+  } catch {
+    canOpenAdministration.value = false
+  }
+}
+
 function toggleGroup(groupId) {
   expandedGroups.value = {
     ...expandedGroups.value,
@@ -118,6 +142,10 @@ function toggleGroup(groupId) {
 
 async function goToPage(pageKey) {
   close()
+  if (pageKey === '__administration__') {
+    await router.push('/administration')
+    return
+  }
   await router.push(`/pages/${encodeURIComponent(pageKey)}`)
 }
 
