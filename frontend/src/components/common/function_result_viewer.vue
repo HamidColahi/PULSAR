@@ -410,7 +410,7 @@ const props = defineProps({
   }
 })
 
-const paliAnalystEnabled = ref(props.autoOpenPaliAnalyst)
+const paliAnalystEnabled = ref(false)
 const showStructuredRaw = ref(false)
 
 const hasPaliAnalyst = computed(() => {
@@ -427,13 +427,13 @@ const avatarManagerDescription = computed(() => (
   props.display?.metadata?.avatar_manager_desc || ''
 ))
 
-watch(hasPaliAnalyst, enabled => {
-  if (!enabled) {
-    paliAnalystEnabled.value = false
-  } else if (props.autoOpenPaliAnalyst) {
-    paliAnalystEnabled.value = true
-  }
-})
+watch(
+  hasPaliAnalyst,
+  enabled => {
+    paliAnalystEnabled.value = enabled && props.autoOpenPaliAnalyst
+  },
+  { immediate: true }
+)
 
 watch(
   () => props.autoOpenPaliAnalyst,
