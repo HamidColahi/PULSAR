@@ -137,7 +137,7 @@ const canManagePermissions = computed(() => grants.value.some(item =>
 const rendererGrants = computed(() => grants.value.filter(item =>
   item.permission_code === 'SECURITY.PERMISSION.GRANT' && item.is_effective === true
 ))
-const canManageRenderer = computed(() => rendererGrants.value.length > 0)
+const canManageRenderer = computed(() => rendererGrants.value.length > 0 && pages.value.length > 0)
 const filteredPages = computed(() => {
   const query = pageQuery.value.trim().toLocaleLowerCase()
   if (!query) return pages.value
