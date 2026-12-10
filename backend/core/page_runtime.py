@@ -177,15 +177,6 @@ async def get_page_runtime(
         .all()
     )
 
-    if not rows:
-        raise HTTPException(
-            status_code=404,
-            detail=(
-                "No components found "
-                "for this page"
-            )
-        )
-
     # -----------------------------------------
     # Group component modes
     # -----------------------------------------
@@ -265,6 +256,15 @@ async def get_page_runtime(
         if row["placement"] in ("PAGE", "PANEL", "DASHBOARD")
     ]
 
+    if not rows and not external_components:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                "No standard or external components found "
+                "for this page"
+            )
+        )
+
     return {
         "page_key":
             page_key,
@@ -312,11 +312,12 @@ async def get_page_runtime(
 # 2. The authenticated JWT user is the only user context.
 # 3. The client cannot select another user's context_id.
 # 4. Page access and CRUD permissions come from t_page_usracc.
-# 5. dynamic_components determines page components and field modes.
+# 5. dynamic_components determines standard page components and field modes.
 # 6. component_name + field_mode remain the component runtime identity.
 # 7. This module does not interpret primary_key.
 # 8. This module does not interpret where_clause.
 # 9. This module does not create or resolve parm[n].
 # 10. Selected-record data is not part of page runtime metadata.
 # 11. CRUD mutation endpoints must enforce permissions independently.
-# 12. No table-specific component names are hard-coded.
+# 12. A page may be rendered with registered external components only.
+# 13. No table-specific component names are hard-coded.
