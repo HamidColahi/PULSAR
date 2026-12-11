@@ -1,3 +1,6 @@
+-- Modified: 2026-12-11 (Asia/Baku)
+-- In collaboration with GPT4 Chat Assistant: Bahram
+
 SELECT row_no, owner_row_no, pbi_sbi, rp, backlog, final_state, start_state, action, inquiry, reaction, event, guidance_md, guidance_pdf
 	FROM pulsar.table_1
 	order by row_no;
