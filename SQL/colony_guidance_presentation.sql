@@ -159,7 +159,8 @@ SET
                   "fields": [
                     {"path": "eligible_option_count", "label": "Eligible Options"},
                     {"path": "unresolved_rule_count", "label": "Unresolved Rules"},
-                    {"path": "ownerless_or_root_rule_count", "label": "Ownerless / Root Rules"}
+                    {"path": "owner_root_rule_count", "label": "Root Rules"},
+                    {"path": "owner_unassigned_rule_count", "label": "Unassigned Owner Rules"}
                   ]
                 },
                 {
@@ -321,8 +322,10 @@ FROM (
         ('pulsar.colony.guidance.field.eligible_option_count', 'fa', 'گزینه‌های واجد شرایط'),
         ('pulsar.colony.guidance.field.unresolved_rule_count', 'en', 'Unresolved Rules'),
         ('pulsar.colony.guidance.field.unresolved_rule_count', 'fa', 'قواعد حل‌نشده'),
-        ('pulsar.colony.guidance.field.ownerless_or_root_rule_count', 'en', 'Ownerless / Root Rules'),
-        ('pulsar.colony.guidance.field.ownerless_or_root_rule_count', 'fa', 'قواعد ریشه یا بدون Owner'),
+        ('pulsar.colony.guidance.field.owner_root_rule_count', 'en', 'Root Rules'),
+        ('pulsar.colony.guidance.field.owner_root_rule_count', 'fa', 'قواعد ریشه'),
+        ('pulsar.colony.guidance.field.owner_unassigned_rule_count', 'en', 'Unassigned Owner Rules'),
+        ('pulsar.colony.guidance.field.owner_unassigned_rule_count', 'fa', 'قواعد بدون Owner'),
         ('pulsar.colony.guidance.selection_notice', 'en', 'Select one option, or select multiple options only when the engine explicitly marks them compatible.'),
         ('pulsar.colony.guidance.selection_notice', 'fa', 'یک گزینه را انتخاب کنید؛ انتخاب هم‌زمان چند گزینه فقط زمانی مجاز است که موتور سازگاری آن‌ها را صریحاً تأیید کرده باشد.'),
         ('pulsar.colony.guidance.selected_options', 'en', 'Selected options'),
