@@ -694,6 +694,7 @@ The latest implementation increment addresses the requested developer-facing rep
 - pulsar.fn_colony_create_table1_backlog_item(bigint, integer, bigint) creates one explicitly selected, owner-dependent Table 1 planning work item in PB or SB after verifying the declared Start State.
 - The function revalidates the project, exact Table 1 rule, Owner work record, parent PB context, and duplicate state.
 - PB children are linked through c_pb_parent_id; SB items are linked to their parent PB through c_pb_id.
+- Newly created PB/SB records retain the backlog tables' default initial management status. Table 1 Final State is preserved in the work-item description; it is not incorrectly applied as the new record's current status.
 - The generic planning-record creation function is registered as an internal, disabled NewFunc entry. It is not directly invocable from a Panel.
 - The standard Function Panel selection API accepts the selected option codes, re-evaluates the current project state, and executes the creation operations in one transaction.
 - Repeated active matches return ALREADY_EXISTS; inactive-only matches are rejected rather than silently reactivated.
