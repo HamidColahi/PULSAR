@@ -132,7 +132,17 @@ VALUES
     ('template.workbench.active', 'en', 'Active'),
     ('template.workbench.active', 'fa', 'فعال'),
     ('template.workbench.launch_context', 'en', 'Launch context'),
-    ('template.workbench.launch_context', 'fa', 'پارامترهای اجرای صفحه')
+    ('template.workbench.launch_context', 'fa', 'پارامترهای اجرای صفحه'),
+    ('template.workbench.search_action', 'en', 'Search'),
+    ('template.workbench.search_action', 'fa', 'جستجو'),
+    ('template.workbench.loading', 'en', 'Loading...'),
+    ('template.workbench.loading', 'fa', 'در حال بارگذاری...'),
+    ('template.workbench.inactive', 'en', 'Inactive'),
+    ('template.workbench.inactive', 'fa', 'غیرفعال'),
+    ('template.workbench.confirm_deactivate', 'en', 'Deactivate this template?'),
+    ('template.workbench.confirm_deactivate', 'fa', 'این قالب غیرفعال شود؟'),
+    ('template.workbench.parameters_json_error', 'en', 'Parameters must be a JSON object.'),
+    ('template.workbench.parameters_json_error', 'fa', 'پارامترها باید یک شیء JSON باشند.')
 ON CONFLICT (item_code, language_code) DO UPDATE
 SET translated_text = EXCLUDED.translated_text;
 
