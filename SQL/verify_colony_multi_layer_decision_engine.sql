@@ -10,8 +10,9 @@
 SELECT
     COUNT(*) AS table1_rule_count,
     COUNT(*) FILTER (WHERE owner_row_no IS NOT NULL) AS assigned_owner_count,
-    COUNT(*) FILTER (WHERE guidance_md IS NOT NULL AND btrim(guidance_md) <> '') AS markdown_guidance_count,
-    COUNT(*) FILTER (WHERE guidance_pdf IS NOT NULL AND octet_length(guidance_pdf) > 0) AS pdf_guidance_count
+    COUNT(*) FILTER (WHERE guidance_md IS NOT NULL AND btrim(guidance_md) <> '') AS english_markdown_guidance_count,
+    COUNT(*) FILTER (WHERE guidance_md_fa IS NOT NULL AND btrim(guidance_md_fa) <> '') AS persian_markdown_guidance_count,
+    COUNT(*) FILTER (WHERE guidance_pdf IS NOT NULL AND octet_length(guidance_pdf) > 0) AS legacy_pdf_guidance_count
 FROM pulsar.table_1;
 
 -- 2. Owner self-reference constraint state.
@@ -36,7 +37,8 @@ WHERE schema_name = 'pulsar'
   AND function_name IN (
       'fn_colony_guidance',
       'fn_colony_guidance_legacy',
-      'fn_colony_table1_state_matrix'
+      'fn_colony_table1_state_matrix',
+      'fn_colony_create_table1_backlog_item'
   )
 ORDER BY function_name;
 
@@ -92,7 +94,7 @@ SELECT
             result->'decision_engine'->'rule_evaluation_matrix',
             '[]'::jsonb
         )
-    ) AS evaluated_rule_count,
+    ) AS actionable_recommendation_count,
     result->'decision_engine'->'summary' AS matrix_summary,
     result->'decision_engine'->'development_decision'->'options' AS selectable_options,
     result->'decision_engine'->'warnings' AS warnings,
@@ -126,3 +128,13 @@ ORDER BY evaluation_status;
 
 -- This verification script is read-only. It does not populate Owner mappings,
 -- create PB/SB records, claim ownership, or change lifecycle states.
+-- 8. Generic Table 1 Insert handler must exist but remain disabled for direct Panel use.
+SELECT
+    to_regprocedure('pulsar.fn_colony_create_table1_backlog_item(bigint,integer,bigint)')
+        AS creation_handler_signature,
+    function_name,
+    state,
+    is_active
+FROM pulsar.t_function_definition
+WHERE schema_name = 'pulsar'
+  AND function_name = 'fn_colony_create_table1_backlog_item';
