@@ -522,17 +522,24 @@ async function handleColonyOptionSelection(actionCodes) {
         page_key: pageKey
       }
     )
-    if (source) {
-      await runPanelFunction(source)
-    }
   } catch (err) {
     panelFunctionError.value =
       err?.response?.data?.detail ||
       err?.message ||
       'The selected Colony development options could not be applied.'
-  } finally {
     colonySelectionLoading.value = false
+    return
   }
+
+  if (source) {
+    try {
+      await runPanelFunction(source)
+    } catch (err) {
+      panelFunctionError.value =
+        'The selection was accepted, but the guidance result could not be refreshed. Reopen the Function Panel to review the latest project state.'
+    }
+  }
+  colonySelectionLoading.value = false
 }
 
 async function handleOpenFunction(payload) {
