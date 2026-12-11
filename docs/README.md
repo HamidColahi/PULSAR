@@ -40,6 +40,9 @@
 
 ### Implementation
 
+- [Coded Pages — Introduction and Developer Guide](./04-IMPLEMENTATION/CODED-PAGE-TEMPLATE.md) — architecture and operational guide for dedicated frontend/backend pages integrated with PULSAR authentication, authorization, Dashboard, and Context Panel.
+- [صفحات کدنویسی‌شده — معرفی و راهنمای توسعه](./04-IMPLEMENTATION/CODED-PAGE-TEMPLATE-FA.md) — نسخه فارسی راهنمای Coded Pages.
+
 - [Pali Avatar Portrait](04-IMPLEMENTATION/PALI-AVATAR-PORTRAIT.md) — Metadata-driven portrait asset and configuration for Pali Analyst.
 - [Metadata-Driven Navigation](./04-IMPLEMENTATION/METADATA-DRIVEN-NAVIGATION.md) — permission-filtered navigation groups, quick search, Favorites, Recent Pages, and animated PULSAR workspace hero.
 - [Cosmic Login Experience](./04-IMPLEMENTATION/COSMIC-LOGIN-EXPERIENCE.md) — animated deep-space login backdrop, rotating galaxy, prominent pulsar, responsive layout, and reduced-motion support.
