@@ -35,8 +35,8 @@ BEGIN
                 'fn_colony_guidance',
                 'pulsar.fn_colony_guidance(bigint,bigint)',
                 'SELECT pulsar.fn_colony_guidance(:p_c_project_id, :p_c_pb_id);',
-                'Evaluate Colony project state and return the Table 1 multi-layer decision matrices.',
-                'Active read-only Panel Function. Returns legacy-compatible Inception guidance plus a deterministic inventory of all Table 1 rules, Owner dependencies, project PB/SB evidence, unresolved semantics, and currently selectable options. It does not create or update PB/SB records.',
+                'Evaluate Colony project state and return only currently actionable Table 1 PB/SB Insert recommendations with bilingual Markdown guidance.',
+                'Active read-only Panel Function. Returns legacy-compatible Inception guidance plus actionable Table 1 PB/SB Insert options, verified Owner work-item context, and English/Persian Markdown guidance. Non-actionable rules are excluded from the developer-facing matrix. It does not create or update PB/SB records.',
                 '[
                     {"name":"p_c_project_id","type":"bigint","mode":"IN","required":true,
                      "panel_binding":{"source_type":"SELECTED_RECORD","source_path":"c_project_id","binding_options":{}}},
