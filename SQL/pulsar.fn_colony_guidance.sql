@@ -12,6 +12,9 @@ ALTER TABLE pulsar.table_1
 ALTER TABLE pulsar.table_1
     ADD COLUMN IF NOT EXISTS guidance_md text;
 
+ALTER TABLE pulsar.table_1
+    ADD COLUMN IF NOT EXISTS guidance_md_fa text;
+
 DO $$
 BEGIN
     IF NOT EXISTS (
@@ -39,7 +42,10 @@ COMMENT ON COLUMN pulsar.table_1.owner_row_no
 IS 'References the methodological Owner rule in pulsar.table_1; it is not a developer ownership field';
 
 COMMENT ON COLUMN pulsar.table_1.guidance_md
-IS 'Canonical Markdown guidance for the Colony Table 1 rule; the PDF reference remains stored separately';
+IS 'English Markdown guidance for the Colony Table 1 rule';
+
+COMMENT ON COLUMN pulsar.table_1.guidance_md_fa
+IS 'Persian Markdown guidance for the Colony Table 1 rule';
 
 -- FUNCTION: pulsar.fn_colony_guidance(bigint, bigint)
 -- Modified: 2026-12-11 (Asia/Baku)
@@ -77,6 +83,8 @@ DECLARE
     v_rule_two_json jsonb;
     v_selected_rule_json jsonb;
     v_guidance_document jsonb;
+    v_selected_guidance_md text;
+    v_selected_guidance_md_fa text;
     v_guidance jsonb := '[]'::jsonb;
     v_recommended_actions jsonb := '[]'::jsonb;
     v_warnings jsonb := '[]'::jsonb;
@@ -440,29 +448,14 @@ BEGIN
     -- Build the selected rule and its optional PDF guidance.
     ---------------------------------------------------------
     IF v_selected_rule_found THEN
+        v_selected_guidance_md := NULLIF(to_jsonb(v_selected_rule)->>'guidance_md', '');
+        v_selected_guidance_md_fa := NULLIF(to_jsonb(v_selected_rule)->>'guidance_md_fa', '');
         v_guidance_document := jsonb_build_object(
             'available',
-                v_selected_rule.guidance_pdf IS NOT NULL
-                AND octet_length(v_selected_rule.guidance_pdf) > 0,
-            'mime_type', 'application/pdf',
-            'content_encoding', 'base64',
-            'file_size_bytes',
-                CASE
-                    WHEN v_selected_rule.guidance_pdf IS NOT NULL
-                    THEN octet_length(v_selected_rule.guidance_pdf)
-                    ELSE 0
-                END,
-            'content',
-                CASE
-                    WHEN v_selected_rule.guidance_pdf IS NOT NULL
-                     AND octet_length(v_selected_rule.guidance_pdf) > 0
-                    THEN replace(
-                        encode(v_selected_rule.guidance_pdf, 'base64'),
-                        E'\n',
-                        ''
-                    )
-                    ELSE NULL
-                END
+                v_selected_guidance_md IS NOT NULL
+                OR v_selected_guidance_md_fa IS NOT NULL,
+            'content_en', v_selected_guidance_md,
+            'content_fa', v_selected_guidance_md_fa
         );
 
         v_selected_rule_json := jsonb_build_object(
@@ -476,7 +469,7 @@ BEGIN
             'action', v_selected_rule.action,
             'start_state', v_selected_rule.start_state,
             'final_state', v_selected_rule.final_state,
-            'guidance_document', v_guidance_document
+            'guidance_markdown', v_guidance_document
         );
     END IF;
 
@@ -667,7 +660,11 @@ DECLARE
     v_owner_row_no integer;
     v_owner_column_available boolean;
     v_guidance_md_column_available boolean;
+    v_guidance_md_fa_column_available boolean;
     v_guidance_md text;
+    v_guidance_md_fa text;
+    v_owner_record jsonb;
+    v_owner_parent_pb_id bigint;
     v_owner_record_count bigint;
     v_existing_count bigint;
     v_active_existing_count bigint;
@@ -679,8 +676,8 @@ DECLARE
     v_rule_matrix jsonb := '[]'::jsonb;
     v_dependency_matrix jsonb := '[]'::jsonb;
     v_options jsonb := '[]'::jsonb;
-    v_review_options jsonb := '[]'::jsonb;
     v_compatibility jsonb := '[]'::jsonb;
+    v_has_compatible_option boolean;
     v_status text;
     v_reason text;
     v_dependency_status text;
@@ -735,6 +732,15 @@ BEGIN
     )
     INTO v_guidance_md_column_available;
 
+    SELECT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'pulsar'
+          AND table_name = 'table_1'
+          AND column_name = 'guidance_md_fa'
+    )
+    INTO v_guidance_md_fa_column_available;
+
     IF v_owner_column_available THEN
         WITH RECURSIVE owner_walk(
             start_row_no,
@@ -778,6 +784,9 @@ BEGIN
     LOOP
         v_owner_row_no := NULL;
         v_guidance_md := NULL;
+        v_guidance_md_fa := NULL;
+        v_owner_record := NULL;
+        v_owner_parent_pb_id := NULL;
         v_owner_record_count := 0;
         v_existing_count := 0;
         v_active_existing_count := 0;
@@ -795,6 +804,12 @@ BEGIN
 
         IF v_guidance_md_column_available THEN
             v_guidance_md := NULLIF(v_rule.guidance_md, '');
+        END IF;
+
+        IF v_guidance_md_fa_column_available THEN
+            EXECUTE 'SELECT NULLIF(guidance_md_fa, '''') FROM pulsar.table_1 WHERE row_no = $1'
+            INTO v_guidance_md_fa
+            USING v_rule.row_no;
         END IF;
 
         IF v_backlog = 'PB' THEN
@@ -942,6 +957,58 @@ BEGIN
             END IF;
         END IF;
 
+        IF v_dependency_status = 'OWNER_RECORD_PRESENT' AND v_owner_row_no IS NOT NULL THEN
+            SELECT
+                jsonb_build_object(
+                    'record_id', owner_pb.c_pb_id,
+                    'record_code', owner_pb.c_pb_code,
+                    'title', owner_pb.c_pb_title,
+                    'backlog', 'PB',
+                    'parent_pb_id', owner_pb.c_pb_id
+                ),
+                owner_pb.c_pb_id
+            INTO v_owner_record, v_owner_parent_pb_id
+            FROM pulsar.table_1 AS owner_rule
+            INNER JOIN pulsar.t_cln_product_backlog AS owner_pb
+                ON owner_pb.c_project_id = p_c_project_id
+               AND owner_pb.c_pb_is_active IS TRUE
+               AND upper(btrim(COALESCE(owner_pb.c_pb_colony_backlog, ''))) = upper(btrim(COALESCE(owner_rule.backlog, '')))
+               AND upper(btrim(COALESCE(owner_pb.c_pb_colony_inquiry, ''))) = upper(btrim(COALESCE(owner_rule.inquiry, '')))
+               AND upper(btrim(COALESCE(owner_pb.c_pb_colony_event, ''))) = upper(btrim(COALESCE(owner_rule.event, '')))
+               AND upper(btrim(COALESCE(owner_pb.c_pb_colony_reaction, ''))) = upper(btrim(COALESCE(owner_rule.reaction, '')))
+            WHERE owner_rule.row_no = v_owner_row_no
+              AND upper(btrim(COALESCE(owner_rule.backlog, ''))) = 'PB'
+            ORDER BY owner_pb.c_pb_id
+            LIMIT 1;
+
+            IF v_owner_record IS NULL THEN
+                SELECT
+                    jsonb_build_object(
+                        'record_id', owner_sb.c_sb_id,
+                        'record_code', owner_sb.c_sb_code,
+                        'title', owner_sb.c_sb_title,
+                        'backlog', 'SB',
+                        'parent_pb_id', owner_sb.c_pb_id
+                    ),
+                    owner_sb.c_pb_id
+                INTO v_owner_record, v_owner_parent_pb_id
+                FROM pulsar.table_1 AS owner_rule
+                INNER JOIN pulsar.t_cln_sprint_backlog AS owner_sb
+                    ON owner_sb.c_sb_is_active IS TRUE
+                   AND upper(btrim(COALESCE(owner_sb.c_sb_colony_backlog, ''))) = upper(btrim(COALESCE(owner_rule.backlog, '')))
+                   AND upper(btrim(COALESCE(owner_sb.c_sb_colony_inquiry, ''))) = upper(btrim(COALESCE(owner_rule.inquiry, '')))
+                   AND upper(btrim(COALESCE(owner_sb.c_sb_colony_event, ''))) = upper(btrim(COALESCE(owner_rule.event, '')))
+                   AND upper(btrim(COALESCE(owner_sb.c_sb_colony_reaction, ''))) = upper(btrim(COALESCE(owner_rule.reaction, '')))
+                INNER JOIN pulsar.t_cln_product_backlog AS owner_parent
+                    ON owner_parent.c_pb_id = owner_sb.c_pb_id
+                   AND owner_parent.c_project_id = p_c_project_id
+                WHERE owner_rule.row_no = v_owner_row_no
+                  AND upper(btrim(COALESCE(owner_rule.backlog, ''))) = 'SB'
+                ORDER BY owner_sb.c_sb_id
+                LIMIT 1;
+            END IF;
+        END IF;
+
         SELECT action_item
         INTO v_candidate
         FROM jsonb_array_elements(
@@ -953,6 +1020,30 @@ BEGIN
         ) AS action_item
         WHERE NULLIF(action_item->>'rule_row_no', '')::integer = v_rule.row_no
         LIMIT 1;
+
+        IF v_candidate IS NULL
+           AND v_rule_action = 'INSERT'
+           AND v_backlog IN ('PB', 'SB')
+           AND v_owner_row_no IS NOT NULL
+           AND v_dependency_status = 'OWNER_RECORD_PRESENT'
+           AND v_owner_record IS NOT NULL
+           AND v_existing_count = 0
+           AND NULLIF(btrim(COALESCE(v_rule.pbi_sbi, '')), '') IS NOT NULL
+           AND NULLIF(btrim(COALESCE(v_rule.inquiry, '')), '') IS NOT NULL
+           AND NULLIF(btrim(COALESCE(v_rule.event, '')), '') IS NOT NULL
+           AND NULLIF(btrim(COALESCE(v_rule.reaction, '')), '') IS NOT NULL
+           AND (p_c_pb_id IS NULL OR v_owner_parent_pb_id = p_c_pb_id)
+        THEN
+            v_candidate := jsonb_build_object(
+                'action_code', 'CREATE_TABLE1_ROW_' || v_rule.row_no::text,
+                'rule_row_no', v_rule.row_no,
+                'label', COALESCE(NULLIF(v_rule.pbi_sbi, ''), v_rule.inquiry),
+                'action_type', 'CREATE_BACKLOG_ITEM',
+                'requires_developer_selection', true
+            );
+            v_status := 'ELIGIBLE';
+            v_reason := 'The exact Owner work record exists, no matching backlog item exists, and this Table 1 rule defines an Insert action. The developer may select it for PB/SB creation.';
+        END IF;
 
         IF v_candidate IS NOT NULL THEN
             v_status := 'ELIGIBLE';
@@ -1002,25 +1093,20 @@ BEGIN
             'event', v_rule.event,
             'owner_row_no', v_owner_row_no,
             'owner_status', v_dependency_status,
+            'owner_record', v_owner_record,
             'existing_record_count', v_existing_count,
             'active_existing_record_count', v_active_existing_count,
             'existing_records', v_existing_records,
             'guidance_md_available', v_guidance_md IS NOT NULL,
             'guidance_md', v_guidance_md,
-            'guidance_pdf_available',
-                COALESCE(octet_length(v_rule.guidance_pdf) > 0, false),
+            'guidance_md_fa', v_guidance_md_fa,
+            'guidance_markdown_available', v_guidance_md IS NOT NULL OR v_guidance_md_fa IS NOT NULL,
             'evaluation_status', v_status,
             'reason', v_reason
         );
-        v_rule_matrix := v_rule_matrix || jsonb_build_array(v_rule_entry);
-
-        v_dependency_entry := jsonb_build_object(
-            'row_no', v_rule.row_no,
-            'owner_row_no', v_owner_row_no,
-            'dependency_status', v_dependency_status,
-            'owner_record_count', v_owner_record_count
-        );
-        v_dependency_matrix := v_dependency_matrix || jsonb_build_array(v_dependency_entry);
+        IF v_candidate IS NOT NULL THEN
+            v_rule_matrix := v_rule_matrix || jsonb_build_array(v_rule_entry);
+        END IF;
 
         IF v_candidate IS NOT NULL THEN
             v_option := jsonb_build_object(
@@ -1041,44 +1127,16 @@ BEGIN
                 'action', v_rule.action,
                 'rp', v_rule.rp,
                 'owner_row_no', v_owner_row_no,
+                'owner_record', v_owner_record,
+                'owner_status', v_dependency_status,
+                'guidance_md', v_guidance_md,
+                'guidance_md_fa', v_guidance_md_fa,
                 'selectable', true,
                 'selection_compatible', false,
                 'execution_contract', 'LEGACY_ALLOWLISTED_ACTION',
                 'guidance_md', v_guidance_md
             );
             v_options := v_options || jsonb_build_array(v_option);
-        ELSIF v_status = 'CONDITIONAL' THEN
-            v_option := jsonb_build_object(
-                'option_id', 'TABLE1:REVIEW:' || v_rule.row_no::text,
-                'action_code', 'REVIEW_TABLE1_RULE_' || v_rule.row_no::text,
-                'rule_row_no', v_rule.row_no,
-                'label', COALESCE(
-                    NULLIF(v_rule.pbi_sbi, ''),
-                    NULLIF(v_rule.inquiry, ''),
-                    'Review Colony rule'
-                ),
-                'target_backlog', v_rule.backlog,
-                'work_product', v_rule.pbi_sbi,
-                'event', v_rule.event,
-                'reaction', v_rule.reaction,
-                'inquiry', v_rule.inquiry,
-                'action', v_rule.action,
-                'rp', v_rule.rp,
-                'owner_row_no', v_owner_row_no,
-                'selectable', false,
-                'selection_compatible', false,
-                'review_only', true,
-                'execution_contract', 'REVIEW_ONLY',
-                'selection_block_reason', 'Required event evidence and/or Colony lifecycle-state semantics have not been verified.',
-                'description', v_reason || E'\n\nRequired evidence:\n- Verify the triggering event for this Table 1 rule.\n- Verify the project work record state against the declared Start State.\n- Confirm the intended Final State and resulting work product.',
-                'required_evidence', jsonb_build_array(
-                    'Verify the triggering event for this Table 1 rule.',
-                    'Verify the project work record state against the declared Start State.',
-                    'Confirm the intended Final State and resulting work product.'
-                ),
-                'guidance_md', v_guidance_md
-            );
-            v_review_options := v_review_options || jsonb_build_array(v_option);
         END IF;
     END LOOP;
 
@@ -1091,12 +1149,37 @@ BEGIN
                     jsonb_build_object(
                         'left_option_id', v_options->v_i->>'option_id',
                         'right_option_id', v_options->v_j->>'option_id',
-                        'compatible', false,
-                        'status', 'UNRESOLVED',
-                        'reason', 'No explicit Colony compatibility contract has been established for this option pair.'
+                        'compatible',
+                            (v_options->v_i->>'owner_row_no') = (v_options->v_j->>'owner_row_no'),
+                        'status',
+                            CASE WHEN (v_options->v_i->>'owner_row_no') = (v_options->v_j->>'owner_row_no')
+                                THEN 'COMPATIBLE' ELSE 'SEPARATE_SELECTION' END,
+                        'reason',
+                            CASE WHEN (v_options->v_i->>'owner_row_no') = (v_options->v_j->>'owner_row_no')
+                                THEN 'Both Insert actions create sibling PB/SB records under the same verified Owner record.'
+                                ELSE 'Different Owner records must be handled in separate decisions.' END
                     )
                 );
             END LOOP;
+        END LOOP;
+
+        FOR v_i IN 0..(v_option_count - 1) LOOP
+            SELECT EXISTS (
+                SELECT 1
+                FROM jsonb_array_elements(v_compatibility) AS pair
+                WHERE pair->>'compatible' = 'true'
+                  AND (
+                    pair->>'left_option_id' = v_options->v_i->>'option_id'
+                    OR pair->>'right_option_id' = v_options->v_i->>'option_id'
+                  )
+            )
+            INTO v_has_compatible_option;
+            v_options := jsonb_set(
+                v_options,
+                ARRAY[v_i::text, 'selection_compatible'],
+                to_jsonb(v_has_compatible_option),
+                true
+            );
         END LOOP;
     END IF;
 
@@ -1139,9 +1222,8 @@ BEGIN
     END IF;
 
     v_warnings := v_warnings || jsonb_build_array(
-        'PB management status and SB lifecycle-state identifiers are not assumed to be equivalent to Table 1 Start State or Final State.',
-        'Only actions already offered by the authoritative legacy guidance function are selectable in this implementation increment.',
-        'No PB/SB record is created during matrix evaluation.'
+        'Only Table 1 Insert rules with a verified active Owner record and no matching backlog item are offered for developer selection.',
+        'Update rules are not presented as record-creation options.'
     );
 
     RETURN jsonb_build_object(
@@ -1162,25 +1244,23 @@ BEGIN
         'source_schema', jsonb_build_object(
             'owner_column_available', v_owner_column_available,
             'guidance_md_column_available', v_guidance_md_column_available,
+            'guidance_md_fa_column_available', v_guidance_md_fa_column_available,
             'rule_count', jsonb_array_length(v_rule_matrix)
         ),
         'summary', jsonb_build_object(
             'rule_status_counts', v_summary,
             'eligible_option_count', v_option_count,
-            'conditional_review_option_count', jsonb_array_length(v_review_options),
-            'total_decision_option_count', v_option_count + jsonb_array_length(v_review_options),
+            'total_decision_option_count', v_option_count,
             'unresolved_rule_count', v_unresolved_count,
             'owner_root_rule_count', v_owner_root_count,
             'owner_unassigned_rule_count', v_owner_unassigned_count,
             'owner_cycle_rule_count', cardinality(v_owner_cycle_rows)
         ),
         'rule_evaluation_matrix', v_rule_matrix,
-        'dependency_matrix', v_dependency_matrix,
         'development_decision', jsonb_build_object(
-            'options', v_options || v_review_options,
+            'options', v_options,
             'compatibility_matrix', v_compatibility,
             'selection_mode', CASE
-                WHEN v_option_count = 0 AND jsonb_array_length(v_review_options) > 0 THEN 'REVIEW_ONLY_NO_SELECTABLE_OPTIONS'
                 WHEN v_option_count = 0 THEN 'NO_OPTIONS_AVAILABLE'
                 WHEN v_option_count = 1 THEN 'SINGLE_OPTION_REQUIRES_CONFIRMATION'
                 ELSE 'SINGLE_SELECT_UNTIL_COMPATIBILITY_IS_PROVEN'
@@ -1234,7 +1314,7 @@ ALTER FUNCTION pulsar.fn_colony_guidance(bigint, bigint)
     OWNER TO postgres;
 
 COMMENT ON FUNCTION pulsar.fn_colony_guidance(bigint, bigint)
-IS 'Returns read-only Colony guidance enriched with deterministic Table 1 rule, dependency, and development decision matrices; all mutations require explicit developer selection through the controlled PULSAR workflow';
+IS 'Returns actionable Colony development guidance and selectable Table 1 Insert options; PB/SB creation is delegated to the explicit, server-revalidated fn_colony_create_table1_backlog_item handler';
 
 
 
