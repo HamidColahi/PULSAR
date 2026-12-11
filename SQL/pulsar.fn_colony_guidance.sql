@@ -680,6 +680,7 @@ DECLARE
     v_i integer;
     v_j integer;
     v_summary jsonb;
+    v_warnings jsonb := '[]'::jsonb;
     v_unresolved_count bigint := 0;
     v_owner_unassigned_count bigint := 0;
 BEGIN
@@ -1012,6 +1013,31 @@ BEGIN
         GROUP BY item->>'evaluation_status'
     ) AS status_summary;
 
+    IF NOT v_owner_column_available THEN
+        v_warnings := v_warnings || jsonb_build_array(
+            'The Owner column is not available in the deployed Table 1 schema.'
+        );
+    ELSIF v_owner_unassigned_count > 0 THEN
+        v_warnings := v_warnings || jsonb_build_array(
+            format(
+                '%s Table 1 rows have no Owner reference; root rows must be distinguished from unassigned relationships before dependency decisions are finalized.',
+                v_owner_unassigned_count
+            )
+        );
+    END IF;
+
+    IF v_unresolved_count > 0 THEN
+        v_warnings := v_warnings || jsonb_build_array(
+            'Some rules remain unresolved because the current PB/SB schema does not yet provide a complete authoritative mapping to Table 1 Start State and Final State semantics.'
+        );
+    END IF;
+
+    v_warnings := v_warnings || jsonb_build_array(
+        'PB management status and SB lifecycle-state identifiers are not assumed to be equivalent to Table 1 Start State or Final State.',
+        'Only actions already offered by the authoritative legacy guidance function are selectable in this implementation increment.',
+        'No PB/SB record is created during matrix evaluation.'
+    );
+
     RETURN jsonb_build_object(
         'engine_version', '1.0',
         'status', CASE
@@ -1046,11 +1072,7 @@ BEGIN
             END,
             'mutation_performed', false
         ),
-        'warnings', jsonb_build_array(
-            'PB management status and SB lifecycle-state identifiers are not assumed to be equivalent to Table 1 Start State or Final State.',
-            'Only actions already offered by the authoritative legacy guidance function are selectable in this implementation increment.',
-            'No PB/SB record is created during matrix evaluation.'
-        )
+        'warnings', v_warnings
     );
 END;
 $$;
