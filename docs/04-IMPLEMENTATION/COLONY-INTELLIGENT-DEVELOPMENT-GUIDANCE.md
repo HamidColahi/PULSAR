@@ -2,6 +2,8 @@
 
 # 001 — Colony Intelligent Development Guidance Workflow
 
+> **Architecture supersession notice — 2026-12-11:** This document preserves the earlier workflow baseline and implementation history. For the current target architecture of `pulsar.fn_colony_guidance`, the full Table 1 state/rule matrix, selectable multi-option planning, and lifecycle-wide PB/SB workflow, use [Colony Table 1 State Matrix and Development Guidance Engine](./COLONY-TABLE1-STATE-MATRIX-AND-GUIDANCE-ENGINE.md). Where this document describes a dedicated Colony Guidance launcher, floating panel, custom workspace, or earlier execution boundary, that description is historical and is superseded by the current decision to invoke the Function through the standard PULSAR Function Panel. Do not use this historical UI description as the implementation target.
+
 | Document metadata | Value |
 |---|---|
 | Document ID | COL-ARCH-WF-001 |
