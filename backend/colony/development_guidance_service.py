@@ -197,7 +197,13 @@ class ColonyDevelopmentGuidanceService:
             )
 
         guidance = await self.evaluate_project(project_id, pb_id)
-        available_actions = guidance.get("recommended_actions") or []
+        decision_engine = guidance.get("decision_engine") or {}
+        decision = decision_engine.get("development_decision") or {}
+        decision_options = decision.get("options") or []
+        available_actions = [
+            *(guidance.get("recommended_actions") or []),
+            *(item for item in decision_options if isinstance(item, dict) and item.get("selectable") is True),
+        ]
         action_by_code = {
             action.get("action_code"): action
             for action in available_actions
@@ -253,13 +259,17 @@ class ColonyDevelopmentGuidanceService:
             "RUN_COLONY_INCEPTION": "pulsar.fn_colony_inception",
             "CREATE_PRIMARY_USECASE": "pulsar.fn_colony_create_primary_usecase",
         }
-        unresolved_codes = [
-            code for code in normalized_codes
-            if code not in action_functions
-        ]
-        if unresolved_codes:
+        generic_row_numbers: dict[str, int] = {}
+        for code in normalized_codes:
+            if code in action_functions:
+                continue
+            if code.startswith("CREATE_TABLE1_ROW_"):
+                suffix = code.removeprefix("CREATE_TABLE1_ROW_")
+                if suffix.isdigit() and int(suffix) > 0:
+                    generic_row_numbers[code] = int(suffix)
+                    continue
             raise ColonyDevelopmentGuidanceError(
-                "One or more selected development options are review-only or have no approved execution handler.",
+                "One or more selected development options have no approved PB/SB creation handler.",
                 409,
             )
 
@@ -267,18 +277,33 @@ class ColonyDevelopmentGuidanceService:
 
         try:
             for code in normalized_codes:
-                function_name = action_functions[code]
-
-                result = await self.session.execute(
-                    text(
+                if code in action_functions:
+                    function_name = action_functions[code]
+                    statement = text(
                         f"""
                         SELECT {function_name}(
                             CAST(:project_id AS bigint)
                         ) AS result
                         """
-                    ),
-                    {"project_id": project_id},
-                )
+                    )
+                    parameters = {"project_id": project_id}
+                else:
+                    statement = text(
+                        """
+                        SELECT pulsar.fn_colony_create_table1_backlog_item(
+                            CAST(:project_id AS bigint),
+                            CAST(:row_no AS integer),
+                            CAST(:pb_id AS bigint)
+                        ) AS result
+                        """
+                    )
+                    parameters = {
+                        "project_id": project_id,
+                        "row_no": generic_row_numbers[code],
+                        "pb_id": pb_id,
+                    }
+
+                result = await self.session.execute(statement, parameters)
                 payload = self._normalize_result(result.scalar_one_or_none())
                 status = str(payload.get("status") or "UNKNOWN").upper()
                 if status not in {"CREATED", "ALREADY_EXISTS", "ALREADY_INITIALIZED"}:
@@ -350,6 +375,9 @@ class ColonyDevelopmentGuidanceService:
         payload["guidance_source"] = "pulsar.fn_colony_guidance(bigint, bigint)"
         payload["evaluation_mode"] = "READ_ONLY"
         payload["mutation_performed"] = payload.get("mutation_performed") is True
+        decision_engine = payload.get("decision_engine") or {}
+        decision = decision_engine.get("development_decision") or {}
+        decision_options = decision.get("options") or []
         executable_action_codes = {
             "RUN_COLONY_INCEPTION",
             "CREATE_PRIMARY_USECASE",
@@ -357,5 +385,8 @@ class ColonyDevelopmentGuidanceService:
         payload["selection_supported"] = any(
             action.get("action_code") in executable_action_codes
             for action in (payload.get("recommended_actions") or [])
+        ) or any(
+            isinstance(option, dict) and option.get("selectable") is True
+            for option in decision_options
         )
         return payload
