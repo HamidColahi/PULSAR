@@ -501,15 +501,35 @@ async function handleColonyOptionSelection(actionCodes) {
   const source = lastPanelFunctionPayload.value
   const parameters = source?.parameters || {}
   const record = source?.selectedRecord || {}
+
+  // Parent Record values are the canonical navigation context for nested
+  // backlog pages. Merge them without assuming a specific parent component.
+  const parentRecordValues = parentRecordContext.value.reduce(
+    (values, parent) => Object.assign(values, parent.values || {}),
+    {}
+  )
+  const runtimeParentRecords = Array.isArray(props.runtimeContext?.parent_record_context)
+    ? props.runtimeContext.parent_record_context.reduce(
+        (values, parent) => Object.assign(values, parent?.values || {}),
+        {}
+      )
+    : {}
+
   const projectId = Number(
     parameters.p_c_project_id ??
     record.c_project_id ??
     record.project_id ??
+    parentRecordValues.c_project_id ??
+    parentRecordValues.project_id ??
+    runtimeParentRecords.c_project_id ??
+    runtimeParentRecords.project_id ??
     props.runtimeContext?.c_project_id
   )
   const rawPbId =
     parameters.p_c_pb_id ??
     record.c_pb_id ??
+    parentRecordValues.c_pb_id ??
+    runtimeParentRecords.c_pb_id ??
     null
   const pbId = rawPbId === null || rawPbId === undefined || rawPbId === ''
     ? null
