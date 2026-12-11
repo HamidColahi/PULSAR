@@ -194,6 +194,19 @@ SET
                   ]
                 },
                 {
+                  "key": "compatibility_matrix",
+                  "title": "Option Compatibility Matrix",
+                  "type": "table",
+                  "path": "decision_engine.development_decision.compatibility_matrix",
+                  "columns": [
+                    {"path": "left_option_id", "label": "Option A"},
+                    {"path": "right_option_id", "label": "Option B"},
+                    {"path": "compatible", "label": "Compatible"},
+                    {"path": "status", "label": "Evaluation"},
+                    {"path": "reason", "label": "Rationale"}
+                  ]
+                },
+                {
                   "key": "development_decision",
                   "title": "Development Decision Matrix",
                   "type": "decision_options",
@@ -281,6 +294,8 @@ FROM (
         ('pulsar.colony.guidance.section.rule_evaluation_matrix', 'fa', 'ماتریس ارزیابی قواعد'),
         ('pulsar.colony.guidance.section.dependency_matrix', 'en', 'Owner Dependency Matrix'),
         ('pulsar.colony.guidance.section.dependency_matrix', 'fa', 'ماتریس وابستگی Owner'),
+        ('pulsar.colony.guidance.section.compatibility_matrix', 'en', 'Option Compatibility Matrix'),
+        ('pulsar.colony.guidance.section.compatibility_matrix', 'fa', 'ماتریس سازگاری گزینه‌ها'),
         ('pulsar.colony.guidance.section.development_decision', 'en', 'Development Decision Matrix'),
         ('pulsar.colony.guidance.section.development_decision', 'fa', 'ماتریس تصمیم توسعه'),
         ('pulsar.colony.guidance.section.decision_engine_warnings', 'en', 'Decision Engine Warnings'),
