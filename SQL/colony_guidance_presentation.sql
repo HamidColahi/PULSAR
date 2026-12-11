@@ -180,6 +180,7 @@ SET
                     {"path": "owner_row_no", "label": "Owner Row"},
                     {"path": "owner_status", "label": "Owner Status"},
                     {"path": "existing_record_count", "label": "Existing Records"},
+                    {"path": "active_existing_record_count", "label": "Active Existing Records"},
                     {"path": "evaluation_status", "label": "Evaluation"},
                     {"path": "reason", "label": "Evaluation Rationale"}
                   ]
@@ -310,6 +311,8 @@ FROM (
         ('pulsar.colony.guidance.field.owner_status', 'en', 'Owner Status'),
         ('pulsar.colony.guidance.field.owner_status', 'fa', 'وضعیت Owner'),
         ('pulsar.colony.guidance.field.existing_record_count', 'en', 'Existing Records'),
+        ('pulsar.colony.guidance.field.active_existing_record_count', 'en', 'Active Existing Records'),
+        ('pulsar.colony.guidance.field.active_existing_record_count', 'fa', 'رکوردهای فعال موجود'),
         ('pulsar.colony.guidance.field.existing_record_count', 'fa', 'رکوردهای موجود'),
         ('pulsar.colony.guidance.field.evaluation_status', 'en', 'Evaluation Status'),
         ('pulsar.colony.guidance.field.evaluation_status', 'fa', 'وضعیت ارزیابی'),
