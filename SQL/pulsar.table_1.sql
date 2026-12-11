@@ -28,6 +28,9 @@ ALTER TABLE IF EXISTS pulsar.table_1
     ADD COLUMN IF NOT EXISTS guidance_md text COLLATE pg_catalog."default";
 
 ALTER TABLE IF EXISTS pulsar.table_1
+    ADD COLUMN IF NOT EXISTS guidance_md_fa text COLLATE pg_catalog."default";
+
+ALTER TABLE IF EXISTS pulsar.table_1
     ADD COLUMN IF NOT EXISTS owner_row_no integer;
 
 DO $
@@ -107,6 +110,9 @@ CREATE INDEX IF NOT EXISTS ix_table_1_inquiry
 
 COMMENT ON COLUMN pulsar.table_1.guidance_md
     IS 'Canonical Markdown guidance for the Colony methodology rule';
+
+COMMENT ON COLUMN pulsar.table_1.guidance_md_fa
+    IS 'Persian Markdown guidance for the Colony methodology rule';
 
 COMMENT ON COLUMN pulsar.table_1.owner_row_no
     IS 'References the methodological Owner rule in pulsar.table_1; it is not a developer ownership field';
