@@ -403,9 +403,9 @@ function formatValue(value) {
 
 function badgeClass(value) {
   const normalized = String(value ?? '').trim().toUpperCase()
-  if (['SUCCESS', 'READY', 'MATCHED', 'COMPLETED', 'APPROVED'].includes(normalized)) return 'badge-success'
-  if (['WARNING', 'PENDING', 'DRAFT', 'CONTINUE'].includes(normalized)) return 'badge-warning'
-  if (['ERROR', 'FAILED', 'CONFLICT', 'STOPPED'].includes(normalized)) return 'badge-danger'
+  if (['SUCCESS', 'READY', 'MATCHED', 'COMPLETED', 'APPROVED', 'ELIGIBLE'].includes(normalized)) return 'badge-success'
+  if (['WARNING', 'PENDING', 'DRAFT', 'CONTINUE', 'PARTIAL_SEMANTICS', 'CONDITIONAL', 'UNRESOLVED'].includes(normalized)) return 'badge-warning'
+  if (['ERROR', 'FAILED', 'CONFLICT', 'STOPPED', 'BLOCKED'].includes(normalized)) return 'badge-danger'
   return 'badge-neutral'
 }
 </script>
