@@ -1071,6 +1071,7 @@ BEGIN
                 'review_only', true,
                 'execution_contract', 'REVIEW_ONLY',
                 'selection_block_reason', 'Required event evidence and/or Colony lifecycle-state semantics have not been verified.',
+                'description', v_reason || E'\n\nRequired evidence:\n- Verify the triggering event for this Table 1 rule.\n- Verify the project work record state against the declared Start State.\n- Confirm the intended Final State and resulting work product.',
                 'required_evidence', jsonb_build_array(
                     'Verify the triggering event for this Table 1 rule.',
                     'Verify the project work record state against the declared Start State.',
