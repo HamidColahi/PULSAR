@@ -75,8 +75,8 @@ BEGIN
         FROM jsonb_array_elements(v_definition.parameter_definition)
              WITH ORDINALITY AS p(item, ordinal)
     ),
-    log_state = 'updated',
-    log_date = CURRENT_TIMESTAMP
+    updated_by = CURRENT_USER,
+    updated_at = CURRENT_TIMESTAMP
     WHERE schema_name = 'pulsar'
       AND function_name = 'fn_colony_guidance';
 
