@@ -686,6 +686,7 @@ DECLARE
     v_unresolved_count bigint := 0;
     v_owner_unassigned_count bigint := 0;
     v_owner_root_count bigint := 0;
+    v_owner_cycle_rows integer[] := ARRAY[]::integer[];
 BEGIN
     IF p_c_project_id IS NULL OR NOT EXISTS (
         SELECT 1
@@ -725,6 +726,42 @@ BEGIN
           AND column_name = 'guidance_md'
     )
     INTO v_guidance_md_column_available;
+
+    IF v_owner_column_available THEN
+        WITH RECURSIVE owner_walk(
+            start_row_no,
+            current_row_no,
+            owner_path,
+            cycle_detected
+        ) AS (
+            SELECT
+                t.row_no,
+                t.row_no,
+                ARRAY[t.row_no]::integer[],
+                false
+            FROM pulsar.table_1 AS t
+
+            UNION ALL
+
+            SELECT
+                walk.start_row_no,
+                current_rule.owner_row_no,
+                walk.owner_path || current_rule.owner_row_no,
+                current_rule.owner_row_no = ANY(walk.owner_path)
+            FROM owner_walk AS walk
+            INNER JOIN pulsar.table_1 AS current_rule
+                ON current_rule.row_no = walk.current_row_no
+            WHERE current_rule.owner_row_no IS NOT NULL
+              AND NOT walk.cycle_detected
+        )
+        SELECT COALESCE(
+            array_agg(DISTINCT start_row_no)
+                FILTER (WHERE cycle_detected),
+            ARRAY[]::integer[]
+        )
+        INTO v_owner_cycle_rows
+        FROM owner_walk;
+    END IF;
 
     FOR v_rule IN
         SELECT t.*
@@ -818,7 +855,9 @@ BEGIN
             v_reason := 'The Table 1 backlog value is not a supported PB or SB destination.';
         END IF;
 
-        IF v_owner_column_available AND v_owner_row_no IS NOT NULL THEN
+        IF v_owner_column_available AND v_rule.row_no = ANY(v_owner_cycle_rows) THEN
+            v_dependency_status := 'OWNER_CYCLE_DETECTED';
+        ELSIF v_owner_column_available AND v_owner_row_no IS NOT NULL THEN
             IF NOT EXISTS (
                 SELECT 1
                 FROM pulsar.table_1 AS owner_rule
@@ -913,6 +952,7 @@ BEGIN
                 v_reason := 'A planning record with the exact Table 1 backlog, inquiry, event, and reaction mapping already exists in this project context. This means planned, not necessarily completed.';
             ELSIF v_dependency_status = 'INVALID_OWNER_REFERENCE'
                OR v_dependency_status = 'SELF_REFERENCE'
+               OR v_dependency_status = 'OWNER_CYCLE_DETECTED'
                OR v_dependency_status = 'OWNER_RECORD_MISSING' THEN
                 v_status := 'BLOCKED';
                 v_reason := 'The declared Owner rule is invalid or its corresponding project work record is not present.';
@@ -1033,6 +1073,15 @@ BEGIN
         );
     END IF;
 
+    IF cardinality(v_owner_cycle_rows) > 0 THEN
+        v_warnings := v_warnings || jsonb_build_array(
+            format(
+                'The Owner graph contains a cycle affecting %s Table 1 rows; those rules are blocked.',
+                cardinality(v_owner_cycle_rows)
+            )
+        );
+    END IF;
+
     IF v_unresolved_count > 0 THEN
         v_warnings := v_warnings || jsonb_build_array(
             'Some rules remain unresolved because the current PB/SB schema does not yet provide a complete authoritative mapping to Table 1 Start State and Final State semantics.'
@@ -1067,7 +1116,8 @@ BEGIN
             'eligible_option_count', v_option_count,
             'unresolved_rule_count', v_unresolved_count,
             'owner_root_rule_count', v_owner_root_count,
-            'owner_unassigned_rule_count', v_owner_unassigned_count
+            'owner_unassigned_rule_count', v_owner_unassigned_count,
+            'owner_cycle_rule_count', cardinality(v_owner_cycle_rows)
         ),
         'rule_evaluation_matrix', v_rule_matrix,
         'dependency_matrix', v_dependency_matrix,
