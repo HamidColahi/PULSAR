@@ -493,7 +493,9 @@ async function handleColonyOptionSelection(actionCodes) {
   const pbId = rawPbId === null || rawPbId === undefined || rawPbId === ''
     ? null
     : Number(rawPbId)
-  const pageKey = source?.cartableKey || props.pageTitleKey
+  const pageKey = typeof source?.cartableKey === 'string' && source.cartableKey.startsWith('page_t_cln_')
+    ? source.cartableKey
+    : props.pageTitleKey
 
   if (!Number.isInteger(projectId) || projectId < 1) {
     panelFunctionError.value = 'The current Function Panel context does not contain a valid Colony project identifier.'
