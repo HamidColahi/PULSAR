@@ -169,6 +169,9 @@ async function deactivateRecord(record) {
 }
 
 watch(language, loadTranslations)
+watch(launchParameters, value => {
+  if (typeof value.search === 'string') search.value = value.search
+}, { immediate: true, deep: true })
 watch([effectiveTemplateId, effectiveTemplateType], loadRecords)
 onMounted(async () => {
   await loadTranslations()
