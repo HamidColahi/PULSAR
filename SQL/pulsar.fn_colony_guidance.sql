@@ -769,7 +769,6 @@ BEGIN
             INTO v_existing_count, v_existing_records
             FROM pulsar.t_cln_product_backlog AS b
             WHERE b.c_project_id = p_c_project_id
-              AND (p_c_pb_id IS NULL OR b.c_pb_id = p_c_pb_id)
               AND upper(btrim(COALESCE(b.c_pb_colony_backlog, ''))) = v_backlog
               AND upper(btrim(COALESCE(b.c_pb_colony_inquiry, ''))) =
                     upper(btrim(COALESCE(v_rule.inquiry, '')))
@@ -937,7 +936,7 @@ BEGIN
             'existing_record_count', v_existing_count,
             'existing_records', v_existing_records,
             'guidance_md_available', v_guidance_md IS NOT NULL,
-            'guidance_md', CASE WHEN v_candidate IS NOT NULL THEN v_guidance_md ELSE NULL END,
+            'guidance_md', v_guidance_md,
             'guidance_pdf_available',
                 COALESCE(
                     (to_jsonb(v_rule)->>'guidance_pdf') IS NOT NULL
