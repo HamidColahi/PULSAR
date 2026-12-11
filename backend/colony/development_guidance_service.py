@@ -276,7 +276,7 @@ class ColonyDevelopmentGuidanceService:
                 )
                 payload = self._normalize_result(result.scalar_one_or_none())
                 status = str(payload.get("status") or "UNKNOWN").upper()
-                if status not in {"CREATED", "ALREADY_EXISTS"}:
+                if status not in {"CREATED", "ALREADY_EXISTS", "ALREADY_INITIALIZED"}:
                     raise ColonyDevelopmentGuidanceError(
                         "A selected Colony operation did not return a recognized successful result.",
                         409,
