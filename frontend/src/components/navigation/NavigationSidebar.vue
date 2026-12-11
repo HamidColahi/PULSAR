@@ -141,8 +141,8 @@ async function toggleFavorite(item) {
     <Transition name="navigation-drawer">
       <div v-if="open" class="fixed inset-0 z-[70] flex" :dir="isRtl ? 'rtl' : 'ltr'">
         <button type="button" class="absolute inset-0 bg-slate-950/45 backdrop-blur-[2px]" aria-label="Close navigation" @click="close"></button>
-        <aside class="relative flex h-full w-[min(88vw,360px)] flex-col border-e border-border bg-panel shadow-2xl">
-          <div class="flex items-center justify-between border-b border-border px-4 py-4">
+        <aside class="pulsar-navigation-drawer relative flex h-full w-[min(88vw,360px)] flex-col border-e border-border bg-panel shadow-2xl">
+          <div class="pulsar-navigation-heading flex items-center justify-between border-b border-border px-4 py-4">
             <div class="flex items-center gap-2 text-sm font-bold text-label">
               <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h16" /></svg>
@@ -154,17 +154,17 @@ async function toggleFavorite(item) {
             </button>
           </div>
 
-          <div class="border-b border-border p-2">
+          <div class="pulsar-navigation-dashboard border-b border-border p-2">
             <button type="button" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm font-semibold text-label transition hover:bg-primary/10 hover:text-primary" @click="goToDashboard">
               <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z" /></svg>
               {{ t('navigation.dashboard', 'Dashboard') }}
             </button>
           </div>
 
-          <div class="border-b border-border p-3">
+          <div class="pulsar-navigation-search border-b border-border p-3">
             <div class="relative">
               <svg class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
-              <input v-model="searchText" type="search" class="w-full rounded-xl border border-border bg-panel py-2.5 ps-10 pe-3 text-sm text-label outline-none focus:border-focus" :placeholder="t('navigation.search', 'Search permitted pages...')" />
+              <input v-model="searchText" type="search" class="pulsar-navigation-search-field w-full rounded-xl border border-border bg-panel py-2.5 ps-10 pe-3 text-sm text-label outline-none focus:border-focus" :placeholder="t('navigation.search', 'Search permitted pages...')" />
             </div>
           </div>
 
