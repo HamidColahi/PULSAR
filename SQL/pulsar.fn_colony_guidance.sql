@@ -1,6 +1,43 @@
+
+-- Extend Table 1 with explicit Owner and Markdown guidance metadata.
+ALTER TABLE pulsar.table_1
+    ADD COLUMN IF NOT EXISTS owner_row_no integer;
+
+ALTER TABLE pulsar.table_1
+    ADD COLUMN IF NOT EXISTS guidance_md text;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_constraint
+        WHERE conrelid = 'pulsar.table_1'::regclass
+          AND conname = 'fk_table_1_ref_table_1'
+    ) THEN
+        ALTER TABLE pulsar.table_1
+            ADD CONSTRAINT fk_table_1_ref_table_1
+            FOREIGN KEY (owner_row_no)
+            REFERENCES pulsar.table_1 (row_no)
+            MATCH SIMPLE
+            ON UPDATE NO ACTION
+            ON DELETE NO ACTION
+            NOT VALID;
+    END IF;
+END;
+$$;
+
+CREATE INDEX IF NOT EXISTS ix_table_1_owner_row_no
+    ON pulsar.table_1 (owner_row_no);
+
+COMMENT ON COLUMN pulsar.table_1.owner_row_no
+IS 'References the methodological Owner rule in pulsar.table_1; it is not a developer ownership field';
+
+COMMENT ON COLUMN pulsar.table_1.guidance_md
+IS 'Canonical Markdown guidance for the Colony Table 1 rule; the PDF reference remains stored separately';
+
 -- FUNCTION: pulsar.fn_colony_guidance(bigint, bigint)
 
-CREATE OR REPLACE FUNCTION pulsar.fn_colony_guidance(
+CREATE OR REPLACE FUNCTION pulsar.fn_colony_guidance_legacy(
 	p_c_project_id bigint,
 	p_c_pb_id bigint DEFAULT NULL::bigint)
     RETURNS jsonb
@@ -601,5 +638,472 @@ $BODY$;
 ALTER FUNCTION pulsar.fn_colony_guidance(bigint, bigint)
     OWNER TO postgres;
 
-COMMENT ON FUNCTION pulsar.fn_colony_guidance(bigint, bigint)
+COMMENT ON FUNCTION pulsar.fn_colony_guidance_legacy(bigint, bigint)
     IS 'Provides read-only Colony guidance using the exact four-field methodology mapping; does not infer transitions from PB titles, types, or statuses.';
+
+
+
+-- Deterministic, read-only Table 1 matrix. Unknown semantics remain explicit.
+CREATE OR REPLACE FUNCTION pulsar.fn_colony_table1_state_matrix(
+    p_c_project_id bigint,
+    p_c_pb_id bigint,
+    p_legacy_result jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+PARALLEL UNSAFE
+AS $$
+DECLARE
+    v_rule record;
+    v_owner_row_no integer;
+    v_owner_column_available boolean;
+    v_guidance_md_column_available boolean;
+    v_guidance_md text;
+    v_owner_record_count bigint;
+    v_existing_count bigint;
+    v_existing_records jsonb;
+    v_candidate jsonb;
+    v_option jsonb;
+    v_rule_entry jsonb;
+    v_dependency_entry jsonb;
+    v_rule_matrix jsonb := '[]'::jsonb;
+    v_dependency_matrix jsonb := '[]'::jsonb;
+    v_options jsonb := '[]'::jsonb;
+    v_compatibility jsonb := '[]'::jsonb;
+    v_status text;
+    v_reason text;
+    v_dependency_status text;
+    v_rule_action text;
+    v_backlog text;
+    v_option_count integer := 0;
+    v_i integer;
+    v_j integer;
+    v_summary jsonb;
+    v_unresolved_count bigint := 0;
+    v_owner_unassigned_count bigint := 0;
+BEGIN
+    IF p_c_project_id IS NULL OR NOT EXISTS (
+        SELECT 1
+        FROM pulsar.t_cln_project AS p
+        WHERE p.c_project_id = p_c_project_id
+    ) THEN
+        RETURN jsonb_build_object(
+            'engine_version', '1.0',
+            'status', 'PROJECT_CONTEXT_UNAVAILABLE',
+            'rule_evaluation_matrix', '[]'::jsonb,
+            'dependency_matrix', '[]'::jsonb,
+            'development_decision', jsonb_build_object(
+                'options', '[]'::jsonb,
+                'compatibility_matrix', '[]'::jsonb,
+                'selection_mode', 'DISABLED'
+            ),
+            'warnings', jsonb_build_array(
+                'A valid project context is required for Table 1 evaluation.'
+            )
+        );
+    END IF;
+
+    SELECT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'pulsar'
+          AND table_name = 'table_1'
+          AND column_name = 'owner_row_no'
+    )
+    INTO v_owner_column_available;
+
+    SELECT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'pulsar'
+          AND table_name = 'table_1'
+          AND column_name = 'guidance_md'
+    )
+    INTO v_guidance_md_column_available;
+
+    FOR v_rule IN
+        SELECT t.*
+        FROM pulsar.table_1 AS t
+        ORDER BY t.row_no
+    LOOP
+        v_owner_row_no := NULL;
+        v_guidance_md := NULL;
+        v_owner_record_count := 0;
+        v_existing_count := 0;
+        v_existing_records := '[]'::jsonb;
+        v_candidate := NULL;
+        v_status := 'UNRESOLVED';
+        v_reason := 'The rule is inventoried, but its complete event and lifecycle-state semantics are not yet proven by the current project evidence.';
+        v_dependency_status := 'UNRESOLVED';
+        v_rule_action := upper(btrim(COALESCE(v_rule.action, '')));
+        v_backlog := upper(btrim(COALESCE(v_rule.backlog, '')));
+
+        IF v_owner_column_available THEN
+            v_owner_row_no := NULLIF(to_jsonb(v_rule)->>'owner_row_no', '')::integer;
+        END IF;
+
+        IF v_guidance_md_column_available THEN
+            v_guidance_md := NULLIF(to_jsonb(v_rule)->>'guidance_md', '');
+        END IF;
+
+        IF v_backlog = 'PB' THEN
+            SELECT
+                COUNT(*),
+                COALESCE(
+                    jsonb_agg(
+                        jsonb_build_object(
+                            'record_id', b.c_pb_id,
+                            'record_code', b.c_pb_code,
+                            'title', b.c_pb_title,
+                            'management_status', b.c_pb_status,
+                            'is_active', b.c_pb_is_active,
+                            'owner_id', b.c_pb_owner_id,
+                            'assignee_id', b.c_pb_assignee_id,
+                            'parent_id', b.c_pb_parent_id
+                        )
+                        ORDER BY b.c_pb_id
+                    ),
+                    '[]'::jsonb
+                )
+            INTO v_existing_count, v_existing_records
+            FROM pulsar.t_cln_product_backlog AS b
+            WHERE b.c_project_id = p_c_project_id
+              AND (p_c_pb_id IS NULL OR b.c_pb_id = p_c_pb_id)
+              AND upper(btrim(COALESCE(b.c_pb_colony_backlog, ''))) = v_backlog
+              AND upper(btrim(COALESCE(b.c_pb_colony_inquiry, ''))) =
+                    upper(btrim(COALESCE(v_rule.inquiry, '')))
+              AND upper(btrim(COALESCE(b.c_pb_colony_event, ''))) =
+                    upper(btrim(COALESCE(v_rule.event, '')))
+              AND upper(btrim(COALESCE(b.c_pb_colony_reaction, ''))) =
+                    upper(btrim(COALESCE(v_rule.reaction, '')));
+        ELSIF v_backlog = 'SB' THEN
+            SELECT
+                COUNT(*),
+                COALESCE(
+                    jsonb_agg(
+                        jsonb_build_object(
+                            'record_id', sb.c_sb_id,
+                            'record_code', sb.c_sb_code,
+                            'title', sb.c_sb_title,
+                            'management_status', sb.c_sb_status,
+                            'lifecycle_state_id', sb.c61_state,
+                            'is_active', sb.c_sb_is_active,
+                            'owner_id', sb.c_sb_owner_id,
+                            'assignee_id', sb.c_sb_assignee_id,
+                            'parent_pb_id', sb.c_pb_id
+                        )
+                        ORDER BY sb.c_sb_id
+                    ),
+                    '[]'::jsonb
+                )
+            INTO v_existing_count, v_existing_records
+            FROM pulsar.t_cln_sprint_backlog AS sb
+            INNER JOIN pulsar.t_cln_product_backlog AS pb
+                ON pb.c_pb_id = sb.c_pb_id
+            WHERE pb.c_project_id = p_c_project_id
+              AND (p_c_pb_id IS NULL OR sb.c_pb_id = p_c_pb_id)
+              AND upper(btrim(COALESCE(sb.c_sb_colony_backlog, ''))) = v_backlog
+              AND upper(btrim(COALESCE(sb.c_sb_colony_inquiry, ''))) =
+                    upper(btrim(COALESCE(v_rule.inquiry, '')))
+              AND upper(btrim(COALESCE(sb.c_sb_colony_event, ''))) =
+                    upper(btrim(COALESCE(v_rule.event, '')))
+              AND upper(btrim(COALESCE(sb.c_sb_colony_reaction, ''))) =
+                    upper(btrim(COALESCE(v_rule.reaction, '')));
+        ELSE
+            v_status := 'NOT_APPLICABLE';
+            v_reason := 'The Table 1 backlog value is not a supported PB or SB destination.';
+        END IF;
+
+        IF v_owner_column_available AND v_owner_row_no IS NOT NULL THEN
+            IF NOT EXISTS (
+                SELECT 1
+                FROM pulsar.table_1 AS owner_rule
+                WHERE owner_rule.row_no = v_owner_row_no
+            ) THEN
+                v_dependency_status := 'INVALID_OWNER_REFERENCE';
+            ELSIF v_owner_row_no = v_rule.row_no THEN
+                v_dependency_status := 'SELF_REFERENCE';
+            ELSE
+                SELECT COUNT(*)
+                INTO v_owner_record_count
+                FROM pulsar.table_1 AS owner_rule
+                WHERE owner_rule.row_no = v_owner_row_no
+                  AND (
+                    (
+                        upper(btrim(COALESCE(owner_rule.backlog, ''))) = 'PB'
+                        AND EXISTS (
+                            SELECT 1
+                            FROM pulsar.t_cln_product_backlog AS owner_pb
+                            WHERE owner_pb.c_project_id = p_c_project_id
+                              AND (p_c_pb_id IS NULL OR owner_pb.c_pb_id = p_c_pb_id)
+                              AND upper(btrim(COALESCE(owner_pb.c_pb_colony_backlog, ''))) =
+                                    upper(btrim(COALESCE(owner_rule.backlog, '')))
+                              AND upper(btrim(COALESCE(owner_pb.c_pb_colony_inquiry, ''))) =
+                                    upper(btrim(COALESCE(owner_rule.inquiry, '')))
+                              AND upper(btrim(COALESCE(owner_pb.c_pb_colony_event, ''))) =
+                                    upper(btrim(COALESCE(owner_rule.event, '')))
+                              AND upper(btrim(COALESCE(owner_pb.c_pb_colony_reaction, ''))) =
+                                    upper(btrim(COALESCE(owner_rule.reaction, '')))
+                        )
+                    )
+                    OR
+                    (
+                        upper(btrim(COALESCE(owner_rule.backlog, ''))) = 'SB'
+                        AND EXISTS (
+                            SELECT 1
+                            FROM pulsar.t_cln_sprint_backlog AS owner_sb
+                            INNER JOIN pulsar.t_cln_product_backlog AS owner_parent
+                                ON owner_parent.c_pb_id = owner_sb.c_pb_id
+                            WHERE owner_parent.c_project_id = p_c_project_id
+                              AND (p_c_pb_id IS NULL OR owner_sb.c_pb_id = p_c_pb_id)
+                              AND upper(btrim(COALESCE(owner_sb.c_sb_colony_backlog, ''))) =
+                                    upper(btrim(COALESCE(owner_rule.backlog, '')))
+                              AND upper(btrim(COALESCE(owner_sb.c_sb_colony_inquiry, ''))) =
+                                    upper(btrim(COALESCE(owner_rule.inquiry, '')))
+                              AND upper(btrim(COALESCE(owner_sb.c_sb_colony_event, ''))) =
+                                    upper(btrim(COALESCE(owner_rule.event, '')))
+                              AND upper(btrim(COALESCE(owner_sb.c_sb_colony_reaction, ''))) =
+                                    upper(btrim(COALESCE(owner_rule.reaction, '')))
+                        )
+                    )
+                  );
+
+                v_dependency_status := CASE
+                    WHEN v_owner_record_count > 0 THEN 'OWNER_RECORD_PRESENT'
+                    ELSE 'OWNER_RECORD_MISSING'
+                END;
+            END IF;
+        ELSIF NOT v_owner_column_available THEN
+            v_dependency_status := 'OWNER_COLUMN_MISSING';
+        ELSE
+            v_dependency_status := 'OWNER_NOT_ASSIGNED';
+            v_owner_unassigned_count := v_owner_unassigned_count + 1;
+        END IF;
+
+        SELECT action_item
+        INTO v_candidate
+        FROM jsonb_array_elements(
+            CASE
+                WHEN jsonb_typeof(p_legacy_result->'recommended_actions') = 'array'
+                THEN p_legacy_result->'recommended_actions'
+                ELSE '[]'::jsonb
+            END
+        ) AS action_item
+        WHERE NULLIF(action_item->>'rule_row_no', '')::integer = v_rule.row_no
+        LIMIT 1;
+
+        IF v_candidate IS NOT NULL THEN
+            v_status := 'ELIGIBLE';
+            v_reason := 'The existing authoritative guidance path has explicitly offered this Table 1 rule for the current project context.';
+        ELSIF v_status <> 'NOT_APPLICABLE' THEN
+            IF v_rule_action IN ('INSERT', '(CREATE)') AND v_existing_count > 0 THEN
+                v_status := 'DUPLICATE';
+                v_reason := 'A planning record with the exact Table 1 backlog, inquiry, event, and reaction mapping already exists in this project context. This means planned, not necessarily completed.';
+            ELSIF v_dependency_status = 'INVALID_OWNER_REFERENCE'
+               OR v_dependency_status = 'SELF_REFERENCE'
+               OR v_dependency_status = 'OWNER_RECORD_MISSING' THEN
+                v_status := 'BLOCKED';
+                v_reason := 'The declared Owner rule is invalid or its corresponding project work record is not present.';
+            ELSIF v_dependency_status = 'OWNER_RECORD_PRESENT' THEN
+                v_status := 'CONDITIONAL';
+                v_reason := 'The Owner work record exists, but event evidence and Colony lifecycle-state semantics must still be validated before this rule can be offered.';
+            ELSIF v_rule_action = 'UPDATE' AND v_existing_count > 0 THEN
+                v_status := 'UNRESOLVED';
+                v_reason := 'A matching PB/SB record exists, but the current schema does not yet provide an authoritative mapping from its management/lifecycle state to this Table 1 Start State and Final State.';
+            ELSE
+                v_status := 'UNRESOLVED';
+                v_reason := 'The current project evidence does not prove the triggering event and required Colony state for this rule.';
+            END IF;
+        END IF;
+
+        IF v_status = 'UNRESOLVED' THEN
+            v_unresolved_count := v_unresolved_count + 1;
+        END IF;
+
+        v_rule_entry := jsonb_build_object(
+            'row_no', v_rule.row_no,
+            'pbi_sbi', v_rule.pbi_sbi,
+            'rp', v_rule.rp,
+            'backlog', v_rule.backlog,
+            'start_state', v_rule.start_state,
+            'final_state', v_rule.final_state,
+            'action', v_rule.action,
+            'inquiry', v_rule.inquiry,
+            'reaction', v_rule.reaction,
+            'event', v_rule.event,
+            'owner_row_no', v_owner_row_no,
+            'owner_status', v_dependency_status,
+            'existing_record_count', v_existing_count,
+            'existing_records', v_existing_records,
+            'guidance_md_available', v_guidance_md IS NOT NULL,
+            'guidance_md', CASE WHEN v_candidate IS NOT NULL THEN v_guidance_md ELSE NULL END,
+            'guidance_pdf_available',
+                COALESCE(
+                    (to_jsonb(v_rule)->>'guidance_pdf') IS NOT NULL
+                    AND (to_jsonb(v_rule)->>'guidance_pdf') <> '',
+                    false
+                ),
+            'evaluation_status', v_status,
+            'reason', v_reason
+        );
+        v_rule_matrix := v_rule_matrix || jsonb_build_array(v_rule_entry);
+
+        v_dependency_entry := jsonb_build_object(
+            'row_no', v_rule.row_no,
+            'owner_row_no', v_owner_row_no,
+            'dependency_status', v_dependency_status,
+            'owner_record_count', v_owner_record_count
+        );
+        v_dependency_matrix := v_dependency_matrix || jsonb_build_array(v_dependency_entry);
+
+        IF v_candidate IS NOT NULL THEN
+            v_option := jsonb_build_object(
+                'option_id', 'TABLE1:' || v_rule.row_no::text,
+                'action_code', v_candidate->>'action_code',
+                'rule_row_no', v_rule.row_no,
+                'label', COALESCE(
+                    NULLIF(v_candidate->>'label', ''),
+                    NULLIF(v_rule.pbi_sbi, ''),
+                    v_rule.inquiry
+                ),
+                'description', v_reason,
+                'target_backlog', v_rule.backlog,
+                'work_product', v_rule.pbi_sbi,
+                'event', v_rule.event,
+                'reaction', v_rule.reaction,
+                'inquiry', v_rule.inquiry,
+                'action', v_rule.action,
+                'rp', v_rule.rp,
+                'owner_row_no', v_owner_row_no,
+                'selectable', true,
+                'selection_compatible', false,
+                'execution_contract', 'LEGACY_ALLOWLISTED_ACTION',
+                'guidance_md', v_guidance_md
+            );
+            v_options := v_options || jsonb_build_array(v_option);
+        END IF;
+    END LOOP;
+
+    v_option_count := jsonb_array_length(v_options);
+
+    IF v_option_count > 1 THEN
+        FOR v_i IN 0..(v_option_count - 2) LOOP
+            FOR v_j IN (v_i + 1)..(v_option_count - 1) LOOP
+                v_compatibility := v_compatibility || jsonb_build_array(
+                    jsonb_build_object(
+                        'left_option_id', v_options->v_i->>'option_id',
+                        'right_option_id', v_options->v_j->>'option_id',
+                        'compatible', false,
+                        'status', 'UNRESOLVED',
+                        'reason', 'No explicit Colony compatibility contract has been established for this option pair.'
+                    )
+                );
+            END LOOP;
+        END LOOP;
+    END IF;
+
+    SELECT COALESCE(jsonb_object_agg(status_code, status_count), '{}'::jsonb)
+    INTO v_summary
+    FROM (
+        SELECT
+            item->>'evaluation_status' AS status_code,
+            COUNT(*) AS status_count
+        FROM jsonb_array_elements(v_rule_matrix) AS item
+        GROUP BY item->>'evaluation_status'
+    ) AS status_summary;
+
+    RETURN jsonb_build_object(
+        'engine_version', '1.0',
+        'status', CASE
+            WHEN v_unresolved_count > 0 OR NOT v_owner_column_available
+                THEN 'PARTIAL_SEMANTICS'
+            ELSE 'EVALUATED'
+        END,
+        'context', jsonb_build_object(
+            'project_id', p_c_project_id,
+            'pb_id', p_c_pb_id,
+            'scope', CASE WHEN p_c_pb_id IS NULL THEN 'PROJECT' ELSE 'PB' END
+        ),
+        'source_schema', jsonb_build_object(
+            'owner_column_available', v_owner_column_available,
+            'guidance_md_column_available', v_guidance_md_column_available,
+            'rule_count', jsonb_array_length(v_rule_matrix)
+        ),
+        'summary', jsonb_build_object(
+            'rule_status_counts', v_summary,
+            'eligible_option_count', v_option_count,
+            'unresolved_rule_count', v_unresolved_count,
+            'owner_unassigned_rule_count', v_owner_unassigned_count
+        ),
+        'rule_evaluation_matrix', v_rule_matrix,
+        'dependency_matrix', v_dependency_matrix,
+        'development_decision', jsonb_build_object(
+            'options', v_options,
+            'compatibility_matrix', v_compatibility,
+            'selection_mode', CASE
+                WHEN v_option_count > 1 THEN 'SINGLE_SELECT_UNTIL_COMPATIBILITY_IS_PROVEN'
+                ELSE 'EXPLICIT_SELECTION_REQUIRED'
+            END,
+            'mutation_performed', false
+        ),
+        'warnings', jsonb_build_array(
+            CASE
+                WHEN NOT v_owner_column_available
+                THEN 'The deployed Table 1 schema has no owner_row_no column; the Owner graph cannot be evaluated.'
+                ELSE NULL
+            END,
+            CASE
+                WHEN v_owner_column_available AND v_owner_unassigned_count > 0
+                THEN 'Some Table 1 Owner relationships are not populated; dependent rules remain unresolved or conditional.'
+                ELSE NULL
+            END,
+            'PB management status and SB lifecycle-state identifiers are not assumed to be equivalent to Table 1 Start State or Final State.',
+            'Only actions already offered by the authoritative legacy guidance function are selectable in this implementation increment.',
+            'No PB/SB record is created during matrix evaluation.'
+        ) - 'null'
+    );
+END;
+$$;
+
+COMMENT ON FUNCTION pulsar.fn_colony_table1_state_matrix(bigint, bigint, jsonb)
+IS 'Evaluates every Table 1 rule against project PB/SB evidence and returns deterministic rule, dependency, and decision matrices without mutating project data';
+
+-- Preserve the existing guidance behavior while adding the complete matrix contract.
+CREATE OR REPLACE FUNCTION pulsar.fn_colony_guidance(
+    p_c_project_id bigint,
+    p_c_pb_id bigint DEFAULT NULL::bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+PARALLEL UNSAFE
+AS $$
+DECLARE
+    v_legacy_result jsonb;
+    v_decision_engine jsonb;
+BEGIN
+    v_legacy_result := pulsar.fn_colony_guidance_legacy(
+        p_c_project_id,
+        p_c_pb_id
+    );
+
+    v_decision_engine := pulsar.fn_colony_table1_state_matrix(
+        p_c_project_id,
+        p_c_pb_id,
+        v_legacy_result
+    );
+
+    RETURN v_legacy_result || jsonb_build_object(
+        'decision_engine', v_decision_engine,
+        'decision_engine_version', '1.0'
+    );
+END;
+$$;
+
+ALTER FUNCTION pulsar.fn_colony_guidance(bigint, bigint)
+    OWNER TO postgres;
+
+COMMENT ON FUNCTION pulsar.fn_colony_guidance(bigint, bigint)
+IS 'Returns read-only Colony guidance enriched with deterministic Table 1 rule, dependency, and development decision matrices; all mutations require explicit developer selection through the controlled PULSAR workflow';
+
