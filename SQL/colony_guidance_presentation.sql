@@ -141,7 +141,7 @@ SET
                   "type": "table",
                   "path": "decision_engine.rule_evaluation_matrix",
                   "compact": true,
-                  "min_width": 1120,
+                  "min_width": 1240,
                   "columns": [
                     {"path": "row_no", "label": "Rule"},
                     {"path": "pbi_sbi", "label": "Work Product"},
