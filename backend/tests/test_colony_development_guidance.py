@@ -219,6 +219,7 @@ async def test_review_only_action_cannot_be_executed():
     assert error.value.status_code == 409
     session.execute.assert_awaited_once()
     session.commit.assert_not_awaited()
+    session.rollback.assert_not_awaited()
 
 
 @pytest.mark.asyncio
