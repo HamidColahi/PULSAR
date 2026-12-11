@@ -1,4 +1,4 @@
-SELECT row_no, pbi_sbi, rp, backlog, final_state, start_state, action, inquiry, reaction, event, guidance_pdf
+SELECT row_no, owner_row_no, pbi_sbi, rp, backlog, final_state, start_state, action, inquiry, reaction, event, guidance_md, guidance_pdf
 	FROM pulsar.table_1
 	order by row_no;
 
