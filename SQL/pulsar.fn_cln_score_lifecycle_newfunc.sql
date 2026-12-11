@@ -24,7 +24,7 @@ BEGIN
                 'pulsar.fn_cln_score_resolve_table1(text,text,text,text)',
                 'SELECT * FROM pulsar.fn_cln_score_resolve_table1(:backlog, :inquiry, :event, :reaction);',
                 'Resolve a Table_1 record mapping to its active versioned Colony score definition.',
-                'Looks up the exact backlog, inquiry, event, and reaction tuple in pulsar.table_1; derives the stable score code; validates an active score definition for the requested backlog; and returns score ID, code, value, and Table_1 action.',
+                'Looks up the exact backlog, inquiry, event, and reaction tuple in pulsar.table_1 and derives its stable score code. Insert/Create rules require an active score definition; Update rules return a zero-score classification without requiring a score definition.',
                 '[{"name":"p_backlog","type":"text","mode":"IN"},{"name":"p_inquiry","type":"text","mode":"IN"},{"name":"p_event","type":"text","mode":"IN"},{"name":"p_reaction","type":"text","mode":"IN"}]'::jsonb,
                 '{"columns":[{"name":"c_score_id","type":"bigint"},{"name":"c_score_code","type":"varchar(80)"},{"name":"c_score_value","type":"numeric(12,2)"},{"name":"c_score_action","type":"text"}]}'::jsonb
             ),
