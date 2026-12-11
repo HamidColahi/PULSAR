@@ -1141,8 +1141,9 @@ BEGIN
             'options', v_options,
             'compatibility_matrix', v_compatibility,
             'selection_mode', CASE
-                WHEN v_option_count > 1 THEN 'SINGLE_SELECT_UNTIL_COMPATIBILITY_IS_PROVEN'
-                ELSE 'EXPLICIT_SELECTION_REQUIRED'
+                WHEN v_option_count = 0 THEN 'NO_OPTIONS_AVAILABLE'
+                WHEN v_option_count = 1 THEN 'SINGLE_OPTION_REQUIRES_CONFIRMATION'
+                ELSE 'SINGLE_SELECT_UNTIL_COMPATIBILITY_IS_PROVEN'
             END,
             'mutation_performed', false
         ),
