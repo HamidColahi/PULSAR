@@ -229,11 +229,23 @@ function canSelectDecisionOption(option) {
   if (!option?.selectable) return false
   if (selectedDecisionOptions.value.includes(option.action_code)) return true
   if (selectedDecisionOptions.value.length === 0) return true
+  const decision = props.data?.decision_engine?.development_decision || {}
+  const options = asArray(decision.options)
+  const compatibility = asArray(decision.compatibility_matrix)
+
   return option.selection_compatible === true &&
     selectedDecisionOptions.value.every(code => {
-      const current = asArray(props.data?.decision_engine?.development_decision?.options)
-        .find(item => item.action_code === code)
-      return current?.selection_compatible === true
+      const current = options.find(item => item.action_code === code)
+      if (!current?.selection_compatible || !current.option_id || !option.option_id) {
+        return false
+      }
+      return compatibility.some(pair => (
+        pair.compatible === true &&
+        (
+          (pair.left_option_id === current.option_id && pair.right_option_id === option.option_id) ||
+          (pair.left_option_id === option.option_id && pair.right_option_id === current.option_id)
+        )
+      ))
     })
 }
 
