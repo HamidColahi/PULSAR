@@ -128,7 +128,7 @@ ORDER BY evaluation_status;
 
 -- This verification script is read-only. It does not populate Owner mappings,
 -- create PB/SB records, claim ownership, or change lifecycle states.
--- 8. Generic Table 1 Insert handler must exist but remain disabled for direct Panel use.
+-- 8. Generic Table 1 planning handler must exist but remain disabled for direct Panel use.
 SELECT
     to_regprocedure('pulsar.fn_colony_create_table1_backlog_item(bigint,integer,bigint)')
         AS creation_handler_signature,
