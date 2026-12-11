@@ -198,6 +198,16 @@ SET
                   ]
                 },
                 {
+                  "key": "decision_control",
+                  "title": "Decision Control",
+                  "type": "record",
+                  "path": "decision_engine.development_decision",
+                  "fields": [
+                    {"path": "selection_mode", "label": "Selection Mode"},
+                    {"path": "mutation_performed", "label": "Mutation Performed", "display": "status"}
+                  ]
+                },
+                {
                   "key": "compatibility_matrix",
                   "title": "Option Compatibility Matrix",
                   "type": "table",
@@ -300,6 +310,10 @@ FROM (
         ('pulsar.colony.guidance.section.rule_evaluation_matrix', 'fa', 'ماتریس ارزیابی قواعد'),
         ('pulsar.colony.guidance.section.dependency_matrix', 'en', 'Owner Dependency Matrix'),
         ('pulsar.colony.guidance.section.dependency_matrix', 'fa', 'ماتریس وابستگی Owner'),
+        ('pulsar.colony.guidance.section.decision_control', 'en', 'Decision Control'),
+        ('pulsar.colony.guidance.section.decision_control', 'fa', 'کنترل تصمیم'),
+        ('pulsar.colony.guidance.field.selection_mode', 'en', 'Selection Mode'),
+        ('pulsar.colony.guidance.field.selection_mode', 'fa', 'حالت انتخاب'),
         ('pulsar.colony.guidance.section.compatibility_matrix', 'en', 'Option Compatibility Matrix'),
         ('pulsar.colony.guidance.section.compatibility_matrix', 'fa', 'ماتریس سازگاری گزینه‌ها'),
         ('pulsar.colony.guidance.section.development_decision', 'en', 'Development Decision Matrix'),
