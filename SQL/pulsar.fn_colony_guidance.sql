@@ -663,6 +663,8 @@ DECLARE
     v_owner_sb pulsar.t_cln_sprint_backlog%ROWTYPE;
     v_parent_pb_id bigint;
     v_owner_record_id bigint;
+    v_owner_status text;
+    v_start_state text;
     v_record_id bigint;
     v_record_code varchar(50);
     v_title varchar(500);
@@ -733,6 +735,7 @@ BEGIN
         END IF;
         v_parent_pb_id := v_owner_pb.c_pb_id;
         v_owner_record_id := v_owner_pb.c_pb_id;
+        v_owner_status := v_owner_pb.c_pb_status;
 
     ELSIF upper(btrim(COALESCE(v_owner_rule.backlog, ''))) = 'SB' THEN
         SELECT owner_sb.*
@@ -755,12 +758,30 @@ BEGIN
         END IF;
         v_parent_pb_id := v_owner_sb.c_pb_id;
         v_owner_record_id := v_owner_sb.c_sb_id;
+        v_owner_status := v_owner_sb.c_sb_status;
     ELSE
         RAISE EXCEPTION 'Owner row % has an unsupported backlog type.', v_rule.owner_row_no;
     END IF;
 
     IF p_c_pb_id IS NOT NULL AND p_c_pb_id <> v_parent_pb_id THEN
         RAISE EXCEPTION 'The selected PB context does not match the Owner record for Table 1 row %.', p_table1_row_no;
+    END IF;
+
+    v_start_state := upper(btrim(COALESCE(v_rule.start_state, '')));
+    IF v_start_state <> ''
+       AND v_start_state NOT IN (
+            'NULL',
+            'IF IT DOES NOT EXIST',
+            'IF IT DOESN''T EXIST',
+            'IF IT DOESN’T EXIST'
+       )
+       AND upper(btrim(COALESCE(v_owner_status, ''))) <> v_start_state
+    THEN
+        RAISE EXCEPTION
+            'The Owner work item status % does not satisfy Table 1 row % Start State %.',
+            COALESCE(v_owner_status, '<NULL>'),
+            p_table1_row_no,
+            v_rule.start_state;
     END IF;
 
     IF v_backlog = 'PB' THEN
