@@ -3,7 +3,7 @@
 | Document metadata | Value |
 |---|---|
 | Document ID | COL-ARCH-GUIDANCE-002 |
-| Version | 1.1 |
+| Version | 1.2 |
 | Date | 2026-12-11 |
 | Status | Architecture specification with actionable guidance and selected PB/SB planning work-item creation implemented in source; database deployment and integration verification pending |
 | Scope | Evolution of `pulsar.fn_colony_guidance` and its controlled PB/SB planning workflow |
@@ -712,6 +712,18 @@ The installation script adds guidance_md_fa if it is absent. Existing English an
 
 The source changes and a backend test for generic Table 1 PB/SB creation have been committed. The newly added test, complete backend suite, frontend build, SQL installation, and live Function Panel interaction have not yet been executed against the local environment.
 
+### 25.6 Planning Creation and Contribution Scoring
+
+The score lifecycle distinguishes creation of a planning record from the Table 1 operation represented by that record:
+
+- Insert/Create PB/SB work products receive the active score definition for their exact Table 1 tuple.
+- Update-only PB/SB work products are valid planning records. Their initial score is zero and their score-definition reference remains NULL; they do not require an active score definition merely to be planned.
+- PB ownership claims do not award a PB base contribution for Update-only products. Eligible Insert child-SB contributions are still attributed to the PB owner.
+- Creating an Update-only SB under an already-owned PB does not post an SB creation contribution. The parent PB aggregate is still recalculated from its base and child score snapshots.
+- Completion-based scoring for Update work is intentionally deferred until its evidence, completion event, and score policy are explicitly defined.
+
+The NewFunc registration synchronizes the installed trigger-function source and increments each affected function's metadata version only when its source changes.
+
 ## 24. Implementation Status — 2026-12-11
 
 The first code increment has been committed to the feature/colony-deterministic-guidance branch.
@@ -729,7 +741,7 @@ The first code increment has been committed to the feature/colony-deterministic-
 | Multi-selection API | Accepts a list of action codes, revalidates the full selection, requires explicit pairwise compatibility evidence, and executes approved handlers in one transaction. |
 | Standard Function Panel UI | Compact horizontally scrollable Rule Evaluation Matrix, Markdown guidance in RTL/LTR, concise Owner work-item context, and checkbox-based Create selected PB/SB records action. The separate Owner Dependency Matrix is removed. No dedicated Colony launcher or parallel workspace is introduced. |
 | NewFunc registration | Internal legacy, matrix, and generic PB/SB creation functions are registered as disabled; fn_colony_guidance remains the active Panel entry point. |
-| Scoring | Existing score lifecycle triggers remain authoritative; no new scoring calculation or historical ledger mutation is introduced. |
+| Scoring | Planning-record creation is independent of Table 1 Action. Insert/Create products receive their configured initial contribution score; Update-only planning records are created with score zero and no score-definition reference. Their contribution is deferred until an approved completion-scoring workflow exists. |
 
 ### 24.2 Explicit limitations
 
@@ -738,7 +750,7 @@ The first code increment has been committed to the feature/colony-deterministic-
 3. Start State eligibility currently requires an exact case-insensitive match between the Table 1 Start State and the verified Owner record's textual PB/SB management status, except for explicit absent-target conditions such as Null or If it does not exist. The numeric SB lifecycle-state reference is not inferred or mapped.
 4. Generic creation is enabled for owner-dependent Table 1 planning rules when the declared Start State matches the verified Owner work-item status and no matching planning record exists. Table 1 Action (Insert, Update, or another declared action) is stored as the work instruction; it is not interpreted as the PB/SB database insert/update operation.
 5. Multi-selection is currently allowed only for options that share the same verified Owner rule. Other combinations are rejected and must be handled as separate decisions.
-6. The full SB-owner detail-completion workflow, evidence-based Update transition execution, and maintenance/support re-entry still require their own methodology and schema contracts.
+6. The full SB-owner detail-completion workflow, evidence-based Update transition execution, and maintenance/support re-entry still require their own methodology and schema contracts. Update-only PB/SB planning records are intentionally unscored at creation; completion-based contribution scoring remains a separate future contract.
 
 ### 24.3 Database deployment order
 
