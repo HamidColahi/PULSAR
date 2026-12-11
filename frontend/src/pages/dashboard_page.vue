@@ -42,6 +42,7 @@ const uiKeys = [
   'navigation.available_pages', 'navigation.favorites',
   'navigation.recent_pages', 'navigation.my_favorites',
   'navigation.personal_shortcuts', 'navigation.no_favorites',
+  'navigation.specialized_workspaces', 'navigation.specialized_workspaces.subtitle',
   'navigation.recent_description', 'navigation.no_recent',
   'navigation.visits', 'navigation.remove_favorite', 'navigation.workspace.loading',
 ]
@@ -126,8 +127,8 @@ loadExternalComponents()
 
       <section v-if="specialPages.length" class="pulsar-surface dashboard-panel mb-4 p-4 sm:p-5">
         <div class="mb-3">
-          <h3 class="text-base font-bold text-label">Specialized workspaces</h3>
-          <p class="mt-1 text-xs text-muted">Dedicated pages registered in PULSAR navigation.</p>
+          <h3 class="text-base font-bold text-label">{{ t('navigation.specialized_workspaces', 'Specialized workspaces') }}</h3>
+          <p class="mt-1 text-xs text-muted">{{ t('navigation.specialized_workspaces.subtitle', 'Dedicated pages registered in PULSAR navigation.') }}</p>
         </div>
         <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           <button v-for="item in specialPages" :key="item.action_key || item.page_key" type="button" class="dashboard-favorite-item rounded-xl border border-border p-3 text-start transition hover:border-focus" @click="goToPage(item)">
