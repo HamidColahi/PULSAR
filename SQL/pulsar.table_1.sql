@@ -109,7 +109,7 @@ CREATE INDEX IF NOT EXISTS ix_table_1_inquiry
     TABLESPACE pg_default;
 
 COMMENT ON COLUMN pulsar.table_1.guidance_md
-    IS 'Canonical Markdown guidance for the Colony methodology rule';
+    IS 'English Markdown guidance for the Colony methodology rule';
 
 COMMENT ON COLUMN pulsar.table_1.guidance_md_fa
     IS 'Persian Markdown guidance for the Colony methodology rule';
