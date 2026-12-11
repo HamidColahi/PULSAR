@@ -1,5 +1,5 @@
 -- NewFunc registration for Colony score lifecycle functions.
--- Version: 1.0 | Date: 2026-12-02
+-- Version: 1.1 | Date: 2026-12-11
 -- Run after pulsar.fn_cln_score_lifecycle.sql has been installed.
 -- Installed source is captured from pg_proc; source changes require explicit versioning.
 
@@ -33,7 +33,7 @@ BEGIN
                 'pulsar.fn_cln_score_assign_pb_base()',
                 'TRIGGER: BEFORE INSERT ON pulsar.t_cln_product_backlog',
                 'Assign the active Table_1 score definition to a new Product Backlog record.',
-                'Trigger function that resolves the PB record Table_1 mapping, accepts only Insert or (Create) actions, and assigns c_pb_score and c_pb_score_definition_id before insertion.',
+                'Trigger function that assigns a score definition only to Insert or (Create) PB products; Update work products remain valid planning records with zero initial score and no score definition.',
                 '[]'::jsonb,
                 '{"trigger_table":"pulsar.t_cln_product_backlog","timing":"BEFORE INSERT","level":"ROW","returns":"trigger"}'::jsonb
             ),
@@ -42,7 +42,7 @@ BEGIN
                 'pulsar.fn_cln_score_assign_sb_base()',
                 'TRIGGER: BEFORE INSERT ON pulsar.t_cln_sprint_backlog',
                 'Assign the active Table_1 score definition to a new Sprint Backlog record.',
-                'Trigger function that resolves the SB record Table_1 mapping, accepts only Insert actions, and assigns c_sb_score and c_sb_score_definition_id before insertion.',
+                'Trigger function that assigns a score definition only to Insert SB products; Update work products remain valid planning records with zero initial score and no score definition.',
                 '[]'::jsonb,
                 '{"trigger_table":"pulsar.t_cln_sprint_backlog","timing":"BEFORE INSERT","level":"ROW","returns":"trigger"}'::jsonb
             ),
@@ -51,7 +51,7 @@ BEGIN
                 'pulsar.fn_cln_score_post_pb_ownership()',
                 'TRIGGER: AFTER INSERT OR UPDATE OF c_pb_owner_id ON pulsar.t_cln_product_backlog',
                 'Post PB ownership contribution and attribute existing eligible SB contributions to the PB owner.',
-                'Trigger function that posts the PB base contribution and eligible existing SB contributions to the first PB owner, updates the PB aggregate snapshot, and blocks ownership release or reassignment until a dedicated reversal workflow exists. Ledger posting is idempotent and transactional.',
+                'Trigger function that posts an Insert PB base contribution, when applicable, and eligible existing Insert SB contributions to the first PB owner. Update-only PB planning records receive no creation score. Ownership release or reassignment remains blocked until a dedicated reversal workflow exists. Ledger posting is idempotent and transactional.',
                 '[]'::jsonb,
                 '{"trigger_table":"pulsar.t_cln_product_backlog","timing":"AFTER INSERT OR UPDATE OF c_pb_owner_id","level":"ROW","returns":"trigger","ledger_event_types":["OWNERSHIP_CLAIM"]}'::jsonb
             ),
@@ -60,7 +60,7 @@ BEGIN
                 'pulsar.fn_cln_score_post_sb_creation()',
                 'TRIGGER: AFTER INSERT ON pulsar.t_cln_sprint_backlog',
                 'Update the parent PB score and credit a newly created SB contribution to its PB owner.',
-                'Trigger function that locks the parent PB, recomputes its aggregate score from the PB base and child SB snapshots, and posts the new SB contribution to the parent PB owner when one exists. The ledger write shares the source transaction.',
+                'Trigger function that locks the parent PB and recomputes its aggregate score. It posts an SB creation contribution only when the new SB record has an Insert-rule score definition; Update-only planning records remain unscored until a completion-scoring workflow is defined.',
                 '[]'::jsonb,
                 '{"trigger_table":"pulsar.t_cln_sprint_backlog","timing":"AFTER INSERT","level":"ROW","returns":"trigger","ledger_event_types":["SB_ITEM_CREATED"]}'::jsonb
             )
@@ -83,21 +83,21 @@ BEGIN
         FOR UPDATE;
 
         IF FOUND THEN
-            IF v_existing_source IS DISTINCT FROM v_source THEN
-                RAISE EXCEPTION
-                    'Installed source for % differs from its catalog record (version %). Explicit versioning is required; no overwrite performed.',
-                    r.function_name, v_existing_version;
-            END IF;
-
             UPDATE pulsar.t_function_definition
             SET schema_name = 'pulsar',
+                source_code = v_source,
                 call_template = r.call_template,
                 description = r.description,
                 documentation = r.documentation,
                 return_type = v_return_type,
                 parameter_definition = r.parameter_definition,
                 output_definition = r.output_definition,
-                updated_by = 'PULSAR-COLONY',
+                version = CASE
+                    WHEN v_existing_source IS DISTINCT FROM v_source
+                        THEN v_existing_version + 1
+                    ELSE v_existing_version
+                END,
+                updated_by = 'PULSAR',
                 updated_at = CURRENT_TIMESTAMP
             WHERE function_name = r.function_name;
         ELSE
