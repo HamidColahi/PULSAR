@@ -28,7 +28,17 @@ Last Modified: 2026-12-11 (Asia/Baku)
       class="structured-report-section"
       :class="`section-${section.type || 'fields'}`"
     >
-      <h3 v-if="section.title">{{ translateLabel(`section.${section.key}`, section.title) }}</h3>
+      <button
+        v-if="section.title"
+        type="button"
+        class="structured-report-section-toggle"
+        :aria-expanded="isSectionExpanded(section)"
+        @click="toggleSection(section)"
+      >
+        <span class="structured-report-expand-icon" aria-hidden="true">{{ isSectionExpanded(section) ? '−' : '+' }}</span>
+        <span>{{ translateLabel(`section.${section.key}`, section.title) }}</span>
+      </button>
+      <div v-if="isSectionExpanded(section)" class="structured-report-section-content">
 
       <dl v-if="section.type === 'fields'" class="structured-report-fields">
         <template
@@ -119,45 +129,51 @@ Last Modified: 2026-12-11 (Asia/Baku)
         class="structured-report-decision-options"
       >
         <p class="structured-report-text">
-          {{ translateLabel('selection_notice', 'Select one option, or select multiple options only when the engine explicitly marks them compatible.') }}
+          {{ translateLabel('selection_notice', 'Select the next PB/SB work items you want the team to create.') }}
         </p>
         <div
           v-for="item in asArray(resolvePath(data, section.path))"
           :key="item.option_id || item.action_code"
           class="structured-report-decision-option"
+          :class="{ 'is-selected': selectedDecisionOptions.includes(item.action_code) }"
         >
-          <label class="structured-report-decision-option-label">
+          <div class="structured-report-decision-option-heading">
             <input
               type="checkbox"
               :checked="selectedDecisionOptions.includes(item.action_code)"
               :disabled="props.selectionLoading || !item.selectable || !canSelectDecisionOption(item)"
+              :aria-label="item.label || item.work_product || item.action_code"
               @change="toggleDecisionOption(item, $event.target.checked)"
             />
-            <div class="structured-report-decision-option-content">
+            <button
+              type="button"
+              class="structured-report-option-toggle"
+              :aria-expanded="isOptionExpanded(item)"
+              @click="toggleOption(item)"
+            >
+              <span class="structured-report-expand-icon" aria-hidden="true">{{ isOptionExpanded(item) ? '−' : '+' }}</span>
               <strong>{{ item.label || item.work_product || item.action_code }}</strong>
-              <span class="structured-report-decision-option-meta">
-                {{ item.target_backlog || '—' }}
-                <span v-if="item.rule_row_no"> · Table 1, Row {{ item.rule_row_no }}</span>
-                <span v-if="item.rp"> · RP {{ item.rp }}</span>
-              </span>
-              <span v-if="item.description">{{ item.description }}</span>
-              <div
-                v-if="item.guidance_md || item.guidance_md_fa"
-                class="structured-report-markdown structured-report-decision-guidance"
-                :dir="markdownDirectionFor(item)"
-                v-html="renderMarkdown(item)"
-              ></div>
-              <span v-if="!item.selectable" class="structured-report-decision-disabled">
-                {{ translateLabel('option_not_selectable', 'This option is not currently selectable.') }}
-              </span>
-            </div>
-          </label>
+            </button>
+          </div>
+          <div v-if="isOptionExpanded(item)" class="structured-report-decision-option-content">
+            <span class="structured-report-decision-option-meta">
+              {{ item.target_backlog || '—' }}
+              <span v-if="item.rule_row_no"> · Table 1, Row {{ item.rule_row_no }}</span>
+              <span v-if="item.rp"> · RP {{ item.rp }}</span>
+            </span>
+            <span v-if="item.description">{{ item.description }}</span>
+            <div
+              v-if="item.guidance_md || item.guidance_md_fa"
+              class="structured-report-markdown structured-report-decision-guidance"
+              :dir="markdownDirectionFor(item)"
+              v-html="renderMarkdown(item)"
+            ></div>
+            <span v-if="!item.selectable" class="structured-report-decision-disabled">
+              {{ translateLabel('option_not_selectable', 'This option is not currently selectable.') }}
+            </span>
+          </div>
         </div>
         <div class="structured-report-decision-footer">
-          <span>
-            {{ translateLabel('selected_options', 'Selected options') }}:
-            {{ selectedDecisionOptions.length }}
-          </span>
           <button
             type="button"
             class="structured-report-confirm-button"
@@ -168,7 +184,20 @@ Last Modified: 2026-12-11 (Asia/Baku)
               <path d="M12 5v14M5 12h14" />
             </svg>
             {{ translateLabel('create_selected_records', 'Create selected PB/SB records') }}
+            <span class="structured-report-create-count">({{ selectedDecisionOptions.length }})</span>
           </button>
+          <div
+            v-if="selectedDecisionOptionItems.length"
+            class="structured-report-selection-review"
+            aria-live="polite"
+          >
+            <strong>{{ translateLabel('selected_options', 'Selected options') }} ({{ selectedDecisionOptionItems.length }})</strong>
+            <ol>
+              <li v-for="item in selectedDecisionOptionItems" :key="item.action_code">
+                {{ item.label || item.work_product || item.action_code }}
+              </li>
+            </ol>
+          </div>
         </div>
       </div>
 
@@ -204,6 +233,7 @@ Last Modified: 2026-12-11 (Asia/Baku)
       </p>
 
       <pre v-else class="structured-report-json">{{ formatValue(resolvePath(data, section.path)) }}</pre>
+      </div>
     </section>
 
     <section v-if="unmappedKeys.length" class="structured-report-section">
@@ -249,6 +279,14 @@ const props = defineProps({
 })
 
 const selectedDecisionOptions = ref([])
+const expandedSections = ref(new Set())
+const expandedOptions = ref(new Set())
+const decisionOptions = computed(() => asArray(
+  resolvePath(props.data, 'decision_engine.development_decision.options')
+))
+const selectedDecisionOptionItems = computed(() => (
+  decisionOptions.value.filter(item => selectedDecisionOptions.value.includes(item.action_code))
+))
 const markdownDirection = computed(() => (
   String(currentLanguage.value || '').toLowerCase().startsWith('fa') ? 'rtl' : 'ltr'
 ))
@@ -262,6 +300,38 @@ watch(
   },
   { deep: true }
 )
+
+function sectionIdentity(section) {
+  return String(section.id || section.key || section.path || section.title || '')
+}
+
+function optionIdentity(option) {
+  return String(option.option_id || option.action_code || '')
+}
+
+function isSectionExpanded(section) {
+  return expandedSections.value.has(sectionIdentity(section))
+}
+
+function toggleSection(section) {
+  const key = sectionIdentity(section)
+  const next = new Set(expandedSections.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  expandedSections.value = next
+}
+
+function isOptionExpanded(option) {
+  return expandedOptions.value.has(optionIdentity(option))
+}
+
+function toggleOption(option) {
+  const key = optionIdentity(option)
+  const next = new Set(expandedOptions.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  expandedOptions.value = next
+}
 
 function canSelectDecisionOption(option) {
   if (!option?.selectable) return false
@@ -506,6 +576,46 @@ function badgeClass(value) {
 .structured-report-section h3 {
   margin-bottom: 0.875rem;
 }
+.structured-report-section-toggle,
+.structured-report-option-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary, #1f2937);
+  text-align: start;
+  cursor: pointer;
+}
+.structured-report-section-toggle {
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+.structured-report-section-content {
+  min-width: 0;
+  padding-top: 0.9rem;
+}
+.structured-report-expand-icon {
+  display: inline-flex;
+  flex: 0 0 1.35rem;
+  width: 1.35rem;
+  height: 1.35rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 0.35rem;
+  color: var(--primary-color, #2563eb);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.structured-report-section-toggle:hover,
+.structured-report-option-toggle:hover {
+  color: var(--primary-color, #2563eb);
+}
 .structured-report-badges {
   display: flex;
   flex-wrap: wrap;
@@ -679,25 +789,39 @@ function badgeClass(value) {
   gap: 0.75rem;
 }
 .structured-report-decision-option {
-  padding: 0.75rem;
+  padding: 0.7rem 0.8rem;
   border: 1px solid var(--border-color, #dbe1ea);
   border-radius: 0.625rem;
 }
-.structured-report-decision-option-label {
+.structured-report-decision-option.is-selected {
+  border-color: var(--primary-color, #2563eb);
+  background: var(--surface-secondary, #f8fafc);
+}
+.structured-report-decision-option-heading {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
-  cursor: pointer;
+  gap: 0.7rem;
 }
-.structured-report-decision-option-label input {
-  margin-top: 0.25rem;
+.structured-report-decision-option-heading input {
+  flex: 0 0 auto;
+  margin-top: 0.32rem;
   accent-color: var(--primary-color, #2563eb);
+}
+.structured-report-option-toggle {
+  flex: 1;
+  color: var(--primary-color, #2563eb);
+  font-size: 0.9rem;
+  font-weight: 750;
+}
+.structured-report-option-toggle strong {
+  font-weight: 750;
 }
 .structured-report-decision-option-content {
   display: grid;
-  gap: 0.25rem;
+  gap: 0.4rem;
   min-width: 0;
-  font-size: 0.875rem;
+  padding: 0.65rem 0 0.1rem 2rem;
+  font-size: 0.84rem;
   line-height: 1.6;
 }
 .structured-report-decision-option-meta {
@@ -713,12 +837,36 @@ function badgeClass(value) {
   font-size: 0.75rem;
 }
 .structured-report-decision-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
+  display: grid;
+  justify-items: start;
   gap: 0.75rem;
-  padding-top: 0.5rem;
+  padding-top: 0.65rem;
+}
+.structured-report-create-count {
+  padding-inline-start: 0.15rem;
+  font-weight: 800;
+}
+.structured-report-selection-review {
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--primary-color, #2563eb);
+  border-inline-start-width: 4px;
+  border-radius: 0.55rem;
+  background: var(--surface-secondary, #eff6ff);
+  color: var(--primary-color, #1d4ed8);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.structured-report-selection-review ol {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.45rem 0 0;
+  padding-inline-start: 1.35rem;
+  font-weight: 700;
+}
+.structured-report-selection-review li {
+  padding-inline-start: 0.2rem;
+  overflow-wrap: anywhere;
 }
 .structured-report-confirm-button {
   display: inline-flex;
