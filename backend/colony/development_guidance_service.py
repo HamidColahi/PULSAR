@@ -253,16 +253,21 @@ class ColonyDevelopmentGuidanceService:
             "RUN_COLONY_INCEPTION": "pulsar.fn_colony_inception",
             "CREATE_PRIMARY_USECASE": "pulsar.fn_colony_create_primary_usecase",
         }
+        unresolved_codes = [
+            code for code in normalized_codes
+            if code not in action_functions
+        ]
+        if unresolved_codes:
+            raise ColonyDevelopmentGuidanceError(
+                "One or more selected development options are review-only or have no approved execution handler.",
+                409,
+            )
+
         results: list[dict[str, Any]] = []
 
         try:
             for code in normalized_codes:
-                function_name = action_functions.get(code)
-                if function_name is None:
-                    raise ColonyDevelopmentGuidanceError(
-                        "The selected development option has no approved execution handler.",
-                        409,
-                    )
+                function_name = action_functions[code]
 
                 result = await self.session.execute(
                     text(
