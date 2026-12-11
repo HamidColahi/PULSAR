@@ -708,8 +708,9 @@ The first code increment has been committed to the feature/colony-deterministic-
 2. SQL/colony_multi_layer_decision_engine_newfunc.sql — registers the functions and refreshes the active Function definition metadata.
 3. SQL/colony_guidance_panel_bindings.sql — reapplies the explicit standard Panel bindings for p_c_project_id and p_c_pb_id.
 4. SQL/colony_guidance_presentation.sql — installs the bilingual structured-report matrix presentation.
+5. SQL/verify_colony_multi_layer_decision_engine.sql — runs read-only schema, metadata, Panel binding, output configuration, and project-matrix checks.
 
-The scripts must be applied in this order in a controlled database session. The Owner mapping values are intentionally not populated by these scripts.
+The installation scripts must be applied in this order in a controlled database session. Run the verification script only after all four installation scripts succeed. The Owner mapping values are intentionally not populated by these scripts.
 
 ### 24.4 Verification status
 
