@@ -1563,7 +1563,7 @@ ALTER FUNCTION pulsar.fn_colony_table1_state_matrix(bigint, bigint, jsonb)
     OWNER TO postgres;
 
 COMMENT ON FUNCTION pulsar.fn_colony_table1_state_matrix(bigint, bigint, jsonb)
-IS 'Evaluates every Table 1 rule against project PB/SB evidence and returns deterministic rule, dependency, and decision matrices without mutating project data';
+IS 'Evaluates Table 1 rules against project PB/SB evidence and returns only currently actionable Insert recommendations with verified Owner context; does not mutate project data';
 
 -- Preserve the existing guidance behavior while adding the complete matrix contract.
 CREATE OR REPLACE FUNCTION pulsar.fn_colony_guidance(
