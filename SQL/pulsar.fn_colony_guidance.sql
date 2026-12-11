@@ -1298,6 +1298,10 @@ BEGIN
             END
         ) AS action_item
         WHERE NULLIF(action_item->>'rule_row_no', '')::integer = v_rule.row_no
+          AND action_item->>'action_code' IN (
+              'RUN_COLONY_INCEPTION',
+              'CREATE_PRIMARY_USECASE'
+          )
         LIMIT 1;
 
         IF v_candidate IS NULL
