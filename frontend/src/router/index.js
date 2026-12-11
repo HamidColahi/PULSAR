@@ -80,6 +80,12 @@ const routes = [
     }
   },
   {
+    path: '/template/workbench',
+    name: 'template-workbench',
+    component: () => import('@/template/TemplateWorkbenchPage.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
     path: '/administration',
     name: 'administration',
     component: () =>
