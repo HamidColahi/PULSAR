@@ -298,3 +298,151 @@ async def test_sb_context_rejects_unrelated_sprint_backlog_item():
 
     assert error.value.status_code == 404
     session.execute.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_multi_selection_rejects_options_without_compatibility_evidence():
+    session = MagicMock()
+    guidance_result = MagicMock()
+    guidance_result.scalar_one_or_none.return_value = {
+        "status": "SUCCESS",
+        "recommended_actions": [
+            {"action_code": "RUN_COLONY_INCEPTION", "rule_row_no": 1},
+            {"action_code": "CREATE_PRIMARY_USECASE", "rule_row_no": 2},
+        ],
+        "decision_engine": {
+            "development_decision": {
+                "options": [
+                    {
+                        "action_code": "RUN_COLONY_INCEPTION",
+                        "option_id": "TABLE1:1",
+                        "selection_compatible": False,
+                    },
+                    {
+                        "action_code": "CREATE_PRIMARY_USECASE",
+                        "option_id": "TABLE1:2",
+                        "selection_compatible": False,
+                    },
+                ],
+                "compatibility_matrix": [],
+            }
+        },
+    }
+    session.execute = AsyncMock(return_value=guidance_result)
+    session.commit = AsyncMock()
+
+    with pytest.raises(ColonyDevelopmentGuidanceError) as error:
+        await ColonyDevelopmentGuidanceService(session).select_options(
+            12,
+            ["RUN_COLONY_INCEPTION", "CREATE_PRIMARY_USECASE"],
+        )
+
+    assert error.value.status_code == 409
+    session.execute.assert_awaited_once()
+    session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_multi_selection_executes_only_server_validated_compatible_options():
+    session = MagicMock()
+    guidance_result = MagicMock()
+    guidance_result.scalar_one_or_none.return_value = {
+        "status": "SUCCESS",
+        "recommended_actions": [
+            {"action_code": "RUN_COLONY_INCEPTION", "rule_row_no": 1},
+            {"action_code": "CREATE_PRIMARY_USECASE", "rule_row_no": 2},
+        ],
+        "decision_engine": {
+            "development_decision": {
+                "options": [
+                    {
+                        "action_code": "RUN_COLONY_INCEPTION",
+                        "option_id": "TABLE1:1",
+                        "selection_compatible": True,
+                    },
+                    {
+                        "action_code": "CREATE_PRIMARY_USECASE",
+                        "option_id": "TABLE1:2",
+                        "selection_compatible": True,
+                    },
+                ],
+                "compatibility_matrix": [
+                    {
+                        "left_option_id": "TABLE1:1",
+                        "right_option_id": "TABLE1:2",
+                        "compatible": True,
+                    }
+                ],
+            }
+        },
+    }
+    first_result = MagicMock()
+    first_result.scalar_one_or_none.return_value = {
+        "status": "CREATED",
+        "c_pb_id": 88,
+    }
+    second_result = MagicMock()
+    second_result.scalar_one_or_none.return_value = {
+        "status": "CREATED",
+        "c_pb_id": 89,
+    }
+    session.execute = AsyncMock(
+        side_effect=[guidance_result, first_result, second_result]
+    )
+    session.commit = AsyncMock()
+
+    payload = await ColonyDevelopmentGuidanceService(session).select_options(
+        12,
+        ["RUN_COLONY_INCEPTION", "CREATE_PRIMARY_USECASE"],
+    )
+
+    assert session.execute.await_count == 3
+    assert "fn_colony_inception" in str(session.execute.await_args_list[1].args[0])
+    assert "fn_colony_create_primary_usecase" in str(session.execute.await_args_list[2].args[0])
+    session.commit.assert_awaited_once()
+    assert payload["selected_action_codes"] == [
+        "RUN_COLONY_INCEPTION",
+        "CREATE_PRIMARY_USECASE",
+    ]
+    assert payload["mutation_performed"] is True
+
+
+@pytest.mark.asyncio
+async def test_multi_selection_rolls_back_all_operations_when_one_fails():
+    session = MagicMock()
+    guidance_result = MagicMock()
+    guidance_result.scalar_one_or_none.return_value = {
+        "status": "SUCCESS",
+        "recommended_actions": [
+            {"action_code": "RUN_COLONY_INCEPTION"},
+            {"action_code": "CREATE_PRIMARY_USECASE"},
+        ],
+        "decision_engine": {
+            "development_decision": {
+                "options": [
+                    {"action_code": "RUN_COLONY_INCEPTION", "option_id": "A", "selection_compatible": True},
+                    {"action_code": "CREATE_PRIMARY_USECASE", "option_id": "B", "selection_compatible": True},
+                ],
+                "compatibility_matrix": [
+                    {"left_option_id": "A", "right_option_id": "B", "compatible": True}
+                ],
+            }
+        },
+    }
+    first_result = MagicMock()
+    first_result.scalar_one_or_none.return_value = {"status": "CREATED"}
+    session.execute = AsyncMock(
+        side_effect=[guidance_result, first_result, RuntimeError("second operation failed")]
+    )
+    session.rollback = AsyncMock()
+    session.commit = AsyncMock()
+
+    with pytest.raises(ColonyDevelopmentGuidanceError) as error:
+        await ColonyDevelopmentGuidanceService(session).select_options(
+            12,
+            ["RUN_COLONY_INCEPTION", "CREATE_PRIMARY_USECASE"],
+        )
+
+    assert error.value.status_code == 409
+    session.rollback.assert_awaited_once()
+    session.commit.assert_not_awaited()
