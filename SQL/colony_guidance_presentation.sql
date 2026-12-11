@@ -91,13 +91,13 @@ SET
                 },
                 {
                   "key": "guidance",
-                  "title": "Methodology Assessment",
+                  "title": "Developer Guidance",
                   "type": "list",
                   "path": "guidance"
                 },
                 {
                   "key": "matched_rule",
-                  "title": "Matched Methodology Rule",
+                  "title": "Current Work Item Rule",
                   "type": "record",
                   "path": "matched_rule",
                   "fields": [
@@ -111,27 +111,7 @@ SET
                     {"path": "start_state", "label": "Start State"},
                     {"path": "final_state", "label": "Final State"},
                     {"path": "rp", "label": "RP"},
-                    {"path": "guidance_document.available", "label": "Guidance PDF Available", "display": "status"},
-                    {"path": "guidance_document.mime_type", "label": "Guidance PDF Type"},
-                    {"path": "guidance_document.file_size_bytes", "label": "Guidance PDF Size (bytes)"}
-                  ]
-                },
-                {
-                  "key": "next_rule",
-                  "title": "Next Recommended Methodology Step",
-                  "type": "record",
-                  "path": "next_rule",
-                  "fields": [
-                    {"path": "row_no", "label": "Table 1 Row"},
-                    {"path": "event", "label": "Event"},
-                    {"path": "backlog", "label": "Backlog"},
-                    {"path": "inquiry", "label": "Inquiry"},
-                    {"path": "pbi_sbi", "label": "Work Product"},
-                    {"path": "reaction", "label": "Reaction"},
-                    {"path": "action", "label": "Action"},
-                    {"path": "start_state", "label": "Start State"},
-                    {"path": "final_state", "label": "Final State"},
-                    {"path": "rp", "label": "RP"}
+                    {"path": "guidance_markdown", "label": "Guidance", "display": "markdown"}
                   ]
                 },
                 {
@@ -157,70 +137,26 @@ SET
                   "type": "record",
                   "path": "decision_engine.summary",
                   "fields": [
-                    {"path": "rule_status_counts", "label": "Rule Status Counts"},
-                    {"path": "eligible_option_count", "label": "Eligible Options"},
-                    {"path": "conditional_review_option_count", "label": "Conditional Review Options"},
-                    {"path": "total_decision_option_count", "label": "Total Decision Options"},
-                    {"path": "unresolved_rule_count", "label": "Unresolved Rules"},
-                    {"path": "owner_root_rule_count", "label": "Root Rules"},
-                    {"path": "owner_unassigned_rule_count", "label": "Unassigned Owner Rules"},
-                    {"path": "owner_cycle_rule_count", "label": "Owner Cycle Rules"}
+                    {"path": "eligible_option_count", "label": "Available Development Options"},
+                    {"path": "total_decision_option_count", "label": "Total Development Options"}
                   ]
                 },
                 {
                   "key": "rule_evaluation_matrix",
-                  "title": "Rule Evaluation Matrix",
+                  "title": "Actionable Development Rules",
                   "type": "table",
                   "path": "decision_engine.rule_evaluation_matrix",
+                  "compact": true,
+                  "min_width": 1120,
                   "columns": [
-                    {"path": "row_no", "label": "Table 1 Row"},
-                    {"path": "event", "label": "Event"},
-                    {"path": "reaction", "label": "Reaction"},
-                    {"path": "inquiry", "label": "Inquiry"},
-                    {"path": "action", "label": "Action"},
+                    {"path": "row_no", "label": "Rule"},
+                    {"path": "pbi_sbi", "label": "Work Product"},
                     {"path": "backlog", "label": "Backlog"},
+                    {"path": "event", "label": "Trigger"},
+                    {"path": "action", "label": "Action"},
                     {"path": "rp", "label": "RP"},
-                    {"path": "owner_row_no", "label": "Owner Row"},
-                    {"path": "owner_status", "label": "Owner Status", "display": "status"},
-                    {"path": "existing_record_count", "label": "Existing Records"},
-                    {"path": "active_existing_record_count", "label": "Active Existing Records"},
-                    {"path": "evaluation_status", "label": "Evaluation", "display": "status"},
-                    {"path": "reason", "label": "Evaluation Rationale"}
-                  ]
-                },
-                {
-                  "key": "dependency_matrix",
-                  "title": "Owner Dependency Matrix",
-                  "type": "table",
-                  "path": "decision_engine.dependency_matrix",
-                  "columns": [
-                    {"path": "row_no", "label": "Table 1 Row"},
-                    {"path": "owner_row_no", "label": "Owner Row"},
-                    {"path": "dependency_status", "label": "Dependency Status", "display": "status"},
-                    {"path": "owner_record_count", "label": "Owner Records"}
-                  ]
-                },
-                {
-                  "key": "decision_control",
-                  "title": "Decision Control",
-                  "type": "record",
-                  "path": "decision_engine.development_decision",
-                  "fields": [
-                    {"path": "selection_mode", "label": "Selection Mode"},
-                    {"path": "mutation_performed", "label": "Mutation Performed", "display": "status"}
-                  ]
-                },
-                {
-                  "key": "compatibility_matrix",
-                  "title": "Option Compatibility Matrix",
-                  "type": "table",
-                  "path": "decision_engine.development_decision.compatibility_matrix",
-                  "columns": [
-                    {"path": "left_option_id", "label": "Option A"},
-                    {"path": "right_option_id", "label": "Option B"},
-                    {"path": "compatible", "label": "Compatible", "display": "status"},
-                    {"path": "status", "label": "Evaluation"},
-                    {"path": "reason", "label": "Rationale"}
+                    {"path": "owner_record.title", "label": "Owner Work Item"},
+                    {"path": "reason", "label": "Recommendation"}
                   ]
                 },
                 {
@@ -230,35 +166,12 @@ SET
                   "path": "decision_engine.development_decision.options"
                 },
                 {
-                  "key": "decision_engine_warnings",
-                  "title": "Decision Engine Warnings",
-                  "type": "alerts",
-                  "path": "decision_engine.warnings"
-                },
-                {
                   "key": "warnings",
                   "title": "Warnings",
                   "type": "alerts",
                   "path": "warnings"
                 },
-                {
-                  "key": "methodology_reference",
-                  "title": "Methodology Reference",
-                  "type": "table",
-                  "path": "methodology_reference",
-                  "columns": [
-                    {"path": "row_no", "label": "Row"},
-                    {"path": "event", "label": "Event"},
-                    {"path": "backlog", "label": "Backlog"},
-                    {"path": "inquiry", "label": "Inquiry"},
-                    {"path": "pbi_sbi", "label": "Work Product"},
-                    {"path": "reaction", "label": "Reaction"},
-                    {"path": "action", "label": "Action"},
-                    {"path": "start_state", "label": "Start State"},
-                    {"path": "final_state", "label": "Final State"},
-                    {"path": "rp", "label": "RP"}
-                  ]
-                }
+
               ]
             }
             $presentation$::jsonb
@@ -297,10 +210,10 @@ FROM (
         ('pulsar.colony.guidance.section.project', 'fa', 'اطلاعات پروژه'),
         ('pulsar.colony.guidance.section.selected_item', 'en', 'Selected Product Backlog Item'),
         ('pulsar.colony.guidance.section.selected_item', 'fa', 'آیتم انتخاب‌شده از Product Backlog'),
-        ('pulsar.colony.guidance.section.guidance', 'en', 'Methodology Assessment'),
-        ('pulsar.colony.guidance.section.guidance', 'fa', 'ارزیابی روش‌شناسی'),
-        ('pulsar.colony.guidance.section.matched_rule', 'en', 'Matched Methodology Rule'),
-        ('pulsar.colony.guidance.section.matched_rule', 'fa', 'قاعده منطبق روش‌شناسی'),
+        ('pulsar.colony.guidance.section.guidance', 'en', 'Developer Guidance'),
+        ('pulsar.colony.guidance.section.guidance', 'fa', 'راهنمای توسعه‌دهنده'),
+        ('pulsar.colony.guidance.section.matched_rule', 'en', 'Current Work Item Rule'),
+        ('pulsar.colony.guidance.section.matched_rule', 'fa', 'قاعده آیتم جاری'),
         ('pulsar.colony.guidance.section.next_rule', 'en', 'Next Recommended Methodology Step'),
         ('pulsar.colony.guidance.section.next_rule', 'fa', 'گام بعدی پیشنهادی روش‌شناسی'),
         ('pulsar.colony.guidance.section.backlog_summary', 'en', 'Backlog Summary'),
@@ -311,8 +224,8 @@ FROM (
         ('pulsar.colony.guidance.section.decision_engine_summary', 'fa', 'خلاصه موتور تصمیم‌گیری'),
         ('pulsar.colony.guidance.section.rule_evaluation_matrix', 'en', 'Rule Evaluation Matrix'),
         ('pulsar.colony.guidance.section.rule_evaluation_matrix', 'fa', 'ماتریس ارزیابی قواعد'),
-        ('pulsar.colony.guidance.section.dependency_matrix', 'en', 'Owner Dependency Matrix'),
-        ('pulsar.colony.guidance.section.dependency_matrix', 'fa', 'ماتریس وابستگی Owner'),
+        ('pulsar.colony.guidance.section.dependency_matrix', 'en', 'Owner Status'),
+        ('pulsar.colony.guidance.section.dependency_matrix', 'fa', 'وضعیت مالکیت'),
         ('pulsar.colony.guidance.section.decision_control', 'en', 'Decision Control'),
         ('pulsar.colony.guidance.section.decision_control', 'fa', 'کنترل تصمیم'),
         ('pulsar.colony.guidance.field.selection_mode', 'en', 'Selection Mode'),
@@ -355,12 +268,12 @@ FROM (
         ('pulsar.colony.guidance.field.owner_cycle_rule_count', 'en', 'Owner Cycle Rules'),
         ('pulsar.colony.guidance.field.owner_cycle_rule_count', 'fa', 'قواعد دارای چرخه در Owner'),
         ('pulsar.colony.guidance.field.owner_unassigned_rule_count', 'fa', 'قواعد بدون Owner'),
-        ('pulsar.colony.guidance.selection_notice', 'en', 'Select one option, or select multiple options only when the engine explicitly marks them compatible.'),
-        ('pulsar.colony.guidance.selection_notice', 'fa', 'یک گزینه را انتخاب کنید؛ انتخاب هم‌زمان چند گزینه فقط زمانی مجاز است که موتور سازگاری آن‌ها را صریحاً تأیید کرده باشد.'),
+        ('pulsar.colony.guidance.selection_notice', 'en', 'Select the next PB/SB work items you want the team to create. The server will revalidate each selection before creation.'),
+        ('pulsar.colony.guidance.selection_notice', 'fa', 'آیتم‌های بعدی PB/SB را که می‌خواهید برای تیم ایجاد شوند انتخاب کنید. سرور پیش از ایجاد، اعتبار هر انتخاب را دوباره بررسی می‌کند.'),
         ('pulsar.colony.guidance.selected_options', 'en', 'Selected options'),
         ('pulsar.colony.guidance.selected_options', 'fa', 'گزینه‌های انتخاب‌شده'),
-        ('pulsar.colony.guidance.confirm_selection', 'en', 'Confirm selected options'),
-        ('pulsar.colony.guidance.confirm_selection', 'fa', 'تأیید گزینه‌های انتخاب‌شده'),
+        ('pulsar.colony.guidance.create_selected_records', 'en', 'Create selected PB/SB records'),
+        ('pulsar.colony.guidance.create_selected_records', 'fa', 'ایجاد رکوردهای انتخاب‌شده PB/SB'),
         ('pulsar.colony.guidance.option_not_selectable', 'en', 'This option is not currently selectable.'),
         ('pulsar.colony.guidance.option_not_selectable', 'fa', 'این گزینه در وضعیت فعلی قابل انتخاب نیست.'),
         ('pulsar.colony.guidance.section.warnings', 'en', 'Warnings'),
