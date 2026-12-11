@@ -159,7 +159,14 @@ class ColonyDevelopmentGuidanceService:
         pb_id: int | None = None,
     ) -> dict[str, Any]:
         """Backward-compatible single-option selection."""
-        return await self.select_options(project_id, [action_code], pb_id)
+        payload = await self.select_options(project_id, [action_code], pb_id)
+        item = payload["results"][0]
+        return {
+            "status": item["status"],
+            "action_code": action_code,
+            "result": item["result"],
+            "mutation_performed": item["mutation_performed"],
+        }
 
     async def select_options(
         self,
