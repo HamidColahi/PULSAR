@@ -365,11 +365,11 @@ In collaboration with GPT4 Chat Assistant: Bahram
         <!-- User -->
         <button
           type="button"
-          class="flex h-9 items-center gap-2 rounded-xl border border-border bg-panel px-2.5 text-label shadow-sm transition hover:border-focus"
+          class="pulsar-user-chip flex h-9 items-center gap-2 rounded-xl border border-border bg-panel px-2.5 text-label shadow-sm transition hover:border-focus"
           :title="userEmail"
         >
           <span
-            class="flex h-6 w-6 items-center justify-center rounded-lg text-[11px] font-bold text-white"
+            class="pulsar-user-avatar flex h-6 w-6 items-center justify-center rounded-lg text-[11px] font-bold text-white"
             style="background:var(--pulsar-level-accent)"
           >
             {{ userInitial }}
@@ -1288,5 +1288,21 @@ button:focus {
 
 .system-monitor-offline {
   opacity: 0.65;
+}
+
+.pulsar-user-chip {
+  border-color: color-mix(in srgb, var(--pulsar-level-accent) 24%, var(--color-border));
+  background: color-mix(in srgb, var(--pulsar-level-surface) 82%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.pulsar-user-chip:hover {
+  border-color: var(--pulsar-level-accent);
+  background: var(--pulsar-level-accent-soft);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pulsar-level-accent) 12%, transparent), 0 5px 16px rgba(2, 6, 23, 0.12);
+}
+
+.pulsar-user-avatar {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pulsar-level-accent) 22%, transparent), 0 0 14px color-mix(in srgb, var(--pulsar-level-accent) 24%, transparent);
 }
 </style>
