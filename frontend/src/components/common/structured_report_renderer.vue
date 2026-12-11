@@ -3,7 +3,7 @@ File: PULSAR/frontend/src/components/common/structured_report_renderer.vue
 Description: Generic metadata-driven renderer for nested structured Function reports
 Author: MHKolahi@gmail.com
 In collaboration with GPT4 Chat Assistant: Bahram
-Last Modified: 2026-11-22 23:26 (Asia/Baku)
+Last Modified: 2026-12-11 (Asia/Baku)
 -->
 <template>
   <article class="structured-report" :dir="direction">
