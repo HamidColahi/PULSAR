@@ -44,6 +44,12 @@ Last Modified: 2026-12-11 (Asia/Baku)
             >
               {{ formatValue(resolvePath(resolvePath(data, section.path), field.path)) }}
             </span>
+            <div
+              v-else-if="field.display === 'markdown'"
+              class="structured-report-markdown"
+              :dir="markdownDirection"
+              v-html="renderMarkdown(resolvePath(resolvePath(data, section.path), field.path))"
+            ></div>
             <pre v-else-if="isComplex(resolvePath(resolvePath(data, section.path), field.path))">{{ formatValue(resolvePath(resolvePath(data, section.path), field.path)) }}</pre>
             <span v-else>{{ formatValue(resolvePath(resolvePath(data, section.path), field.path)) }}</span>
           </dd>
@@ -76,7 +82,11 @@ Last Modified: 2026-12-11 (Asia/Baku)
       </ul>
 
       <div v-else-if="section.type === 'table'" class="structured-report-table-wrap">
-        <table class="structured-report-table">
+        <table
+          class="structured-report-table"
+          :class="{ 'structured-report-table-compact': section.compact === true }"
+          :style="section.min_width ? { minWidth: `${section.min_width}px` } : null"
+        >
           <thead>
             <tr>
               <th v-for="column in section.columns || []" :key="column.path">
@@ -131,9 +141,12 @@ Last Modified: 2026-12-11 (Asia/Baku)
                 <span v-if="item.rp"> · RP {{ item.rp }}</span>
               </span>
               <span v-if="item.description">{{ item.description }}</span>
-              <span v-if="item.guidance_md" class="structured-report-decision-guidance">
-                {{ item.guidance_md }}
-              </span>
+              <div
+                v-if="item.guidance_md || item.guidance_md_fa"
+                class="structured-report-markdown structured-report-decision-guidance"
+                :dir="markdownDirection"
+                v-html="renderMarkdown(item)"
+              ></div>
               <span v-if="!item.selectable" class="structured-report-decision-disabled">
                 {{ translateLabel('option_not_selectable', 'This option is not currently selectable.') }}
               </span>
@@ -148,10 +161,13 @@ Last Modified: 2026-12-11 (Asia/Baku)
           <button
             type="button"
             class="structured-report-confirm-button"
-            :disabled="selectedDecisionOptions.length === 0"
+            :disabled="selectedDecisionOptions.length === 0 || props.selectionLoading"
             @click="submitDecisionOptions"
           >
-            {{ translateLabel('confirm_selection', 'Confirm selected options') }}
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            {{ translateLabel('create_selected_records', 'Create selected PB/SB records') }}
           </button>
         </div>
       </div>
@@ -171,6 +187,12 @@ Last Modified: 2026-12-11 (Asia/Baku)
               >
                 {{ formatValue(resolvePath(resolvePath(data, section.path), field.path)) }}
               </span>
+              <div
+                v-else-if="field.display === 'markdown'"
+                class="structured-report-markdown"
+                :dir="markdownDirection"
+                v-html="renderMarkdown(resolvePath(resolvePath(data, section.path), field.path))"
+              ></div>
               <span v-else>{{ formatValue(resolvePath(resolvePath(data, section.path), field.path)) }}</span>
             </dd>
           </template>
@@ -198,6 +220,8 @@ Last Modified: 2026-12-11 (Asia/Baku)
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { marked } from 'marked'
+import DOMPurify from 'dompurify'
 import { useTranslation } from '@/composables/useTranslation'
 
 const { translate, currentLanguage } = useTranslation()
@@ -217,10 +241,17 @@ const props = defineProps({
   direction: {
     type: String,
     default: 'ltr'
+  },
+  selectionLoading: {
+    type: Boolean,
+    default: false
   }
 })
 
 const selectedDecisionOptions = ref([])
+const markdownDirection = computed(() => (
+  String(currentLanguage.value || '').toLowerCase().startsWith('fa') ? 'rtl' : 'ltr'
+))
 
 const headerTitle = computed(() => props.definition.hide_header_title ? '' : (props.definition.header?.title || props.definition.title || ''))
 
@@ -297,7 +328,7 @@ const translationKeys = computed(() => {
       keys.push(
         `${prefix}.selection_notice`,
         `${prefix}.selected_options`,
-        `${prefix}.confirm_selection`,
+        `${prefix}.create_selected_records`,
         `${prefix}.option_not_selectable`
       )
     }
@@ -389,6 +420,23 @@ function asArray(value) {
 
 function isComplex(value) {
   return value !== null && typeof value === 'object'
+}
+
+function resolveMarkdownContent(value) {
+  const isPersian = markdownDirection.value === 'rtl'
+  if (typeof value === 'string') return value
+  if (!value || typeof value !== 'object') return ''
+  if (value.content_en !== undefined || value.content_fa !== undefined) {
+    return isPersian ? (value.content_fa || value.content_en || '') : (value.content_en || value.content_fa || '')
+  }
+  return isPersian ? (value.guidance_md_fa || value.guidance_md || '') : (value.guidance_md || value.guidance_md_fa || '')
+}
+
+function renderMarkdown(value) {
+  const source = resolveMarkdownContent(value)
+  if (!source) return ''
+  const html = marked.parse(source, { async: false, gfm: true, breaks: true })
+  return DOMPurify.sanitize(html)
 }
 
 function formatValue(value) {
@@ -524,9 +572,15 @@ function badgeClass(value) {
   margin-top: 0.25rem;
   color: var(--text-secondary, #6b7280);
 }
-.structured-report-table-wrap {
+ .structured-report-table-wrap {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
 }
 .structured-report-table {
   width: 100%;
@@ -541,14 +595,71 @@ function badgeClass(value) {
   vertical-align: top;
   overflow-wrap: anywhere;
 }
-.structured-report-table th {
+ .structured-report-table th {
   background: var(--surface-secondary, #f3f4f6);
   font-weight: 700;
 }
-.structured-report-text {
+.structured-report-table-compact {
+  width: max-content;
+  min-width: 100%;
+  table-layout: auto;
+  font-size: 0.68rem;
+}
+.structured-report-table-compact th,
+.structured-report-table-compact td {
+  padding: 0.35rem 0.45rem;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.structured-report-table-compact td:last-child {
+  min-width: 15rem;
+  max-width: 24rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+ .structured-report-text {
   margin: 0;
   line-height: 1.7;
   white-space: pre-wrap;
+}
+.structured-report-markdown {
+  min-width: 0;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.structured-report-markdown :deep(h1),
+.structured-report-markdown :deep(h2),
+.structured-report-markdown :deep(h3) {
+  margin: 0.8em 0 0.45em;
+  font-weight: 700;
+}
+.structured-report-markdown :deep(p),
+.structured-report-markdown :deep(ul),
+.structured-report-markdown :deep(ol),
+.structured-report-markdown :deep(blockquote) {
+  margin: 0.45em 0;
+}
+.structured-report-markdown :deep(ul),
+.structured-report-markdown :deep(ol) {
+  padding-inline-start: 1.4em;
+}
+.structured-report-markdown :deep(pre),
+.structured-report-markdown :deep(code) {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.structured-report-markdown :deep(table) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+.structured-report-markdown :deep(th),
+.structured-report-markdown :deep(td) {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border-color, #dbe1ea);
 }
 .structured-report-decision-options {
   display: grid;
@@ -597,6 +708,9 @@ function badgeClass(value) {
   padding-top: 0.5rem;
 }
 .structured-report-confirm-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
   border: 1px solid var(--border-color, #dbe1ea);
   border-radius: 0.5rem;
   padding: 0.55rem 0.9rem;
@@ -605,9 +719,17 @@ function badgeClass(value) {
   font-size: 0.8125rem;
   font-weight: 600;
 }
-.structured-report-confirm-button:disabled {
+ .structured-report-confirm-button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
+}
+.structured-report-confirm-button svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 @media (max-width: 640px) {
   .structured-report-fields {
