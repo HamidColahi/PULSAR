@@ -160,7 +160,8 @@ SET
                     {"path": "eligible_option_count", "label": "Eligible Options"},
                     {"path": "unresolved_rule_count", "label": "Unresolved Rules"},
                     {"path": "owner_root_rule_count", "label": "Root Rules"},
-                    {"path": "owner_unassigned_rule_count", "label": "Unassigned Owner Rules"}
+                    {"path": "owner_unassigned_rule_count", "label": "Unassigned Owner Rules"},
+                    {"path": "owner_cycle_rule_count", "label": "Owner Cycle Rules"}
                   ]
                 },
                 {
@@ -325,6 +326,8 @@ FROM (
         ('pulsar.colony.guidance.field.owner_root_rule_count', 'en', 'Root Rules'),
         ('pulsar.colony.guidance.field.owner_root_rule_count', 'fa', 'قواعد ریشه'),
         ('pulsar.colony.guidance.field.owner_unassigned_rule_count', 'en', 'Unassigned Owner Rules'),
+        ('pulsar.colony.guidance.field.owner_cycle_rule_count', 'en', 'Owner Cycle Rules'),
+        ('pulsar.colony.guidance.field.owner_cycle_rule_count', 'fa', 'قواعد دارای چرخه در Owner'),
         ('pulsar.colony.guidance.field.owner_unassigned_rule_count', 'fa', 'قواعد بدون Owner'),
         ('pulsar.colony.guidance.selection_notice', 'en', 'Select one option, or select multiple options only when the engine explicitly marks them compatible.'),
         ('pulsar.colony.guidance.selection_notice', 'fa', 'یک گزینه را انتخاب کنید؛ انتخاب هم‌زمان چند گزینه فقط زمانی مجاز است که موتور سازگاری آن‌ها را صریحاً تأیید کرده باشد.'),
