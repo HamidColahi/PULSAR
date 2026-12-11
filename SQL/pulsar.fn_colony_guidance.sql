@@ -679,6 +679,7 @@ DECLARE
     v_rule_matrix jsonb := '[]'::jsonb;
     v_dependency_matrix jsonb := '[]'::jsonb;
     v_options jsonb := '[]'::jsonb;
+    v_review_options jsonb := '[]'::jsonb;
     v_compatibility jsonb := '[]'::jsonb;
     v_status text;
     v_reason text;
@@ -889,7 +890,6 @@ BEGIN
                             FROM pulsar.t_cln_product_backlog AS owner_pb
                             WHERE owner_pb.c_project_id = p_c_project_id
                               AND owner_pb.c_pb_is_active IS TRUE
-                              AND (p_c_pb_id IS NULL OR owner_pb.c_pb_id = p_c_pb_id)
                               AND upper(btrim(COALESCE(owner_pb.c_pb_colony_backlog, ''))) =
                                     upper(btrim(COALESCE(owner_rule.backlog, '')))
                               AND upper(btrim(COALESCE(owner_pb.c_pb_colony_inquiry, ''))) =
@@ -910,7 +910,6 @@ BEGIN
                                 ON owner_parent.c_pb_id = owner_sb.c_pb_id
                             WHERE owner_parent.c_project_id = p_c_project_id
                               AND owner_sb.c_sb_is_active IS TRUE
-                              AND (p_c_pb_id IS NULL OR owner_sb.c_pb_id = p_c_pb_id)
                               AND upper(btrim(COALESCE(owner_sb.c_sb_colony_backlog, ''))) =
                                     upper(btrim(COALESCE(owner_rule.backlog, '')))
                               AND upper(btrim(COALESCE(owner_sb.c_sb_colony_inquiry, ''))) =
@@ -1048,6 +1047,38 @@ BEGIN
                 'guidance_md', v_guidance_md
             );
             v_options := v_options || jsonb_build_array(v_option);
+        ELSIF v_status = 'CONDITIONAL' THEN
+            v_option := jsonb_build_object(
+                'option_id', 'TABLE1:REVIEW:' || v_rule.row_no::text,
+                'action_code', 'REVIEW_TABLE1_RULE_' || v_rule.row_no::text,
+                'rule_row_no', v_rule.row_no,
+                'label', COALESCE(
+                    NULLIF(v_rule.pbi_sbi, ''),
+                    NULLIF(v_rule.inquiry, ''),
+                    'Review Colony rule'
+                ),
+                'description', v_reason,
+                'target_backlog', v_rule.backlog,
+                'work_product', v_rule.pbi_sbi,
+                'event', v_rule.event,
+                'reaction', v_rule.reaction,
+                'inquiry', v_rule.inquiry,
+                'action', v_rule.action,
+                'rp', v_rule.rp,
+                'owner_row_no', v_owner_row_no,
+                'selectable', false,
+                'selection_compatible', false,
+                'review_only', true,
+                'execution_contract', 'REVIEW_ONLY',
+                'selection_block_reason', 'Required event evidence and/or Colony lifecycle-state semantics have not been verified.',
+                'required_evidence', jsonb_build_array(
+                    'Verify the triggering event for this Table 1 rule.',
+                    'Verify the project work record state against the declared Start State.',
+                    'Confirm the intended Final State and resulting work product.'
+                ),
+                'guidance_md', v_guidance_md
+            );
+            v_review_options := v_review_options || jsonb_build_array(v_option);
         END IF;
     END LOOP;
 
@@ -1136,6 +1167,8 @@ BEGIN
         'summary', jsonb_build_object(
             'rule_status_counts', v_summary,
             'eligible_option_count', v_option_count,
+            'conditional_review_option_count', jsonb_array_length(v_review_options),
+            'total_decision_option_count', v_option_count + jsonb_array_length(v_review_options),
             'unresolved_rule_count', v_unresolved_count,
             'owner_root_rule_count', v_owner_root_count,
             'owner_unassigned_rule_count', v_owner_unassigned_count,
@@ -1144,9 +1177,10 @@ BEGIN
         'rule_evaluation_matrix', v_rule_matrix,
         'dependency_matrix', v_dependency_matrix,
         'development_decision', jsonb_build_object(
-            'options', v_options,
+            'options', v_options || v_review_options,
             'compatibility_matrix', v_compatibility,
             'selection_mode', CASE
+                WHEN v_option_count = 0 AND jsonb_array_length(v_review_options) > 0 THEN 'REVIEW_ONLY_NO_SELECTABLE_OPTIONS'
                 WHEN v_option_count = 0 THEN 'NO_OPTIONS_AVAILABLE'
                 WHEN v_option_count = 1 THEN 'SINGLE_OPTION_REQUIRES_CONFIRMATION'
                 ELSE 'SINGLE_SELECT_UNTIL_COMPATIBILITY_IS_PROVEN'
