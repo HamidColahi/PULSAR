@@ -47,7 +47,7 @@ Last Modified: 2026-12-11 (Asia/Baku)
             <div
               v-else-if="field.display === 'markdown'"
               class="structured-report-markdown"
-              :dir="markdownDirection"
+              :dir="markdownDirectionFor(resolvePath(resolvePath(data, section.path), field.path))"
               v-html="renderMarkdown(resolvePath(resolvePath(data, section.path), field.path))"
             ></div>
             <pre v-else-if="isComplex(resolvePath(resolvePath(data, section.path), field.path))">{{ formatValue(resolvePath(resolvePath(data, section.path), field.path)) }}</pre>
@@ -144,7 +144,7 @@ Last Modified: 2026-12-11 (Asia/Baku)
               <div
                 v-if="item.guidance_md || item.guidance_md_fa"
                 class="structured-report-markdown structured-report-decision-guidance"
-                :dir="markdownDirection"
+                :dir="markdownDirectionFor(item)"
                 v-html="renderMarkdown(item)"
               ></div>
               <span v-if="!item.selectable" class="structured-report-decision-disabled">
@@ -190,7 +190,7 @@ Last Modified: 2026-12-11 (Asia/Baku)
               <div
                 v-else-if="field.display === 'markdown'"
                 class="structured-report-markdown"
-                :dir="markdownDirection"
+                :dir="markdownDirectionFor(resolvePath(resolvePath(data, section.path), field.path))"
                 v-html="renderMarkdown(resolvePath(resolvePath(data, section.path), field.path))"
               ></div>
               <span v-else>{{ formatValue(resolvePath(resolvePath(data, section.path), field.path)) }}</span>
@@ -430,6 +430,19 @@ function resolveMarkdownContent(value) {
     return isPersian ? (value.content_fa || value.content_en || '') : (value.content_en || value.content_fa || '')
   }
   return isPersian ? (value.guidance_md_fa || value.guidance_md || '') : (value.guidance_md || value.guidance_md_fa || '')
+}
+
+function markdownDirectionFor(value) {
+  const prefersPersian = String(currentLanguage.value || '').toLowerCase().startsWith('fa')
+  if (value && typeof value === 'object') {
+    const hasEnglish = Boolean(value.content_en || value.guidance_md)
+    const hasPersian = Boolean(value.content_fa || value.guidance_md_fa)
+    if (prefersPersian && hasPersian) return 'rtl'
+    if (prefersPersian && hasEnglish) return 'ltr'
+    if (!prefersPersian && hasEnglish) return 'ltr'
+    if (!prefersPersian && hasPersian) return 'rtl'
+  }
+  return markdownDirection.value
 }
 
 function renderMarkdown(value) {
