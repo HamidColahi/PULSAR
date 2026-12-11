@@ -150,7 +150,7 @@ loadExternalComponents()
           </div>
           <div v-if="navigation.favorites.length" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div v-for="item in navigation.favorites" :key="item.page_key" class="dashboard-favorite-item flex min-w-0 items-center gap-2 rounded-xl border border-border p-3 transition hover:border-focus">
-              <button class="min-w-0 flex-1 text-start" type="button" @click="goToPage(item)>
+              <button class="min-w-0 flex-1 text-start" type="button" @click="goToPage(item)">
                 <div class="truncate text-sm font-semibold text-label">{{ pageTitle(item) }}</div>
                 <div class="mt-1 truncate text-[10px] text-muted">{{ item.page_key }}</div>
               </button>
@@ -168,7 +168,7 @@ loadExternalComponents()
             <p class="mt-1 text-xs text-muted">{{ t('navigation.recent_description', 'Pages you opened recently') }}</p>
           </div>
           <div v-if="navigation.recent.length" class="divide-y divide-border">
-            <button v-for="item in navigation.recent" :key="item.page_key" type="button" class="dashboard-recent-item flex w-full items-center gap-3 py-3 text-start transition hover:text-primary" @click="goToPage(item.page_key)">
+            <button v-for="item in navigation.recent" :key="item.page_key" type="button" class="dashboard-recent-item flex w-full items-center gap-3 py-3 text-start transition hover:text-primary" @click="goToPage(item)">
               <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>
               </span>
