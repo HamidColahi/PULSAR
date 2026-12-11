@@ -69,6 +69,8 @@ async def post_record(payload: TemplateCreate, current_user=Depends(get_current_
     values["template_code"] = values["template_code"].strip().upper()
     values["template_name"] = values["template_name"].strip()
     values["template_type"] = values["template_type"].strip().upper()
+    if len(values["template_code"]) < 2 or not values["template_name"] or not values["template_type"]:
+        raise HTTPException(status_code=422, detail="Template code, name, and type are required.")
     values["parameters"] = json.dumps(values["parameters"])
     try:
         return {"template_id": await create_template(session, values, current_user.id)}
@@ -82,12 +84,15 @@ async def put_record(template_id: int, payload: TemplateUpdate, current_user=Dep
                      session: AsyncSession = Depends(get_async_session)):
     await _require_page_access(session, current_user.id, "c_page_update")
     values = payload.model_dump(exclude_unset=True)
-    if "parameters" in values and values["parameters"] is None:
-        raise HTTPException(status_code=422, detail="Parameters must be a JSON object.")
+    for required_field in ("template_name", "template_type", "is_active", "parameters"):
+        if required_field in values and values[required_field] is None:
+            raise HTTPException(status_code=422, detail=f"{required_field} cannot be null.")
     if values.get("template_name") is not None:
         values["template_name"] = values["template_name"].strip()
     if values.get("template_type") is not None:
         values["template_type"] = values["template_type"].strip().upper()
+    if values.get("template_name") == "" or values.get("template_type") == "":
+        raise HTTPException(status_code=422, detail="Template name and type cannot be empty.")
     if not await update_template(session, template_id, values, current_user.id):
         raise HTTPException(status_code=404, detail="Template record was not found.")
     return {"template_id": template_id, "updated": True}
