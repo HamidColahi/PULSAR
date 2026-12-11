@@ -32,7 +32,8 @@ GUIDANCE_PERMISSION = "COLONY.GUIDANCE.VIEW"
 
 
 class ColonyOptionSelection(BaseModel):
-    action_code: str = Field(min_length=1, max_length=100)
+    action_code: str | None = Field(default=None, min_length=1, max_length=100)
+    action_codes: list[str] | None = Field(default=None, min_length=1, max_length=20)
     pb_id: int | None = Field(default=None, ge=1)
     sb_id: int | None = Field(default=None, ge=1)
     context_type: str = Field(default="PROJECT", max_length=20)
@@ -126,6 +127,15 @@ async def select_project_development_option(
             detail="You do not have active insert access to this page.",
         )
 
+    action_codes = selection.action_codes or (
+        [selection.action_code] if selection.action_code else []
+    )
+    if not action_codes:
+        raise HTTPException(
+            status_code=422,
+            detail="At least one development option must be selected.",
+        )
+
     service = ColonyDevelopmentGuidanceService(session)
     try:
         context_payload = await service.evaluate_context(
@@ -138,14 +148,14 @@ async def select_project_development_option(
             action.get("action_code")
             for action in (context_payload.get("recommended_actions") or [])
         }
-        if selection.action_code not in available_actions:
+        if any(code not in available_actions for code in action_codes):
             raise HTTPException(
                 status_code=409,
-                detail="The selected action is not currently offered for this Colony context.",
+                detail="One or more selected actions are not currently offered for this Colony context.",
             )
-        return await service.select_option(
+        return await service.select_options(
             project_id,
-            selection.action_code,
+            action_codes,
             selection.pb_id,
         )
     except HTTPException:
