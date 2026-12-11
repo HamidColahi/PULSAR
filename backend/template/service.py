@@ -19,11 +19,14 @@ async def list_templates(session: AsyncSession, *, search: str = "", template_ty
                c_created_at AS created_at, c_updated_at AS updated_at
         FROM pulsar.t_template
         WHERE c_state = 'active'
-          AND (:template_id IS NULL OR c_template_id = :template_id)
-          AND (:template_type IS NULL OR c_template_type = :template_type)
-          AND (:search = '' OR c_template_code ILIKE :pattern
-               OR c_template_name ILIKE :pattern
-               OR COALESCE(c_description, '') ILIKE :pattern)
+          AND (CAST(:template_id AS bigint) IS NULL
+               OR c_template_id = CAST(:template_id AS bigint))
+          AND (CAST(:template_type AS varchar(80)) IS NULL
+               OR c_template_type = CAST(:template_type AS varchar(80)))
+          AND (CAST(:search AS text) = ''
+               OR c_template_code ILIKE CAST(:pattern AS text)
+               OR c_template_name ILIKE CAST(:pattern AS text)
+               OR COALESCE(c_description, '') ILIKE CAST(:pattern AS text))
         ORDER BY c_template_name, c_template_id
         LIMIT 250
     """), {"template_id": template_id, "template_type": template_type,
