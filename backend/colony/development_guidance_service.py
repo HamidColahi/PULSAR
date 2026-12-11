@@ -158,63 +158,145 @@ class ColonyDevelopmentGuidanceService:
         action_code: str,
         pb_id: int | None = None,
     ) -> dict[str, Any]:
-        """Re-evaluate guidance and execute only a currently offered safe action."""
+        """Backward-compatible single-option selection."""
+        return await self.select_options(project_id, [action_code], pb_id)
 
-        if not isinstance(action_code, str) or not action_code.strip():
+    async def select_options(
+        self,
+        project_id: int,
+        action_codes: list[str],
+        pb_id: int | None = None,
+    ) -> dict[str, Any]:
+        """Revalidate and execute an explicitly selected compatible option set atomically."""
+        if not isinstance(action_codes, list) or not action_codes:
             raise ColonyDevelopmentGuidanceError(
-                "A valid guidance action code is required.",
+                "At least one development option must be selected.",
+                422,
+            )
+
+        normalized_codes = [
+            code.strip() if isinstance(code, str) else ""
+            for code in action_codes
+        ]
+        if any(not code for code in normalized_codes):
+            raise ColonyDevelopmentGuidanceError(
+                "Every selected development option requires a valid action code.",
+                422,
+            )
+        if len(set(normalized_codes)) != len(normalized_codes):
+            raise ColonyDevelopmentGuidanceError(
+                "Duplicate development options cannot be selected.",
                 422,
             )
 
         guidance = await self.evaluate_project(project_id, pb_id)
-        actions = guidance.get("recommended_actions") or []
-        selected = next(
-            (
-                action for action in actions
-                if action.get("action_code") == action_code
-            ),
-            None,
-        )
-        if selected is None:
-            raise ColonyDevelopmentGuidanceError(
-                "The selected action is no longer available. Refresh Colony guidance.",
-                409,
-            )
+        available_actions = guidance.get("recommended_actions") or []
+        action_by_code = {
+            action.get("action_code"): action
+            for action in available_actions
+            if isinstance(action, dict) and action.get("action_code")
+        }
+        selected_actions = []
+        for code in normalized_codes:
+            action = action_by_code.get(code)
+            if action is None:
+                raise ColonyDevelopmentGuidanceError(
+                    "A selected option is no longer available. Refresh Colony guidance.",
+                    409,
+                )
+            selected_actions.append(action)
+
+        if len(selected_actions) > 1:
+            decision_engine = guidance.get("decision_engine") or {}
+            decision = decision_engine.get("development_decision") or {}
+            options = decision.get("options") or []
+            option_by_code = {
+                item.get("action_code"): item
+                for item in options
+                if isinstance(item, dict) and item.get("action_code")
+            }
+            if not all(
+                option_by_code.get(code, {}).get("selection_compatible") is True
+                for code in normalized_codes
+            ):
+                raise ColonyDevelopmentGuidanceError(
+                    "The selected options have no proven Colony compatibility contract and cannot be executed together.",
+                    409,
+                )
+
+            compatibility = decision.get("compatibility_matrix") or []
+            compatible_pairs = {
+                frozenset((item.get("left_option_id"), item.get("right_option_id")))
+                for item in compatibility
+                if isinstance(item, dict) and item.get("compatible") is True
+            }
+            selected_ids = [
+                option_by_code[code].get("option_id")
+                for code in normalized_codes
+            ]
+            for index, left_id in enumerate(selected_ids):
+                for right_id in selected_ids[index + 1:]:
+                    if frozenset((left_id, right_id)) not in compatible_pairs:
+                        raise ColonyDevelopmentGuidanceError(
+                            "The selected option set is not fully validated as compatible.",
+                            409,
+                        )
 
         action_functions = {
             "RUN_COLONY_INCEPTION": "pulsar.fn_colony_inception",
             "CREATE_PRIMARY_USECASE": "pulsar.fn_colony_create_primary_usecase",
         }
-        function_name = action_functions.get(action_code)
-        if function_name is None:
-            raise ColonyDevelopmentGuidanceError(
-                "The selected guidance action is not executable.",
-                409,
-            )
+        results: list[dict[str, Any]] = []
 
         try:
-            result = await self.session.execute(
-                text(
-                    f"""
-                    SELECT {function_name}(
-                        CAST(:project_id AS bigint)
-                    ) AS result
-                    """
-                ),
-                {"project_id": project_id},
-            )
-            payload = self._normalize_result(result.scalar_one_or_none())
+            for code in normalized_codes:
+                function_name = action_functions.get(code)
+                if function_name is None:
+                    raise ColonyDevelopmentGuidanceError(
+                        "The selected development option has no approved execution handler.",
+                        409,
+                    )
+
+                result = await self.session.execute(
+                    text(
+                        f"""
+                        SELECT {function_name}(
+                            CAST(:project_id AS bigint)
+                        ) AS result
+                        """
+                    ),
+                    {"project_id": project_id},
+                )
+                payload = self._normalize_result(result.scalar_one_or_none())
+                status = str(payload.get("status") or "UNKNOWN").upper()
+                if status not in {"CREATED", "ALREADY_EXISTS"}:
+                    raise ColonyDevelopmentGuidanceError(
+                        "A selected Colony operation did not return a recognized successful result.",
+                        409,
+                    )
+                results.append({
+                    "action_code": code,
+                    "status": status,
+                    "result": payload,
+                    "mutation_performed": status == "CREATED",
+                })
+
             await self.session.commit()
             return {
-                "status": payload.get("status", "UNKNOWN"),
-                "action_code": action_code,
-                "result": payload,
-                "mutation_performed": payload.get("status") == "CREATED",
+                "status": "SUCCESS",
+                "selected_action_codes": normalized_codes,
+                "results": results,
+                "mutation_performed": any(
+                    item["mutation_performed"] for item in results
+                ),
             }
+        except ColonyDevelopmentGuidanceError:
+            await self.session.rollback()
+            raise
         except Exception as exc:
             await self.session.rollback()
             raise ColonyDevelopmentGuidanceError(
-                "The selected Colony action failed. No creation was confirmed.",
+                "The selected Colony option set failed. All selected operations were rolled back.",
                 409,
             ) from exc
 
