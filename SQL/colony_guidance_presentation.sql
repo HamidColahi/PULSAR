@@ -164,8 +164,7 @@ SET
                   "title": "Warnings",
                   "type": "alerts",
                   "path": "warnings"
-                },
-
+                }
               ]
             }
             $presentation$::jsonb
