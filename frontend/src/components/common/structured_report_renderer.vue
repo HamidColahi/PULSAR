@@ -97,6 +97,58 @@ Last Modified: 2026-11-22 23:26 (Asia/Baku)
         </table>
       </div>
 
+      <div
+        v-else-if="section.type === 'decision_options'"
+        class="structured-report-decision-options"
+      >
+        <p class="structured-report-text">
+          {{ translateLabel('selection_notice', 'Select one option, or select multiple options only when the engine explicitly marks them compatible.') }}
+        </p>
+        <div
+          v-for="item in asArray(resolvePath(data, section.path))"
+          :key="item.option_id || item.action_code"
+          class="structured-report-decision-option"
+        >
+          <label class="structured-report-decision-option-label">
+            <input
+              type="checkbox"
+              :checked="selectedDecisionOptions.includes(item.action_code)"
+              :disabled="!item.selectable || !canSelectDecisionOption(item)"
+              @change="toggleDecisionOption(item, $event.target.checked)"
+            />
+            <span class="structured-report-decision-option-content">
+              <strong>{{ item.label || item.work_product || item.action_code }}</strong>
+              <span class="structured-report-decision-option-meta">
+                {{ item.target_backlog || '—' }}
+                <span v-if="item.rule_row_no"> · Table 1, Row {{ item.rule_row_no }}</span>
+                <span v-if="item.rp"> · RP {{ item.rp }}</span>
+              </span>
+              <span v-if="item.description">{{ item.description }}</span>
+              <span v-if="item.guidance_md" class="structured-report-decision-guidance">
+                {{ item.guidance_md }}
+              </span>
+              <span v-if="!item.selectable" class="structured-report-decision-disabled">
+                {{ translateLabel('option_not_selectable', 'This option is not currently selectable.') }}
+              </span>
+            </span>
+          </label>
+        </div>
+        <div class="structured-report-decision-footer">
+          <span>
+            {{ translateLabel('selected_options', 'Selected options') }}:
+            {{ selectedDecisionOptions.length }}
+          </span>
+          <button
+            type="button"
+            class="structured-report-confirm-button"
+            :disabled="selectedDecisionOptions.length === 0"
+            @click="submitDecisionOptions"
+          >
+            {{ translateLabel('confirm_selection', 'Confirm selected options') }}
+          </button>
+        </div>
+      </div>
+
       <div v-else-if="section.type === 'record'" class="structured-report-record">
         <dl class="structured-report-fields">
           <template
@@ -144,6 +196,8 @@ import { useTranslation } from '@/composables/useTranslation'
 const { translate, currentLanguage } = useTranslation()
 const translations = ref({})
 
+const emit = defineEmits(['select-options'])
+
 const props = defineProps({
   data: {
     type: [Object, Array, String, Number, Boolean],
@@ -159,7 +213,48 @@ const props = defineProps({
   }
 })
 
+const selectedDecisionOptions = ref([])
+
 const headerTitle = computed(() => props.definition.hide_header_title ? '' : (props.definition.header?.title || props.definition.title || ''))
+
+watch(
+  () => props.data,
+  () => {
+    selectedDecisionOptions.value = []
+  },
+  { deep: true }
+)
+
+function canSelectDecisionOption(option) {
+  if (!option?.selectable) return false
+  if (selectedDecisionOptions.value.includes(option.action_code)) return true
+  if (selectedDecisionOptions.value.length === 0) return true
+  return option.selection_compatible === true &&
+    selectedDecisionOptions.value.every(code => {
+      const current = asArray(props.data?.decision_engine?.development_decision?.options)
+        .find(item => item.action_code === code)
+      return current?.selection_compatible === true
+    })
+}
+
+function toggleDecisionOption(option, checked) {
+  if (!option?.action_code || !canSelectDecisionOption(option)) return
+  if (checked) {
+    if (!selectedDecisionOptions.value.includes(option.action_code)) {
+      selectedDecisionOptions.value = [...selectedDecisionOptions.value, option.action_code]
+    }
+  } else {
+    selectedDecisionOptions.value = selectedDecisionOptions.value.filter(
+      code => code !== option.action_code
+    )
+  }
+}
+
+function submitDecisionOptions() {
+  if (selectedDecisionOptions.value.length > 0) {
+    emit('select-options', [...selectedDecisionOptions.value])
+  }
+}
 
 const translationKeys = computed(() => {
   const prefix = props.definition.translation_prefix
@@ -255,7 +350,7 @@ function hasValue(value, section) {
   if (section.type === 'fields' || section.type === 'record') {
     return Array.isArray(section.fields) && section.fields.length > 0
   }
-  if (section.type === 'table' || section.type === 'list' || section.type === 'alerts' || section.type === 'actions') {
+  if (section.type === 'table' || section.type === 'list' || section.type === 'alerts' || section.type === 'actions' || section.type === 'decision_options') {
     return Array.isArray(value) && value.length > 0
   }
   return value !== null && value !== undefined && value !== ''
@@ -427,6 +522,65 @@ function badgeClass(value) {
   margin: 0;
   line-height: 1.7;
   white-space: pre-wrap;
+}
+.structured-report-decision-options {
+  display: grid;
+  gap: 0.75rem;
+}
+.structured-report-decision-option {
+  padding: 0.75rem;
+  border: 1px solid var(--border-color, #dbe1ea);
+  border-radius: 0.625rem;
+}
+.structured-report-decision-option-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+.structured-report-decision-option-label input {
+  margin-top: 0.25rem;
+  accent-color: var(--primary-color, #2563eb);
+}
+.structured-report-decision-option-content {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.structured-report-decision-option-meta {
+  color: var(--text-secondary, #6b7280);
+  font-size: 0.75rem;
+}
+.structured-report-decision-guidance {
+  white-space: pre-wrap;
+  color: var(--text-secondary, #6b7280);
+}
+.structured-report-decision-disabled {
+  color: var(--text-secondary, #6b7280);
+  font-size: 0.75rem;
+}
+.structured-report-decision-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+.structured-report-confirm-button {
+  border: 1px solid var(--border-color, #dbe1ea);
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.9rem;
+  background: var(--primary-color, #2563eb);
+  color: white;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.structured-report-confirm-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 @media (max-width: 640px) {
   .structured-report-fields {
