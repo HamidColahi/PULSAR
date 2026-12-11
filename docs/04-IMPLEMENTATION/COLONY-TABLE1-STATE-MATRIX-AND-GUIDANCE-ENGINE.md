@@ -685,7 +685,7 @@ The first code increment has been committed to the feature/colony-deterministic-
 | Table 1 schema | Adds nullable owner_row_no with a self-referencing NOT VALID foreign key and a separate guidance_md text field. Existing guidance_pdf remains unchanged. |
 | Rule inventory | fn_colony_table1_state_matrix evaluates and returns every Table 1 row, preserving the original row tuple and exact row identity. |
 | Project evidence | Exact PB/SB Colony reference tuples are matched against the current project records. PB record duplicate detection is project-wide; SB evidence is scoped to the selected parent PB when supplied. |
-| Owner graph | Owner references and owner-record evidence are exposed. Missing, invalid, self-referencing, or unpopulated relationships are not silently repaired. |
+| Owner graph | Owner references and owner-record evidence are exposed. Missing, invalid, self-referencing, cyclic, or unpopulated relationships are not silently repaired. |
 | State semantics | PB management status and SB lifecycle-state identifiers are not equated with textual Table 1 states. Rules requiring an unsupported state mapping remain unresolved. |
 | Decision options | Only actions already returned by the existing authoritative guidance path are exposed as selectable in this increment. |
 | Multi-selection API | Accepts a list of action codes, revalidates the full selection, requires explicit pairwise compatibility evidence, and executes approved handlers in one transaction. |
