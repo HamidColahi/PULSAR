@@ -90,7 +90,14 @@ Last Modified: 2026-12-11 (Asia/Baku)
               :key="row.id || row.row_no || rowIndex"
             >
               <td v-for="column in section.columns || []" :key="column.path">
-                {{ formatValue(resolvePath(row, column.path)) }}
+                <span
+                  v-if="column.display === 'status'"
+                  class="structured-report-badge"
+                  :class="badgeClass(resolvePath(row, column.path))"
+                >
+                  {{ formatValue(resolvePath(row, column.path)) }}
+                </span>
+                <span v-else>{{ formatValue(resolvePath(row, column.path)) }}</span>
               </td>
             </tr>
           </tbody>
