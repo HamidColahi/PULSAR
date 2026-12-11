@@ -654,7 +654,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 VOLATILE
 PARALLEL UNSAFE
-AS $
+AS $colony_create$
 DECLARE
     v_project pulsar.t_cln_project%ROWTYPE;
     v_rule pulsar.table_1%ROWTYPE;
@@ -882,7 +882,7 @@ BEGIN
         'message', format('%s work product created from Colony Table 1 row %s.', v_backlog, p_table1_row_no)
     );
 END;
-$;
+$colony_create$;
 
 ALTER FUNCTION pulsar.fn_colony_create_table1_backlog_item(bigint, integer, bigint)
     OWNER TO postgres;
