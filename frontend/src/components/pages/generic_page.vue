@@ -320,16 +320,28 @@
             {{ panelFunctionError }}
           </div>
 
-          <FunctionResultViewer
+          <div
             v-else-if="panelFunctionResult !== null"
-            :result="panelFunctionResult?.result ?? null"
-            :display="panelFunctionResult?.display ?? null"
-            :loading="false"
-            :error="null"
-            :title="panelFunctionResult?.display?.title || 'Panel Function Result'"
-            :selection-loading="colonySelectionLoading"
-            @select-options="handleColonyOptionSelection"
-          />
+            class="space-y-3"
+          >
+            <div
+              v-if="colonySelectionSuccess"
+              class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-300"
+              role="status"
+              aria-live="polite"
+            >
+              {{ colonySelectionSuccess }}
+            </div>
+            <FunctionResultViewer
+              :result="panelFunctionResult?.result ?? null"
+              :display="panelFunctionResult?.display ?? null"
+              :loading="false"
+              :error="null"
+              :title="panelFunctionResult?.display?.title || 'Panel Function Result'"
+              :selection-loading="colonySelectionLoading"
+              @select-options="handleColonyOptionSelection"
+            />
+          </div>
         </div>
       </section>
     </div>
@@ -469,6 +481,7 @@ const {
 
 const lastPanelFunctionPayload = ref(null)
 const colonySelectionLoading = ref(false)
+const colonySelectionSuccess = ref('')
 
 async function runPanelFunction(payload) {
   lastPanelFunctionPayload.value = payload
@@ -513,8 +526,10 @@ async function handleColonyOptionSelection(actionCodes) {
 
   colonySelectionLoading.value = true
   panelFunctionError.value = null
+  colonySelectionSuccess.value = ''
+  let creationResponse
   try {
-    await axios.post(
+    const response = await axios.post(
       `/colony/projects/${projectId}/development-options/select`,
       {
         action_codes: actionCodes,
@@ -523,6 +538,7 @@ async function handleColonyOptionSelection(actionCodes) {
         page_key: pageKey
       }
     )
+    creationResponse = response.data || {}
   } catch (err) {
     panelFunctionError.value =
       err?.response?.data?.detail ||
@@ -530,6 +546,30 @@ async function handleColonyOptionSelection(actionCodes) {
       'The selected Colony development options could not be applied.'
     colonySelectionLoading.value = false
     return
+  }
+
+  const creationResults = Array.isArray(creationResponse?.results)
+    ? creationResponse.results
+    : []
+  const createdRecords = creationResults
+    .filter(item => item?.status === 'CREATED')
+    .map(item => {
+      const result = item.result || {}
+      const recordCode = result.record_code || result.c_pb_code || result.c_sb_code
+      const backlog = result.backlog || (String(recordCode || '').startsWith('SB-') ? 'SB' : 'PB')
+      return recordCode ? `${backlog}: ${recordCode}` : backlog
+    })
+  if (createdRecords.length > 0) {
+    const message = await translate('pulsar.colony.guidance.creation_success', language.value)
+    const fallback = 'Created {count} PB/SB record(s): {records}. Open the corresponding backlog page to complete the work details.'
+    colonySelectionSuccess.value = (message && !message.startsWith('pulsar.colony.guidance.creation_success') ? message : fallback)
+      .replace('{count}', String(createdRecords.length))
+      .replace('{records}', createdRecords.join(', '))
+  } else {
+    const message = await translate('pulsar.colony.guidance.creation_no_new_records', language.value)
+    colonySelectionSuccess.value = message && !message.startsWith('pulsar.colony.guidance.creation_no_new_records')
+      ? message
+      : 'All selected PB/SB records already existed; no new record was created.'
   }
 
   if (source) {
@@ -546,6 +586,7 @@ async function handleColonyOptionSelection(actionCodes) {
 async function handleOpenFunction(payload) {
   if (panelFunctionLoading.value) return
 
+  colonySelectionSuccess.value = ''
   resetPanelFunctionState()
   panelFunctionInputs.value = []
   panelFunctionInputValues.value = {}
@@ -632,6 +673,7 @@ async function submitPanelFunctionInputs() {
 function resetPanelFunction() {
   if (panelFunctionLoading.value) return
 
+  colonySelectionSuccess.value = ''
   showPanelFunctionDialog.value = false
   panelFunctionInputs.value = []
   panelFunctionInputValues.value = {}
