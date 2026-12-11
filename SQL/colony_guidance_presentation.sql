@@ -159,6 +159,8 @@ SET
                   "fields": [
                     {"path": "rule_status_counts", "label": "Rule Status Counts"},
                     {"path": "eligible_option_count", "label": "Eligible Options"},
+                    {"path": "conditional_review_option_count", "label": "Conditional Review Options"},
+                    {"path": "total_decision_option_count", "label": "Total Decision Options"},
                     {"path": "unresolved_rule_count", "label": "Unresolved Rules"},
                     {"path": "owner_root_rule_count", "label": "Root Rules"},
                     {"path": "owner_unassigned_rule_count", "label": "Unassigned Owner Rules"},
