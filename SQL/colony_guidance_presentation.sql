@@ -131,8 +131,7 @@ SET
                   "type": "record",
                   "path": "decision_engine.summary",
                   "fields": [
-                    {"path": "eligible_option_count", "label": "Available Development Options"},
-                    {"path": "total_decision_option_count", "label": "Total Development Options"}
+                    {"path": "eligible_option_count", "label": "Available Development Options"}
                   ]
                 },
                 {
