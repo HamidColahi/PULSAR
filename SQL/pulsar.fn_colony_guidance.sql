@@ -871,14 +871,13 @@ BEGIN
     IF v_backlog = 'PB' THEN
         v_record_code := 'PB-' || p_c_project_id::text || '-T1-' || p_table1_row_no::text || '-' || substr(md5(p_c_project_id::text || ':' || p_table1_row_no::text || ':' || v_parent_pb_id::text), 1, 8);
         INSERT INTO pulsar.t_cln_product_backlog (
-            c_pb_code, c_pb_title, c_pb_description, c_pb_type, c_pb_status,
+            c_pb_code, c_pb_title, c_pb_description, c_pb_type,
             c_project_id, c_pb_parent_id,
             c_pb_colony_backlog, c_pb_colony_inquiry, c_pb_colony_event, c_pb_colony_reaction
         )
         VALUES (
             v_record_code, v_title, v_description,
             COALESCE(NULLIF(v_type, ''), 'COLONY_ITEM'),
-            COALESCE(NULLIF(upper(btrim(v_rule.final_state)), ''), 'BACKLOG'),
             p_c_project_id, v_parent_pb_id,
             v_rule.backlog, v_rule.inquiry, v_rule.event, v_rule.reaction
         )
@@ -886,13 +885,12 @@ BEGIN
     ELSE
         v_record_code := 'SB-' || p_c_project_id::text || '-T1-' || p_table1_row_no::text || '-' || substr(md5(p_c_project_id::text || ':' || p_table1_row_no::text || ':' || v_parent_pb_id::text), 1, 8);
         INSERT INTO pulsar.t_cln_sprint_backlog (
-            c_sb_code, c_sb_title, c_sb_description, c_pb_id, c_sb_type, c_sb_status,
+            c_sb_code, c_sb_title, c_sb_description, c_pb_id, c_sb_type,
             c_sb_colony_backlog, c_sb_colony_inquiry, c_sb_colony_event, c_sb_colony_reaction
         )
         VALUES (
             v_record_code, v_title, v_description, v_parent_pb_id,
             COALESCE(NULLIF(v_type, ''), 'COLONY_ITEM'),
-            COALESCE(NULLIF(upper(btrim(v_rule.final_state)), ''), 'BACKLOG'),
             v_rule.backlog, v_rule.inquiry, v_rule.event, v_rule.reaction
         )
         RETURNING c_sb_id INTO v_record_id;
