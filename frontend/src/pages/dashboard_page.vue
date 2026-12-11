@@ -141,7 +141,7 @@ loadExternalComponents()
           <p v-else class="rounded-lg bg-panel px-3 py-5 text-center text-xs text-muted">{{ t('navigation.no_favorites', 'No favorites yet. Add a page from the navigation menu.') }}</p>
         </section>
 
-        <section class="pulsar-surface p-4 sm:p-5">
+        <section class="pulsar-surface dashboard-panel p-4 sm:p-5">
           <div class="mb-4">
             <h3 class="text-base font-bold text-label">{{ t('navigation.recent_pages', 'Recent pages') }}</h3>
             <p class="mt-1 text-xs text-muted">{{ t('navigation.recent_description', 'Pages you opened recently') }}</p>
