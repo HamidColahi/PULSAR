@@ -34,7 +34,7 @@ function t(key, fallback) {
 }
 
 function pageTitle(item) {
-  if (item.is_action) return t('navigation.administration_workspace', 'Administration Workspace')
+  if (item.action_key === 'ADMINISTRATION_WORKSPACE') return t('navigation.administration_workspace', 'Administration Workspace')
   const translated = translations.value[item.page_key]
   return translated && translated !== item.page_key
     ? translated
