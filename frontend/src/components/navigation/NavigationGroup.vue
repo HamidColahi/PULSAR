@@ -22,7 +22,7 @@ defineProps({
   <section class="mb-1">
     <button
       type="button"
-      class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-bold uppercase tracking-wide text-muted transition hover:bg-primary/5 hover:text-label"
+      class="pulsar-nav-group-trigger flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-bold uppercase tracking-wide text-muted transition hover:bg-primary/5 hover:text-label"
       :aria-expanded="expandedGroups[group.group_id] !== false"
       @click="toggleGroup(group.group_id)"
     >
@@ -46,7 +46,7 @@ defineProps({
       <div
         v-for="item in group.items"
         :key="item.page_key"
-        class="group flex items-center gap-1 rounded-lg transition hover:bg-primary/10"
+        class="pulsar-nav-item group flex items-center gap-1 rounded-lg transition hover:bg-primary/10"
       >
         <button
           type="button"
