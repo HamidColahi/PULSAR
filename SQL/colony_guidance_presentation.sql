@@ -179,10 +179,10 @@ SET
                     {"path": "backlog", "label": "Backlog"},
                     {"path": "rp", "label": "RP"},
                     {"path": "owner_row_no", "label": "Owner Row"},
-                    {"path": "owner_status", "label": "Owner Status"},
+                    {"path": "owner_status", "label": "Owner Status", "display": "status"},
                     {"path": "existing_record_count", "label": "Existing Records"},
                     {"path": "active_existing_record_count", "label": "Active Existing Records"},
-                    {"path": "evaluation_status", "label": "Evaluation"},
+                    {"path": "evaluation_status", "label": "Evaluation", "display": "status"},
                     {"path": "reason", "label": "Evaluation Rationale"}
                   ]
                 },
@@ -194,7 +194,7 @@ SET
                   "columns": [
                     {"path": "row_no", "label": "Table 1 Row"},
                     {"path": "owner_row_no", "label": "Owner Row"},
-                    {"path": "dependency_status", "label": "Dependency Status"},
+                    {"path": "dependency_status", "label": "Dependency Status", "display": "status"},
                     {"path": "owner_record_count", "label": "Owner Records"}
                   ]
                 },
@@ -216,7 +216,7 @@ SET
                   "columns": [
                     {"path": "left_option_id", "label": "Option A"},
                     {"path": "right_option_id", "label": "Option B"},
-                    {"path": "compatible", "label": "Compatible"},
+                    {"path": "compatible", "label": "Compatible", "display": "status"},
                     {"path": "status", "label": "Evaluation"},
                     {"path": "reason", "label": "Rationale"}
                   ]
