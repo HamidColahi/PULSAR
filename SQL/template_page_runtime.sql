@@ -142,7 +142,11 @@ VALUES
     ('template.workbench.confirm_deactivate', 'en', 'Deactivate this template?'),
     ('template.workbench.confirm_deactivate', 'fa', 'این قالب غیرفعال شود؟'),
     ('template.workbench.parameters_json_error', 'en', 'Parameters must be a JSON object.'),
-    ('template.workbench.parameters_json_error', 'fa', 'پارامترها باید یک شیء JSON باشند.')
+    ('template.workbench.parameters_json_error', 'fa', 'پارامترها باید یک شیء JSON باشند.'),
+    ('navigation.specialized_workspaces', 'en', 'Specialized workspaces'),
+    ('navigation.specialized_workspaces', 'fa', 'محیط‌های کاری اختصاصی'),
+    ('navigation.specialized_workspaces.subtitle', 'en', 'Dedicated pages registered in PULSAR navigation.'),
+    ('navigation.specialized_workspaces.subtitle', 'fa', 'صفحات اختصاصی ثبت‌شده در ناوبری پالسار.')
 ON CONFLICT (item_code, language_code) DO UPDATE
 SET translated_text = EXCLUDED.translated_text;
 
