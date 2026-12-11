@@ -313,7 +313,7 @@
           </div>
 
           <div
-            v-else-if="panelFunctionError"
+            v-else-if="panelFunctionError && panelFunctionResult === null"
             class="rounded-lg border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-600 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400"
             role="alert"
           >
@@ -321,9 +321,16 @@
           </div>
 
           <div
-            v-else-if="panelFunctionResult !== null"
+            v-if="panelFunctionResult !== null"
             class="space-y-3"
           >
+            <div
+              v-if="panelFunctionError"
+              class="rounded-lg border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-600 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400"
+              role="alert"
+            >
+              {{ panelFunctionError }}
+            </div>
             <div
               v-if="colonySelectionSuccess"
               class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-300"
