@@ -55,7 +55,7 @@ INSERT INTO pulsar.t_cartable_panel
     (c_cartable_key, c_panel_key, c_panel_state, c_panel_acc_level, c_panel_type,
      c_panel_route_path, c_panel_parameters)
 SELECT dp.page_key, 'page_template_workbench', 'active', 'readonly', 'PAGE',
-       '/template/workbench', jsonb_build_object('source', 'CONTEXT_PANEL')
+       '/template/workbench', jsonb_build_object('template_type', 'DOCUMENT')
 FROM pulsar.dynamic_page dp
 WHERE dp.page_key <> 'page_template_workbench'
   AND dp.page_type IN ('O', 'RG')
