@@ -5,7 +5,7 @@
  In collaboration with GPT4 Chat Assistant: Bahram
 -->
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { darkMode, language } from '@/stores/uiStore'
 import TopControls from '@/components/top_controls.vue'
@@ -16,11 +16,14 @@ import axios from '@/utils/axiosInstance'
 import ExternalWebComponent from '@/components/common/ExternalWebComponent.vue'
 
 const router = useRouter()
-const { navigation, loading, loadError, loadNavigation, setFavorite } = useNavigation()
+const { navigation, loading, loadError, loadNavigation, setFavorite, flattenGroups } = useNavigation()
 const { translate } = useTranslation()
 const translations = ref({})
 const externalComponents = ref([])
 const externalComponentsError = ref(null)
+const specialPages = computed(() =>
+  flattenGroups(navigation.value.groups || []).filter(item => item?.route_path)
+)
 
 async function loadExternalComponents() {
   try {
@@ -73,8 +76,13 @@ watch(
   { deep: true, immediate: true }
 )
 
-function goToPage(pageKey) {
-  router.push(`/pages/${encodeURIComponent(pageKey)}`)
+function goToPage(page) {
+  if (page?.route_path) {
+    router.push(page.route_path)
+    return
+  }
+  const pageKey = typeof page === 'string' ? page : page?.page_key
+  if (pageKey) router.push(`/pages/${encodeURIComponent(pageKey)}`)
 }
 
 async function toggleFavorite(item) {
@@ -116,6 +124,18 @@ loadExternalComponents()
         ]"
       />
 
+      <section v-if="specialPages.length" class="pulsar-surface dashboard-panel mb-4 p-4 sm:p-5">
+        <div class="mb-3">
+          <h3 class="text-base font-bold text-label">Specialized workspaces</h3>
+          <p class="mt-1 text-xs text-muted">Dedicated pages registered in PULSAR navigation.</p>
+        </div>
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <button v-for="item in specialPages" :key="item.action_key || item.page_key" type="button" class="dashboard-favorite-item rounded-xl border border-border p-3 text-start transition hover:border-focus" @click="goToPage(item)">
+            <span class="block text-sm font-semibold text-label">{{ pageTitle(item) }}</span>
+            <span class="mt-1 block text-[10px] text-muted">{{ item.action_key || item.page_key }}</span>
+          </button>
+        </div>
+      </section>
       <div v-if="loading" class="pulsar-surface p-6 text-sm text-muted">{{ t('navigation.workspace.loading', 'Loading workspace...') }}</div>
       <div v-else-if="loadError" class="pulsar-surface p-6 text-sm text-rose-500">{{ loadError }}</div>
       <div v-else class="grid grid-cols-1 gap-4 2xl:grid-cols-2">
@@ -129,7 +149,7 @@ loadExternalComponents()
           </div>
           <div v-if="navigation.favorites.length" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div v-for="item in navigation.favorites" :key="item.page_key" class="dashboard-favorite-item flex min-w-0 items-center gap-2 rounded-xl border border-border p-3 transition hover:border-focus">
-              <button class="min-w-0 flex-1 text-start" type="button" @click="goToPage(item.page_key)">
+              <button class="min-w-0 flex-1 text-start" type="button" @click="goToPage(item)>
                 <div class="truncate text-sm font-semibold text-label">{{ pageTitle(item) }}</div>
                 <div class="mt-1 truncate text-[10px] text-muted">{{ item.page_key }}</div>
               </button>
