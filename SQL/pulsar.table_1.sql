@@ -1,4 +1,6 @@
 -- Table: pulsar.table_1
+-- Modified: 2026-12-11 (Asia/Baku)
+-- In collaboration with GPT4 Chat Assistant: Bahram
 
 CREATE TABLE IF NOT EXISTS pulsar.table_1
 (
