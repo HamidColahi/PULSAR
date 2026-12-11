@@ -946,9 +946,7 @@ DECLARE
     v_candidate jsonb;
     v_option jsonb;
     v_rule_entry jsonb;
-    v_dependency_entry jsonb;
     v_rule_matrix jsonb := '[]'::jsonb;
-    v_dependency_matrix jsonb := '[]'::jsonb;
     v_options jsonb := '[]'::jsonb;
     v_compatibility jsonb := '[]'::jsonb;
     v_has_compatible_option boolean;
