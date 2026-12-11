@@ -1097,7 +1097,10 @@ BEGIN
     RETURN jsonb_build_object(
         'engine_version', '1.0',
         'status', CASE
-            WHEN v_unresolved_count > 0 OR NOT v_owner_column_available
+            WHEN v_unresolved_count > 0
+              OR v_owner_unassigned_count > 0
+              OR cardinality(v_owner_cycle_rows) > 0
+              OR NOT v_owner_column_available
                 THEN 'PARTIAL_SEMANTICS'
             ELSE 'EVALUATED'
         END,
