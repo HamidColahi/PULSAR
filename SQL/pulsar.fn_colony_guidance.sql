@@ -664,6 +664,7 @@ DECLARE
     v_parent_pb_id bigint;
     v_owner_record_id bigint;
     v_owner_status text;
+    v_owner_match_count bigint;
     v_start_state text;
     v_record_id bigint;
     v_record_code varchar(50);
@@ -719,6 +720,21 @@ BEGIN
     END IF;
 
     IF upper(btrim(COALESCE(v_owner_rule.backlog, ''))) = 'PB' THEN
+        SELECT COUNT(*)
+        INTO v_owner_match_count
+        FROM pulsar.t_cln_product_backlog AS owner_pb
+        WHERE owner_pb.c_project_id = p_c_project_id
+          AND owner_pb.c_pb_is_active IS TRUE
+          AND upper(btrim(COALESCE(owner_pb.c_pb_colony_backlog, ''))) = upper(btrim(COALESCE(v_owner_rule.backlog, '')))
+          AND upper(btrim(COALESCE(owner_pb.c_pb_colony_inquiry, ''))) = upper(btrim(COALESCE(v_owner_rule.inquiry, '')))
+          AND upper(btrim(COALESCE(owner_pb.c_pb_colony_event, ''))) = upper(btrim(COALESCE(v_owner_rule.event, '')))
+          AND upper(btrim(COALESCE(owner_pb.c_pb_colony_reaction, ''))) = upper(btrim(COALESCE(v_owner_rule.reaction, '')));
+
+        IF v_owner_match_count <> 1 THEN
+            RAISE EXCEPTION 'Owner row % resolves to % active PB records; exactly one is required.',
+                v_rule.owner_row_no, v_owner_match_count;
+        END IF;
+
         SELECT owner_pb.*
         INTO v_owner_pb
         FROM pulsar.t_cln_product_backlog AS owner_pb
@@ -740,6 +756,23 @@ BEGIN
         v_owner_status := v_owner_pb.c_pb_status;
 
     ELSIF upper(btrim(COALESCE(v_owner_rule.backlog, ''))) = 'SB' THEN
+        SELECT COUNT(*)
+        INTO v_owner_match_count
+        FROM pulsar.t_cln_sprint_backlog AS owner_sb
+        INNER JOIN pulsar.t_cln_product_backlog AS owner_parent
+            ON owner_parent.c_pb_id = owner_sb.c_pb_id
+        WHERE owner_parent.c_project_id = p_c_project_id
+          AND owner_sb.c_sb_is_active IS TRUE
+          AND upper(btrim(COALESCE(owner_sb.c_sb_colony_backlog, ''))) = upper(btrim(COALESCE(v_owner_rule.backlog, '')))
+          AND upper(btrim(COALESCE(owner_sb.c_sb_colony_inquiry, ''))) = upper(btrim(COALESCE(v_owner_rule.inquiry, '')))
+          AND upper(btrim(COALESCE(owner_sb.c_sb_colony_event, ''))) = upper(btrim(COALESCE(v_owner_rule.event, '')))
+          AND upper(btrim(COALESCE(owner_sb.c_sb_colony_reaction, ''))) = upper(btrim(COALESCE(v_owner_rule.reaction, '')));
+
+        IF v_owner_match_count <> 1 THEN
+            RAISE EXCEPTION 'Owner row % resolves to % active SB records; exactly one is required.',
+                v_rule.owner_row_no, v_owner_match_count;
+        END IF;
+
         SELECT owner_sb.*
         INTO v_owner_sb
         FROM pulsar.t_cln_sprint_backlog AS owner_sb
