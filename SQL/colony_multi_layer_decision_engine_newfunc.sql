@@ -65,8 +65,8 @@ BEGIN
                 'fn_colony_table1_state_matrix',
                 'pulsar.fn_colony_table1_state_matrix(bigint,bigint,jsonb)',
                 'INTERNAL: invoked only by pulsar.fn_colony_guidance.',
-                'Build the deterministic Colony Table 1 rule, dependency, and decision matrices.',
-                'Internal, read-only matrix evaluator. It inventories every Table 1 rule, matches exact PB/SB rule tuples against project evidence, reports Owner dependency evidence and unresolved lifecycle semantics, and derives options only from the authoritative guidance result. It never mutates project data and must remain disabled for direct Panel execution.',
+                'Evaluate the Colony Table 1 rule graph and derive actionable PB/SB Insert recommendations.',
+                'Internal, read-only evaluator. It evaluates exact Table 1 rule tuples against project PB/SB evidence and Owner relationships, but returns only currently actionable Insert recommendations for the developer-facing report. It never mutates project data and must remain disabled for direct Panel execution.',
                 '[
                     {"name":"p_c_project_id","type":"bigint","mode":"IN","required":true},
                     {"name":"p_c_pb_id","type":"bigint","mode":"IN","required":false},
