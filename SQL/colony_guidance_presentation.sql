@@ -157,6 +157,7 @@ SET
                   "type": "record",
                   "path": "decision_engine.summary",
                   "fields": [
+                    {"path": "rule_status_counts", "label": "Rule Status Counts"},
                     {"path": "eligible_option_count", "label": "Eligible Options"},
                     {"path": "unresolved_rule_count", "label": "Unresolved Rules"},
                     {"path": "owner_root_rule_count", "label": "Root Rules"},
@@ -336,6 +337,8 @@ FROM (
         ('pulsar.colony.guidance.field.dependency_status', 'fa', 'وضعیت وابستگی'),
         ('pulsar.colony.guidance.field.owner_record_count', 'en', 'Owner Records'),
         ('pulsar.colony.guidance.field.owner_record_count', 'fa', 'رکوردهای Owner'),
+        ('pulsar.colony.guidance.field.rule_status_counts', 'en', 'Rule Status Counts'),
+        ('pulsar.colony.guidance.field.rule_status_counts', 'fa', 'تعداد قواعد بر اساس وضعیت'),
         ('pulsar.colony.guidance.field.eligible_option_count', 'en', 'Eligible Options'),
         ('pulsar.colony.guidance.field.eligible_option_count', 'fa', 'گزینه‌های واجد شرایط'),
         ('pulsar.colony.guidance.field.unresolved_rule_count', 'en', 'Unresolved Rules'),
