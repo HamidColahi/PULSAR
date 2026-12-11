@@ -13,12 +13,43 @@ CREATE TABLE IF NOT EXISTS pulsar.table_1
     reaction text COLLATE pg_catalog."default" NOT NULL,
     event text COLLATE pg_catalog."default" NOT NULL,
     guidance_pdf bytea,
+    guidance_md text COLLATE pg_catalog."default",
+    owner_row_no integer,
     CONSTRAINT pk_table_1 PRIMARY KEY (row_no),
     CONSTRAINT ukey_tab_1 UNIQUE (backlog, inquiry, event, reaction),
-    CONSTRAINT ck_table_1_row_no CHECK (row_no > 0)
+    CONSTRAINT ck_table_1_row_no CHECK (row_no > 0),
+    CONSTRAINT fk_table_1_ref_table_1 FOREIGN KEY (owner_row_no)
+        REFERENCES pulsar.table_1 (row_no)
+        MATCH SIMPLE ON UPDATE NO ACTION ON DELETE NO ACTION NOT VALID
 )
 
 TABLESPACE pg_default;
+
+ALTER TABLE IF EXISTS pulsar.table_1
+    ADD COLUMN IF NOT EXISTS guidance_md text COLLATE pg_catalog."default";
+
+ALTER TABLE IF EXISTS pulsar.table_1
+    ADD COLUMN IF NOT EXISTS owner_row_no integer;
+
+DO $
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_constraint
+        WHERE conrelid = 'pulsar.table_1'::regclass
+          AND conname = 'fk_table_1_ref_table_1'
+    ) THEN
+        ALTER TABLE pulsar.table_1
+            ADD CONSTRAINT fk_table_1_ref_table_1
+            FOREIGN KEY (owner_row_no)
+            REFERENCES pulsar.table_1 (row_no)
+            MATCH SIMPLE ON UPDATE NO ACTION ON DELETE NO ACTION NOT VALID;
+    END IF;
+END;
+$;
+
+CREATE INDEX IF NOT EXISTS ix_table_1_owner_row_no
+    ON pulsar.table_1 (owner_row_no);
 
 ALTER TABLE IF EXISTS pulsar.table_1
     OWNER to postgres;
@@ -74,3 +105,9 @@ CREATE INDEX IF NOT EXISTS ix_table_1_inquiry
     ON pulsar.table_1 USING btree
     (inquiry COLLATE pg_catalog."default" ASC NULLS LAST)
     TABLESPACE pg_default;
+
+COMMENT ON COLUMN pulsar.table_1.guidance_md
+    IS 'Canonical Markdown guidance for the Colony methodology rule';
+
+COMMENT ON COLUMN pulsar.table_1.owner_row_no
+    IS 'References the methodological Owner rule in pulsar.table_1; it is not a developer ownership field';
