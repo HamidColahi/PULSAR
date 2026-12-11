@@ -322,6 +322,7 @@ Last Modified: 2026-11-22 23:26 (Asia/Baku)
             :data="data"
             :definition="structuredReportDefinition"
             :direction="resultDirection"
+            @select-options="emit('select-options', $event)"
           />
           <pre v-if="showStructuredRaw" class="result-json structured-raw-json">{{ prettyJson(data) }}</pre>
         </template>
@@ -382,6 +383,8 @@ import PaliAnalystPanel from '@/components/tools/pali_analyst_panel.vue'
 import StructuredReportRenderer from '@/components/common/structured_report_renderer.vue'
 
 const { translate, currentLanguage } = useTranslation()
+
+const emit = defineEmits(['select-options'])
 
 const props = defineProps({
   result: {
