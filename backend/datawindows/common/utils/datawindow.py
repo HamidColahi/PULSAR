@@ -246,6 +246,8 @@ async def get_cartable_panels(
             cp.c_panel_type AS panel_type,
             cp.c_panel_route_path AS route_path,
             COALESCE(cp.c_panel_parameters, '{}'::jsonb) AS panel_parameters,
+            cp.c_panel_route_path AS route_path,
+            COALESCE(cp.c_panel_parameters, '{}'::jsonb) AS panel_parameters,
             CASE
                 WHEN cp.c_panel_type = 'PAGE' THEN (
                     SELECT NULLIF(BTRIM(dp."Page_desc"::text), '')
