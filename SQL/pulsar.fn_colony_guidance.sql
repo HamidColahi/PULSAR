@@ -664,6 +664,7 @@ DECLARE
     v_guidance_md text;
     v_owner_record_count bigint;
     v_existing_count bigint;
+    v_active_existing_count bigint;
     v_existing_records jsonb;
     v_candidate jsonb;
     v_option jsonb;
@@ -772,6 +773,7 @@ BEGIN
         v_guidance_md := NULL;
         v_owner_record_count := 0;
         v_existing_count := 0;
+        v_active_existing_count := 0;
         v_existing_records := '[]'::jsonb;
         v_candidate := NULL;
         v_status := 'UNRESOLVED';
@@ -791,6 +793,7 @@ BEGIN
         IF v_backlog = 'PB' THEN
             SELECT
                 COUNT(*),
+                COUNT(*) FILTER (WHERE b.c_pb_is_active IS TRUE),
                 COALESCE(
                     jsonb_agg(
                         jsonb_build_object(
@@ -807,7 +810,7 @@ BEGIN
                     ),
                     '[]'::jsonb
                 )
-            INTO v_existing_count, v_existing_records
+            INTO v_existing_count, v_active_existing_count, v_existing_records
             FROM pulsar.t_cln_product_backlog AS b
             WHERE b.c_project_id = p_c_project_id
               AND upper(btrim(COALESCE(b.c_pb_colony_backlog, ''))) = v_backlog
@@ -820,6 +823,7 @@ BEGIN
         ELSIF v_backlog = 'SB' THEN
             SELECT
                 COUNT(*),
+                COUNT(*) FILTER (WHERE sb.c_sb_is_active IS TRUE),
                 COALESCE(
                     jsonb_agg(
                         jsonb_build_object(
@@ -837,7 +841,7 @@ BEGIN
                     ),
                     '[]'::jsonb
                 )
-            INTO v_existing_count, v_existing_records
+            INTO v_existing_count, v_active_existing_count, v_existing_records
             FROM pulsar.t_cln_sprint_backlog AS sb
             INNER JOIN pulsar.t_cln_product_backlog AS pb
                 ON pb.c_pb_id = sb.c_pb_id
@@ -878,6 +882,7 @@ BEGIN
                             SELECT 1
                             FROM pulsar.t_cln_product_backlog AS owner_pb
                             WHERE owner_pb.c_project_id = p_c_project_id
+                              AND owner_pb.c_pb_is_active IS TRUE
                               AND (p_c_pb_id IS NULL OR owner_pb.c_pb_id = p_c_pb_id)
                               AND upper(btrim(COALESCE(owner_pb.c_pb_colony_backlog, ''))) =
                                     upper(btrim(COALESCE(owner_rule.backlog, '')))
@@ -898,6 +903,7 @@ BEGIN
                             INNER JOIN pulsar.t_cln_product_backlog AS owner_parent
                                 ON owner_parent.c_pb_id = owner_sb.c_pb_id
                             WHERE owner_parent.c_project_id = p_c_project_id
+                              AND owner_sb.c_sb_is_active IS TRUE
                               AND (p_c_pb_id IS NULL OR owner_sb.c_pb_id = p_c_pb_id)
                               AND upper(btrim(COALESCE(owner_sb.c_sb_colony_backlog, ''))) =
                                     upper(btrim(COALESCE(owner_rule.backlog, '')))
@@ -947,9 +953,15 @@ BEGIN
             v_status := 'ELIGIBLE';
             v_reason := 'The existing authoritative guidance path has explicitly offered this Table 1 rule for the current project context.';
         ELSIF v_status <> 'NOT_APPLICABLE' THEN
-            IF v_rule_action IN ('INSERT', '(CREATE)') AND v_existing_count > 0 THEN
+            IF v_rule_action IN ('INSERT', '(CREATE)')
+               AND v_active_existing_count > 0 THEN
                 v_status := 'DUPLICATE';
-                v_reason := 'A planning record with the exact Table 1 backlog, inquiry, event, and reaction mapping already exists in this project context. This means planned, not necessarily completed.';
+                v_reason := 'An active planning record with the exact Table 1 backlog, inquiry, event, and reaction mapping already exists in this project context. This means planned, not necessarily completed.';
+            ELSIF v_rule_action IN ('INSERT', '(CREATE)')
+               AND v_existing_count > 0
+               AND v_active_existing_count = 0 THEN
+                v_status := 'UNRESOLVED';
+                v_reason := 'Only inactive matching planning records exist. The Colony reactivation or supersession policy must be defined before another record can be proposed.';
             ELSIF v_dependency_status = 'INVALID_OWNER_REFERENCE'
                OR v_dependency_status = 'SELF_REFERENCE'
                OR v_dependency_status = 'OWNER_CYCLE_DETECTED'
@@ -986,6 +998,7 @@ BEGIN
             'owner_row_no', v_owner_row_no,
             'owner_status', v_dependency_status,
             'existing_record_count', v_existing_count,
+            'active_existing_record_count', v_active_existing_count,
             'existing_records', v_existing_records,
             'guidance_md_available', v_guidance_md IS NOT NULL,
             'guidance_md', v_guidance_md,
