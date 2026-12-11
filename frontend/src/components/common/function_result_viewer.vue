@@ -322,6 +322,7 @@ Last Modified: 2026-12-11 (Asia/Baku)
             :data="data"
             :definition="structuredReportDefinition"
             :direction="resultDirection"
+            :selection-loading="props.selectionLoading"
             @select-options="emit('select-options', $event)"
           />
           <pre v-if="showStructuredRaw" class="result-json structured-raw-json">{{ prettyJson(data) }}</pre>
@@ -408,6 +409,10 @@ const props = defineProps({
     default: ''
   },
   autoOpenPaliAnalyst: {
+    type: Boolean,
+    default: false
+  },
+  selectionLoading: {
     type: Boolean,
     default: false
   }
