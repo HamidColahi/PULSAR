@@ -90,3 +90,47 @@
   :root { --header-height: 60px; }
   .pulsar-surface { border-radius:11px; }
 }
+
+
+/* Dashboard and navigation dark surfaces aligned with the PULSAR header. */
+.dark .pulsar-navigation-drawer {
+  border-color: rgba(129, 140, 248, 0.24);
+  background:
+    radial-gradient(ellipse at 0% 0%, rgba(34, 211, 238, 0.075), transparent 42%),
+    linear-gradient(160deg, #0d1730 0%, #0a1228 58%, #10132f 100%);
+  box-shadow: 18px 0 54px rgba(2, 6, 23, 0.42), inset -1px 0 rgba(165, 243, 252, 0.04);
+}
+.dark .pulsar-navigation-heading {
+  border-color: rgba(129, 140, 248, 0.20);
+  background: linear-gradient(100deg, rgba(34, 211, 238, 0.075), rgba(139, 92, 246, 0.10));
+}
+.dark .pulsar-navigation-dashboard,
+.dark .pulsar-navigation-search {
+  border-color: rgba(129, 140, 248, 0.16);
+}
+.dark .pulsar-navigation-search-field {
+  border-color: rgba(129, 140, 248, 0.22);
+  background: rgba(17, 27, 55, 0.88);
+  color: #e5edff;
+}
+.dark .pulsar-navigation-search-field:focus {
+  border-color: #67e8f9;
+  box-shadow: 0 0 0 3px rgba(103, 232, 249, 0.10);
+}
+.dark .pulsar-nav-group-trigger:hover {
+  background: rgba(103, 232, 249, 0.075);
+  color: #c4b5fd;
+}
+.dark .pulsar-nav-item {
+  border: 1px solid transparent;
+}
+.dark .pulsar-nav-item:hover {
+  border-color: rgba(103, 232, 249, 0.18);
+  background: linear-gradient(100deg, rgba(34, 211, 238, 0.09), rgba(139, 92, 246, 0.12));
+}
+.dark .pulsar-nav-item > button:first-child:hover {
+  color: #a5f3fc;
+}
+.dark .pulsar-navigation-drawer .border-border {
+  border-color: rgba(129, 140, 248, 0.17);
+}
