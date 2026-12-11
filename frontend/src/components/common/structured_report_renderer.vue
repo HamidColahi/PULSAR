@@ -274,6 +274,14 @@ const translationKeys = computed(() => {
 
   for (const section of props.definition.sections || []) {
     if (section.key) keys.push(`${prefix}.section.${section.key}`)
+    if (section.type === 'decision_options') {
+      keys.push(
+        `${prefix}.selection_notice`,
+        `${prefix}.selected_options`,
+        `${prefix}.confirm_selection`,
+        `${prefix}.option_not_selectable`
+      )
+    }
     for (const field of section.fields || []) {
       if (field.path) keys.push(`${prefix}.field.${field.path}`)
     }
