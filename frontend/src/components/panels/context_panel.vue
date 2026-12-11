@@ -88,7 +88,7 @@ Last Modified: 2026-12-10 (Asia/Baku)
       <div class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-2.5">
         <div class="space-y-1.5">
           <button
-            v-for="item in visibleAccessList"
+            v-for="item in accessList"
             :key="`${item.panelType}:${item.panelKey}`"
             type="button"
             :disabled="!hasSelectedRecord"
@@ -262,11 +262,6 @@ const props = defineProps({
     default: () => []
   },
 
-  unifiedColonyGuidance: {
-    type: Boolean,
-    default: false
-  },
-
   initialWidth: {
 
     type: Number,
@@ -295,10 +290,7 @@ const props = defineProps({
 
 
 
-const emit = defineEmits([
-  'open-function',
-  'colony-guidance-function'
-])
+const emit = defineEmits(['open-function'])
 
 
 
@@ -389,18 +381,8 @@ const externalPanelComponents = computed(() =>
   props.externalComponents.filter(item => item?.placement === 'PANEL')
 )
 
-const visibleAccessList = computed(() =>
-  accessList.value.filter(item => {
-    const isColonyGuidanceFunction =
-      item?.panelType === 'FUNCTION' &&
-      String(item.panelKey || '').toLowerCase().endsWith('fn_colony_guidance')
-
-    return !(props.unifiedColonyGuidance && isColonyGuidanceFunction)
-  })
-)
-
 const hasPanelContent = computed(() => {
-  return !loading.value && (visibleAccessList.value.length > 0 || externalPanelComponents.value.length > 0)
+  return !loading.value && (accessList.value.length > 0 || externalPanelComponents.value.length > 0)
 })
 
 function handlePanelMouseEnter() {
@@ -645,21 +627,6 @@ async function loadPanel() {
 
     )
 
-    const colonyGuidanceFunction = accessList.value.find(item =>
-      item?.panelType === 'FUNCTION' &&
-      String(item.panelKey || '').toLowerCase().endsWith('fn_colony_guidance')
-    )
-
-    emit(
-      'colony-guidance-function',
-      colonyGuidanceFunction
-        ? {
-            functionName: colonyGuidanceFunction.panelKey,
-            cartableKey: props.cartableKey
-          }
-        : null
-    )
-
     await loadTranslations()
     await loadPageRecordCounts()
     restorePanelPinState()
@@ -675,7 +642,6 @@ async function loadPanel() {
     )
 
     translations.value = {}
-    emit('colony-guidance-function', null)
 
   }
 
