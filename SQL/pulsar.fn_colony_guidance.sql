@@ -685,6 +685,7 @@ DECLARE
     v_warnings jsonb := '[]'::jsonb;
     v_unresolved_count bigint := 0;
     v_owner_unassigned_count bigint := 0;
+    v_owner_root_count bigint := 0;
 BEGIN
     IF p_c_project_id IS NULL OR NOT EXISTS (
         SELECT 1
@@ -879,8 +880,16 @@ BEGIN
         ELSIF NOT v_owner_column_available THEN
             v_dependency_status := 'OWNER_COLUMN_MISSING';
         ELSE
-            v_dependency_status := 'OWNER_NOT_ASSIGNED';
-            v_owner_unassigned_count := v_owner_unassigned_count + 1;
+            IF upper(btrim(COALESCE(v_rule.backlog, ''))) = 'PB'
+               AND upper(btrim(COALESCE(v_rule.event, ''))) = 'COLONY INCEPTION'
+               AND upper(btrim(COALESCE(v_rule.reaction, ''))) = 'START'
+            THEN
+                v_dependency_status := 'ROOT_RULE';
+                v_owner_root_count := v_owner_root_count + 1;
+            ELSE
+                v_dependency_status := 'OWNER_NOT_ASSIGNED';
+                v_owner_unassigned_count := v_owner_unassigned_count + 1;
+            END IF;
         END IF;
 
         SELECT action_item
@@ -1018,7 +1027,7 @@ BEGIN
     ELSIF v_owner_unassigned_count > 0 THEN
         v_warnings := v_warnings || jsonb_build_array(
             format(
-                '%s Table 1 rows have no Owner reference; root rows must be distinguished from unassigned relationships before dependency decisions are finalized.',
+                '%s non-root Table 1 rows have no Owner reference; dependent rules remain unresolved until their Owner relationships are populated.',
                 v_owner_unassigned_count
             )
         );
@@ -1057,7 +1066,8 @@ BEGIN
             'rule_status_counts', v_summary,
             'eligible_option_count', v_option_count,
             'unresolved_rule_count', v_unresolved_count,
-            'ownerless_or_root_rule_count', v_owner_unassigned_count
+            'owner_root_rule_count', v_owner_root_count,
+            'owner_unassigned_rule_count', v_owner_unassigned_count
         ),
         'rule_evaluation_matrix', v_rule_matrix,
         'dependency_matrix', v_dependency_matrix,
