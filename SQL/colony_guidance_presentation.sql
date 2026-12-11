@@ -334,6 +334,8 @@ FROM (
         ('pulsar.colony.guidance.field.owner_record.title', 'fa', 'آیتم کاری مالک'),
         ('pulsar.colony.guidance.field.owner_record.status', 'en', 'Owner Status'),
         ('pulsar.colony.guidance.field.owner_record.status', 'fa', 'وضعیت مالک'),
+        ('pulsar.colony.guidance.field.reason', 'en', 'Recommendation'),
+        ('pulsar.colony.guidance.field.reason', 'fa', 'پیشنهاد توسعه'),
         ('pulsar.colony.guidance.field.item_count', 'en', 'PB Item Count'),
         ('pulsar.colony.guidance.field.item_count', 'fa', 'تعداد آیتم‌های PB'),
         ('pulsar.colony.guidance.field.primary_usecase_count', 'en', 'Primary Usecase Count'),
