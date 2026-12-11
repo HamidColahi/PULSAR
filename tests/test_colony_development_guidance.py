@@ -446,3 +446,31 @@ async def test_multi_selection_rolls_back_all_operations_when_one_fails():
     assert error.value.status_code == 409
     session.rollback.assert_awaited_once()
     session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_selected_inception_action_accepts_concurrent_idempotent_result():
+    session = MagicMock()
+    guidance_result = MagicMock()
+    guidance_result.scalar_one_or_none.return_value = {
+        "status": "SUCCESS",
+        "recommended_actions": [
+            {"action_code": "RUN_COLONY_INCEPTION", "rule_row_no": 1}
+        ],
+    }
+    existing_result = MagicMock()
+    existing_result.scalar_one_or_none.return_value = {
+        "status": "ALREADY_INITIALIZED",
+        "c_pb_id": 88,
+        "c_pb_code": "PB-12-INIT",
+    }
+    session.execute = AsyncMock(side_effect=[guidance_result, existing_result])
+    session.commit = AsyncMock()
+
+    payload = await ColonyDevelopmentGuidanceService(session).select_option(
+        12, "RUN_COLONY_INCEPTION"
+    )
+
+    assert payload["status"] == "ALREADY_INITIALIZED"
+    assert payload["mutation_performed"] is False
+    session.commit.assert_awaited_once()
