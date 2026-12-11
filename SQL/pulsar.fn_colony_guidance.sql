@@ -635,7 +635,7 @@ BEGIN
 END;
 $BODY$;
 
-ALTER FUNCTION pulsar.fn_colony_guidance(bigint, bigint)
+ALTER FUNCTION pulsar.fn_colony_guidance_legacy(bigint, bigint)
     OWNER TO postgres;
 
 COMMENT ON FUNCTION pulsar.fn_colony_guidance_legacy(bigint, bigint)
@@ -1048,20 +1048,10 @@ BEGIN
             'mutation_performed', false
         ),
         'warnings', jsonb_build_array(
-            CASE
-                WHEN NOT v_owner_column_available
-                THEN 'The deployed Table 1 schema has no owner_row_no column; the Owner graph cannot be evaluated.'
-                ELSE NULL
-            END,
-            CASE
-                WHEN v_owner_column_available AND v_owner_unassigned_count > 0
-                THEN 'Some Table 1 Owner relationships are not populated; dependent rules remain unresolved or conditional.'
-                ELSE NULL
-            END,
             'PB management status and SB lifecycle-state identifiers are not assumed to be equivalent to Table 1 Start State or Final State.',
             'Only actions already offered by the authoritative legacy guidance function are selectable in this implementation increment.',
             'No PB/SB record is created during matrix evaluation.'
-        ) - 'null'
+        )
     );
 END;
 $$;
