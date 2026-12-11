@@ -10,10 +10,14 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+
+logger = logging.getLogger(__name__)
 
 
 class ColonyDevelopmentGuidanceError(Exception):
@@ -339,8 +343,16 @@ class ColonyDevelopmentGuidanceService:
             raise
         except Exception as exc:
             await self.session.rollback()
+            logger.exception(
+                "Colony option-set execution failed; transaction rolled back. "
+                "project_id=%s pb_id=%s action_codes=%s",
+                project_id,
+                pb_id,
+                normalized_codes,
+            )
             raise ColonyDevelopmentGuidanceError(
-                "The selected Colony option set failed. All selected operations were rolled back.",
+                "The selected Colony option set failed. All selected operations were rolled back. "
+                "The server log contains the underlying database error.",
                 409,
             ) from exc
 
