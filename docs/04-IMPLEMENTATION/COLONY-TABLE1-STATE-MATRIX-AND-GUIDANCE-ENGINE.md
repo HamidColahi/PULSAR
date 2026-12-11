@@ -719,15 +719,15 @@ The first code increment has been committed to the feature/colony-deterministic-
 
 | Area | Current implementation |
 |---|---|
-| Table 1 schema | Adds nullable owner_row_no with a self-referencing NOT VALID foreign key and a separate guidance_md text field. Existing guidance_pdf remains unchanged. |
-| Rule inventory | fn_colony_table1_state_matrix evaluates and returns every Table 1 row, preserving the original row tuple and exact row identity. |
+| Table 1 schema | Adds nullable owner_row_no, English guidance_md, and Persian guidance_md_fa with a self-referencing NOT VALID foreign key. Existing guidance_pdf remains an optional legacy attachment. |
+| Rule evaluation | fn_colony_table1_state_matrix evaluates the Table 1 graph but returns only currently actionable recommendations in the developer-facing Rule Evaluation Matrix. Non-actionable diagnostics are not exposed as a methodology inventory. |
 | Project evidence | Exact PB/SB Colony reference tuples are matched against the current project records. PB record duplicate detection is project-wide; SB evidence is scoped to the selected parent PB when supplied. Active and inactive matches are distinguished; inactive-only matches remain unresolved pending a reactivation/supersession policy. |
 | Owner graph | Owner references and owner-record evidence are exposed. The semantic Inception root is distinguished from unassigned Owner links, and recursive Owner-chain cycles are detected. Missing, invalid, self-referencing, cyclic, or unpopulated relationships are not silently repaired. |
 | State semantics | PB management status and SB lifecycle-state identifiers are not equated with textual Table 1 states. Rules requiring an unsupported state mapping remain unresolved. |
-| Decision options | Only actions already returned by the existing authoritative guidance path are exposed as selectable in this increment. |
+| Decision options | Existing Inception/Primary Use Case actions remain supported. Other owner-dependent Insert rules are selectable when their active Owner work record exists and no matching PB/SB record exists. Update rules are excluded from record creation. |
 | Multi-selection API | Accepts a list of action codes, revalidates the full selection, requires explicit pairwise compatibility evidence, and executes approved handlers in one transaction. |
-| Standard Function Panel UI | Structured Report presentation now includes the rule matrix, dependency matrix, and selectable-option renderer. No dedicated Colony launcher or parallel workspace is introduced. |
-| NewFunc registration | Internal legacy and matrix functions are registered as disabled; fn_colony_guidance remains the active Panel entry point. |
+| Standard Function Panel UI | Compact horizontally scrollable Rule Evaluation Matrix, Markdown guidance in RTL/LTR, concise Owner work-item context, and checkbox-based Create selected PB/SB records action. The separate Owner Dependency Matrix is removed. No dedicated Colony launcher or parallel workspace is introduced. |
+| NewFunc registration | Internal legacy, matrix, and generic PB/SB creation functions are registered as disabled; fn_colony_guidance remains the active Panel entry point. |
 | Scoring | Existing score lifecycle triggers remain authoritative; no new scoring calculation or historical ledger mutation is introduced. |
 
 ### 24.2 Explicit limitations
@@ -735,13 +735,13 @@ The first code increment has been committed to the feature/colony-deterministic-
 1. The repository's previous table_1 DDL did not contain owner_row_no or guidance_md. The new SQL source and migration path add these columns, but no Owner mapping values are seeded by this implementation.
 2. The current matrix therefore reports Ownerless/root rows and unresolved dependencies. The methodology owner must validate and populate the approved Owner graph before dependent options can become eligible.
 3. The current PB schema has a management status, while the SB schema has both a management status and a numeric lifecycle-state reference. Neither is automatically equivalent to the full set of Table 1 textual Start State and Final State values.
-4. Generic execution of all Table 1 Insert and Update rules is deliberately not enabled. The current allowlist still contains only the two previously supported Inception/Primary Use Case operations.
-5. The compatibility contract is fail-closed. Multiple options are rejected unless the current server-generated decision matrix explicitly declares every selected pair compatible. The current legacy option set does not establish multi-option compatibility.
+4. Generic creation is enabled only for owner-dependent Table 1 Insert rules. Update rules are deliberately excluded because their target-record identity and state-transition semantics require a separate approved workflow.
+5. Multi-selection is currently allowed only for options that share the same verified Owner rule. Other combinations are rejected and must be handled as separate decisions.
 6. The full SB-owner detail-completion workflow, evidence-based Update transition execution, and maintenance/support re-entry still require their own methodology and schema contracts.
 
 ### 24.3 Database deployment order
 
-1. SQL/pulsar.fn_colony_guidance.sql — installs the Table 1 schema extensions, legacy compatibility evaluator, matrix evaluator, and public wrapper.
+1. SQL/pulsar.fn_colony_guidance.sql — installs the Table 1 bilingual Markdown schema, legacy evaluator, matrix evaluator, generic PB/SB Insert creation handler, and public wrapper.
 2. SQL/colony_multi_layer_decision_engine_newfunc.sql — registers the functions and refreshes the active Function definition metadata.
 3. SQL/colony_guidance_panel_bindings.sql — reapplies the explicit standard Panel bindings for p_c_project_id and p_c_pb_id.
 4. SQL/colony_guidance_presentation.sql — installs the bilingual structured-report matrix presentation.
@@ -751,5 +751,5 @@ The installation scripts must be applied in this order in a controlled database 
 
 ### 24.4 Verification status
 
-The repository changes have not been executed against the user's local PostgreSQL database. Backend tests, SQL installation, frontend build, Panel invocation, permission checks, and end-to-end selection behavior remain unverified. No successful test or deployment claim is made until those checks are run.
+The repository changes have not been executed against the user's local PostgreSQL database. The added generic-creation backend test, complete backend suite, frontend build, SQL installation, Panel invocation, permission checks, and end-to-end selection behavior remain unverified. No successful test or deployment claim is made until those checks are run.
 
