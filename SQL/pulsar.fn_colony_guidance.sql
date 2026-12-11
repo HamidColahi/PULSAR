@@ -1057,7 +1057,6 @@ BEGIN
                     NULLIF(v_rule.inquiry, ''),
                     'Review Colony rule'
                 ),
-                'description', v_reason,
                 'target_backlog', v_rule.backlog,
                 'work_product', v_rule.pbi_sbi,
                 'event', v_rule.event,
