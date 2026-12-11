@@ -117,6 +117,15 @@ BEGIN
         ))
     END;
 
+    IF lower(btrim(v_action)) NOT IN ('insert', '(create)') THEN
+        c_score_id := NULL;
+        c_score_code := v_expected_score_code;
+        c_score_value := 0;
+        c_score_action := v_action;
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
     SELECT
         sd.c_score_id,
         sd.c_score_code,
@@ -154,7 +163,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION pulsar.fn_cln_score_resolve_table1(text,text,text,text)
-IS 'Resolve score code, active version, value, and action from an exact Table_1 mapping';
+IS 'Resolve exact Table_1 scoring mappings; Insert/Create rules require an active score definition, while Update rules return a zero-score planning classification without requiring a score definition';
 
 CREATE OR REPLACE FUNCTION pulsar.fn_cln_score_assign_pb_base()
 RETURNS trigger
@@ -200,7 +209,7 @@ BEGIN
         NEW.c_sb_colony_reaction
     );
 
-    IF lower(btrim(v_score.c_score_action)) = 'insert' THEN
+    IF lower(btrim(v_score.c_score_action)) IN ('insert', '(create)') THEN
         NEW.c_sb_score := v_score.c_score_value;
         NEW.c_sb_score_definition_id := v_score.c_score_id;
     ELSE
