@@ -396,6 +396,72 @@ async def test_selected_table1_insert_option_creates_pb_or_sb_record():
 
 
 @pytest.mark.asyncio
+async def test_compatible_table1_work_items_are_created_in_one_transaction():
+    session = MagicMock()
+    guidance_result = MagicMock()
+    guidance_result.scalar_one_or_none.return_value = {
+        "status": "SUCCESS",
+        "recommended_actions": [],
+        "decision_engine": {
+            "development_decision": {
+                "options": [
+                    {
+                        "action_code": "CREATE_TABLE1_ROW_3",
+                        "option_id": "TABLE1:3",
+                        "rule_row_no": 3,
+                        "owner_row_no": 2,
+                        "selectable": True,
+                        "selection_compatible": True,
+                    },
+                    {
+                        "action_code": "CREATE_TABLE1_ROW_4",
+                        "option_id": "TABLE1:4",
+                        "rule_row_no": 4,
+                        "owner_row_no": 2,
+                        "selectable": True,
+                        "selection_compatible": True,
+                    },
+                ],
+                "compatibility_matrix": [
+                    {
+                        "left_option_id": "TABLE1:3",
+                        "right_option_id": "TABLE1:4",
+                        "compatible": True,
+                    }
+                ],
+            }
+        },
+    }
+    created_results = []
+    for row_no in (3, 4):
+        result = MagicMock()
+        result.scalar_one_or_none.return_value = {
+            "status": "CREATED",
+            "backlog": "SB",
+            "record_id": 300 + row_no,
+            "record_code": f"SB-12-T1-{row_no}",
+        }
+        created_results.append(result)
+
+    session.execute = AsyncMock(side_effect=[guidance_result, *created_results])
+    session.commit = AsyncMock()
+
+    payload = await ColonyDevelopmentGuidanceService(session).select_options(
+        12,
+        ["CREATE_TABLE1_ROW_3", "CREATE_TABLE1_ROW_4"],
+        pb_id=91,
+    )
+
+    assert session.execute.await_count == 3
+    assert "fn_colony_create_table1_backlog_item" in str(session.execute.await_args_list[1].args[0])
+    assert session.execute.await_args_list[1].args[1]["row_no"] == 3
+    assert session.execute.await_args_list[2].args[1]["row_no"] == 4
+    assert all(item["status"] == "CREATED" for item in payload["results"])
+    assert payload["mutation_performed"] is True
+    session.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
 async def test_multi_selection_executes_only_server_validated_compatible_options():
     session = MagicMock()
     guidance_result = MagicMock()
