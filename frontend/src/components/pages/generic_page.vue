@@ -327,6 +327,7 @@
             :loading="false"
             :error="null"
             :title="panelFunctionResult?.display?.title || 'Panel Function Result'"
+            :selection-loading="colonySelectionLoading"
             @select-options="handleColonyOptionSelection"
           />
         </div>
