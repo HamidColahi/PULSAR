@@ -55,6 +55,12 @@ The function is to be invoked through PULSAR's standard Function Panel mechanism
 
 The standard Panel remains responsible for invocation, access control, parameter binding, and presentation of the Function result. The guidance result must be structured so that the standard result experience can expose recommendations and, where supported by the approved interaction contract, selectable actions.
 
+### 3.4 Current behavior baseline
+
+The current project baseline is that `pulsar.fn_colony_guidance` is invoked through the standard Function Panel and remains a read-only guidance operation. Its currently reported rule coverage is limited to the initial Inception/Primary Use Case derivation path (Table 1 rows 1–2). The complete matrix, multi-option selection, lifecycle-wide evaluation, and selected PB/SB planning-record workflow described here are target capabilities, not claims about the current implementation.
+
+This baseline is recorded from the latest project decisions and must be confirmed against the deployed PostgreSQL function, registered Function metadata, and current database state before implementation begins.
+
 ### 3.3 Separation of responsibilities
 
 | Responsibility | Authoritative component |
@@ -89,8 +95,7 @@ The matrix generator must inspect all applicable columns and relationships in th
 | `reaction` | Defines the Colony reaction, such as Create, Design, Request, or Invitation |
 | `event` | Identifies the event that makes the rule relevant |
 | `owner_row_no` | Links a rule to its Owner rule in the same Table 1 graph |
-| `guidance_md` / guidance content | Supplies the detailed human-readable methodological explanation when populated |
-| `guidance_pdf` | Retains its existing source/document role; it must not be silently reinterpreted as a rule field |
+| `guidance_md`, `guidance_pdf`, or the deployed guidance payload field(s) | Supplies human-readable methodological guidance where populated; the deployed column names, data types, and actual content format must be inspected rather than inferred from a legacy column name |
 
 The actual deployed schema must be inspected before implementation. If additional columns or constraints exist, they must be included in the schema inventory and their semantics assessed. The matrix must not silently omit a Table 1 field.
 
