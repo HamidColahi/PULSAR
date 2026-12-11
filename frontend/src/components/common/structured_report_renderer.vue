@@ -410,9 +410,9 @@ function formatValue(value) {
 
 function badgeClass(value) {
   const normalized = String(value ?? '').trim().toUpperCase()
-  if (['SUCCESS', 'READY', 'MATCHED', 'COMPLETED', 'APPROVED', 'ELIGIBLE'].includes(normalized)) return 'badge-success'
-  if (['WARNING', 'PENDING', 'DRAFT', 'CONTINUE', 'PARTIAL_SEMANTICS', 'CONDITIONAL', 'UNRESOLVED'].includes(normalized)) return 'badge-warning'
-  if (['ERROR', 'FAILED', 'CONFLICT', 'STOPPED', 'BLOCKED'].includes(normalized)) return 'badge-danger'
+  if (['SUCCESS', 'READY', 'MATCHED', 'COMPLETED', 'APPROVED', 'ELIGIBLE', 'SATISFIED', 'OWNER_RECORD_PRESENT', 'ROOT_RULE'].includes(normalized)) return 'badge-success'
+  if (['WARNING', 'PENDING', 'DRAFT', 'CONTINUE', 'PARTIAL_SEMANTICS', 'CONDITIONAL', 'UNRESOLVED', 'OWNER_NOT_ASSIGNED', 'OWNER_COLUMN_MISSING'].includes(normalized)) return 'badge-warning'
+  if (['ERROR', 'FAILED', 'CONFLICT', 'STOPPED', 'BLOCKED', 'INVALID_OWNER_REFERENCE', 'SELF_REFERENCE', 'OWNER_CYCLE_DETECTED', 'OWNER_RECORD_MISSING'].includes(normalized)) return 'badge-danger'
   return 'badge-neutral'
 }
 </script>
