@@ -151,6 +151,61 @@ SET
                   "path": "recommended_actions"
                 },
                 {
+                  "key": "decision_engine_summary",
+                  "title": "Decision Engine Summary",
+                  "type": "record",
+                  "path": "decision_engine.summary",
+                  "fields": [
+                    {"path": "eligible_option_count", "label": "Eligible Options"},
+                    {"path": "unresolved_rule_count", "label": "Unresolved Rules"},
+                    {"path": "owner_unassigned_rule_count", "label": "Unassigned Owner Rules"}
+                  ]
+                },
+                {
+                  "key": "rule_evaluation_matrix",
+                  "title": "Rule Evaluation Matrix",
+                  "type": "table",
+                  "path": "decision_engine.rule_evaluation_matrix",
+                  "columns": [
+                    {"path": "row_no", "label": "Table 1 Row"},
+                    {"path": "event", "label": "Event"},
+                    {"path": "reaction", "label": "Reaction"},
+                    {"path": "inquiry", "label": "Inquiry"},
+                    {"path": "action", "label": "Action"},
+                    {"path": "backlog", "label": "Backlog"},
+                    {"path": "rp", "label": "RP"},
+                    {"path": "owner_row_no", "label": "Owner Row"},
+                    {"path": "owner_status", "label": "Owner Status"},
+                    {"path": "existing_record_count", "label": "Existing Records"},
+                    {"path": "evaluation_status", "label": "Evaluation"},
+                    {"path": "reason", "label": "Evaluation Rationale"}
+                  ]
+                },
+                {
+                  "key": "dependency_matrix",
+                  "title": "Owner Dependency Matrix",
+                  "type": "table",
+                  "path": "decision_engine.dependency_matrix",
+                  "columns": [
+                    {"path": "row_no", "label": "Table 1 Row"},
+                    {"path": "owner_row_no", "label": "Owner Row"},
+                    {"path": "dependency_status", "label": "Dependency Status"},
+                    {"path": "owner_record_count", "label": "Owner Records"}
+                  ]
+                },
+                {
+                  "key": "development_decision",
+                  "title": "Development Decision Matrix",
+                  "type": "decision_options",
+                  "path": "decision_engine.development_decision.options"
+                },
+                {
+                  "key": "decision_engine_warnings",
+                  "title": "Decision Engine Warnings",
+                  "type": "alerts",
+                  "path": "decision_engine.warnings"
+                },
+                {
                   "key": "warnings",
                   "title": "Warnings",
                   "type": "alerts",
@@ -220,6 +275,36 @@ FROM (
         ('pulsar.colony.guidance.section.backlog_summary', 'fa', 'خلاصه Backlog'),
         ('pulsar.colony.guidance.section.recommended_actions', 'en', 'Recommended Actions'),
         ('pulsar.colony.guidance.section.recommended_actions', 'fa', 'اقدامات پیشنهادی'),
+        ('pulsar.colony.guidance.section.decision_engine_summary', 'en', 'Decision Engine Summary'),
+        ('pulsar.colony.guidance.section.decision_engine_summary', 'fa', 'خلاصه موتور تصمیم‌گیری'),
+        ('pulsar.colony.guidance.section.rule_evaluation_matrix', 'en', 'Rule Evaluation Matrix'),
+        ('pulsar.colony.guidance.section.rule_evaluation_matrix', 'fa', 'ماتریس ارزیابی قواعد'),
+        ('pulsar.colony.guidance.section.dependency_matrix', 'en', 'Owner Dependency Matrix'),
+        ('pulsar.colony.guidance.section.dependency_matrix', 'fa', 'ماتریس وابستگی Owner'),
+        ('pulsar.colony.guidance.section.development_decision', 'en', 'Development Decision Matrix'),
+        ('pulsar.colony.guidance.section.development_decision', 'fa', 'ماتریس تصمیم توسعه'),
+        ('pulsar.colony.guidance.section.decision_engine_warnings', 'en', 'Decision Engine Warnings'),
+        ('pulsar.colony.guidance.section.decision_engine_warnings', 'fa', 'هشدارهای موتور تصمیم‌گیری'),
+        ('pulsar.colony.guidance.field.owner_row_no', 'en', 'Owner Row'),
+        ('pulsar.colony.guidance.field.owner_row_no', 'fa', 'ردیف Owner'),
+        ('pulsar.colony.guidance.field.owner_status', 'en', 'Owner Status'),
+        ('pulsar.colony.guidance.field.owner_status', 'fa', 'وضعیت Owner'),
+        ('pulsar.colony.guidance.field.existing_record_count', 'en', 'Existing Records'),
+        ('pulsar.colony.guidance.field.existing_record_count', 'fa', 'رکوردهای موجود'),
+        ('pulsar.colony.guidance.field.evaluation_status', 'en', 'Evaluation Status'),
+        ('pulsar.colony.guidance.field.evaluation_status', 'fa', 'وضعیت ارزیابی'),
+        ('pulsar.colony.guidance.field.reason', 'en', 'Evaluation Rationale'),
+        ('pulsar.colony.guidance.field.reason', 'fa', 'دلیل ارزیابی'),
+        ('pulsar.colony.guidance.field.dependency_status', 'en', 'Dependency Status'),
+        ('pulsar.colony.guidance.field.dependency_status', 'fa', 'وضعیت وابستگی'),
+        ('pulsar.colony.guidance.field.owner_record_count', 'en', 'Owner Records'),
+        ('pulsar.colony.guidance.field.owner_record_count', 'fa', 'رکوردهای Owner'),
+        ('pulsar.colony.guidance.field.eligible_option_count', 'en', 'Eligible Options'),
+        ('pulsar.colony.guidance.field.eligible_option_count', 'fa', 'گزینه‌های واجد شرایط'),
+        ('pulsar.colony.guidance.field.unresolved_rule_count', 'en', 'Unresolved Rules'),
+        ('pulsar.colony.guidance.field.unresolved_rule_count', 'fa', 'قواعد حل‌نشده'),
+        ('pulsar.colony.guidance.field.owner_unassigned_rule_count', 'en', 'Unassigned Owner Rules'),
+        ('pulsar.colony.guidance.field.owner_unassigned_rule_count', 'fa', 'قواعد بدون Owner'),
         ('pulsar.colony.guidance.section.warnings', 'en', 'Warnings'),
         ('pulsar.colony.guidance.section.warnings', 'fa', 'هشدارها'),
         ('pulsar.colony.guidance.section.methodology_reference', 'en', 'Methodology Reference'),
