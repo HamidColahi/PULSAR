@@ -17,10 +17,7 @@ CREATE TABLE IF NOT EXISTS pulsar.table_1
     owner_row_no integer,
     CONSTRAINT pk_table_1 PRIMARY KEY (row_no),
     CONSTRAINT ukey_tab_1 UNIQUE (backlog, inquiry, event, reaction),
-    CONSTRAINT ck_table_1_row_no CHECK (row_no > 0),
-    CONSTRAINT fk_table_1_ref_table_1 FOREIGN KEY (owner_row_no)
-        REFERENCES pulsar.table_1 (row_no)
-        MATCH SIMPLE ON UPDATE NO ACTION ON DELETE NO ACTION NOT VALID
+    CONSTRAINT ck_table_1_row_no CHECK (row_no > 0)
 )
 
 TABLESPACE pg_default;
