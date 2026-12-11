@@ -1061,7 +1061,7 @@ BEGIN
             'rule_status_counts', v_summary,
             'eligible_option_count', v_option_count,
             'unresolved_rule_count', v_unresolved_count,
-            'owner_unassigned_rule_count', v_owner_unassigned_count
+            'ownerless_or_root_rule_count', v_owner_unassigned_count
         ),
         'rule_evaluation_matrix', v_rule_matrix,
         'dependency_matrix', v_dependency_matrix,
