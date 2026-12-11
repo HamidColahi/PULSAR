@@ -1174,50 +1174,47 @@ BEGIN
             ELSE
                 SELECT COUNT(*)
                 INTO v_owner_record_count
-                FROM pulsar.table_1 AS owner_rule
-                WHERE owner_rule.row_no = v_owner_row_no
-                  AND (
-                    (
-                        upper(btrim(COALESCE(owner_rule.backlog, ''))) = 'PB'
-                        AND EXISTS (
-                            SELECT 1
-                            FROM pulsar.t_cln_product_backlog AS owner_pb
-                            WHERE owner_pb.c_project_id = p_c_project_id
-                              AND owner_pb.c_pb_is_active IS TRUE
-                              AND upper(btrim(COALESCE(owner_pb.c_pb_colony_backlog, ''))) =
-                                    upper(btrim(COALESCE(owner_rule.backlog, '')))
-                              AND upper(btrim(COALESCE(owner_pb.c_pb_colony_inquiry, ''))) =
-                                    upper(btrim(COALESCE(owner_rule.inquiry, '')))
-                              AND upper(btrim(COALESCE(owner_pb.c_pb_colony_event, ''))) =
-                                    upper(btrim(COALESCE(owner_rule.event, '')))
-                              AND upper(btrim(COALESCE(owner_pb.c_pb_colony_reaction, ''))) =
-                                    upper(btrim(COALESCE(owner_rule.reaction, '')))
-                        )
-                    )
-                    OR
-                    (
-                        upper(btrim(COALESCE(owner_rule.backlog, ''))) = 'SB'
-                        AND EXISTS (
-                            SELECT 1
-                            FROM pulsar.t_cln_sprint_backlog AS owner_sb
-                            INNER JOIN pulsar.t_cln_product_backlog AS owner_parent
-                                ON owner_parent.c_pb_id = owner_sb.c_pb_id
-                            WHERE owner_parent.c_project_id = p_c_project_id
-                              AND owner_sb.c_sb_is_active IS TRUE
-                              AND upper(btrim(COALESCE(owner_sb.c_sb_colony_backlog, ''))) =
-                                    upper(btrim(COALESCE(owner_rule.backlog, '')))
-                              AND upper(btrim(COALESCE(owner_sb.c_sb_colony_inquiry, ''))) =
-                                    upper(btrim(COALESCE(owner_rule.inquiry, '')))
-                              AND upper(btrim(COALESCE(owner_sb.c_sb_colony_event, ''))) =
-                                    upper(btrim(COALESCE(owner_rule.event, '')))
-                              AND upper(btrim(COALESCE(owner_sb.c_sb_colony_reaction, ''))) =
-                                    upper(btrim(COALESCE(owner_rule.reaction, '')))
-                        )
-                    )
-                  );
+                FROM (
+                    SELECT owner_pb.c_pb_id AS owner_record_id
+                    FROM pulsar.table_1 AS owner_rule
+                    INNER JOIN pulsar.t_cln_product_backlog AS owner_pb
+                        ON owner_pb.c_project_id = p_c_project_id
+                       AND owner_pb.c_pb_is_active IS TRUE
+                       AND upper(btrim(COALESCE(owner_pb.c_pb_colony_backlog, ''))) =
+                            upper(btrim(COALESCE(owner_rule.backlog, '')))
+                       AND upper(btrim(COALESCE(owner_pb.c_pb_colony_inquiry, ''))) =
+                            upper(btrim(COALESCE(owner_rule.inquiry, '')))
+                       AND upper(btrim(COALESCE(owner_pb.c_pb_colony_event, ''))) =
+                            upper(btrim(COALESCE(owner_rule.event, '')))
+                       AND upper(btrim(COALESCE(owner_pb.c_pb_colony_reaction, ''))) =
+                            upper(btrim(COALESCE(owner_rule.reaction, '')))
+                    WHERE owner_rule.row_no = v_owner_row_no
+                      AND upper(btrim(COALESCE(owner_rule.backlog, ''))) = 'PB'
+
+                    UNION ALL
+
+                    SELECT owner_sb.c_sb_id AS owner_record_id
+                    FROM pulsar.table_1 AS owner_rule
+                    INNER JOIN pulsar.t_cln_sprint_backlog AS owner_sb
+                        ON owner_sb.c_sb_is_active IS TRUE
+                       AND upper(btrim(COALESCE(owner_sb.c_sb_colony_backlog, ''))) =
+                            upper(btrim(COALESCE(owner_rule.backlog, '')))
+                       AND upper(btrim(COALESCE(owner_sb.c_sb_colony_inquiry, ''))) =
+                            upper(btrim(COALESCE(owner_rule.inquiry, '')))
+                       AND upper(btrim(COALESCE(owner_sb.c_sb_colony_event, ''))) =
+                            upper(btrim(COALESCE(owner_rule.event, '')))
+                       AND upper(btrim(COALESCE(owner_sb.c_sb_colony_reaction, ''))) =
+                            upper(btrim(COALESCE(owner_rule.reaction, '')))
+                    INNER JOIN pulsar.t_cln_product_backlog AS owner_parent
+                        ON owner_parent.c_pb_id = owner_sb.c_pb_id
+                       AND owner_parent.c_project_id = p_c_project_id
+                    WHERE owner_rule.row_no = v_owner_row_no
+                      AND upper(btrim(COALESCE(owner_rule.backlog, ''))) = 'SB'
+                ) AS owner_matches;
 
                 v_dependency_status := CASE
-                    WHEN v_owner_record_count > 0 THEN 'OWNER_RECORD_PRESENT'
+                    WHEN v_owner_record_count = 1 THEN 'OWNER_RECORD_PRESENT'
+                    WHEN v_owner_record_count > 1 THEN 'OWNER_RECORD_AMBIGUOUS'
                     ELSE 'OWNER_RECORD_MISSING'
                 END;
             END IF;
