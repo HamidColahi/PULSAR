@@ -271,6 +271,8 @@ FROM (
         ('pulsar.colony.guidance.badge.status', 'fa', 'اجرا'),
         ('pulsar.colony.guidance.badge.mode', 'en', 'Mode'),
         ('pulsar.colony.guidance.badge.mode', 'fa', 'حالت'),
+        ('pulsar.colony.guidance.badge.decision_engine.status', 'en', 'Decision Engine'),
+        ('pulsar.colony.guidance.badge.decision_engine.status', 'fa', 'موتور تصمیم‌گیری'),
         ('pulsar.colony.guidance.badge.mapping_status', 'en', 'Mapping'),
         ('pulsar.colony.guidance.badge.mapping_status', 'fa', 'تطبیق'),
         ('pulsar.colony.guidance.section.overview', 'en', 'Guidance Overview'),
