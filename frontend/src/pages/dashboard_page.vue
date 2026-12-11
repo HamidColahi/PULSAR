@@ -90,7 +90,7 @@ loadExternalComponents()
 </script>
 
 <template>
-  <div :class="{ dark: darkMode }" class="pulsar-shell min-h-screen">
+  <div :class="{ dark: darkMode }" class="pulsar-shell dashboard-page min-h-screen">
     <TopControls pageTitleKey="dashboard_page" />
     <main class="mx-auto w-full max-w-[1500px] px-3 pb-8 pt-20 sm:px-5">
       <section v-if="externalComponents.length" class="mb-4 grid grid-cols-1 gap-4">
@@ -119,7 +119,7 @@ loadExternalComponents()
       <div v-if="loading" class="pulsar-surface p-6 text-sm text-muted">{{ t('navigation.workspace.loading', 'Loading workspace...') }}</div>
       <div v-else-if="loadError" class="pulsar-surface p-6 text-sm text-rose-500">{{ loadError }}</div>
       <div v-else class="grid grid-cols-1 gap-4 2xl:grid-cols-2">
-        <section class="pulsar-surface p-4 sm:p-5">
+        <section class="pulsar-surface dashboard-panel p-4 sm:p-5">
           <div class="mb-4 flex items-center justify-between gap-3">
             <div>
               <h3 class="text-base font-bold text-label">{{ t('navigation.my_favorites', 'My Favorites') }}</h3>
@@ -128,7 +128,7 @@ loadExternalComponents()
             <span class="rounded-full bg-amber-400/15 px-2.5 py-1 text-xs font-semibold text-amber-600">{{ navigation.favorites.length }}</span>
           </div>
           <div v-if="navigation.favorites.length" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <div v-for="item in navigation.favorites" :key="item.page_key" class="flex min-w-0 items-center gap-2 rounded-xl border border-border p-3 transition hover:border-focus">
+            <div v-for="item in navigation.favorites" :key="item.page_key" class="dashboard-favorite-item flex min-w-0 items-center gap-2 rounded-xl border border-border p-3 transition hover:border-focus">
               <button class="min-w-0 flex-1 text-start" type="button" @click="goToPage(item.page_key)">
                 <div class="truncate text-sm font-semibold text-label">{{ pageTitle(item) }}</div>
                 <div class="mt-1 truncate text-[10px] text-muted">{{ item.page_key }}</div>
@@ -147,7 +147,7 @@ loadExternalComponents()
             <p class="mt-1 text-xs text-muted">{{ t('navigation.recent_description', 'Pages you opened recently') }}</p>
           </div>
           <div v-if="navigation.recent.length" class="divide-y divide-border">
-            <button v-for="item in navigation.recent" :key="item.page_key" type="button" class="flex w-full items-center gap-3 py-3 text-start transition hover:text-primary" @click="goToPage(item.page_key)">
+            <button v-for="item in navigation.recent" :key="item.page_key" type="button" class="dashboard-recent-item flex w-full items-center gap-3 py-3 text-start transition hover:text-primary" @click="goToPage(item.page_key)">
               <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>
               </span>
