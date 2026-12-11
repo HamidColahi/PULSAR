@@ -895,7 +895,7 @@ ALTER FUNCTION pulsar.fn_colony_create_table1_backlog_item(bigint, integer, bigi
     OWNER TO postgres;
 
 COMMENT ON FUNCTION pulsar.fn_colony_create_table1_backlog_item(bigint, integer, bigint)
-IS 'Creates one developer-selected Colony Table 1 Insert work product in PB or SB after revalidating its exact Owner record and project context; idempotent and transaction-owned by the caller.';
+IS 'Creates one developer-selected Colony Table 1 PB/SB planning work item after revalidating its exact rule, Owner record, Start State, and project context; idempotent and transaction-owned by the caller.';
 
 -- Deterministic, read-only Table 1 matrix. Unknown semantics remain explicit.
 CREATE OR REPLACE FUNCTION pulsar.fn_colony_table1_state_matrix(
@@ -918,6 +918,8 @@ DECLARE
     v_guidance_md_fa text;
     v_owner_record jsonb;
     v_owner_parent_pb_id bigint;
+    v_start_state text;
+    v_start_state_matches boolean := false;
     v_owner_record_count bigint;
     v_existing_count bigint;
     v_active_existing_count bigint;
@@ -1043,6 +1045,8 @@ BEGIN
         v_guidance_md_fa := NULL;
         v_owner_record := NULL;
         v_owner_parent_pb_id := NULL;
+        v_start_state := upper(btrim(COALESCE(v_rule.start_state, '')));
+        v_start_state_matches := false;
         v_owner_record_count := 0;
         v_existing_count := 0;
         v_active_existing_count := 0;
@@ -1220,6 +1224,7 @@ BEGIN
                     'record_code', owner_pb.c_pb_code,
                     'title', owner_pb.c_pb_title,
                     'backlog', 'PB',
+                    'status', owner_pb.c_pb_status,
                     'parent_pb_id', owner_pb.c_pb_id
                 ),
                 owner_pb.c_pb_id
@@ -1244,6 +1249,7 @@ BEGIN
                         'record_code', owner_sb.c_sb_code,
                         'title', owner_sb.c_sb_title,
                         'backlog', 'SB',
+                        'status', owner_sb.c_sb_status,
                         'parent_pb_id', owner_sb.c_pb_id
                     ),
                     owner_sb.c_pb_id
@@ -1288,6 +1294,22 @@ BEGIN
             END IF;
         END IF;
 
+        IF v_owner_record IS NOT NULL THEN
+            IF v_start_state = ''
+               OR v_start_state IN (
+                    'NULL',
+                    'IF IT DOES NOT EXIST',
+                    'IF IT DOESN''T EXIST',
+                    'IF IT DOESN’T EXIST'
+               )
+            THEN
+                v_start_state_matches := v_existing_count = 0;
+            ELSE
+                v_start_state_matches :=
+                    upper(btrim(COALESCE(v_owner_record->>'status', ''))) = v_start_state;
+            END IF;
+        END IF;
+
         SELECT action_item
         INTO v_candidate
         FROM jsonb_array_elements(
@@ -1305,11 +1327,12 @@ BEGIN
         LIMIT 1;
 
         IF v_candidate IS NULL
-           AND v_rule_action = 'INSERT'
+           AND v_rule_action <> ''
            AND v_backlog IN ('PB', 'SB')
            AND v_owner_row_no IS NOT NULL
            AND v_dependency_status = 'OWNER_RECORD_PRESENT'
            AND v_owner_record IS NOT NULL
+           AND v_start_state_matches IS TRUE
            AND v_existing_count = 0
            AND NULLIF(btrim(COALESCE(v_rule.pbi_sbi, '')), '') IS NOT NULL
            AND NULLIF(btrim(COALESCE(v_rule.inquiry, '')), '') IS NOT NULL
@@ -1325,7 +1348,7 @@ BEGIN
                 'requires_developer_selection', true
             );
             v_status := 'ELIGIBLE';
-            v_reason := 'The exact Owner work record exists, no matching backlog item exists, and this Table 1 rule defines an Insert action. The developer may select it for PB/SB creation.';
+            v_reason := 'The verified Owner work item matches this rule’s Start State, and no matching PB/SB planning item exists. The developer may create a work item to perform the declared Table 1 action.';
         END IF;
 
         IF v_candidate IS NOT NULL THEN
@@ -1420,7 +1443,7 @@ BEGIN
                 'selection_compatible', false,
                 'execution_contract', CASE
                     WHEN v_candidate->>'action_code' LIKE 'CREATE_TABLE1_ROW_%'
-                    THEN 'TABLE1_INSERT'
+                    THEN 'TABLE1_WORK_ITEM_CREATE'
                     ELSE 'LEGACY_ALLOWLISTED_ACTION'
                 END
             );
@@ -1510,8 +1533,8 @@ BEGIN
     END IF;
 
     v_warnings := v_warnings || jsonb_build_array(
-        'Only Table 1 Insert rules with a verified active Owner record and no matching backlog item are offered for developer selection.',
-        'Update rules are not presented as record-creation options.'
+        'Only rules whose declared Start State matches a verified active Owner work item, and that have no matching PB/SB planning item, are offered for developer selection.',
+        'The Table 1 Action describes the work to be performed; selecting a recommendation creates the corresponding PB/SB planning record.'
     );
 
     RETURN jsonb_build_object(
@@ -1565,7 +1588,7 @@ ALTER FUNCTION pulsar.fn_colony_table1_state_matrix(bigint, bigint, jsonb)
     OWNER TO postgres;
 
 COMMENT ON FUNCTION pulsar.fn_colony_table1_state_matrix(bigint, bigint, jsonb)
-IS 'Evaluates Table 1 rules against project PB/SB evidence and returns only currently actionable Insert recommendations with verified Owner context; does not mutate project data';
+IS 'Evaluates Table 1 rules against project PB/SB evidence and returns only currently actionable planning recommendations with verified Owner and Start State context; does not mutate project data';
 
 -- Preserve the existing guidance behavior while adding the complete matrix contract.
 CREATE OR REPLACE FUNCTION pulsar.fn_colony_guidance(
@@ -1603,7 +1626,7 @@ ALTER FUNCTION pulsar.fn_colony_guidance(bigint, bigint)
     OWNER TO postgres;
 
 COMMENT ON FUNCTION pulsar.fn_colony_guidance(bigint, bigint)
-IS 'Returns actionable Colony development guidance and selectable Table 1 Insert options; PB/SB creation is delegated to the explicit, server-revalidated fn_colony_create_table1_backlog_item handler';
+IS 'Returns actionable Colony development guidance and selectable PB/SB planning options; record creation is delegated to the explicit, server-revalidated fn_colony_create_table1_backlog_item handler';
 
 
 
