@@ -147,9 +147,15 @@ async def select_project_development_option(
         decision_engine = context_payload.get("decision_engine") or {}
         decision = decision_engine.get("development_decision") or {}
         decision_options = decision.get("options") or []
+        legacy_executable_codes = {
+            "RUN_COLONY_INCEPTION",
+            "CREATE_PRIMARY_USECASE",
+        }
         available_actions = {
             action.get("action_code")
             for action in (context_payload.get("recommended_actions") or [])
+            if isinstance(action, dict)
+            and action.get("action_code") in legacy_executable_codes
         }
         available_actions.update(
             option.get("action_code")
