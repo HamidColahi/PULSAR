@@ -36,6 +36,8 @@ COMMENT ON COLUMN pulsar.table_1.guidance_md
 IS 'Canonical Markdown guidance for the Colony Table 1 rule; the PDF reference remains stored separately';
 
 -- FUNCTION: pulsar.fn_colony_guidance(bigint, bigint)
+-- Modified: 2026-12-11 (Asia/Baku)
+-- In collaboration with GPT4 Chat Assistant: Bahram
 
 CREATE OR REPLACE FUNCTION pulsar.fn_colony_guidance_legacy(
 	p_c_project_id bigint,
