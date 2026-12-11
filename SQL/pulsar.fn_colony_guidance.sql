@@ -904,8 +904,9 @@ BEGIN
         30
     );
     v_description := format(
-        'Created from Colony Table 1 row %s after explicit developer selection. Event: %s; Reaction: %s; Inquiry: %s; Action: %s; Start State: %s; Final State: %s. Owner Table 1 row: %s; Owner work record ID: %s; Parent PB ID: %s.',
+        'Created from Colony Table 1 row %s after explicit developer selection. RP: %s; Event: %s; Reaction: %s; Inquiry: %s; Action: %s; Start State: %s; Final State: %s. Owner Table 1 row: %s; Owner work record ID: %s; Parent PB ID: %s.',
         v_rule.row_no,
+        COALESCE(v_rule.rp, ''),
         v_rule.event,
         v_rule.reaction,
         v_rule.inquiry,
