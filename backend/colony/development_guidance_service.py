@@ -200,8 +200,15 @@ class ColonyDevelopmentGuidanceService:
         decision_engine = guidance.get("decision_engine") or {}
         decision = decision_engine.get("development_decision") or {}
         decision_options = decision.get("options") or []
+        legacy_executable_codes = {
+            "RUN_COLONY_INCEPTION",
+            "CREATE_PRIMARY_USECASE",
+        }
         available_actions = [
-            *(guidance.get("recommended_actions") or []),
+            *(
+                item for item in (guidance.get("recommended_actions") or [])
+                if isinstance(item, dict) and item.get("action_code") in legacy_executable_codes
+            ),
             *(item for item in decision_options if isinstance(item, dict) and item.get("selectable") is True),
         ]
         action_by_code = {
