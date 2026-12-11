@@ -1,3 +1,11 @@
+# ============================================================
+# File: backend/tests/test_template_schemas.py
+# Description: Request schema tests for the coded Template Workbench page
+# Author: MHKolahi@gmail.com
+# In collaboration with GPT4 Chat Assistant: Bahram
+# Last Modified: 2026-12-12 (Asia/Baku)
+# ============================================================
+
 from pydantic import ValidationError
 import pytest
 
