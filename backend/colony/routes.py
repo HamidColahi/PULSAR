@@ -144,10 +144,18 @@ async def select_project_development_option(
             pb_id=selection.pb_id,
             sb_id=selection.sb_id,
         )
+        decision_engine = context_payload.get("decision_engine") or {}
+        decision = decision_engine.get("development_decision") or {}
+        decision_options = decision.get("options") or []
         available_actions = {
             action.get("action_code")
             for action in (context_payload.get("recommended_actions") or [])
         }
+        available_actions.update(
+            option.get("action_code")
+            for option in decision_options
+            if isinstance(option, dict) and option.get("selectable") is True
+        )
         if any(code not in available_actions for code in action_codes):
             raise HTTPException(
                 status_code=409,
