@@ -84,6 +84,9 @@ from navigation.routes import (
 from external_components.routes import (
     router as external_component_manager_router
 )
+from template.routes import (
+    router as template_router
+)
 
 
 # -----------------------------------------------
@@ -321,6 +324,10 @@ app.include_router(
 
 app.include_router(
     external_component_manager_router
+)
+
+app.include_router(
+    template_router
 )
 
 
