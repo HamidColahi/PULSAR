@@ -55,6 +55,10 @@ export function useContextAccess() {
               entry.panel_key,
             panelType:
               entry.panel_type || 'PAGE',
+            routePath: entry.route_path || null,
+            parameters: entry.panel_parameters && typeof entry.panel_parameters === 'object'
+              ? entry.panel_parameters
+              : {},
             panelDescription: entry.panel_description || null,
             descriptionSource: entry.description_source || null,
             state:
