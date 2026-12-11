@@ -327,6 +327,7 @@
             :loading="false"
             :error="null"
             :title="panelFunctionResult?.display?.title || 'Panel Function Result'"
+            @select-options="handleColonyOptionSelection"
           />
         </div>
       </section>
@@ -465,6 +466,73 @@ const {
   reset: resetPanelFunctionState
 } = usePanelFunction()
 
+const lastPanelFunctionPayload = ref(null)
+const colonySelectionLoading = ref(false)
+
+async function runPanelFunction(payload) {
+  lastPanelFunctionPayload.value = payload
+  return await executeFunction(payload)
+}
+
+async function handleColonyOptionSelection(actionCodes) {
+  if (colonySelectionLoading.value || !Array.isArray(actionCodes) || actionCodes.length === 0) return
+
+  const source = lastPanelFunctionPayload.value
+  const parameters = source?.parameters || {}
+  const record = source?.selectedRecord || {}
+  const projectId = Number(
+    parameters.p_c_project_id ??
+    record.c_project_id ??
+    record.project_id ??
+    props.runtimeContext?.c_project_id
+  )
+  const rawPbId =
+    parameters.p_c_pb_id ??
+    record.c_pb_id ??
+    null
+  const pbId = rawPbId === null || rawPbId === undefined || rawPbId === ''
+    ? null
+    : Number(rawPbId)
+  const pageKey = source?.cartableKey || props.pageTitleKey
+
+  if (!Number.isInteger(projectId) || projectId < 1) {
+    panelFunctionError.value = 'The current Function Panel context does not contain a valid Colony project identifier.'
+    return
+  }
+  if (pbId !== null && (!Number.isInteger(pbId) || pbId < 1)) {
+    panelFunctionError.value = 'The current Function Panel context contains an invalid Product Backlog identifier.'
+    return
+  }
+  if (typeof pageKey !== 'string' || !pageKey.startsWith('page_t_cln_')) {
+    panelFunctionError.value = 'Colony option selection requires a valid Colony page context.'
+    return
+  }
+
+  colonySelectionLoading.value = true
+  panelFunctionError.value = null
+  try {
+    await axios.post(
+      `/colony/projects/${projectId}/development-options/select`,
+      {
+        action_codes: actionCodes,
+        pb_id: pbId,
+        context_type: pbId === null ? 'PROJECT' : 'PB',
+        page_key: pageKey
+      }
+    )
+    if (source) {
+      await runPanelFunction(source)
+    }
+  } catch (err) {
+    panelFunctionError.value =
+      err?.response?.data?.detail ||
+      err?.message ||
+      'The selected Colony development options could not be applied.'
+  } finally {
+    colonySelectionLoading.value = false
+  }
+}
+
 async function handleOpenFunction(payload) {
   if (panelFunctionLoading.value) return
 
@@ -500,7 +568,7 @@ async function handleOpenFunction(payload) {
     }
 
     if (panelFunctionInputs.value.length === 0) {
-      await executeFunction(payload)
+      await runPanelFunction(payload)
     } else {
       pendingPanelFunctionPayload.value = payload
     }
@@ -545,7 +613,7 @@ async function submitPanelFunctionInputs() {
   panelFunctionInputs.value = []
   pendingPanelFunctionPayload.value = null
   try {
-    await executeFunction(payload)
+    await runPanelFunction(payload)
   } catch (err) {
     console.error('generic_page: Panel Function execution failed', err)
   }
@@ -558,6 +626,7 @@ function resetPanelFunction() {
   panelFunctionInputs.value = []
   panelFunctionInputValues.value = {}
   pendingPanelFunctionPayload.value = null
+  lastPanelFunctionPayload.value = null
   resetPanelFunctionState()
 }
 
