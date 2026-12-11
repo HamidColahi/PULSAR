@@ -150,6 +150,7 @@ SET
                     {"path": "action", "label": "Action"},
                     {"path": "rp", "label": "RP"},
                     {"path": "owner_record.title", "label": "Owner Work Item"},
+                    {"path": "owner_record.status", "label": "Owner Status"},
                     {"path": "reason", "label": "Recommendation"}
                   ]
                 },
