@@ -1330,7 +1330,9 @@ BEGIN
 
         IF v_candidate IS NOT NULL THEN
             v_status := 'ELIGIBLE';
-            v_reason := 'The existing authoritative guidance path has explicitly offered this Table 1 rule for the current project context.';
+            IF v_candidate->>'action_code' NOT LIKE 'CREATE_TABLE1_ROW_%' THEN
+                v_reason := 'The existing authoritative guidance path has explicitly offered this Table 1 rule for the current project context.';
+            END IF;
         ELSIF v_status <> 'NOT_APPLICABLE' THEN
             IF v_rule_action IN ('INSERT', '(CREATE)')
                AND v_active_existing_count > 0 THEN
