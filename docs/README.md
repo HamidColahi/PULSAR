@@ -45,6 +45,7 @@
 - [Cosmic Login Experience](./04-IMPLEMENTATION/COSMIC-LOGIN-EXPERIENCE.md) — animated deep-space login backdrop, rotating galaxy, prominent pulsar, responsive layout, and reduced-motion support.
 
 - [Colony Intelligent Development Guidance](./04-IMPLEMENTATION/COLONY-INTELLIGENT-DEVELOPMENT-GUIDANCE.md)
+- [Colony Table 1 State Matrix and Guidance Engine](./04-IMPLEMENTATION/COLONY-TABLE1-STATE-MATRIX-AND-GUIDANCE-ENGINE.md) — proposed full-rule evaluation, selectable development options, controlled PB/SB planning, and lifecycle evolution.
 - [Colony Scoring Lifecycle Integration](./04-IMPLEMENTATION/COLONY-SCORING-LIFECYCLE.md)
 - [Panel Function User Guide](./04-IMPLEMENTATION/PANEL-FUNCTION-USER-GUIDE.md)
 - [Panel Function Parameter Binding Design](./04-IMPLEMENTATION/PANEL-FUNCTION-PARAMETER-BINDING-DESIGN.md)
