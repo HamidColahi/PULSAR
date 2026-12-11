@@ -282,7 +282,7 @@ BEGIN
                 'The project has no Product Backlog records.',
                 'Colony Table 1 row 1 defines the initial Product Backlog creation.',
                 'Run fn_colony_inception to create the initial PB record.',
-                'This guidance function does not create or modify records.'
+                'This evaluation is read-only. Selected PB/SB planning options are created only after explicit developer approval and server-side validation.'
             );
 
             v_recommended_actions := jsonb_build_array(
@@ -561,7 +561,7 @@ BEGIN
             'The selected item is explicitly mapped to Deriving Usecase (Table 1 row 2).',
             'Review the Primary Usecase and the evidence established for it.',
             'Do not infer subsequent rules from the PB status or item title.',
-            'This guidance function does not create or modify records.'
+            'This evaluation is read-only. Selected PB/SB planning options are created only after explicit developer approval and server-side validation.'
         );
 
     ELSE
