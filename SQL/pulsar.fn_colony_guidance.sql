@@ -662,6 +662,7 @@ DECLARE
     v_owner_pb pulsar.t_cln_product_backlog%ROWTYPE;
     v_owner_sb pulsar.t_cln_sprint_backlog%ROWTYPE;
     v_parent_pb_id bigint;
+    v_owner_record_id bigint;
     v_record_id bigint;
     v_record_code varchar(50);
     v_title varchar(500);
@@ -731,6 +732,7 @@ BEGIN
             RAISE EXCEPTION 'The active PB record for Owner row % is missing.', v_rule.owner_row_no;
         END IF;
         v_parent_pb_id := v_owner_pb.c_pb_id;
+        v_owner_record_id := v_owner_pb.c_pb_id;
 
     ELSIF upper(btrim(COALESCE(v_owner_rule.backlog, ''))) = 'SB' THEN
         SELECT owner_sb.*
@@ -752,6 +754,7 @@ BEGIN
             RAISE EXCEPTION 'The active SB record for Owner row % is missing.', v_rule.owner_row_no;
         END IF;
         v_parent_pb_id := v_owner_sb.c_pb_id;
+        v_owner_record_id := v_owner_sb.c_sb_id;
     ELSE
         RAISE EXCEPTION 'Owner row % has an unsupported backlog type.', v_rule.owner_row_no;
     END IF;
@@ -769,6 +772,7 @@ BEGIN
           AND upper(btrim(COALESCE(c_pb_colony_inquiry, ''))) = upper(btrim(COALESCE(v_rule.inquiry, '')))
           AND upper(btrim(COALESCE(c_pb_colony_event, ''))) = upper(btrim(COALESCE(v_rule.event, '')))
           AND upper(btrim(COALESCE(c_pb_colony_reaction, ''))) = upper(btrim(COALESCE(v_rule.reaction, '')))
+          AND c_pb_parent_id = v_parent_pb_id
         ORDER BY c_pb_id
         LIMIT 1;
 
@@ -830,18 +834,21 @@ BEGIN
         30
     );
     v_description := format(
-        'Created from Colony Table 1 row %s after explicit developer selection. Event: %s; Reaction: %s; Inquiry: %s; Action: %s; Start State: %s; Final State: %s.',
+        'Created from Colony Table 1 row %s after explicit developer selection. Event: %s; Reaction: %s; Inquiry: %s; Action: %s; Start State: %s; Final State: %s. Owner Table 1 row: %s; Owner work record ID: %s; Parent PB ID: %s.',
         v_rule.row_no,
         v_rule.event,
         v_rule.reaction,
         v_rule.inquiry,
         v_rule.action,
         COALESCE(v_rule.start_state, ''),
-        COALESCE(v_rule.final_state, '')
+        COALESCE(v_rule.final_state, ''),
+        v_rule.owner_row_no,
+        v_owner_record_id,
+        v_parent_pb_id
     );
 
     IF v_backlog = 'PB' THEN
-        v_record_code := 'PB-' || p_c_project_id::text || '-T1-' || p_table1_row_no::text;
+        v_record_code := 'PB-' || p_c_project_id::text || '-T1-' || p_table1_row_no::text || '-' || substr(md5(p_c_project_id::text || ':' || p_table1_row_no::text || ':' || v_parent_pb_id::text), 1, 8);
         INSERT INTO pulsar.t_cln_product_backlog (
             c_pb_code, c_pb_title, c_pb_description, c_pb_type, c_pb_status,
             c_pb_source, c_project_id, c_pb_parent_id,
@@ -856,7 +863,7 @@ BEGIN
         )
         RETURNING c_pb_id INTO v_record_id;
     ELSE
-        v_record_code := 'SB-' || p_c_project_id::text || '-T1-' || p_table1_row_no::text;
+        v_record_code := 'SB-' || p_c_project_id::text || '-T1-' || p_table1_row_no::text || '-' || substr(md5(p_c_project_id::text || ':' || p_table1_row_no::text || ':' || v_parent_pb_id::text), 1, 8);
         INSERT INTO pulsar.t_cln_sprint_backlog (
             c_sb_code, c_sb_title, c_sb_description, c_pb_id, c_sb_type, c_sb_status,
             c_sb_source, c_sb_colony_backlog, c_sb_colony_inquiry, c_sb_colony_event, c_sb_colony_reaction
@@ -1251,6 +1258,29 @@ BEGIN
                   AND upper(btrim(COALESCE(owner_rule.backlog, ''))) = 'SB'
                 ORDER BY owner_sb.c_sb_id
                 LIMIT 1;
+            END IF;
+        END IF;
+
+        IF v_owner_record IS NOT NULL AND v_owner_parent_pb_id IS NOT NULL THEN
+            IF v_backlog = 'PB' THEN
+                SELECT COUNT(*), COUNT(*) FILTER (WHERE item.c_pb_is_active IS TRUE)
+                INTO v_existing_count, v_active_existing_count
+                FROM pulsar.t_cln_product_backlog AS item
+                WHERE item.c_project_id = p_c_project_id
+                  AND item.c_pb_parent_id = v_owner_parent_pb_id
+                  AND upper(btrim(COALESCE(item.c_pb_colony_backlog, ''))) = v_backlog
+                  AND upper(btrim(COALESCE(item.c_pb_colony_inquiry, ''))) = upper(btrim(COALESCE(v_rule.inquiry, '')))
+                  AND upper(btrim(COALESCE(item.c_pb_colony_event, ''))) = upper(btrim(COALESCE(v_rule.event, '')))
+                  AND upper(btrim(COALESCE(item.c_pb_colony_reaction, ''))) = upper(btrim(COALESCE(v_rule.reaction, '')));
+            ELSIF v_backlog = 'SB' THEN
+                SELECT COUNT(*), COUNT(*) FILTER (WHERE item.c_sb_is_active IS TRUE)
+                INTO v_existing_count, v_active_existing_count
+                FROM pulsar.t_cln_sprint_backlog AS item
+                WHERE item.c_pb_id = v_owner_parent_pb_id
+                  AND upper(btrim(COALESCE(item.c_sb_colony_backlog, ''))) = v_backlog
+                  AND upper(btrim(COALESCE(item.c_sb_colony_inquiry, ''))) = upper(btrim(COALESCE(v_rule.inquiry, '')))
+                  AND upper(btrim(COALESCE(item.c_sb_colony_event, ''))) = upper(btrim(COALESCE(v_rule.event, '')))
+                  AND upper(btrim(COALESCE(item.c_sb_colony_reaction, ''))) = upper(btrim(COALESCE(v_rule.reaction, '')));
             END IF;
         END IF;
 
