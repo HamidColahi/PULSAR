@@ -60,23 +60,6 @@
             @refresh="handleRefresh"
           />
           <button
-            v-if="canViewColonyGuidance && colonyGuidanceContext"
-            type="button"
-            class="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-border bg-panel px-3 text-xs font-semibold text-label shadow-sm transition hover:border-primary hover:text-primary"
-            :class="{ 'border-primary text-primary': colonyGuidanceOpen }"
-            :aria-label="colonyGuidanceTitle"
-            :title="colonyGuidanceTitle"
-            :aria-expanded="colonyGuidanceOpen"
-            @click="openColonyWorkspace"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4">
-              <path d="M12 3v2m0 14v2M3 12h2m14 0h2" />
-              <circle cx="12" cy="12" r="7" />
-              <path d="M9.5 10h.01M14.5 10h.01M9 14c1.8 1.4 4.2 1.4 6 0" />
-            </svg>
-            <span class="hidden sm:inline">{{ colonyGuidanceTitle }}</span>
-          </button>
-          <button
             v-if="canManageFunctionOnboarding && isFunctionOnboardingSelection"
             type="button"
             class="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-border bg-panel px-3 text-xs font-semibold text-label shadow-sm transition hover:border-primary hover:text-primary"
@@ -108,9 +91,7 @@
             :parentRecordContext="parentRecordContext"
             :runtimeContext="props.runtimeContext"
             :externalComponents="props.externalComponents"
-            :unifiedColonyGuidance="canViewColonyGuidance"
             @open-function="handleOpenFunction"
-            @colony-guidance-function="handleColonyFunctionMetadata"
           />
 
           <main
@@ -204,26 +185,6 @@
         </div>
       </template>
     </div>
-
-    <ColonyGuidancePanel
-      v-if="colonyGuidanceOpen && canViewColonyGuidance && colonyGuidanceContext"
-      :context="colonyGuidanceContext"
-      :function-result="panelFunctionResult"
-      :function-loading="panelFunctionLoading"
-      :function-error="panelFunctionError"
-      :function-inputs="panelFunctionInputs"
-      :function-input-values="panelFunctionInputValues"
-      :function-input-labels="panelFunctionInputLabels"
-      :can-run-function="!!selectedRecord && !!colonyGuidanceFunction"
-      :has-selected-record="!!selectedRecord"
-      :initial-tab="colonyWorkspaceInitialTab"
-      @close="colonyGuidanceOpen = false"
-      @completed="handleColonyActionCompleted"
-      @run-function="handleColonyRunFunction"
-      @pb-selected="handleColonyPbSelected"
-      @submit-function-inputs="submitPanelFunctionInputs"
-      @update-function-input="handleColonyFunctionInputUpdate"
-    />
 
     <FunctionOnboardingDialog
       :open="functionOnboardingOpen"
@@ -397,7 +358,6 @@ import dw_toolbar from '@/components/dw_toolbar.vue'
 import ContextPanel from '@/components/panels/context_panel.vue'
 import FunctionResultViewer from '@/components/common/function_result_viewer.vue'
 import ReportGenerator from '@/components/reporting/ReportGenerator.vue'
-import ColonyGuidancePanel from '@/components/colony/ColonyGuidancePanel.vue'
 import FunctionOnboardingDialog from '@/components/functions/FunctionOnboardingDialog.vue'
 
 import {
@@ -508,22 +468,12 @@ const {
 async function handleOpenFunction(payload) {
   if (panelFunctionLoading.value) return
 
-  const isColonyGuidanceFunction =
-    canViewColonyGuidance.value &&
-    String(payload.functionName || '').toLowerCase().endsWith('fn_colony_guidance')
-
   resetPanelFunctionState()
   panelFunctionInputs.value = []
   panelFunctionInputValues.value = {}
   panelFunctionInputLabels.value = {}
 
-  if (isColonyGuidanceFunction) {
-    colonyWorkspaceInitialTab.value = 'analysis'
-    colonyGuidanceOpen.value = true
-    showPanelFunctionDialog.value = false
-  } else {
-    showPanelFunctionDialog.value = true
-  }
+  showPanelFunctionDialog.value = true
 
   try {
     await axios.post('/functions/prepare', {
@@ -612,11 +562,6 @@ function resetPanelFunction() {
 }
 
 const navigationRecord = ref(null)
-const canViewColonyGuidance = ref(false)
-const colonyGuidanceFunction = ref(null)
-const colonyGuidanceOpen = ref(false)
-const colonyGuidanceTitle = ref('Colony Development Workspace')
-const colonyWorkspaceInitialTab = ref('guidance')
 const canManageFunctionOnboarding = ref(false)
 const functionOnboardingOpen = ref(false)
 const functionOnboardingTitle = ref('Function Onboarding')
@@ -629,117 +574,23 @@ async function loadFunctionOnboardingTitle() {
 }
 
 async function loadPageFeaturePermissions() {
-  canViewColonyGuidance.value = false
   canManageFunctionOnboarding.value = false
 
   try {
     const response = await axios.get('/permissions/me')
-    const grants = response.data || []
-    const isColonyPage = String(props.pageTitleKey || '').startsWith('page_t_cln_')
-
-    canViewColonyGuidance.value = isColonyPage && grants.some(grant =>
-      grant.permission_code === 'COLONY.GUIDANCE.VIEW' &&
-      grant.is_effective === true
-    )
-    canManageFunctionOnboarding.value = grants.some(grant =>
+    canManageFunctionOnboarding.value = (response.data || []).some(grant =>
       grant.permission_code === 'FUNCTION.ONBOARDING.MANAGE' &&
       grant.is_effective === true
     )
   } catch (err) {
-    canViewColonyGuidance.value = false
     canManageFunctionOnboarding.value = false
     console.warn('generic_page: page feature permissions could not be resolved', err)
   }
 }
 
-async function loadColonyGuidanceTitle() {
-  const key = 'pulsar.colony.workspace.open'
-  const translated = await translate(key, language.value)
-  colonyGuidanceTitle.value =
-    translated && translated !== key ? translated : 'Colony Development Workspace'
-}
-
-function openColonyWorkspace() {
-  colonyWorkspaceInitialTab.value = 'guidance'
-  colonyGuidanceOpen.value = true
-}
-
-function handleColonyFunctionMetadata(payload) {
-  colonyGuidanceFunction.value =
-    payload &&
-    typeof payload.functionName === 'string' &&
-    typeof payload.cartableKey === 'string'
-      ? payload
-      : null
-}
-
-function handleColonyPbSelected() {
-  if (panelFunctionLoading.value) return
-  resetPanelFunctionState()
-  panelFunctionInputs.value = []
-  panelFunctionInputValues.value = {}
-  panelFunctionInputLabels.value = {}
-  pendingPanelFunctionPayload.value = null
-}
-
-function handleColonyFunctionInputUpdate(payload) {
-  if (!payload?.name) return
-  panelFunctionInputValues.value[payload.name] = payload.value
-}
-
-async function handleColonyRunFunction(pbId) {
-  if (!selectedRecord.value || !colonyGuidanceContext.value) {
-    panelFunctionError.value = 'Select a Grid record before running the Colony Guidance Function.'
-    colonyWorkspaceInitialTab.value = 'analysis'
-    return
-  }
-
-  const selectedPbId = Number(pbId || colonyGuidanceContext.value.pb_id)
-  if (!Number.isInteger(selectedPbId) || selectedPbId < 1) {
-    panelFunctionError.value = 'Select a valid Product Backlog before running the analysis.'
-    colonyWorkspaceInitialTab.value = 'analysis'
-    return
-  }
-
-  const selectedFunctionRecord = {
-    ...selectedRecord.value,
-    c_project_id: colonyGuidanceContext.value.project_id,
-    c_pb_id: selectedPbId
-  }
-
-  const registeredFunction = colonyGuidanceFunction.value
-  if (!registeredFunction) {
-    panelFunctionError.value =
-      'The registered Colony Guidance Panel Function is not available for this Cartable or user.'
-    colonyWorkspaceInitialTab.value = 'analysis'
-    return
-  }
-
-  await handleOpenFunction({
-    functionName: registeredFunction.functionName,
-    cartableKey: registeredFunction.cartableKey,
-    context: {
-      context_id: String(contextPanelId.value || ''),
-      source_component: derivedGridName || null,
-      parent_record_context: Array.isArray(parentRecordContext.value)
-        ? parentRecordContext.value
-        : []
-    },
-    selectedRecord: selectedFunctionRecord
-  })
-}
-
-async function handleColonyActionCompleted() {
-  await refreshGridAfterMutation()
-}
-
 watch(() => props.pageTitleKey, async () => {
-  colonyGuidanceOpen.value = false
-  colonyGuidanceFunction.value = null
   functionOnboardingOpen.value = false
   await loadPageFeaturePermissions()
-  await loadColonyGuidanceTitle()
-  
   await loadFunctionOnboardingTitle()
   await loadRendererTypes()
 })
@@ -857,53 +708,6 @@ const isFunctionOnboardingSelection = computed(() => {
     Number.isInteger(Number(record.c_pb_id)) &&
     Number(record.c_pb_id) > 0
   )
-})
-
-const colonyGuidanceContext = computed(() => {
-  if (!String(props.pageTitleKey || '').startsWith('page_t_cln_')) return null
-
-  const record = selectedRecord.value || {}
-  const navigation = navigationRecord.value || {}
-  const runtime = props.runtimeContext || {}
-  const parentValues = parentRecordContext.value
-    .map(parent => parent.values || {})
-    .reduce((merged, values) => ({ ...merged, ...values }), {})
-
-  const toId = value => {
-    const id = Number(value)
-    return Number.isInteger(id) && id > 0 ? id : null
-  }
-
-  const projectId = toId(
-    record.c_project_id || navigation.c_project_id ||
-    runtime.project_id || route.params?.project_id || parentValues.c_project_id
-  )
-  const sbId = toId(record.c_sb_id || runtime.sb_id)
-  const pbId = toId(
-    record.c_pb_id || navigation.c_pb_id || runtime.pb_id ||
-    (sbId ? parentValues.c_pb_id : null)
-  )
-
-  if (!projectId) return null
-  const contextType = sbId ? 'SB' : pbId ? 'PB' : 'PROJECT'
-  if (contextType === 'SB' && !pbId) return null
-
-  return {
-    context_type: contextType,
-    project_id: projectId,
-    pb_id: pbId,
-    sb_id: sbId,
-    page_key: props.pageTitleKey,
-    project_name: record.c_project_name || navigation.c_project_name || parentValues.c_project_name || null,
-    project_code: record.c_project_code || navigation.c_project_code || parentValues.c_project_code || null,
-    pb_code: record.c_pb_code || navigation.c_pb_code || parentValues.c_pb_code || null,
-    sb_code: record.c_sb_code || null,
-    context_label: contextType === 'SB' ? 'Sprint Backlog' : contextType === 'PB' ? 'Product Backlog' : 'Project'
-  }
-})
-
-watch(colonyGuidanceContext, context => {
-  if (!context) colonyGuidanceOpen.value = false
 })
 
 const selectedId = ref(null)
@@ -1920,8 +1724,6 @@ async function initializePage() {
     await appendCurrentParentRecord()
     await translateParentRecordContext()
     await loadPageFeaturePermissions()
-    await loadColonyGuidanceTitle()
-    
     await loadFunctionOnboardingTitle()
 
     selectedRecord.value = null
@@ -1984,7 +1786,6 @@ watch(
 
 watch(language, async () => {
   await translateParentRecordContext()
-  await loadColonyGuidanceTitle()
   await loadFunctionOnboardingTitle()
 
   if (!pageLoading.value && !reportGeneratorEnabled.value && autoRetrieve.value) {
