@@ -6,14 +6,16 @@
  Last Modified: 2026-12-12 (Asia/Baku)
 -->
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import TopControls from '@/components/top_controls.vue'
 import { darkMode, language, languageMeta } from '@/stores/uiStore'
 import { useTranslation } from '@/composables/useTranslation'
 import axios from '@/utils/axiosInstance'
+import { usePageNavigation } from '@/composables/usePageNavigation'
 
 const route = useRoute()
+const { registerPage, resetNavigation } = usePageNavigation()
 const { translate } = useTranslation()
 const translations = ref({})
 const records = ref([])
@@ -174,6 +176,7 @@ watch(launchParameters, value => {
 }, { immediate: true, deep: true })
 watch([effectiveTemplateId, effectiveTemplateType], loadRecords)
 onMounted(async () => {
+  registerPage('page_template_workbench', window.history.state?.position)
   await loadTranslations()
   try {
     await loadAccess()
@@ -182,6 +185,7 @@ onMounted(async () => {
     error.value = err?.response?.data?.detail || 'Template Workbench access denied.'
   }
 })
+onUnmounted(() => resetNavigation())
 </script>
 
 <template>
