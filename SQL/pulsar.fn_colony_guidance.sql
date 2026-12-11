@@ -82,7 +82,7 @@ DECLARE
     v_rule_one_json jsonb;
     v_rule_two_json jsonb;
     v_selected_rule_json jsonb;
-    v_guidance_document jsonb;
+    v_guidance_markdown jsonb;
     v_selected_guidance_md text;
     v_selected_guidance_md_fa text;
     v_guidance jsonb := '[]'::jsonb;
@@ -445,12 +445,12 @@ BEGIN
     END IF;
 
     ---------------------------------------------------------
-    -- Build the selected rule and its optional PDF guidance.
+    -- Build the selected rule and its bilingual Markdown guidance.
     ---------------------------------------------------------
     IF v_selected_rule_found THEN
         v_selected_guidance_md := NULLIF(to_jsonb(v_selected_rule)->>'guidance_md', '');
         v_selected_guidance_md_fa := NULLIF(to_jsonb(v_selected_rule)->>'guidance_md_fa', '');
-        v_guidance_document := jsonb_build_object(
+        v_guidance_markdown := jsonb_build_object(
             'available',
                 v_selected_guidance_md IS NOT NULL
                 OR v_selected_guidance_md_fa IS NOT NULL,
@@ -469,7 +469,7 @@ BEGIN
             'action', v_selected_rule.action,
             'start_state', v_selected_rule.start_state,
             'final_state', v_selected_rule.final_state,
-            'guidance_markdown', v_guidance_document
+            'guidance_markdown', v_guidance_markdown
         );
     END IF;
 
