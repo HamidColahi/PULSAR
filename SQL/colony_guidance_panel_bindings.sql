@@ -1,6 +1,6 @@
 -- ============================================================
 -- File: SQL/colony_guidance_panel_bindings.sql
--- Description: Declare deterministic Panel bindings for Colony Guidance.
+-- Description: Declare context-aware, per-Panel bindings for Colony Guidance.
 -- Author: MHKolahi@gmail.com
 -- In collaboration with GPT4 Chat Assistant: Bahram
 -- Last Modified: 2026-12-11 (Asia/Baku)
@@ -13,6 +13,8 @@ DECLARE
     v_definition pulsar.t_function_definition%ROWTYPE;
     v_project_parameter_exists boolean;
     v_pb_parameter_exists boolean;
+    v_panel record;
+    v_panel_count integer := 0;
 BEGIN
     SELECT *
     INTO v_definition
@@ -42,21 +44,17 @@ BEGIN
             'Expected p_c_project_id and p_c_pb_id parameters were not both found.';
     END IF;
 
+    /*
+     * p_c_project_id is deliberately configured per Cartable Panel:
+     * Product Backlog pages read it from the selected PB record;
+     * Sprint Backlog pages read it from the PB parent-record context.
+     * A Function-level declaration cannot represent both contexts.
+     */
     UPDATE pulsar.t_function_definition
     SET parameter_definition = (
         SELECT jsonb_agg(
             CASE item->>'name'
-                WHEN 'p_c_project_id' THEN
-                    jsonb_set(
-                        item,
-                        '{panel_binding}',
-                        jsonb_build_object(
-                            'source_type', 'SELECTED_RECORD',
-                            'source_path', 'c_project_id',
-                            'binding_options', '{}'::jsonb
-                        ),
-                        true
-                    )
+                WHEN 'p_c_project_id' THEN item - 'panel_binding'
                 WHEN 'p_c_pb_id' THEN
                     jsonb_set(
                         item,
@@ -80,22 +78,133 @@ BEGIN
     WHERE schema_name = 'pulsar'
       AND function_name = 'fn_colony_guidance';
 
-    RAISE NOTICE
-        'Colony Guidance Panel bindings declared: p_c_project_id -> c_project_id; p_c_pb_id -> c_pb_id.';
+    /*
+     * Determine each Panel's source from its registered component metadata.
+     * No page key or frontend component name is hard-coded.
+     */
+    FOR v_panel IN
+        SELECT
+            cp.c_cartable_key,
+            CASE
+                WHEN EXISTS (
+                    SELECT 1
+                    FROM pulsar.dynamic_components dc
+                    INNER JOIN pulsar.components_base cb
+                        ON cb.component_name = dc.component_name
+                    WHERE dc.page_key = cp.c_cartable_key
+                      AND LOWER(BTRIM(cb.schm_name)) = 'pulsar'
+                      AND LOWER(BTRIM(cb.tbl_name)) = 't_cln_sprint_backlog'
+                )
+                THEN 'PARENT_RECORD'
+                ELSE 'SELECTED_RECORD'
+            END AS project_source_type
+        FROM pulsar.t_cartable_panel cp
+        WHERE cp.c_panel_key = 'fn_colony_guidance'
+          AND cp.c_panel_type = 'FUNCTION'
+    LOOP
+        v_panel_count := v_panel_count + 1;
+
+        INSERT INTO pulsar.t_cartable_panel_function_parameter
+        (
+            c_cartable_key,
+            c_panel_key,
+            parameter_name,
+            source_type,
+            source_path,
+            binding_options,
+            is_active,
+            log_state,
+            log_user
+        )
+        VALUES
+        (
+            v_panel.c_cartable_key,
+            'fn_colony_guidance',
+            'p_c_project_id',
+            v_panel.project_source_type,
+            'c_project_id',
+            '{}'::jsonb,
+            TRUE,
+            'inserted',
+            CURRENT_USER
+        )
+        ON CONFLICT (c_cartable_key, c_panel_key, parameter_name)
+        DO UPDATE SET
+            source_type = EXCLUDED.source_type,
+            source_path = EXCLUDED.source_path,
+            binding_options = EXCLUDED.binding_options,
+            log_time = CURRENT_TIMESTAMP,
+            log_state = 'updated',
+            log_user = CURRENT_USER
+        WHERE pulsar.t_cartable_panel_function_parameter.source_type
+                  IS DISTINCT FROM EXCLUDED.source_type
+           OR pulsar.t_cartable_panel_function_parameter.source_path
+                  IS DISTINCT FROM EXCLUDED.source_path
+           OR pulsar.t_cartable_panel_function_parameter.binding_options
+                  IS DISTINCT FROM EXCLUDED.binding_options;
+
+        INSERT INTO pulsar.t_cartable_panel_function_parameter
+        (
+            c_cartable_key,
+            c_panel_key,
+            parameter_name,
+            source_type,
+            source_path,
+            binding_options,
+            is_active,
+            log_state,
+            log_user
+        )
+        VALUES
+        (
+            v_panel.c_cartable_key,
+            'fn_colony_guidance',
+            'p_c_pb_id',
+            'SELECTED_RECORD',
+            'c_pb_id',
+            '{}'::jsonb,
+            TRUE,
+            'inserted',
+            CURRENT_USER
+        )
+        ON CONFLICT (c_cartable_key, c_panel_key, parameter_name)
+        DO UPDATE SET
+            source_type = EXCLUDED.source_type,
+            source_path = EXCLUDED.source_path,
+            binding_options = EXCLUDED.binding_options,
+            log_time = CURRENT_TIMESTAMP,
+            log_state = 'updated',
+            log_user = CURRENT_USER
+        WHERE pulsar.t_cartable_panel_function_parameter.source_type
+                  IS DISTINCT FROM EXCLUDED.source_type
+           OR pulsar.t_cartable_panel_function_parameter.source_path
+                  IS DISTINCT FROM EXCLUDED.source_path
+           OR pulsar.t_cartable_panel_function_parameter.binding_options
+                  IS DISTINCT FROM EXCLUDED.binding_options;
+    END LOOP;
+
+    IF v_panel_count = 0 THEN
+        RAISE NOTICE
+            'No active or inactive Function Panel placement for fn_colony_guidance was found; per-Panel bindings were not inserted.';
+    ELSE
+        RAISE NOTICE
+            'Configured Colony Guidance bindings for % Panel placement(s).',
+            v_panel_count;
+    END IF;
 END;
 $$;
 
 COMMIT;
 
--- Verification
+-- Verification: inspect the effective source for each Colony Guidance Panel.
 SELECT
-    function_name,
-    parameter->>'name' AS parameter_name,
-    parameter->'panel_binding'->>'source_type' AS source_type,
-    parameter->'panel_binding'->>'source_path' AS source_path
-FROM pulsar.t_function_definition AS fd
-CROSS JOIN LATERAL jsonb_array_elements(fd.parameter_definition) AS p(parameter)
-WHERE fd.schema_name = 'pulsar'
-  AND fd.function_name = 'fn_colony_guidance'
-  AND parameter->>'name' IN ('p_c_project_id', 'p_c_pb_id')
-ORDER BY parameter->>'name';
+    binding.c_cartable_key,
+    binding.c_panel_key,
+    binding.parameter_name,
+    binding.source_type,
+    binding.source_path,
+    binding.is_active
+FROM pulsar.t_cartable_panel_function_parameter AS binding
+WHERE binding.c_panel_key = 'fn_colony_guidance'
+  AND binding.parameter_name IN ('p_c_project_id', 'p_c_pb_id')
+ORDER BY binding.c_cartable_key, binding.parameter_name;

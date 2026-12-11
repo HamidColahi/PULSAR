@@ -399,3 +399,20 @@ Supported source types remain `SELECTED_RECORD`, `PARENT_RECORD`, `RUNTIME_CONTE
 ### Verification status
 
 Source changes and focused unit tests have been added to the implementation branch. Runtime verification against the target PostgreSQL database, backend test execution, and frontend build are pending deployment validation.
+
+
+## 13. Colony Guidance: Dynamic Project Context on Sprint Backlog Panels — 2026-12-11
+
+`p_c_project_id` is bound per Cartable Panel rather than through one Function-level `panel_binding` declaration. The same Function is opened from both Product Backlog and Sprint Backlog contexts, so a single global source declaration would be incorrect.
+
+The binding migration classifies each Function Panel from registered component metadata:
+
+- If the Cartable page contains a component whose `components_base` metadata maps to `pulsar.t_cln_sprint_backlog`, `p_c_project_id` uses `PARENT_RECORD.c_project_id`.
+- Otherwise, `p_c_project_id` uses `SELECTED_RECORD.c_project_id`.
+- `p_c_pb_id` remains `SELECTED_RECORD.c_pb_id` for both contexts.
+
+This is dynamic with respect to page and component names: it does not hard-code a Cartable page key. On an SB page, the parent PB identity is supplied by the existing navigation chain and its component primary-key metadata; the parent context already contains the project and PB key values. No `c_project_id` column is added to the Sprint Backlog table.
+
+The SQL migration removes the global `p_c_project_id.panel_binding` declaration and writes the effective source into `t_cartable_panel_function_parameter` for each existing Function Panel placement. Re-run the migration after adding a new Colony Guidance Panel placement so that its per-Panel bindings are provisioned.
+
+A focused executor test verifies that the project identifier resolves from Parent Record even when the selected SB record contains only `c_pb_id`.

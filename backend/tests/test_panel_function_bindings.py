@@ -237,3 +237,35 @@ def test_static_panel_binding_requires_explicit_value():
             },
         })
     assert exc.value.status_code == 409
+
+
+def test_parent_record_binding_resolves_project_id_when_selected_sb_record_lacks_it():
+    request = PanelFunctionRequest(
+        function_name="fn_colony_guidance",
+        cartable_key="page_sprint_backlog",
+        selected_record={"c_pb_id": 26},
+        context={
+            "parent_record_context": [
+                {
+                    "component_name": "page_product_backlog",
+                    "values": {
+                        "c_project_id": 3,
+                        "c_pb_id": 26,
+                    },
+                }
+            ]
+        },
+    )
+
+    found, value = _resolve_panel_binding(
+        {
+            "source_type": "PARENT_RECORD",
+            "source_path": "c_project_id",
+        },
+        "p_c_project_id",
+        request,
+        SimpleNamespace(id="user-1", email="user@example.com", profile_id=7),
+    )
+
+    assert found is True
+    assert value == 3
