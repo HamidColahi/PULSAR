@@ -1,5 +1,5 @@
 -- Colony score lifecycle integration.
--- Version: 1.2 | Date: 2026-12-02
+-- Version: 1.3 | Date: 2026-12-11
 -- Requires PB/SB score columns, score-definition IDs, Table_1, score definitions,
 -- and the append-only score ledger.
 --
@@ -172,15 +172,14 @@ BEGIN
         NEW.c_pb_colony_reaction
     );
 
-    IF lower(btrim(v_score.c_score_action)) NOT IN ('insert', '(create)') THEN
-        RAISE EXCEPTION
-            'Table_1 row for PB record type % is an update transition, not a record-creation rule',
-            v_score.c_score_code
-            USING ERRCODE = 'P0001';
+    IF lower(btrim(v_score.c_score_action)) IN ('insert', '(create)') THEN
+        NEW.c_pb_score := v_score.c_score_value;
+        NEW.c_pb_score_definition_id := v_score.c_score_id;
+    ELSE
+        -- Update work products are planning records, not score-earning Insert products.
+        NEW.c_pb_score := 0;
+        NEW.c_pb_score_definition_id := NULL;
     END IF;
-
-    NEW.c_pb_score := v_score.c_score_value;
-    NEW.c_pb_score_definition_id := v_score.c_score_id;
     RETURN NEW;
 END;
 $$;
@@ -201,15 +200,14 @@ BEGIN
         NEW.c_sb_colony_reaction
     );
 
-    IF lower(btrim(v_score.c_score_action)) <> 'insert' THEN
-        RAISE EXCEPTION
-            'Table_1 row for SB record type % is not an insert rule',
-            v_score.c_score_code
-            USING ERRCODE = 'P0001';
+    IF lower(btrim(v_score.c_score_action)) = 'insert' THEN
+        NEW.c_sb_score := v_score.c_score_value;
+        NEW.c_sb_score_definition_id := v_score.c_score_id;
+    ELSE
+        -- Update work products are planning records, not score-earning Insert products.
+        NEW.c_sb_score := 0;
+        NEW.c_sb_score_definition_id := NULL;
     END IF;
-
-    NEW.c_sb_score := v_score.c_score_value;
-    NEW.c_sb_score_definition_id := v_score.c_score_id;
     RETURN NEW;
 END;
 $$;
@@ -251,55 +249,53 @@ BEGIN
         NEW.c_pb_colony_reaction
     );
 
-    IF lower(btrim(v_rule.c_score_action)) NOT IN ('insert', '(create)') THEN
-        RAISE EXCEPTION
-            'PB ownership claim cannot score update-only Table_1 work product %',
-            v_rule.c_score_code
-            USING ERRCODE = 'P0001';
-    END IF;
+    v_total := 0;
+    v_pb_definition_id := NULL;
 
-    v_pb_definition_id := NEW.c_pb_score_definition_id;
+    IF lower(btrim(v_rule.c_score_action)) IN ('insert', '(create)') THEN
+        v_pb_definition_id := NEW.c_pb_score_definition_id;
 
-    IF v_pb_definition_id IS NULL THEN
-        v_pb_definition_id := v_rule.c_score_id;
-        v_definition := v_rule;
-        UPDATE pulsar.t_cln_product_backlog
-        SET c_pb_score_definition_id = v_pb_definition_id
-        WHERE c_pb_id = NEW.c_pb_id;
-    ELSE
-        SELECT sd.c_score_id, sd.c_score_code, sd.c_score_value
-        INTO STRICT v_definition
-        FROM pulsar.t_cln_score_definition AS sd
-        WHERE sd.c_score_id = v_pb_definition_id;
+        IF v_pb_definition_id IS NULL THEN
+            v_pb_definition_id := v_rule.c_score_id;
+            v_definition := v_rule;
+            UPDATE pulsar.t_cln_product_backlog
+            SET c_pb_score_definition_id = v_pb_definition_id
+            WHERE c_pb_id = NEW.c_pb_id;
+        ELSE
+            SELECT sd.c_score_id, sd.c_score_code, sd.c_score_value
+            INTO STRICT v_definition
+            FROM pulsar.t_cln_score_definition AS sd
+            WHERE sd.c_score_id = v_pb_definition_id;
 
-        IF v_definition.c_score_code <> v_rule.c_score_code THEN
-            RAISE EXCEPTION
-                'Stored PB score definition does not match its Table_1 record type (PB ID %)',
-                NEW.c_pb_id
-                USING ERRCODE = 'P0001';
+            IF v_definition.c_score_code <> v_rule.c_score_code THEN
+                RAISE EXCEPTION
+                    'Stored PB score definition does not match its Table_1 record type (PB ID %)',
+                    NEW.c_pb_id
+                    USING ERRCODE = 'P0001';
+            END IF;
         END IF;
+
+        v_total := v_definition.c_score_value;
+
+        INSERT INTO pulsar.t_cln_score_ledger
+        (
+            c_project_id, c_pb_id, c_sb_id, c_score_id, c_score_owner_id,
+            c_score_delta, c_score_event_type, c_score_source_backlog,
+            c_score_source_type, c_score_source_id, c_score_event_key,
+            c_score_reason
+        )
+        VALUES
+        (
+            NEW.c_project_id, NEW.c_pb_id, NULL, v_definition.c_score_id,
+            NEW.c_pb_owner_id, v_definition.c_score_value,
+            'OWNERSHIP_CLAIM', 'PB', v_definition.c_score_code, NEW.c_pb_id,
+            'COLONY_SCORE_V1:PB_CLAIM:' || NEW.c_pb_id::text,
+            'Initial PB record contribution credited when ownership is claimed'
+        )
+        ON CONFLICT (c_score_event_key)
+            WHERE c_score_event_key IS NOT NULL
+            DO NOTHING;
     END IF;
-
-    v_total := v_definition.c_score_value;
-
-    INSERT INTO pulsar.t_cln_score_ledger
-    (
-        c_project_id, c_pb_id, c_sb_id, c_score_id, c_score_owner_id,
-        c_score_delta, c_score_event_type, c_score_source_backlog,
-        c_score_source_type, c_score_source_id, c_score_event_key,
-        c_score_reason
-    )
-    VALUES
-    (
-        NEW.c_project_id, NEW.c_pb_id, NULL, v_definition.c_score_id,
-        NEW.c_pb_owner_id, v_definition.c_score_value,
-        'OWNERSHIP_CLAIM', 'PB', v_definition.c_score_code, NEW.c_pb_id,
-        'COLONY_SCORE_V1:PB_CLAIM:' || NEW.c_pb_id::text,
-        'Initial PB record contribution credited when ownership is claimed'
-    )
-    ON CONFLICT (c_score_event_key)
-        WHERE c_score_event_key IS NOT NULL
-        DO NOTHING;
 
     -- Attribute already-created Insert work products when their PB item is claimed.
     FOR v_sb IN
@@ -462,7 +458,8 @@ BEGIN
         c_pb_score_definition_id = v_pb_definition_id
     WHERE c_pb_id = NEW.c_pb_id;
 
-    IF v_pb.c_pb_owner_id IS NOT NULL THEN
+    IF v_pb.c_pb_owner_id IS NOT NULL
+       AND NEW.c_sb_score_definition_id IS NOT NULL THEN
         SELECT sd.c_score_id, sd.c_score_code, sd.c_score_value
         INTO STRICT v_sb_definition
         FROM pulsar.t_cln_score_definition AS sd
@@ -522,13 +519,13 @@ CREATE TRIGGER trg_cln_score_post_sb_creation
     EXECUTE FUNCTION pulsar.fn_cln_score_post_sb_creation();
 
 COMMENT ON FUNCTION pulsar.fn_cln_score_assign_pb_base()
-IS 'Assign the active Table_1 score definition version to a new PB record';
+IS 'Assign a Table_1 score definition to Insert PB products; initialize Update planning records with zero score and no score definition';
 COMMENT ON FUNCTION pulsar.fn_cln_score_assign_sb_base()
-IS 'Assign the active Table_1 score definition version to a new SB record';
+IS 'Assign a Table_1 score definition to Insert SB products; initialize Update planning records with zero score and no score definition';
 COMMENT ON FUNCTION pulsar.fn_cln_score_post_pb_ownership()
-IS 'Post PB and pre-existing child SB contribution atomically when PB ownership is first claimed';
+IS 'Post eligible Insert PB and child SB contributions atomically on first PB ownership claim; Update-only PB planning records receive no creation score';
 COMMENT ON FUNCTION pulsar.fn_cln_score_post_sb_creation()
-IS 'Update the parent PB score and post the new SB contribution atomically';
+IS 'Update the parent PB score and post an SB creation contribution only when the Table_1 rule is an Insert scoring rule';
 
 COMMIT;
 
