@@ -743,11 +743,11 @@ BEGIN
         v_backlog := upper(btrim(COALESCE(v_rule.backlog, '')));
 
         IF v_owner_column_available THEN
-            v_owner_row_no := NULLIF(to_jsonb(v_rule)->>'owner_row_no', '')::integer;
+            v_owner_row_no := v_rule.owner_row_no;
         END IF;
 
         IF v_guidance_md_column_available THEN
-            v_guidance_md := NULLIF(to_jsonb(v_rule)->>'guidance_md', '');
+            v_guidance_md := NULLIF(v_rule.guidance_md, '');
         END IF;
 
         IF v_backlog = 'PB' THEN
@@ -941,11 +941,7 @@ BEGIN
             'guidance_md_available', v_guidance_md IS NOT NULL,
             'guidance_md', v_guidance_md,
             'guidance_pdf_available',
-                COALESCE(
-                    (to_jsonb(v_rule)->>'guidance_pdf') IS NOT NULL
-                    AND (to_jsonb(v_rule)->>'guidance_pdf') <> '',
-                    false
-                ),
+                COALESCE(octet_length(v_rule.guidance_pdf) > 0, false),
             'evaluation_status', v_status,
             'reason', v_reason
         );
