@@ -5,7 +5,7 @@
 | Document ID | COL-ARCH-GUIDANCE-002 |
 | Version | 1.0 |
 | Date | 2026-12-11 |
-| Status | Architecture and behavioral specification — proposed, not yet implemented as a complete workflow |
+| Status | Architecture specification with initial implementation increment committed; database deployment and full rule semantics remain pending |
 | Scope | Evolution of `pulsar.fn_colony_guidance` and its controlled PB/SB planning workflow |
 | Repository | PULSAR |
 | Governing standards | Golden Basics GB-01–GB-24; PULSAR Development Manifest |
@@ -57,9 +57,9 @@ The standard Panel remains responsible for invocation, access control, parameter
 
 ### 3.4 Current behavior baseline
 
-The current project baseline is that `pulsar.fn_colony_guidance` is invoked through the standard Function Panel and remains a read-only guidance operation. Its currently reported rule coverage is limited to the initial Inception/Primary Use Case derivation path (Table 1 rows 1–2). The complete matrix, multi-option selection, lifecycle-wide evaluation, and selected PB/SB planning-record workflow described here are target capabilities, not claims about the current implementation.
+The current implementation increment preserves the standard Function Panel and read-only guidance entry point. It now inventories every Table 1 row and exposes rule, Owner-dependency, and decision matrices. However, only the existing Inception and Primary Use Case actions (the legacy guidance path) are currently executable. Other rows are reported as conditional, blocked, duplicate, or unresolved until their Owner links, event evidence, and lifecycle-state semantics are authoritatively mapped.
 
-This baseline is recorded from the latest project decisions and must be confirmed against the deployed PostgreSQL function, registered Function metadata, and current database state before implementation begins.
+The complete lifecycle-wide eligibility evaluator and generic PB/SB creation workflow are not yet implemented. This distinction must remain visible in the UI and documentation.
 
 ### 3.3 Separation of responsibilities
 
@@ -673,3 +673,45 @@ A selected set is revalidated and converted into PB/SB planning records through 
 The process repeats whenever new requirements, products, dependencies, operational feedback, defects, maintenance needs, or business changes emerge. The commercial system is therefore not treated as permanently finished after delivery; it continues to evolve through a controlled, evidence-based Colony cycle.
 
 **The governing boundary is: Table 1 defines the methodology; project evidence determines applicability; Pali Analyst explains; the developer decides; PULSAR validates and executes; and the cycle continues throughout the system's useful life.**
+
+## 24. Implementation Status — 2026-12-11
+
+The first code increment has been committed to the feature/colony-deterministic-guidance branch.
+
+### 24.1 Implemented in source
+
+| Area | Current implementation |
+|---|---|
+| Table 1 schema | Adds nullable owner_row_no with a self-referencing NOT VALID foreign key and a separate guidance_md text field. Existing guidance_pdf remains unchanged. |
+| Rule inventory | fn_colony_table1_state_matrix evaluates and returns every Table 1 row, preserving the original row tuple and exact row identity. |
+| Project evidence | Exact PB/SB Colony reference tuples are matched against the current project records. PB record duplicate detection is project-wide; SB evidence is scoped to the selected parent PB when supplied. |
+| Owner graph | Owner references and owner-record evidence are exposed. Missing, invalid, self-referencing, or unpopulated relationships are not silently repaired. |
+| State semantics | PB management status and SB lifecycle-state identifiers are not equated with textual Table 1 states. Rules requiring an unsupported state mapping remain unresolved. |
+| Decision options | Only actions already returned by the existing authoritative guidance path are exposed as selectable in this increment. |
+| Multi-selection API | Accepts a list of action codes, revalidates the full selection, requires explicit pairwise compatibility evidence, and executes approved handlers in one transaction. |
+| Standard Function Panel UI | Structured Report presentation now includes the rule matrix, dependency matrix, and selectable-option renderer. No dedicated Colony launcher or parallel workspace is introduced. |
+| NewFunc registration | Internal legacy and matrix functions are registered as disabled; fn_colony_guidance remains the active Panel entry point. |
+| Scoring | Existing score lifecycle triggers remain authoritative; no new scoring calculation or historical ledger mutation is introduced. |
+
+### 24.2 Explicit limitations
+
+1. The repository's previous table_1 DDL did not contain owner_row_no or guidance_md. The new SQL source and migration path add these columns, but no Owner mapping values are seeded by this implementation.
+2. The current matrix therefore reports Ownerless/root rows and unresolved dependencies. The methodology owner must validate and populate the approved Owner graph before dependent options can become eligible.
+3. The current PB schema has a management status, while the SB schema has both a management status and a numeric lifecycle-state reference. Neither is automatically equivalent to the full set of Table 1 textual Start State and Final State values.
+4. Generic execution of all Table 1 Insert and Update rules is deliberately not enabled. The current allowlist still contains only the two previously supported Inception/Primary Use Case operations.
+5. The compatibility contract is fail-closed. Multiple options are rejected unless the current server-generated decision matrix explicitly declares every selected pair compatible. The current legacy option set does not establish multi-option compatibility.
+6. The full SB-owner detail-completion workflow, evidence-based Update transition execution, and maintenance/support re-entry still require their own methodology and schema contracts.
+
+### 24.3 Database deployment order
+
+1. SQL/pulsar.fn_colony_guidance.sql — installs the Table 1 schema extensions, legacy compatibility evaluator, matrix evaluator, and public wrapper.
+2. SQL/colony_multi_layer_decision_engine_newfunc.sql — registers the functions and refreshes the active Function definition metadata.
+3. SQL/colony_guidance_panel_bindings.sql — reapplies the explicit standard Panel bindings for p_c_project_id and p_c_pb_id.
+4. SQL/colony_guidance_presentation.sql — installs the bilingual structured-report matrix presentation.
+
+The scripts must be applied in this order in a controlled database session. The Owner mapping values are intentionally not populated by these scripts.
+
+### 24.4 Verification status
+
+The repository changes have not been executed against the user's local PostgreSQL database. Backend tests, SQL installation, frontend build, Panel invocation, permission checks, and end-to-end selection behavior remain unverified. No successful test or deployment claim is made until those checks are run.
+
