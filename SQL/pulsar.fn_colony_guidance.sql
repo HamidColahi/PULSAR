@@ -694,7 +694,7 @@ BEGIN
     END IF;
 
     v_backlog := upper(btrim(COALESCE(v_rule.backlog, '')));
-    IF upper(btrim(COALESCE(v_rule.action, ''))) <> 'INSERT'
+    IF NULLIF(btrim(COALESCE(v_rule.action, '')), '') IS NULL
        OR v_backlog NOT IN ('PB', 'SB')
        OR v_rule.owner_row_no IS NULL
        OR NULLIF(btrim(COALESCE(v_rule.pbi_sbi, '')), '') IS NULL
