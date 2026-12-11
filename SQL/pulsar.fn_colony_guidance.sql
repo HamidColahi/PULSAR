@@ -1596,7 +1596,12 @@ BEGIN
             'selection_mode', CASE
                 WHEN v_option_count = 0 THEN 'NO_OPTIONS_AVAILABLE'
                 WHEN v_option_count = 1 THEN 'SINGLE_OPTION_REQUIRES_CONFIRMATION'
-                ELSE 'SINGLE_SELECT_UNTIL_COMPATIBILITY_IS_PROVEN'
+                WHEN EXISTS (
+                    SELECT 1
+                    FROM jsonb_array_elements(v_options) AS option_item
+                    WHERE option_item->>'selection_compatible' = 'true'
+                ) THEN 'MULTI_SELECT_COMPATIBLE_OPTIONS'
+                ELSE 'SINGLE_SELECT_OPTIONS'
             END,
             'mutation_performed', false
         ),
