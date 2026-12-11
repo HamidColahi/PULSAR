@@ -210,6 +210,7 @@ async def test_review_only_action_cannot_be_executed():
     }
     session.execute = AsyncMock(return_value=result)
     session.commit = AsyncMock()
+    session.rollback = AsyncMock()
 
     with pytest.raises(ColonyDevelopmentGuidanceError) as error:
         await ColonyDevelopmentGuidanceService(session).select_option(
