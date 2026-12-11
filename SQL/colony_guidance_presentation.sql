@@ -46,7 +46,8 @@ SET
                 "badges": [
                   {"path": "status", "label": "Execution"},
                   {"path": "mode", "label": "Mode"},
-                  {"path": "mapping_status", "label": "Mapping"}
+                  {"path": "mapping_status", "label": "Mapping"},
+                  {"path": "decision_engine.status", "label": "Decision Engine"}
                 ]
               },
               "sections": [
