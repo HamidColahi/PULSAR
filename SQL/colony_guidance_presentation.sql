@@ -350,6 +350,20 @@ WHERE NOT EXISTS (
       AND existing.language_code = source.language_code
 );
 
+UPDATE pulsar.translation_dictionary AS target
+SET translated_text = source.translated_text
+FROM (
+    VALUES
+        ('pulsar.colony.guidance.section.guidance', 'en', 'Developer Guidance'),
+        ('pulsar.colony.guidance.section.guidance', 'fa', 'راهنمای توسعه‌دهنده'),
+        ('pulsar.colony.guidance.section.matched_rule', 'en', 'Current Work Item Rule'),
+        ('pulsar.colony.guidance.section.matched_rule', 'fa', 'قاعده آیتم جاری'),
+        ('pulsar.colony.guidance.selection_notice', 'en', 'Select the next PB/SB work items you want the team to create. The server will revalidate each selection before creation.'),
+        ('pulsar.colony.guidance.selection_notice', 'fa', 'آیتم‌های بعدی PB/SB را که می‌خواهید برای تیم ایجاد شوند انتخاب کنید. سرور پیش از ایجاد، اعتبار هر انتخاب را دوباره بررسی می‌کند.')
+) AS source(item_code, language_code, translated_text)
+WHERE target.item_code = source.item_code
+  AND target.language_code = source.language_code;
+
 DO $
 BEGIN
     IF NOT EXISTS (
