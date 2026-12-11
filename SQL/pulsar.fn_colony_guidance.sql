@@ -948,7 +948,6 @@ BEGIN
             'engine_version', '1.0',
             'status', 'PROJECT_CONTEXT_UNAVAILABLE',
             'rule_evaluation_matrix', '[]'::jsonb,
-            'dependency_matrix', '[]'::jsonb,
             'development_decision', jsonb_build_object(
                 'options', '[]'::jsonb,
                 'compatibility_matrix', '[]'::jsonb,
