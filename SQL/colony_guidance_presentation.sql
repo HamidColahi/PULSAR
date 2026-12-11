@@ -126,12 +126,6 @@ SET
                   ]
                 },
                 {
-                  "key": "recommended_actions",
-                  "title": "Recommended Actions",
-                  "type": "actions",
-                  "path": "recommended_actions"
-                },
-                {
                   "key": "decision_engine_summary",
                   "title": "Decision Engine Summary",
                   "type": "record",
@@ -143,7 +137,7 @@ SET
                 },
                 {
                   "key": "rule_evaluation_matrix",
-                  "title": "Actionable Development Rules",
+                  "title": "Rule Evaluation Matrix",
                   "type": "table",
                   "path": "decision_engine.rule_evaluation_matrix",
                   "compact": true,
@@ -330,12 +324,8 @@ FROM (
         ('pulsar.colony.guidance.field.final_state', 'fa', 'وضعیت نهایی'),
         ('pulsar.colony.guidance.field.rp', 'en', 'RP'),
         ('pulsar.colony.guidance.field.rp', 'fa', 'RP'),
-        ('pulsar.colony.guidance.field.guidance_document.available', 'en', 'Guidance PDF Available'),
-        ('pulsar.colony.guidance.field.guidance_document.available', 'fa', 'فایل راهنما موجود است'),
-        ('pulsar.colony.guidance.field.guidance_document.mime_type', 'en', 'Guidance PDF Type'),
-        ('pulsar.colony.guidance.field.guidance_document.mime_type', 'fa', 'نوع فایل راهنما'),
-        ('pulsar.colony.guidance.field.guidance_document.file_size_bytes', 'en', 'Guidance PDF Size (bytes)'),
-        ('pulsar.colony.guidance.field.guidance_document.file_size_bytes', 'fa', 'اندازه فایل راهنما (بایت)'),
+        ('pulsar.colony.guidance.field.guidance_markdown', 'en', 'Developer Guidance (Markdown)'),
+        ('pulsar.colony.guidance.field.guidance_markdown', 'fa', 'راهنمای توسعه (Markdown)'),
         ('pulsar.colony.guidance.field.item_count', 'en', 'PB Item Count'),
         ('pulsar.colony.guidance.field.item_count', 'fa', 'تعداد آیتم‌های PB'),
         ('pulsar.colony.guidance.field.primary_usecase_count', 'en', 'Primary Usecase Count'),
