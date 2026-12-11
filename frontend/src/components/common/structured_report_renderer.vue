@@ -130,10 +130,10 @@ Last Modified: 2026-12-11 (Asia/Baku)
             <input
               type="checkbox"
               :checked="selectedDecisionOptions.includes(item.action_code)"
-              :disabled="!item.selectable || !canSelectDecisionOption(item)"
+              :disabled="props.selectionLoading || !item.selectable || !canSelectDecisionOption(item)"
               @change="toggleDecisionOption(item, $event.target.checked)"
             />
-            <span class="structured-report-decision-option-content">
+            <div class="structured-report-decision-option-content">
               <strong>{{ item.label || item.work_product || item.action_code }}</strong>
               <span class="structured-report-decision-option-meta">
                 {{ item.target_backlog || '—' }}
@@ -150,7 +150,7 @@ Last Modified: 2026-12-11 (Asia/Baku)
               <span v-if="!item.selectable" class="structured-report-decision-disabled">
                 {{ translateLabel('option_not_selectable', 'This option is not currently selectable.') }}
               </span>
-            </span>
+            </div>
           </label>
         </div>
         <div class="structured-report-decision-footer">
