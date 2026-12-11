@@ -146,7 +146,23 @@ VALUES
     ('navigation.specialized_workspaces', 'en', 'Specialized workspaces'),
     ('navigation.specialized_workspaces', 'fa', 'محیط‌های کاری اختصاصی'),
     ('navigation.specialized_workspaces.subtitle', 'en', 'Dedicated pages registered in PULSAR navigation.'),
-    ('navigation.specialized_workspaces.subtitle', 'fa', 'صفحات اختصاصی ثبت‌شده در ناوبری پالسار.')
+    ('navigation.specialized_workspaces.subtitle', 'fa', 'صفحات اختصاصی ثبت‌شده در ناوبری پالسار.'),
+    ('template.workbench.search_action', 'en', 'Search'),
+    ('template.workbench.search_action', 'fa', 'جستجو'),
+    ('template.workbench.loading', 'en', 'Loading...'),
+    ('template.workbench.loading', 'fa', 'در حال بارگذاری...'),
+    ('template.workbench.inactive', 'en', 'Inactive'),
+    ('template.workbench.inactive', 'fa', 'غیرفعال'),
+    ('template.workbench.confirm_deactivate', 'en', 'Deactivate this template?'),
+    ('template.workbench.confirm_deactivate', 'fa', 'این قالب غیرفعال شود؟'),
+    ('template.workbench.parameters_json_error', 'en', 'Parameters must be a JSON object.'),
+    ('template.workbench.parameters_json_error', 'fa', 'پارامترها باید یک شیء JSON باشند.'),
+    ('template.workbench.load_error', 'en', 'Unable to load template records or access is denied.'),
+    ('template.workbench.load_error', 'fa', 'بارگذاری قالب‌ها ناموفق بود یا دسترسی مجاز نیست.'),
+    ('template.workbench.save_error', 'en', 'Unable to save template.'),
+    ('template.workbench.save_error', 'fa', 'ذخیره قالب ناموفق بود.'),
+    ('template.workbench.deactivate_error', 'en', 'Unable to deactivate template.'),
+    ('template.workbench.deactivate_error', 'fa', 'غیرفعال‌سازی قالب ناموفق بود.')
 ON CONFLICT (item_code, language_code) DO UPDATE
 SET translated_text = EXCLUDED.translated_text;
 
