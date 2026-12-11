@@ -49,7 +49,10 @@ const translationKeys = [
   'template.workbench.code', 'template.workbench.name', 'template.workbench.type',
   'template.workbench.description', 'template.workbench.body', 'template.workbench.parameters',
   'template.workbench.save', 'template.workbench.cancel', 'template.workbench.empty',
-  'template.workbench.active', 'template.workbench.launch_context'
+  'template.workbench.active', 'template.workbench.inactive', 'template.workbench.launch_context',
+  'template.workbench.search_action', 'template.workbench.loading',
+  'template.workbench.confirm_deactivate', 'template.workbench.parameters_json_error',
+  'template.workbench.load_error', 'template.workbench.save_error', 'template.workbench.deactivate_error'
 ]
 
 function parseObject(value) {
@@ -92,7 +95,7 @@ async function loadRecords() {
     })
     records.value = Array.isArray(response.data) ? response.data : []
   } catch (err) {
-    error.value = err?.response?.data?.detail || 'Unable to load template records.'
+    error.value = err?.response?.data?.detail || t('template.workbench.load_error', 'Unable to load template records.')
     records.value = []
   } finally {
     loading.value = false
@@ -132,7 +135,7 @@ async function saveRecord() {
   try {
     const parameters = JSON.parse(form.parametersText || '{}')
     if (!parameters || typeof parameters !== 'object' || Array.isArray(parameters)) {
-      throw new Error('Parameters must be a JSON object.')
+      throw new Error(t('template.workbench.parameters_json_error', 'Parameters must be a JSON object.'))
     }
     const payload = {
       template_name: form.template_name.trim(),
@@ -153,20 +156,20 @@ async function saveRecord() {
     dialogOpen.value = false
     await loadRecords()
   } catch (err) {
-    error.value = err?.response?.data?.detail || err?.message || 'Unable to save template.'
+    error.value = err?.response?.data?.detail || err?.message || t('template.workbench.save_error', 'Unable to save template.')
   } finally {
     saving.value = false
   }
 }
 
 async function deactivateRecord(record) {
-  if (!window.confirm('Deactivate template "' + record.template_name + '"?')) return
+  if (!window.confirm(t('template.workbench.confirm_deactivate', 'Deactivate this template?') + ' ' + record.template_name)) return
   error.value = ''
   try {
     await axios.delete('/template/records/' + record.template_id)
     await loadRecords()
   } catch (err) {
-    error.value = err?.response?.data?.detail || 'Unable to deactivate template.'
+    error.value = err?.response?.data?.detail || t('template.workbench.deactivate_error', 'Unable to deactivate template.')
   }
 }
 
@@ -182,7 +185,7 @@ onMounted(async () => {
     await loadAccess()
     await loadRecords()
   } catch (err) {
-    error.value = err?.response?.data?.detail || 'Template Workbench access denied.'
+    error.value = err?.response?.data?.detail || t('template.workbench.load_error', 'Template Workbench access denied.')
   }
 })
 onUnmounted(() => resetNavigation())
@@ -211,10 +214,10 @@ onUnmounted(() => resetNavigation())
       <section class="pulsar-surface p-4 sm:p-5">
         <div class="mb-4 flex flex-wrap items-center gap-3">
           <input v-model="search" type="search" class="min-w-[220px] flex-1 rounded-lg border border-border bg-panel px-3 py-2 text-sm text-label outline-none focus:border-primary" :placeholder="t('template.workbench.search', 'Search templates...')" @keyup.enter="loadRecords" />
-          <button type="button" class="rounded-lg border border-border px-3 py-2 text-sm text-label hover:bg-hover" @click="loadRecords">Search</button>
+          <button type="button" class="rounded-lg border border-border px-3 py-2 text-sm text-label hover:bg-hover" @click="loadRecords">{{ t('template.workbench.search_action', 'Search') }}</button>
         </div>
         <div v-if="error" class="mb-3 rounded-lg border border-rose-300/50 bg-rose-500/5 px-3 py-2 text-sm text-rose-600" role="alert">{{ error }}</div>
-        <div v-if="loading" class="py-10 text-center text-sm text-muted">Loading...</div>
+        <div v-if="loading" class="py-10 text-center text-sm text-muted">{{ t('template.workbench.loading', 'Loading...') }}</div>
         <div v-else-if="!records.length" class="py-10 text-center text-sm text-muted">{{ t('template.workbench.empty', 'No templates found.') }}</div>
         <div v-else class="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <article v-for="record in records" :key="record.template_id" class="rounded-xl border border-border bg-panel p-4 shadow-sm">
@@ -223,7 +226,7 @@ onUnmounted(() => resetNavigation())
                 <div class="truncate text-sm font-bold text-label">{{ record.template_name }}</div>
                 <div class="mt-1 text-[11px] text-muted">{{ record.template_code }} · {{ record.template_type }}</div>
               </div>
-              <span class="rounded-full px-2 py-1 text-[10px]" :class="record.is_active ? 'bg-emerald-500/10 text-emerald-600' : 'bg-slate-500/10 text-muted'">{{ record.is_active ? t('template.workbench.active', 'Active') : 'Inactive' }}</span>
+              <span class="rounded-full px-2 py-1 text-[10px]" :class="record.is_active ? 'bg-emerald-500/10 text-emerald-600' : 'bg-slate-500/10 text-muted'">{{ record.is_active ? t('template.workbench.active', 'Active') : t('template.workbench.inactive', 'Inactive') }}</span>
             </div>
             <p class="mt-3 line-clamp-2 text-xs leading-5 text-muted">{{ record.description || '—' }}</p>
             <div class="mt-3 flex flex-wrap gap-2">
