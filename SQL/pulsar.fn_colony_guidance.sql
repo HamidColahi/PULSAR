@@ -1,5 +1,5 @@
 -- File: SQL/pulsar.fn_colony_guidance.sql
--- Description: Install the read-only Colony Multi-Layer Decision Engine.
+-- Description: Install Colony guidance evaluation and controlled PB/SB Insert creation.
 -- Modified: 2026-12-11 (Asia/Baku)
 -- In collaboration with GPT4 Chat Assistant: Bahram
 
@@ -937,6 +937,7 @@ DECLARE
     v_rule_action text;
     v_backlog text;
     v_option_count integer := 0;
+    v_table1_rule_count bigint := 0;
     v_i integer;
     v_j integer;
     v_summary jsonb;
@@ -965,6 +966,9 @@ BEGIN
             )
         );
     END IF;
+
+    SELECT COUNT(*) INTO v_table1_rule_count
+    FROM pulsar.table_1;
 
     SELECT EXISTS (
         SELECT 1
@@ -1523,7 +1527,8 @@ BEGIN
             'owner_column_available', v_owner_column_available,
             'guidance_md_column_available', v_guidance_md_column_available,
             'guidance_md_fa_column_available', v_guidance_md_fa_column_available,
-            'rule_count', jsonb_array_length(v_rule_matrix)
+            'table1_rule_count', v_table1_rule_count,
+            'actionable_rule_count', jsonb_array_length(v_rule_matrix)
         ),
         'summary', jsonb_build_object(
             'rule_status_counts', v_summary,
