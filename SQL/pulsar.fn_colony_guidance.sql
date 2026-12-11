@@ -644,6 +644,252 @@ COMMENT ON FUNCTION pulsar.fn_colony_guidance_legacy(bigint, bigint)
 
 
 
+-- Create one explicitly selected Table 1 Insert work product in PB or SB.
+CREATE OR REPLACE FUNCTION pulsar.fn_colony_create_table1_backlog_item(
+    p_c_project_id bigint,
+    p_table1_row_no integer,
+    p_c_pb_id bigint DEFAULT NULL::bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+PARALLEL UNSAFE
+AS $
+DECLARE
+    v_project pulsar.t_cln_project%ROWTYPE;
+    v_rule pulsar.table_1%ROWTYPE;
+    v_owner_rule pulsar.table_1%ROWTYPE;
+    v_owner_pb pulsar.t_cln_product_backlog%ROWTYPE;
+    v_owner_sb pulsar.t_cln_sprint_backlog%ROWTYPE;
+    v_parent_pb_id bigint;
+    v_record_id bigint;
+    v_record_code varchar(50);
+    v_title varchar(500);
+    v_type varchar(30);
+    v_description text;
+    v_backlog text;
+BEGIN
+    IF p_c_project_id IS NULL OR p_table1_row_no IS NULL THEN
+        RAISE EXCEPTION 'Project ID and Table 1 row number are required.';
+    END IF;
+
+    SELECT *
+    INTO v_project
+    FROM pulsar.t_cln_project
+    WHERE c_project_id = p_c_project_id
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Project % does not exist.', p_c_project_id;
+    END IF;
+
+    SELECT *
+    INTO v_rule
+    FROM pulsar.table_1
+    WHERE row_no = p_table1_row_no;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Table 1 row % does not exist.', p_table1_row_no;
+    END IF;
+
+    v_backlog := upper(btrim(COALESCE(v_rule.backlog, '')));
+    IF upper(btrim(COALESCE(v_rule.action, ''))) <> 'INSERT'
+       OR v_backlog NOT IN ('PB', 'SB')
+       OR v_rule.owner_row_no IS NULL
+       OR NULLIF(btrim(COALESCE(v_rule.pbi_sbi, '')), '') IS NULL
+       OR NULLIF(btrim(COALESCE(v_rule.inquiry, '')), '') IS NULL
+       OR NULLIF(btrim(COALESCE(v_rule.event, '')), '') IS NULL
+       OR NULLIF(btrim(COALESCE(v_rule.reaction, '')), '') IS NULL
+    THEN
+        RAISE EXCEPTION 'Table 1 row % is not a valid, owner-dependent PB/SB Insert rule.', p_table1_row_no;
+    END IF;
+
+    SELECT *
+    INTO v_owner_rule
+    FROM pulsar.table_1
+    WHERE row_no = v_rule.owner_row_no;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Owner Table 1 row % does not exist.', v_rule.owner_row_no;
+    END IF;
+
+    IF upper(btrim(COALESCE(v_owner_rule.backlog, ''))) = 'PB' THEN
+        SELECT owner_pb.*
+        INTO v_owner_pb
+        FROM pulsar.t_cln_product_backlog AS owner_pb
+        WHERE owner_pb.c_project_id = p_c_project_id
+          AND owner_pb.c_pb_is_active IS TRUE
+          AND upper(btrim(COALESCE(owner_pb.c_pb_colony_backlog, ''))) = upper(btrim(COALESCE(v_owner_rule.backlog, '')))
+          AND upper(btrim(COALESCE(owner_pb.c_pb_colony_inquiry, ''))) = upper(btrim(COALESCE(v_owner_rule.inquiry, '')))
+          AND upper(btrim(COALESCE(owner_pb.c_pb_colony_event, ''))) = upper(btrim(COALESCE(v_owner_rule.event, '')))
+          AND upper(btrim(COALESCE(owner_pb.c_pb_colony_reaction, ''))) = upper(btrim(COALESCE(v_owner_rule.reaction, '')))
+        ORDER BY owner_pb.c_pb_id
+        LIMIT 1
+        FOR UPDATE;
+
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'The active PB record for Owner row % is missing.', v_rule.owner_row_no;
+        END IF;
+        v_parent_pb_id := v_owner_pb.c_pb_id;
+
+    ELSIF upper(btrim(COALESCE(v_owner_rule.backlog, ''))) = 'SB' THEN
+        SELECT owner_sb.*
+        INTO v_owner_sb
+        FROM pulsar.t_cln_sprint_backlog AS owner_sb
+        INNER JOIN pulsar.t_cln_product_backlog AS owner_parent
+            ON owner_parent.c_pb_id = owner_sb.c_pb_id
+        WHERE owner_parent.c_project_id = p_c_project_id
+          AND owner_sb.c_sb_is_active IS TRUE
+          AND upper(btrim(COALESCE(owner_sb.c_sb_colony_backlog, ''))) = upper(btrim(COALESCE(v_owner_rule.backlog, '')))
+          AND upper(btrim(COALESCE(owner_sb.c_sb_colony_inquiry, ''))) = upper(btrim(COALESCE(v_owner_rule.inquiry, '')))
+          AND upper(btrim(COALESCE(owner_sb.c_sb_colony_event, ''))) = upper(btrim(COALESCE(v_owner_rule.event, '')))
+          AND upper(btrim(COALESCE(owner_sb.c_sb_colony_reaction, ''))) = upper(btrim(COALESCE(v_owner_rule.reaction, '')))
+        ORDER BY owner_sb.c_sb_id
+        LIMIT 1
+        FOR UPDATE OF owner_sb;
+
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'The active SB record for Owner row % is missing.', v_rule.owner_row_no;
+        END IF;
+        v_parent_pb_id := v_owner_sb.c_pb_id;
+    ELSE
+        RAISE EXCEPTION 'Owner row % has an unsupported backlog type.', v_rule.owner_row_no;
+    END IF;
+
+    IF p_c_pb_id IS NOT NULL AND p_c_pb_id <> v_parent_pb_id THEN
+        RAISE EXCEPTION 'The selected PB context does not match the Owner record for Table 1 row %.', p_table1_row_no;
+    END IF;
+
+    IF v_backlog = 'PB' THEN
+        SELECT c_pb_id, c_pb_code
+        INTO v_record_id, v_record_code
+        FROM pulsar.t_cln_product_backlog
+        WHERE c_project_id = p_c_project_id
+          AND upper(btrim(COALESCE(c_pb_colony_backlog, ''))) = v_backlog
+          AND upper(btrim(COALESCE(c_pb_colony_inquiry, ''))) = upper(btrim(COALESCE(v_rule.inquiry, '')))
+          AND upper(btrim(COALESCE(c_pb_colony_event, ''))) = upper(btrim(COALESCE(v_rule.event, '')))
+          AND upper(btrim(COALESCE(c_pb_colony_reaction, ''))) = upper(btrim(COALESCE(v_rule.reaction, '')))
+        ORDER BY c_pb_id
+        LIMIT 1;
+
+        IF FOUND THEN
+            RETURN jsonb_build_object(
+                'status', CASE
+                    WHEN EXISTS (
+                        SELECT 1 FROM pulsar.t_cln_product_backlog
+                        WHERE c_pb_id = v_record_id AND c_pb_is_active IS TRUE
+                    ) THEN 'ALREADY_EXISTS'
+                    ELSE 'INACTIVE_MATCH_EXISTS'
+                END,
+                'project_id', p_c_project_id,
+                'table_1_row_no', p_table1_row_no,
+                'backlog', 'PB',
+                'record_id', v_record_id,
+                'record_code', v_record_code
+            );
+        END IF;
+    ELSE
+        SELECT c_sb_id, c_sb_code
+        INTO v_record_id, v_record_code
+        FROM pulsar.t_cln_sprint_backlog
+        WHERE c_pb_id = v_parent_pb_id
+          AND upper(btrim(COALESCE(c_sb_colony_backlog, ''))) = v_backlog
+          AND upper(btrim(COALESCE(c_sb_colony_inquiry, ''))) = upper(btrim(COALESCE(v_rule.inquiry, '')))
+          AND upper(btrim(COALESCE(c_sb_colony_event, ''))) = upper(btrim(COALESCE(v_rule.event, '')))
+          AND upper(btrim(COALESCE(c_sb_colony_reaction, ''))) = upper(btrim(COALESCE(v_rule.reaction, '')))
+        ORDER BY c_sb_id
+        LIMIT 1;
+
+        IF FOUND THEN
+            RETURN jsonb_build_object(
+                'status', CASE
+                    WHEN EXISTS (
+                        SELECT 1 FROM pulsar.t_cln_sprint_backlog
+                        WHERE c_sb_id = v_record_id AND c_sb_is_active IS TRUE
+                    ) THEN 'ALREADY_EXISTS'
+                    ELSE 'INACTIVE_MATCH_EXISTS'
+                END,
+                'project_id', p_c_project_id,
+                'table_1_row_no', p_table1_row_no,
+                'backlog', 'SB',
+                'record_id', v_record_id,
+                'record_code', v_record_code,
+                'parent_pb_id', v_parent_pb_id
+            );
+        END IF;
+    END IF;
+
+    v_title := left(COALESCE(NULLIF(btrim(v_rule.pbi_sbi), ''), v_rule.inquiry), 500);
+    v_type := left(
+        upper(trim(both '_' from regexp_replace(
+            COALESCE(NULLIF(v_rule.pbi_sbi, ''), v_rule.inquiry),
+            '[^A-Za-z0-9]+',
+            '_',
+            'g'
+        ))),
+        30
+    );
+    v_description := format(
+        'Created from Colony Table 1 row %s after explicit developer selection. Event: %s; Reaction: %s; Inquiry: %s; Action: %s; Start State: %s; Final State: %s.',
+        v_rule.row_no,
+        v_rule.event,
+        v_rule.reaction,
+        v_rule.inquiry,
+        v_rule.action,
+        COALESCE(v_rule.start_state, ''),
+        COALESCE(v_rule.final_state, '')
+    );
+
+    IF v_backlog = 'PB' THEN
+        v_record_code := 'PB-' || p_c_project_id::text || '-T1-' || p_table1_row_no::text;
+        INSERT INTO pulsar.t_cln_product_backlog (
+            c_pb_code, c_pb_title, c_pb_description, c_pb_type, c_pb_status,
+            c_pb_source, c_project_id, c_pb_parent_id,
+            c_pb_colony_backlog, c_pb_colony_inquiry, c_pb_colony_event, c_pb_colony_reaction
+        )
+        VALUES (
+            v_record_code, v_title, v_description,
+            COALESCE(NULLIF(v_type, ''), 'COLONY_ITEM'),
+            COALESCE(NULLIF(upper(btrim(v_rule.final_state)), ''), 'BACKLOG'),
+            'COLONY', p_c_project_id, v_parent_pb_id,
+            v_rule.backlog, v_rule.inquiry, v_rule.event, v_rule.reaction
+        )
+        RETURNING c_pb_id INTO v_record_id;
+    ELSE
+        v_record_code := 'SB-' || p_c_project_id::text || '-T1-' || p_table1_row_no::text;
+        INSERT INTO pulsar.t_cln_sprint_backlog (
+            c_sb_code, c_sb_title, c_sb_description, c_pb_id, c_sb_type, c_sb_status,
+            c_sb_source, c_sb_colony_backlog, c_sb_colony_inquiry, c_sb_colony_event, c_sb_colony_reaction
+        )
+        VALUES (
+            v_record_code, v_title, v_description, v_parent_pb_id,
+            COALESCE(NULLIF(v_type, ''), 'COLONY_ITEM'),
+            COALESCE(NULLIF(upper(btrim(v_rule.final_state)), ''), 'BACKLOG'),
+            'COLONY', v_rule.backlog, v_rule.inquiry, v_rule.event, v_rule.reaction
+        )
+        RETURNING c_sb_id INTO v_record_id;
+    END IF;
+
+    RETURN jsonb_build_object(
+        'status', 'CREATED',
+        'project_id', p_c_project_id,
+        'table_1_row_no', p_table1_row_no,
+        'backlog', v_backlog,
+        'record_id', v_record_id,
+        'record_code', v_record_code,
+        'title', v_title,
+        'parent_pb_id', v_parent_pb_id,
+        'message', format('%s work product created from Colony Table 1 row %s.', v_backlog, p_table1_row_no)
+    );
+END;
+$;
+
+ALTER FUNCTION pulsar.fn_colony_create_table1_backlog_item(bigint, integer, bigint)
+    OWNER TO postgres;
+
+COMMENT ON FUNCTION pulsar.fn_colony_create_table1_backlog_item(bigint, integer, bigint)
+IS 'Creates one developer-selected Colony Table 1 Insert work product in PB or SB after revalidating its exact Owner record and project context; idempotent and transaction-owned by the caller.';
+
 -- Deterministic, read-only Table 1 matrix. Unknown semantics remain explicit.
 CREATE OR REPLACE FUNCTION pulsar.fn_colony_table1_state_matrix(
     p_c_project_id bigint,
