@@ -1,3 +1,9 @@
+-- File: SQL/pulsar.fn_colony_guidance.sql
+-- Description: Install the read-only Colony Multi-Layer Decision Engine.
+-- Modified: 2026-12-11 (Asia/Baku)
+-- In collaboration with GPT4 Chat Assistant: Bahram
+
+BEGIN;
 
 -- Extend Table 1 with explicit Owner and Markdown guidance metadata.
 ALTER TABLE pulsar.table_1
@@ -1196,3 +1202,6 @@ ALTER FUNCTION pulsar.fn_colony_guidance(bigint, bigint)
 COMMENT ON FUNCTION pulsar.fn_colony_guidance(bigint, bigint)
 IS 'Returns read-only Colony guidance enriched with deterministic Table 1 rule, dependency, and development decision matrices; all mutations require explicit developer selection through the controlled PULSAR workflow';
 
+
+
+COMMIT;
