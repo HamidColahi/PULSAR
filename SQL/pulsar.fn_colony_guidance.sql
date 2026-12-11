@@ -772,7 +772,7 @@ BEGIN
           AND upper(btrim(COALESCE(c_pb_colony_inquiry, ''))) = upper(btrim(COALESCE(v_rule.inquiry, '')))
           AND upper(btrim(COALESCE(c_pb_colony_event, ''))) = upper(btrim(COALESCE(v_rule.event, '')))
           AND upper(btrim(COALESCE(c_pb_colony_reaction, ''))) = upper(btrim(COALESCE(v_rule.reaction, '')))
-          AND c_pb_parent_id = v_parent_pb_id
+          AND (p_table1_row_no = 2 OR c_pb_parent_id = v_parent_pb_id)
         ORDER BY c_pb_id
         LIMIT 1;
 
@@ -1267,7 +1267,7 @@ BEGIN
                 INTO v_existing_count, v_active_existing_count
                 FROM pulsar.t_cln_product_backlog AS item
                 WHERE item.c_project_id = p_c_project_id
-                  AND item.c_pb_parent_id = v_owner_parent_pb_id
+                  AND (v_rule.row_no = 2 OR item.c_pb_parent_id = v_owner_parent_pb_id)
                   AND upper(btrim(COALESCE(item.c_pb_colony_backlog, ''))) = v_backlog
                   AND upper(btrim(COALESCE(item.c_pb_colony_inquiry, ''))) = upper(btrim(COALESCE(v_rule.inquiry, '')))
                   AND upper(btrim(COALESCE(item.c_pb_colony_event, ''))) = upper(btrim(COALESCE(v_rule.event, '')))
