@@ -164,3 +164,77 @@ loadExternalComponents()
     </main>
   </div>
 </template>
+
+
+<style scoped>
+/* Dark dashboard surfaces echo the PULSAR header's indigo-cyan-violet palette. */
+.dashboard-page.dark .dashboard-panel {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(129, 140, 248, 0.30);
+  background:
+    radial-gradient(ellipse at 2% 0%, rgba(34, 211, 238, 0.13), transparent 42%),
+    radial-gradient(ellipse at 100% 100%, rgba(139, 92, 246, 0.16), transparent 48%),
+    linear-gradient(132deg, #111d3b 0%, #111832 48%, #1b1740 100%);
+  box-shadow:
+    0 16px 38px rgba(2, 6, 23, 0.28),
+    inset 0 1px 0 rgba(191, 219, 254, 0.09);
+}
+
+.dashboard-page.dark .dashboard-panel::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  content: "";
+  background: linear-gradient(90deg, transparent, rgba(103, 232, 249, 0.75), rgba(167, 139, 250, 0.72), transparent);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.dashboard-page.dark .dashboard-panel h3 {
+  color: #eef4ff;
+}
+
+.dashboard-page.dark .dashboard-panel .text-muted {
+  color: #aab8d5;
+}
+
+.dashboard-page.dark .dashboard-favorite-item {
+  border-color: rgba(129, 140, 248, 0.25);
+  background: linear-gradient(118deg, rgba(30, 48, 87, 0.78), rgba(31, 35, 75, 0.70));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+.dashboard-page.dark .dashboard-favorite-item:hover {
+  border-color: rgba(103, 232, 249, 0.62);
+  background:
+    linear-gradient(118deg, rgba(8, 145, 178, 0.22), rgba(109, 40, 217, 0.24)),
+    rgba(24, 37, 72, 0.92);
+  box-shadow: 0 7px 22px rgba(2, 6, 23, 0.24), 0 0 0 1px rgba(103, 232, 249, 0.08);
+}
+
+.dashboard-page.dark .dashboard-recent-item {
+  border-radius: 12px;
+  padding-inline: 10px;
+}
+
+.dashboard-page.dark .dashboard-recent-item:hover {
+  background: linear-gradient(100deg, rgba(34, 211, 238, 0.10), rgba(139, 92, 246, 0.14));
+}
+
+.dashboard-page.dark .dashboard-recent-item:hover .text-label {
+  color: #a5f3fc;
+}
+
+.dashboard-page.dark .dashboard-panel .bg-panel {
+  border: 1px dashed rgba(129, 140, 248, 0.22);
+  background: rgba(15, 27, 55, 0.62);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-page.dark .dashboard-favorite-item,
+  .dashboard-page.dark .dashboard-recent-item {
+    transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  }
+}
+</style>
