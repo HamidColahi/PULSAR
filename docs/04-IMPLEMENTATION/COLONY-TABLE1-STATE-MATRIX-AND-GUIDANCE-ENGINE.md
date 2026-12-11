@@ -5,7 +5,7 @@
 | Document ID | COL-ARCH-GUIDANCE-002 |
 | Version | 1.1 |
 | Date | 2026-12-11 |
-| Status | Architecture specification with actionable guidance and explicit PB/SB Insert creation implemented in source; database deployment and integration verification pending |
+| Status | Architecture specification with actionable guidance and selected PB/SB planning work-item creation implemented in source; database deployment and integration verification pending |
 | Scope | Evolution of `pulsar.fn_colony_guidance` and its controlled PB/SB planning workflow |
 | Repository | PULSAR |
 | Governing standards | Golden Basics GB-01–GB-24; PULSAR Development Manifest |
@@ -683,7 +683,7 @@ The latest implementation increment addresses the requested developer-facing rep
 ### 25.1 Report and presentation
 
 - The Rule Evaluation Matrix is compact, uses a smaller font, has a minimum content width, and scrolls horizontally.
-- The matrix contains only currently eligible, actionable PB/SB Insert recommendations. Invalid Owner references, missing prerequisites, duplicates, unresolved rules, and Update rules are not shown as create options.
+- The matrix contains only currently eligible PB/SB planning recommendations whose Owner and Start State conditions are verified and which have no matching planning record. Invalid Owner references, missing prerequisites, duplicates, unresolved rules, and Start-State-mismatched rules are not shown.
 - The separate Owner Dependency Matrix has been removed from the report. Each actionable recommendation instead carries its verified Owner work-item identity and status.
 - Methodology inventory and internal compatibility/diagnostic sections are hidden from the developer-facing report.
 - Guidance is read from table_1.guidance_md and table_1.guidance_md_fa. The legacy PDF availability flag is no longer used to represent Markdown availability.
@@ -694,7 +694,7 @@ The latest implementation increment addresses the requested developer-facing rep
 - pulsar.fn_colony_create_table1_backlog_item(bigint, integer, bigint) creates one explicitly selected, owner-dependent Table 1 planning work item in PB or SB after verifying the declared Start State.
 - The function revalidates the project, exact Table 1 rule, Owner work record, parent PB context, and duplicate state.
 - PB children are linked through c_pb_parent_id; SB items are linked to their parent PB through c_pb_id.
-- The generic creation function is registered as an internal, disabled NewFunc entry. It is not directly invocable from a Panel.
+- The generic planning-record creation function is registered as an internal, disabled NewFunc entry. It is not directly invocable from a Panel.
 - The standard Function Panel selection API accepts the selected option codes, re-evaluates the current project state, and executes the creation operations in one transaction.
 - Repeated active matches return ALREADY_EXISTS; inactive-only matches are rejected rather than silently reactivated.
 - Multi-selection is currently allowed only for recommendations sharing the same verified Owner rule. Other combinations require separate decisions.
