@@ -1075,6 +1075,9 @@ BEGIN
 END;
 $$;
 
+ALTER FUNCTION pulsar.fn_colony_table1_state_matrix(bigint, bigint, jsonb)
+    OWNER TO postgres;
+
 COMMENT ON FUNCTION pulsar.fn_colony_table1_state_matrix(bigint, bigint, jsonb)
 IS 'Evaluates every Table 1 rule against project PB/SB evidence and returns deterministic rule, dependency, and decision matrices without mutating project data';
 
