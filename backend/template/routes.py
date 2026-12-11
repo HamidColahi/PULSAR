@@ -82,6 +82,8 @@ async def put_record(template_id: int, payload: TemplateUpdate, current_user=Dep
                      session: AsyncSession = Depends(get_async_session)):
     await _require_page_access(session, current_user.id, "c_page_update")
     values = payload.model_dump(exclude_unset=True)
+    if "parameters" in values and values["parameters"] is None:
+        raise HTTPException(status_code=422, detail="Parameters must be a JSON object.")
     if values.get("template_name") is not None:
         values["template_name"] = values["template_name"].strip()
     if values.get("template_type") is not None:
