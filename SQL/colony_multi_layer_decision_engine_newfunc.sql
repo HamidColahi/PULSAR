@@ -75,6 +75,21 @@ BEGIN
                 '{"kind":"document","data_type":"jsonb","internal":true}'::jsonb,
                 'DISABLED'::varchar(20),
                 false
+            ),
+            (
+                'fn_colony_create_table1_backlog_item',
+                'pulsar.fn_colony_create_table1_backlog_item(bigint,integer,bigint)',
+                'INTERNAL: invoked only by the Colony development option selection API.',
+                'Create one explicitly selected PB/SB work item from a Colony Table 1 Insert rule.',
+                'Internal, non-Panel mutation handler. Revalidates the exact Table 1 Insert rule, project, Owner record, parent PB context, and duplicate state before creating a PB or SB record. It is transaction-owned by the caller and must remain disabled for direct Panel execution.',
+                '[
+                    {"name":"p_c_project_id","type":"bigint","mode":"IN","required":true},
+                    {"name":"p_table1_row_no","type":"integer","mode":"IN","required":true},
+                    {"name":"p_c_pb_id","type":"bigint","mode":"IN","required":false,"default_expression":"NULL::bigint"}
+                ]'::jsonb,
+                '{"kind":"document","data_type":"jsonb","internal":true}'::jsonb,
+                'DISABLED'::varchar(20),
+                false
             )
         ) AS x(
             function_name,
