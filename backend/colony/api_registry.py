@@ -38,7 +38,7 @@ _ENDPOINTS = (
         http_method="POST",
         path="/colony/projects/{project_id}/development-options/select",
         handler_name="select_project_development_option",
-        description="Revalidate and execute one developer-selected Colony guidance action.",
+        description="Revalidate and atomically execute one or more explicitly selected, compatibility-validated Colony guidance actions.",
     ),
 )
 
