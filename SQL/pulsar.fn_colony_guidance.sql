@@ -1378,8 +1378,11 @@ BEGIN
                 'guidance_md_fa', v_guidance_md_fa,
                 'selectable', true,
                 'selection_compatible', false,
-                'execution_contract', 'LEGACY_ALLOWLISTED_ACTION',
-                'guidance_md', v_guidance_md
+                'execution_contract', CASE
+                    WHEN v_candidate->>'action_code' LIKE 'CREATE_TABLE1_ROW_%'
+                    THEN 'TABLE1_INSERT'
+                    ELSE 'LEGACY_ALLOWLISTED_ACTION'
+                END
             );
             v_options := v_options || jsonb_build_array(v_option);
         END IF;
