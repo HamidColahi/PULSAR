@@ -1,7 +1,7 @@
 /*
 File: PULSAR/colony_guidance_presentation.sql
 Description: Metadata-defined Structured Report presentation for Colony guidance
-Change Date: 2026-11-22 23:26 (Asia/Baku)
+Change Date: 2026-12-11 (Asia/Baku)
 In collaboration with GPT4 Chat Assistant: Bahram
 */
 
