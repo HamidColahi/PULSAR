@@ -3,9 +3,9 @@
 | Document metadata | Value |
 |---|---|
 | Document ID | COL-ARCH-GUIDANCE-002 |
-| Version | 1.0 |
+| Version | 1.1 |
 | Date | 2026-12-11 |
-| Status | Architecture specification with initial implementation increment committed; database deployment and full rule semantics remain pending |
+| Status | Architecture specification with actionable guidance and explicit PB/SB Insert creation implemented in source; database deployment and integration verification pending |
 | Scope | Evolution of `pulsar.fn_colony_guidance` and its controlled PB/SB planning workflow |
 | Repository | PULSAR |
 | Governing standards | Golden Basics GB-01–GB-24; PULSAR Development Manifest |
@@ -57,9 +57,9 @@ The standard Panel remains responsible for invocation, access control, parameter
 
 ### 3.4 Current behavior baseline
 
-The current implementation increment preserves the standard Function Panel and read-only guidance entry point. It now inventories every Table 1 row and exposes rule, Owner-dependency, and decision matrices. However, only the existing Inception and Primary Use Case actions (the legacy guidance path) are currently executable. Other rows are reported as conditional, blocked, duplicate, or unresolved until their Owner links, event evidence, and lifecycle-state semantics are authoritatively mapped.
+The current implementation preserves the standard Function Panel and read-only pulsar.fn_colony_guidance entry point. The developer-facing Rule Evaluation Matrix now contains only currently actionable recommendations; blocked, invalid, duplicate, unresolved, and non-creation Update rules are excluded from that table. The Owner Dependency Matrix is no longer presented as a separate diagnostic table; verified Owner work-item information is attached to each recommendation.
 
-The complete lifecycle-wide eligibility evaluator and generic PB/SB creation workflow are not yet implemented. This distinction must remain visible in the UI and documentation.
+The existing Inception and Primary Use Case handlers remain supported. Other owner-dependent Table 1 INSERT rules can be offered as selectable PB/SB creation options when an active Owner record exists and no matching record is present. The generic creation handler revalidates the rule, Owner, project, and parent PB context. Table 1 UPDATE rules are intentionally not offered as record-creation actions; a separate, evidence-based update workflow remains outside this increment.
 
 ### 3.3 Separation of responsibilities
 
@@ -95,7 +95,9 @@ The matrix generator must inspect all applicable columns and relationships in th
 | `reaction` | Defines the Colony reaction, such as Create, Design, Request, or Invitation |
 | `event` | Identifies the event that makes the rule relevant |
 | `owner_row_no` | Links a rule to its Owner rule in the same Table 1 graph |
-| `guidance_md`, `guidance_pdf`, or the deployed guidance payload field(s) | Supplies human-readable methodological guidance where populated; the deployed column names, data types, and actual content format must be inspected rather than inferred from a legacy column name |
+| `guidance_md` | Supplies English Markdown guidance for the rule. |
+| `guidance_md_fa` | Supplies Persian Markdown guidance for the rule. |
+| `guidance_pdf` | Optional legacy PDF attachment; it is not used as the availability indicator for Markdown guidance. |
 
 The actual deployed schema must be inspected before implementation. If additional columns or constraints exist, they must be included in the schema inventory and their semantics assessed. The matrix must not silently omit a Table 1 field.
 
@@ -233,7 +235,7 @@ These are proposed evaluator statuses, not new Colony states. They must not be w
 
 ### 6.4 Matrix result
 
-The matrix must retain both the full evaluation inventory and the subset of selectable options. Hiding blocked or satisfied rows would make the recommendation difficult to audit. The user interface may collapse non-selectable entries, but the result must preserve their status and explanation.
+The internal evaluator may classify rules as eligible, conditional, blocked, duplicate, unresolved, or not applicable. The developer-facing rule_evaluation_matrix, however, is intentionally a concise action list: it contains only eligible, currently selectable PB/SB INSERT recommendations. Invalid, blocked, duplicate, unresolved, satisfied, and UPDATE rules are omitted because they do not represent a usable create decision. The Owner work item and recommendation rationale are included with each displayed row. Diagnostic inventories are not exposed as a methodology-training report.
 
 ## 7. Development Options and Recommendation Contract
 
@@ -303,7 +305,7 @@ The user should not be required to understand internal rule mechanics to make a 
 
 ### 9.1 Interaction
 
-The standard Function Panel result should present each eligible option with a selection control. The developer can check one or several options and submit the selected set with one explicit action.
+The standard Function Panel result presents each eligible PB/SB INSERT option with a checkbox. The developer can check one or more options and invoke one explicit Create selected PB/SB records action. Multi-selection is enabled only for options that share a verified Owner record and are therefore sibling planning records in the current implementation.
 
 The interface must distinguish:
 
@@ -673,6 +675,41 @@ A selected set is revalidated and converted into PB/SB planning records through 
 The process repeats whenever new requirements, products, dependencies, operational feedback, defects, maintenance needs, or business changes emerge. The commercial system is therefore not treated as permanently finished after delivery; it continues to evolve through a controlled, evidence-based Colony cycle.
 
 **The governing boundary is: Table 1 defines the methodology; project evidence determines applicability; Pali Analyst explains; the developer decides; PULSAR validates and executes; and the cycle continues throughout the system's useful life.**
+
+## 25. Developer Guidance Implementation Update — 2026-12-11
+
+The latest implementation increment addresses the requested developer-facing report and PB/SB planning interaction.
+
+### 25.1 Report and presentation
+
+- The Rule Evaluation Matrix is compact, uses a smaller font, has a minimum content width, and scrolls horizontally.
+- The matrix contains only currently eligible, actionable PB/SB Insert recommendations. Invalid Owner references, missing prerequisites, duplicates, unresolved rules, and Update rules are not shown as create options.
+- The separate Owner Dependency Matrix has been removed from the report. Each actionable recommendation instead carries its verified Owner work-item identity and status.
+- Methodology inventory and internal compatibility/diagnostic sections are hidden from the developer-facing report.
+- Guidance is read from table_1.guidance_md and table_1.guidance_md_fa. The legacy PDF availability flag is no longer used to represent Markdown availability.
+- Markdown is sanitized before rendering. Persian guidance is rendered RTL and English guidance LTR.
+
+### 25.2 Explicit PB/SB creation
+
+- pulsar.fn_colony_create_table1_backlog_item(bigint, integer, bigint) creates one explicitly selected, owner-dependent Table 1 Insert work product in PB or SB.
+- The function revalidates the project, exact Table 1 rule, Owner work record, parent PB context, and duplicate state.
+- PB children are linked through c_pb_parent_id; SB items are linked to their parent PB through c_pb_id.
+- The generic creation function is registered as an internal, disabled NewFunc entry. It is not directly invocable from a Panel.
+- The standard Function Panel selection API accepts the selected option codes, re-evaluates the current project state, and executes the creation operations in one transaction.
+- Repeated active matches return ALREADY_EXISTS; inactive-only matches are rejected rather than silently reactivated.
+- Multi-selection is currently allowed only for recommendations sharing the same verified Owner rule. Other combinations require separate decisions.
+
+### 25.3 Deliberate scope boundary
+
+This increment creates records only for Table 1 INSERT rules. Table 1 UPDATE rules are not displayed as create options and are not executed by the generic handler. Their update semantics, target record identity, state transition mapping, and completion evidence must be specified before an update workflow is enabled.
+
+### 25.4 Guidance schema
+
+The installation script adds guidance_md_fa if it is absent. Existing English and Persian Markdown content is read at runtime; this implementation does not rewrite or seed the guidance text.
+
+### 25.5 Verification
+
+The source changes and a backend test for generic Table 1 PB/SB creation have been committed. The newly added test, complete backend suite, frontend build, SQL installation, and live Function Panel interaction have not yet been executed against the local environment.
 
 ## 24. Implementation Status — 2026-12-11
 
