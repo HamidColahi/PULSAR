@@ -59,7 +59,7 @@ The standard Panel remains responsible for invocation, access control, parameter
 
 The current implementation preserves the standard Function Panel and read-only pulsar.fn_colony_guidance entry point. The developer-facing Rule Evaluation Matrix now contains only currently actionable recommendations; blocked, invalid, duplicate, unresolved, and non-creation Update rules are excluded from that table. The Owner Dependency Matrix is no longer presented as a separate diagnostic table; verified Owner work-item information is attached to each recommendation.
 
-The existing Inception and Primary Use Case handlers remain supported. Other owner-dependent Table 1 INSERT rules can be offered as selectable PB/SB creation options when an active Owner record exists and no matching record is present. The generic creation handler revalidates the rule, Owner, project, and parent PB context. Table 1 UPDATE rules are intentionally not offered as record-creation actions; a separate, evidence-based update workflow remains outside this increment.
+The existing Inception and Primary Use Case handlers remain supported. Other owner-dependent Table 1 rules can be offered as selectable PB/SB planning options when the active Owner work item satisfies the declared Start State and no matching planning record exists. The Table 1 Action describes the work to be performed (for example, Insert or Update); selecting the recommendation creates a PB/SB planning record for that work. The generic creation handler revalidates the rule, Owner, Start State, project, and parent PB context.
 
 ### 3.3 Separation of responsibilities
 
@@ -235,7 +235,7 @@ These are proposed evaluator statuses, not new Colony states. They must not be w
 
 ### 6.4 Matrix result
 
-The internal evaluator may classify rules as eligible, conditional, blocked, duplicate, unresolved, or not applicable. The developer-facing rule_evaluation_matrix, however, is intentionally a concise action list: it contains only eligible, currently selectable PB/SB INSERT recommendations. Invalid, blocked, duplicate, unresolved, satisfied, and UPDATE rules are omitted because they do not represent a usable create decision. The Owner work item and recommendation rationale are included with each displayed row. Diagnostic inventories are not exposed as a methodology-training report.
+The internal evaluator may classify rules as eligible, conditional, blocked, duplicate, unresolved, or not applicable. The developer-facing rule_evaluation_matrix, however, is intentionally a concise action list: it contains only eligible, currently selectable PB/SB planning recommendations. Invalid, blocked, duplicate, unresolved, satisfied, and Start-State-mismatched rules are omitted because they do not represent a usable next decision. Table 1 Action remains the work instruction, not the database operation used to create the planning record. The Owner work item and recommendation rationale are included with each displayed row. Diagnostic inventories are not exposed as a methodology-training report.
 
 ## 7. Development Options and Recommendation Contract
 
@@ -305,7 +305,7 @@ The user should not be required to understand internal rule mechanics to make a 
 
 ### 9.1 Interaction
 
-The standard Function Panel result presents each eligible PB/SB INSERT option with a checkbox. The developer can check one or more options and invoke one explicit Create selected PB/SB records action. Multi-selection is enabled only for options that share a verified Owner record and are therefore sibling planning records in the current implementation.
+The standard Function Panel result presents each eligible PB/SB planning option with a checkbox. The developer can check one or more options and invoke one explicit Create selected PB/SB records action. Multi-selection is enabled only for options that share a verified Owner record and are therefore sibling planning records in the current implementation.
 
 The interface must distinguish:
 
@@ -691,7 +691,7 @@ The latest implementation increment addresses the requested developer-facing rep
 
 ### 25.2 Explicit PB/SB creation
 
-- pulsar.fn_colony_create_table1_backlog_item(bigint, integer, bigint) creates one explicitly selected, owner-dependent Table 1 Insert work product in PB or SB.
+- pulsar.fn_colony_create_table1_backlog_item(bigint, integer, bigint) creates one explicitly selected, owner-dependent Table 1 planning work item in PB or SB after verifying the declared Start State.
 - The function revalidates the project, exact Table 1 rule, Owner work record, parent PB context, and duplicate state.
 - PB children are linked through c_pb_parent_id; SB items are linked to their parent PB through c_pb_id.
 - The generic creation function is registered as an internal, disabled NewFunc entry. It is not directly invocable from a Panel.
@@ -701,7 +701,7 @@ The latest implementation increment addresses the requested developer-facing rep
 
 ### 25.3 Deliberate scope boundary
 
-This increment creates records only for Table 1 INSERT rules. Table 1 UPDATE rules are not displayed as create options and are not executed by the generic handler. Their update semantics, target record identity, state transition mapping, and completion evidence must be specified before an update workflow is enabled.
+This increment creates PB/SB planning records for eligible Table 1 rules whose Owner and Start State conditions are verified. The Table 1 Action is the work to be performed on the inquiry/product and is preserved in the generated work-item description. The handler does not execute the business Update/Insert action itself; the developer completes that work through the existing PB/SB workflow.
 
 ### 25.4 Guidance schema
 
@@ -724,7 +724,7 @@ The first code increment has been committed to the feature/colony-deterministic-
 | Project evidence | Exact PB/SB Colony reference tuples are matched against the current project records. PB record duplicate detection is project-wide; SB evidence is scoped to the selected parent PB when supplied. Active and inactive matches are distinguished; inactive-only matches remain unresolved pending a reactivation/supersession policy. |
 | Owner graph | Owner references and owner-record evidence are exposed. The semantic Inception root is distinguished from unassigned Owner links, and recursive Owner-chain cycles are detected. Missing, invalid, self-referencing, cyclic, or unpopulated relationships are not silently repaired. |
 | State semantics | PB management status and SB lifecycle-state identifiers are not equated with textual Table 1 states. Rules requiring an unsupported state mapping remain unresolved. |
-| Decision options | Existing Inception/Primary Use Case actions remain supported. Other owner-dependent Insert rules are selectable when their active Owner work record exists and no matching PB/SB record exists. Update rules are excluded from record creation. |
+| Decision options | Existing Inception/Primary Use Case actions remain supported. Other owner-dependent rules are selectable when the verified Owner work item satisfies the declared Start State and no matching PB/SB planning record exists. Table 1 Action is preserved as the developer's work instruction. |
 | Multi-selection API | Accepts a list of action codes, revalidates the full selection, requires explicit pairwise compatibility evidence, and executes approved handlers in one transaction. |
 | Standard Function Panel UI | Compact horizontally scrollable Rule Evaluation Matrix, Markdown guidance in RTL/LTR, concise Owner work-item context, and checkbox-based Create selected PB/SB records action. The separate Owner Dependency Matrix is removed. No dedicated Colony launcher or parallel workspace is introduced. |
 | NewFunc registration | Internal legacy, matrix, and generic PB/SB creation functions are registered as disabled; fn_colony_guidance remains the active Panel entry point. |
@@ -735,13 +735,13 @@ The first code increment has been committed to the feature/colony-deterministic-
 1. The repository's previous table_1 DDL did not contain owner_row_no or guidance_md. The new SQL source and migration path add these columns, but no Owner mapping values are seeded by this implementation.
 2. The current matrix therefore reports Ownerless/root rows and unresolved dependencies. The methodology owner must validate and populate the approved Owner graph before dependent options can become eligible.
 3. The current PB schema has a management status, while the SB schema has both a management status and a numeric lifecycle-state reference. Neither is automatically equivalent to the full set of Table 1 textual Start State and Final State values.
-4. Generic creation is enabled only for owner-dependent Table 1 Insert rules. Update rules are deliberately excluded because their target-record identity and state-transition semantics require a separate approved workflow.
+4. Generic creation is enabled for owner-dependent Table 1 planning rules when the declared Start State matches the verified Owner work-item status and no matching planning record exists. Table 1 Action (Insert, Update, or another declared action) is stored as the work instruction; it is not interpreted as the PB/SB database insert/update operation.
 5. Multi-selection is currently allowed only for options that share the same verified Owner rule. Other combinations are rejected and must be handled as separate decisions.
 6. The full SB-owner detail-completion workflow, evidence-based Update transition execution, and maintenance/support re-entry still require their own methodology and schema contracts.
 
 ### 24.3 Database deployment order
 
-1. SQL/pulsar.fn_colony_guidance.sql — installs the Table 1 bilingual Markdown schema, legacy evaluator, matrix evaluator, generic PB/SB Insert creation handler, and public wrapper.
+1. SQL/pulsar.fn_colony_guidance.sql — installs the Table 1 bilingual Markdown schema, legacy evaluator, actionable rule evaluator, generic PB/SB planning creation handler, and public wrapper.
 2. SQL/colony_multi_layer_decision_engine_newfunc.sql — registers the functions and refreshes the active Function definition metadata.
 3. SQL/colony_guidance_panel_bindings.sql — reapplies the explicit standard Panel bindings for p_c_project_id and p_c_pb_id.
 4. SQL/colony_guidance_presentation.sql — installs the bilingual structured-report matrix presentation.
