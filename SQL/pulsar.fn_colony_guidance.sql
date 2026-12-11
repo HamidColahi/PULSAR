@@ -689,7 +689,8 @@ BEGIN
     SELECT *
     INTO v_rule
     FROM pulsar.table_1
-    WHERE row_no = p_table1_row_no;
+    WHERE row_no = p_table1_row_no
+    FOR SHARE;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Table 1 row % does not exist.', p_table1_row_no;
@@ -710,7 +711,8 @@ BEGIN
     SELECT *
     INTO v_owner_rule
     FROM pulsar.table_1
-    WHERE row_no = v_rule.owner_row_no;
+    WHERE row_no = v_rule.owner_row_no
+    FOR SHARE;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Owner Table 1 row % does not exist.', v_rule.owner_row_no;
