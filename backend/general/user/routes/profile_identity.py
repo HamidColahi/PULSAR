@@ -173,8 +173,9 @@ def _build_where(
     for index, item in enumerate(payload.filters):
         if item.field not in FIELD_SQL:
             raise HTTPException(status_code=422, detail=f"Unsupported search field: {item.field}")
-        expression = FIELD_SQL[item.field].replace(":filter_value", f":{bind_name}")
+
         bind_name = f"filter_{index}"
+        expression = FIELD_SQL[item.field].replace(":filter_value", f":{bind_name}")
 
         if item.operator in {"is_true", "is_false"}:
             if item.field != "user_active":
