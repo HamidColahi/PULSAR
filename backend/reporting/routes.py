@@ -717,13 +717,11 @@ async def update_report_page_configuration(
 
     if payload.is_enabled:
         permission_definitions = [
-            ("REPORT.DESIGN.DELETE", "Delete users reports", "Delete reports created by other users for this page."),
+            ("REPORT.DESIGN.DELETE", "Delete users reports", "Delete reports created by other users."),
             ("REPORT.FILTER.ADVANCED", "Use advanced report filters", "Use nested AND/OR groups and advanced filter logic."),
             ("REPORT.FILTER.SQL", "Use SQL report filters", "Write restricted WHERE predicates using searchable fields of the current Grid."),
+            ("REPORT.PUBLIC.PUBLISH", "Publish public reports", "Publish reports as public where the Report Generator configuration permits it."),
         ]
-        permission_definitions.append(
-            ("REPORT.PUBLIC.PUBLISH", "Publish public reports", "Publish reports as public for this Report Generator page.")
-        )
 
         for code, title, description in permission_definitions:
             await session.execute(
@@ -733,9 +731,6 @@ async def update_report_page_configuration(
                     (
                         permission_code,
                         permission_title,
-                        page_key,
-                        scope_type,
-                        scope_key,
                         permission_desc,
                         is_active,
                         created_by,
@@ -745,49 +740,21 @@ async def update_report_page_configuration(
                     (
                         :permission_code,
                         :permission_title,
-                        :page_key,
-                        'PAGE',
-                        :page_key,
                         :permission_desc,
                         TRUE,
                         :user_id,
                         CURRENT_TIMESTAMP
                     )
-                    ON CONFLICT DO NOTHING
+                    ON CONFLICT (permission_code) DO NOTHING
                     """
                 ),
                 {
                     "permission_code": code,
                     "permission_title": title,
-                    "page_key": page_key,
                     "permission_desc": description,
                     "user_id": str(current_user.id),
                 },
             )
-
-    await session.execute(
-        text(
-            """
-            UPDATE pulsar.t_permission
-            SET
-                is_active = :is_enabled,
-                updated_by = :user_id,
-                updated_at = CURRENT_TIMESTAMP
-            WHERE page_key = :page_key
-              AND permission_code IN (
-                    'REPORT.PUBLIC.PUBLISH',
-                    'REPORT.DESIGN.DELETE',
-                    'REPORT.FILTER.ADVANCED',
-                    'REPORT.FILTER.SQL'
-              )
-            """
-        ),
-        {
-            "page_key": page_key,
-            "is_enabled": payload.is_enabled,
-            "user_id": str(current_user.id),
-        },
-    )
 
     await session.commit()
     return {
