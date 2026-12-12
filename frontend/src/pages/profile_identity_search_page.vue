@@ -5,7 +5,7 @@ Modified: 2026-12-12 (Asia/Baku)
 In collaboration with GPT4 Chat Assistant: Bahram
 -->
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { darkMode, language } from '@/stores/uiStore'
 import { useTranslation } from '@/composables/useTranslation'
 import TopControls from '@/components/top_controls.vue'
