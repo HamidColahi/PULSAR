@@ -197,6 +197,8 @@ async def create_profile_access_request(
     session: AsyncSession = Depends(get_audited_session),
 ):
     await _require_profile_admin(session, profile_id, current_user)
+    if not payload.reason.strip():
+        raise HTTPException(status_code=422, detail="A non-empty request reason is required.")
 
     if payload.request_type == "PAGE_ACCESS":
         if not payload.page_key or payload.permission_code:
@@ -216,10 +218,10 @@ async def create_profile_access_request(
                 detail="Requested page access flags must be boolean.",
             )
     else:
-        if not payload.permission_code or payload.page_key:
+        if not payload.permission_code:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="PERMISSION requires permission_code and must not include page_key.",
+                detail="PERMISSION requires permission_code; page_key may identify a page-scoped permission.",
             )
         if payload.requested_access:
             raise HTTPException(
@@ -441,6 +443,7 @@ async def fulfill_system_access_request(
             session=session,
             user_id=str(request_row["c_target_user_id"]),
             permission_code=request_row["permission_code"],
+            page_key=request_row["page_key"],
         )
     else:
         verification = await session.execute(
