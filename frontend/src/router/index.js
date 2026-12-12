@@ -48,8 +48,10 @@ const routes = [
     name: 'ProfileCreate',
     component: () =>
       import('@/pages/profile_create_page.vue'),
+    // Profile creation is the first step of public registration.
+    // The user account is created afterward through /register.
     meta: {
-      requiresAuth: true
+      requiresAuth: false
     }
   },
   {
@@ -173,7 +175,7 @@ router.afterEach((to, from, failure) => {
 // Important Learning Points
 // ----------------------------------------
 // 1. Dynamic pages require authentication.
-// 2. Dashboard and profile creation require authentication.
+// 2. Dashboard requires authentication; profile creation is public onboarding.
 // 3. Route query data remains available to dynamic_page.vue.
 // 4. selected_record and context are transported through the route
 //    without router-level interpretation.
