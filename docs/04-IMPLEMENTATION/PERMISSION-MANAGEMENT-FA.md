@@ -24,7 +24,7 @@
 | `permission_id` | شناسه داخلی تعریف |
 | `permission_code` | کد یکتای مجوز |
 | `permission_title` | عنوان نمایشی |
-| `permission_desc` | توضیحات |
+| `permission_desc` | توضیحات انگلیسی |\n| `permission_desc_fa` | ترجمه فارسی توضیحات؛ برای تمام مجوزها الزامی است |
 | `is_active` | فعال یا غیرفعال بودن تعریف |
 | `created_by`, `created_at` | اطلاعات ایجاد |
 | `updated_by`, `updated_at` | اطلاعات ویرایش |
@@ -163,7 +163,7 @@ SELECT set_config('pulsar.log_ip', '<DEPLOYMENT_CLIENT_IP>', FALSE);
 
 پس از Migration، در صورت نصب این قابلیت‌ها فایل‌های `SQL/grid_inline_edit_and_bulk_delete.sql`، `SQL/function_onboarding_permission.sql` و `SQL/colony_guidance_access.sql` را اجرا کنید و سپس از فایل Bootstrap به‌روزشده استفاده کنید. Bootstrap مدیر امنیتی اولیه باید بعد از Migration 003 اجرا شود.
 
-## ۸. مسیر معماری
+پس از Migration 003، فایل `SQL/004_permission_description_persian.sql` را یک بار اجرا کنید. این فایل ستون `permission_desc_fa` را اضافه می‌کند، توضیحات فارسی مجوزهای موجود را ثبت می‌کند و در صورت باقی‌ماندن هر مجوز بدون ترجمه، با خطا متوقف می‌شود. Seedهای به‌روزشده نیز توضیحات فارسی مجوزهای جدید را ثبت می‌کنند.\n\n## ۸. مسیر معماری
 
 ```text
 PermissionManager.vue
