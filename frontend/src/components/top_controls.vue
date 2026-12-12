@@ -1006,6 +1006,8 @@ onMounted(async () => {
   updateAIAvatarTitle()
   await updateDocumentationTitle()
   await updateNavigationTitle()
+  await updateAdministrationMenuTitles()
+  document.addEventListener('click', closeAdminMenuOnOutsideClick)
   await loadUserPermissions()
   await loadSupportUnreadCount()
   await loadSupportPageStatus()
