@@ -470,6 +470,11 @@ async def update_profile_identity(
     session: AsyncSession = Depends(get_audited_session),
 ):
     await _require_profile_admin(session, profile_id, current_user)
+    if any((payload.first_name, payload.last_name, payload.birth_date, payload.national_id)):
+        raise HTTPException(
+            status_code=422,
+            detail="Personal identity fields cannot be changed through the organization profile.",
+        )
     values = _identity_values(payload)
     await session.execute(
         text(
@@ -565,7 +570,7 @@ async def update_profile_contact_data(
         ),
         {
             "profile_id": str(profile_id),
-            "contact_data": __import__("json").dumps(contact_data),
+            "contact_data": json.dumps(contact_data),
             "actor_id": str(current_user.id),
         },
     )
