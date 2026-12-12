@@ -23,6 +23,7 @@ const { translate } = useTranslation()
 const translations = ref({})
 const externalComponents = ref([])
 const workspace = ref(null)
+const workspaceExpanded = ref(false)
 const workspaceError = ref('')
 const externalComponentsError = ref(null)
 const administrationPermissions = ref(new Set())
@@ -206,54 +207,74 @@ loadAdministrationCapabilities()
         {{ externalComponentsError }}
       </div>
       <section v-if="workspace" class="pulsar-surface dashboard-panel mb-4 p-4 sm:p-5">
-        <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 class="text-base font-bold text-label">{{ t('onboarding.workspace.title', 'My Workspace') }}</h2>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 class="text-base font-bold text-label">{{ t('onboarding.workspace.title', 'My Workspace') }}</h2>
+              <span class="text-xs font-semibold text-label">{{ workspace.full_name || workspace.email }}</span>
+              <span class="text-xs text-muted">{{ workspace.profile_title }}</span>
+            </div>
             <p class="mt-1 text-xs text-muted">{{ t('onboarding.workspace.subtitle', 'Your personal identity and profile responsibilities') }}</p>
           </div>
-          <span class="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-            {{ workspace.profile_role }}
-          </span>
-        </div>
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <div class="rounded-xl border border-border bg-panel/60 p-4">
-            <div class="text-xs font-semibold uppercase tracking-wide text-muted">{{ t('onboarding.personal_identity', 'Personal identity') }}</div>
-            <div class="mt-2 text-sm font-semibold text-label">{{ workspace.full_name || workspace.email }}</div>
-            <div class="mt-1 text-xs text-muted">{{ workspace.email }}</div>
-            <div class="mt-3 text-xs text-muted">{{ t('onboarding.personal_identity.description', 'Your personal account identity is separate from your organization profile.') }}</div>
+          <div class="flex shrink-0 items-center gap-2">
+            <span class="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+              {{ workspace.profile_role }}
+            </span>
             <button
               type="button"
-              class="mt-3 rounded-lg bg-primary/10 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-primary/15"
-              @click="router.push('/profile')"
+              class="flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted transition hover:border-primary hover:text-primary"
+              :aria-expanded="workspaceExpanded"
+              :aria-label="workspaceExpanded ? 'Collapse My Workspace' : 'Expand My Workspace'"
+              :title="workspaceExpanded ? 'Collapse My Workspace' : 'Expand My Workspace'"
+              @click="workspaceExpanded = !workspaceExpanded"
             >
-              {{ t('onboarding.complete_identity', 'Complete personal identity') }}
+              <svg class="h-4 w-4 transition-transform duration-200" :class="{ 'rotate-180': workspaceExpanded }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
             </button>
           </div>
-          <div class="rounded-xl border border-border bg-panel/60 p-4">
-            <div class="text-xs font-semibold uppercase tracking-wide text-muted">{{ t('onboarding.my_profile', 'My Profile') }}</div>
-            <div class="mt-2 text-sm font-semibold text-label">{{ workspace.profile_title }}</div>
-            <div class="mt-1 text-xs text-muted">{{ workspace.profile_type }} · {{ workspace.profile_sector }}</div>
-            <div class="mt-3 text-xs text-muted">
-              <template v-if="workspace.is_profile_admin">
-                {{ t('onboarding.profile_admin.description', 'As a profile administrator, you can manage profile administrators and submit access requests for members.') }}
-              </template>
-              <template v-else>
-                {{ t('onboarding.profile_member.description', 'You can maintain your personal identity. Profile administration is handled by the profile administrators.') }}
-              </template>
+        </div>
+        <div v-if="workspaceExpanded" class="mt-4">
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div class="rounded-xl border border-border bg-panel/60 p-4">
+              <div class="text-xs font-semibold uppercase tracking-wide text-muted">{{ t('onboarding.personal_identity', 'Personal identity') }}</div>
+              <div class="mt-2 text-sm font-semibold text-label">{{ workspace.full_name || workspace.email }}</div>
+              <div class="mt-1 text-xs text-muted">{{ workspace.email }}</div>
+              <div class="mt-3 text-xs text-muted">{{ t('onboarding.personal_identity.description', 'Your personal account identity is separate from your organization profile.') }}</div>
+              <button
+                type="button"
+                class="mt-3 rounded-lg bg-primary/10 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-primary/15"
+                @click="router.push('/profile')"
+              >
+                {{ t('onboarding.complete_identity', 'Complete personal identity') }}
+              </button>
             </div>
-            <button
-              v-if="workspace.is_profile_admin"
-              type="button"
-              class="mt-3 rounded-lg bg-primary/10 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-primary/15"
-              @click="router.push('/profile/governance')"
-            >
-              {{ t('onboarding.manage_profile', 'Profile administration') }}
-            </button>
+            <div class="rounded-xl border border-border bg-panel/60 p-4">
+              <div class="text-xs font-semibold uppercase tracking-wide text-muted">{{ t('onboarding.my_profile', 'My Profile') }}</div>
+              <div class="mt-2 text-sm font-semibold text-label">{{ workspace.profile_title }}</div>
+              <div class="mt-1 text-xs text-muted">{{ workspace.profile_type }} · {{ workspace.profile_sector }}</div>
+              <div class="mt-3 text-xs text-muted">
+                <template v-if="workspace.is_profile_admin">
+                  {{ t('onboarding.profile_admin.description', 'As a profile administrator, you can manage profile administrators and submit access requests for members.') }}
+                </template>
+                <template v-else>
+                  {{ t('onboarding.profile_member.description', 'You can maintain your personal identity. Profile administration is handled by the profile administrators.') }}
+                </template>
+              </div>
+              <button
+                v-if="workspace.is_profile_admin"
+                type="button"
+                class="mt-3 rounded-lg bg-primary/10 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-primary/15"
+                @click="router.push('/profile/governance')"
+              >
+                {{ t('onboarding.manage_profile', 'Profile administration') }}
+              </button>
+            </div>
           </div>
+          <p v-if="workspace.is_profile_admin" class="mt-3 rounded-lg border border-border bg-panel/60 px-3 py-2 text-xs text-muted">
+            {{ t('onboarding.menu.governance', 'Application menus and page permissions are managed only by the commercial system administrator. You may submit requests, but cannot edit user menus.') }}
+          </p>
         </div>
-        <p v-if="workspace.is_profile_admin" class="mt-3 rounded-lg border border-border bg-panel/60 px-3 py-2 text-xs text-muted">
-          {{ t('onboarding.menu.governance', 'Application menus and page permissions are managed only by the commercial system administrator. You may submit requests, but cannot edit user menus.') }}
-        </p>
       </section>
       <div v-else-if="workspaceError" class="mb-3 text-xs text-rose-500" role="status">
         {{ workspaceError }}
@@ -267,45 +288,6 @@ loadAdministrationCapabilities()
           { label: t('navigation.recent_pages', 'Recent pages'), value: navigation.recent.length }
         ]"
       />
-
-      <section v-if="hasAdministrationWorkspace" class="pulsar-surface dashboard-panel mb-4 p-4 sm:p-5">
-        <div class="mb-4">
-          <h3 class="text-base font-bold text-label">{{ t('administration.workspaceTitle', 'Administration Workspace') }}</h3>
-          <p class="mt-1 text-xs text-muted">{{ t('administration.workspaceSubtitle', 'Administrative capabilities available to your account') }}</p>
-        </div>
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          <article v-if="canManagePermissions" class="rounded-xl border border-border bg-panel/60 p-4">
-            <h4 class="text-sm font-semibold text-label">{{ t('administration.permissions', 'Permission Management') }}</h4>
-            <p class="mt-2 min-h-10 text-xs text-muted">{{ t('administration.permissionCapability', 'Manage permission definitions and user grants.') }}</p>
-            <button type="button" class="mt-3 w-full rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:opacity-90" @click="permissionManagerOpen = true">{{ t('administration.open', 'Open') }}</button>
-          </article>
-
-          <article v-if="canManageRenderer" class="rounded-xl border border-border bg-panel/60 p-4">
-            <h4 class="text-sm font-semibold text-label">{{ t('administration.renderer', 'Renderer Access Management') }}</h4>
-            <p class="mt-2 min-h-10 text-xs text-muted">{{ t('administration.rendererCapability', 'Manage Renderer access for authorized pages.') }}</p>
-            <div v-if="rendererAdminError" class="mt-3 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/20 dark:text-rose-300" role="status">
-              {{ rendererAdminError }}
-            </div>
-            <p v-else-if="!rendererAdminPages.length" class="mt-3 text-xs text-muted">
-              {{ t('administration.rendererNoPages', 'No pages are currently available within your Renderer administration scope.') }}
-            </p>
-            <div v-else class="mt-3 space-y-2">
-              <input v-model="rendererPageSearch" type="search" class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label" :placeholder="t('administration.searchPages', 'Search pages...')" />
-              <select v-model="selectedRendererPageKey" class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label">
-                <option value="">{{ t('administration.selectPage', 'Select a page') }}</option>
-                <option v-for="page in filteredRendererPages" :key="page.page_key" :value="page.page_key">{{ page.page_title }} · {{ page.page_key }}</option>
-              </select>
-              <button type="button" class="w-full rounded-lg border border-border px-3 py-2 text-xs font-semibold text-label hover:border-primary disabled:opacity-40" :disabled="!selectedRendererPageKey" @click="openRendererAccess">{{ t('administration.manageRendererAccess', 'Manage Renderer Access') }}</button>
-            </div>
-          </article>
-
-          <article v-if="canManageExternalComponentWorkspace" class="rounded-xl border border-border bg-panel/60 p-4">
-            <h4 class="text-sm font-semibold text-label">{{ t('administration.externalComponents', 'External Component Management') }}</h4>
-            <p class="mt-2 min-h-10 text-xs text-muted">{{ t('administration.externalCapability', 'Manage external component definitions and placements.') }}</p>
-            <button type="button" class="mt-3 w-full rounded-lg border border-border px-3 py-2 text-xs font-semibold text-label hover:border-primary" @click="router.push('/external-components')">{{ t('administration.open', 'Open') }}</button>
-          </article>
-        </div>
-      </section>
 
       <section v-if="specialPages.length" class="pulsar-surface dashboard-panel mb-4 p-4 sm:p-5">
         <div class="mb-3">
@@ -364,6 +346,45 @@ loadAdministrationCapabilities()
           <p v-else class="rounded-lg bg-panel px-3 py-5 text-center text-xs text-muted">{{ t('navigation.no_recent', 'Your recently visited pages will appear here.') }}</p>
         </section>
       </div>
+      <section v-if="hasAdministrationWorkspace" class="pulsar-surface dashboard-panel mb-4 p-4 sm:p-5">
+        <div class="mb-4">
+          <h3 class="text-base font-bold text-label">{{ t('administration.workspaceTitle', 'Administration Workspace') }}</h3>
+          <p class="mt-1 text-xs text-muted">{{ t('administration.workspaceSubtitle', 'Administrative capabilities available to your account') }}</p>
+        </div>
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <article v-if="canManagePermissions" class="rounded-xl border border-border bg-panel/60 p-4">
+            <h4 class="text-sm font-semibold text-label">{{ t('administration.permissions', 'Permission Management') }}</h4>
+            <p class="mt-2 min-h-10 text-xs text-muted">{{ t('administration.permissionCapability', 'Manage permission definitions and user grants.') }}</p>
+            <button type="button" class="mt-3 w-full rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:opacity-90" @click="permissionManagerOpen = true">{{ t('administration.open', 'Open') }}</button>
+          </article>
+
+          <article v-if="canManageRenderer" class="rounded-xl border border-border bg-panel/60 p-4">
+            <h4 class="text-sm font-semibold text-label">{{ t('administration.renderer', 'Renderer Access Management') }}</h4>
+            <p class="mt-2 min-h-10 text-xs text-muted">{{ t('administration.rendererCapability', 'Manage Renderer access for authorized pages.') }}</p>
+            <div v-if="rendererAdminError" class="mt-3 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/20 dark:text-rose-300" role="status">
+              {{ rendererAdminError }}
+            </div>
+            <p v-else-if="!rendererAdminPages.length" class="mt-3 text-xs text-muted">
+              {{ t('administration.rendererNoPages', 'No pages are currently available within your Renderer administration scope.') }}
+            </p>
+            <div v-else class="mt-3 space-y-2">
+              <input v-model="rendererPageSearch" type="search" class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label" :placeholder="t('administration.searchPages', 'Search pages...')" />
+              <select v-model="selectedRendererPageKey" class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label">
+                <option value="">{{ t('administration.selectPage', 'Select a page') }}</option>
+                <option v-for="page in filteredRendererPages" :key="page.page_key" :value="page.page_key">{{ page.page_title }} · {{ page.page_key }}</option>
+              </select>
+              <button type="button" class="w-full rounded-lg border border-border px-3 py-2 text-xs font-semibold text-label hover:border-primary disabled:opacity-40" :disabled="!selectedRendererPageKey" @click="openRendererAccess">{{ t('administration.manageRendererAccess', 'Manage Renderer Access') }}</button>
+            </div>
+          </article>
+
+          <article v-if="canManageExternalComponentWorkspace" class="rounded-xl border border-border bg-panel/60 p-4">
+            <h4 class="text-sm font-semibold text-label">{{ t('administration.externalComponents', 'External Component Management') }}</h4>
+            <p class="mt-2 min-h-10 text-xs text-muted">{{ t('administration.externalCapability', 'Manage external component definitions and placements.') }}</p>
+            <button type="button" class="mt-3 w-full rounded-lg border border-border px-3 py-2 text-xs font-semibold text-label hover:border-primary" @click="router.push('/external-components')">{{ t('administration.open', 'Open') }}</button>
+          </article>
+        </div>
+      </section>
+
     </main>
     <PermissionManager v-model="permissionManagerOpen" />
     <RendererAccessPanel :open="rendererAccessOpen" :page-key="selectedRendererPageKey" @close="rendererAccessOpen = false" />
