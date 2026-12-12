@@ -52,6 +52,14 @@ const routes = [
     }
   },
   {
+    path: '/profile/system-search',
+    name: 'profile-identity-search',
+    component: () => import('@/pages/profile_identity_search_page.vue'),
+    meta: {
+      requiresAuth: true
+    }
+  },
+  {
     path: '/profile/create',
     name: 'ProfileCreate',
     component: () =>
