@@ -1934,7 +1934,7 @@ def create_component_data_router(
 
         config_result = await session.execute(
             sql_text("""
-                SELECT grid_editable, is_readonly
+                SELECT grid_editable, is_readonly, visible_in_grid, aggregate_enabled
                 FROM pulsar.components_config
                 WHERE component_name = :component_name
                   AND field_name = :field_name
@@ -1951,6 +1951,8 @@ def create_component_data_router(
             field_config is None
             or field_config["grid_editable"] is not True
             or field_config["is_readonly"] is True
+            or field_config["visible_in_grid"] is not True
+            or field_config["aggregate_enabled"] is True
         ):
             raise HTTPException(
                 status_code=403,
