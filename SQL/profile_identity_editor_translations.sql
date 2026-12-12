@@ -69,6 +69,8 @@ VALUES
     ('identity.contacts_success', 'fa', 'نشانی‌ها و راه‌های ارتباطی با موفقیت ذخیره شدند.'),
     ('identity.contacts_error', 'en', 'Unable to save addresses and contacts.'),
     ('identity.contacts_error', 'fa', 'ذخیره نشانی‌ها و راه‌های ارتباطی انجام نشد.'),
+    ('common.back_to_dashboard', 'en', 'Back to dashboard'),
+    ('common.back_to_dashboard', 'fa', 'بازگشت به داشبورد'),
     ('profile.identity.title', 'en', 'Organization identity'),
     ('profile.identity.title', 'fa', 'اطلاعات هویتی سازمان'),
     ('profile.identity.organization_name', 'en', 'Legal organization name'),
