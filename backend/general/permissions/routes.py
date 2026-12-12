@@ -176,6 +176,43 @@ async def read_permission_catalog(
     return [dict(row) for row in result.mappings().all()]
 
 
+@router.get("/pages")
+async def read_manageable_pages(
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Return only pages that the caller may administer; global scope requires explicit confirmation."""
+    result = await session.execute(
+        text(
+            """
+            SELECT DISTINCT
+                dp.page_key,
+                COALESCE(NULLIF(BTRIM(dp."Page_desc"::TEXT), ''), dp.page_key) AS page_title
+            FROM pulsar.dynamic_page dp
+            WHERE EXISTS (
+                SELECT 1
+                FROM pulsar.t_permit_usracc admin_grant
+                INNER JOIN pulsar.t_permission admin_permission
+                    ON admin_permission.permission_code = admin_grant.permission_code
+                WHERE admin_grant.c_user_id = :user_id
+                  AND admin_grant.permission_code = 'SECURITY.PERMISSION.GRANT'
+                  AND admin_permission.is_active IS TRUE
+                  AND admin_grant.is_active IS TRUE
+                  AND admin_grant.valid_from <= CURRENT_TIMESTAMP
+                  AND (admin_grant.valid_until IS NULL OR CURRENT_TIMESTAMP < admin_grant.valid_until)
+                  AND (
+                        (admin_grant.page_key IS NULL AND admin_grant.global_confirmed IS TRUE)
+                        OR admin_grant.page_key = dp.page_key
+                  )
+            )
+            ORDER BY page_title, dp.page_key
+            """
+        ),
+        {"user_id": str(current_user.id)},
+    )
+    return [dict(row) for row in result.mappings().all()]
+
+
 @router.get("/me")
 async def read_my_permission_history(
     current_user: UserProfileResponse = Depends(get_current_user),
@@ -308,28 +345,17 @@ async def read_user_permission_history(
                   AND admin_grant.is_active IS TRUE
                   AND admin_grant.valid_from <= CURRENT_TIMESTAMP
                   AND (admin_grant.valid_until IS NULL OR CURRENT_TIMESTAMP < admin_grant.valid_until)
-                  AND EXISTS (
-                      SELECT 1
-                      FROM pulsar.t_permit_usracc target_grant
-                      WHERE target_grant.c_user_id = :target_user_id
-                        AND (
-                            (
-                                admin_grant.page_key IS NULL
-                                AND admin_grant.global_confirmed IS TRUE
-                            )
-                            OR (
-                                admin_grant.page_key IS NOT NULL
-                                AND target_grant.page_key = admin_grant.page_key
-                            )
-                        )
+                  AND (
+                        admin_grant.page_key IS NULL
+                        OR admin_grant.page_key IS NOT NULL
                   )
             )
             """
         ),
-        {"admin_user_id": str(current_user.id), "target_user_id": str(user_id)},
+        {"admin_user_id": str(current_user.id)},
     )
     if not bool(authority.scalar()):
-        raise HTTPException(status_code=403, detail="You are not authorized to view this user's grants.")
+        raise HTTPException(status_code=403, detail="Permission administration is not available to this user.")
 
     result = await session.execute(
         text(
