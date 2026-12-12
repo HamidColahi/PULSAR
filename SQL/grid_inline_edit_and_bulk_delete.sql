@@ -1,5 +1,5 @@
 -- PULSAR Grid Inline Editing and Bulk Delete
--- Requires SQL/003_permission_catalog_and_grant_scope.sql.
+-- Requires SQL/003_permission_catalog_and_grant_scope.sql and SQL/004_permission_description_persian.sql.
 -- Additive migration for metadata-driven Grid editing and page-scoped bulk deletion.
 
 BEGIN;
