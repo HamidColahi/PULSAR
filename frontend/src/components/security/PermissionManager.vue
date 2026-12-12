@@ -57,6 +57,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                   {{ permission.permission_code }} · {{ permission.localized_title || permission.permission_title }}
                 </option>
               </select>
+              <p v-if="selectedPermissionDescription" class="text-[10px] leading-5 text-muted">{{ selectedPermissionDescription }}</p>
               <p v-if="permissionQuery && !filteredManageableCatalog.length" class="text-[10px] text-muted">{{ labels.noPermissionMatches }}</p>
             </div>
 
@@ -122,6 +123,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                   <div class="min-w-0">
                     <div class="break-all text-xs font-semibold text-label">{{ grant.permission_code }}</div>
                     <div class="mt-0.5 text-[10px] text-muted">{{ grant.permission_title }} · {{ grant.page_key || labels.globalScope }}</div>
+                    <p v-if="localizedPermissionDescription(grant)" class="mt-1 text-[10px] leading-5 text-muted">{{ localizedPermissionDescription(grant) }}</p>
                   </div>
                   <span class="shrink-0 rounded-full px-2 py-0.5 text-[10px]" :class="grant.is_effective ? 'bg-emerald-100 text-emerald-700' : 'bg-hover text-muted'">
                     {{ grant.is_effective ? labels.active : labels.inactive }}
@@ -327,6 +329,17 @@ function formatDate(value) {
 
 const manageableCatalog = computed(() => catalog.value)
 
+const selectedPermissionDescription = computed(() => {
+  const permission = catalog.value.find(item => item.permission_code === permissionCode.value)
+  return permission ? localizedPermissionDescription(permission) : ''
+})
+
+function localizedPermissionDescription(permission) {
+  return language.value === 'fa'
+    ? (permission.permission_desc_fa || permission.permission_desc || '')
+    : (permission.permission_desc || permission.permission_desc_fa || '')
+}
+
 const canGrantGlobal = computed(() =>
   adminGrants.value.some(item =>
     item.page_key === null && item.global_confirmed === true
@@ -341,7 +354,8 @@ const filteredManageableCatalog = computed(() => {
       item.permission_code,
       item.localized_title,
       item.permission_title,
-      item.permission_desc
+      item.permission_desc,
+      item.permission_desc_fa
     ].filter(Boolean).join(' ').toLocaleLowerCase().includes(query)
   )
 })
