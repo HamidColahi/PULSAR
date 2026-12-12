@@ -156,6 +156,12 @@ WHERE page_access.page_key = 'page_external_component_manager'
         AND (existing.valid_until IS NULL OR CURRENT_TIMESTAMP < existing.valid_until)
   );
 
+DELETE FROM pulsar.translation_dictionary
+WHERE item_code IN (
+    'user_menu.system_administrator',
+    'user_menu.administration_workspace'
+);
+
 INSERT INTO pulsar.translation_dictionary
     (item_code, language_code, translated_text)
 VALUES
