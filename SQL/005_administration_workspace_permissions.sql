@@ -85,14 +85,14 @@ SELECT DISTINCT
     source_grant.c_user_id,
     capability.permission_id,
     capability.permission_code,
-    GREATEST(source_grant.valid_from, CURRENT_TIMESTAMP),
-    source_grant.valid_until,
+    CURRENT_TIMESTAMP,
+    NULL,
     TRUE,
     NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID,
     CURRENT_TIMESTAMP,
-    'Migrated from an effective SECURITY.PERMISSION.GRANT assignment to preserve Administration Workspace access.',
-    source_grant.page_key,
-    source_grant.global_confirmed
+    'Migrated from an effective SECURITY.PERMISSION.GRANT assignment to preserve Administration Workspace access; original grant scope remains separately enforced.',
+    NULL,
+    TRUE
 FROM pulsar.t_permit_usracc source_grant
 JOIN pulsar.t_permission source_permission
   ON source_permission.permission_code = source_grant.permission_code
@@ -112,7 +112,8 @@ WHERE source_grant.permission_code = 'SECURITY.PERMISSION.GRANT'
       FROM pulsar.t_permit_usracc existing
       WHERE existing.c_user_id = source_grant.c_user_id
         AND existing.permission_code = capability.permission_code
-        AND existing.page_key IS NOT DISTINCT FROM source_grant.page_key
+        AND existing.page_key IS NULL
+        AND existing.global_confirmed IS TRUE
         AND existing.is_active IS TRUE
         AND existing.valid_from <= CURRENT_TIMESTAMP
         AND (existing.valid_until IS NULL OR CURRENT_TIMESTAMP < existing.valid_until)
