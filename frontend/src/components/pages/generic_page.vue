@@ -170,7 +170,6 @@
               :has-retrieved="gridHasRetrieved"
               :can-inline-edit="props.c_page_update && !reportGeneratorEnabled"
               :can-bulk-delete="canBulkDelete && props.c_page_delete && !reportGeneratorEnabled"
-              :page-key="props.pageTitleKey"
               :scope-params="gridScopeParams"
               @row-selected="handleRowSelected"
               @bulk-deleted="handleBulkDeleted"
