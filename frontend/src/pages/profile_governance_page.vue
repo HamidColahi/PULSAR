@@ -6,13 +6,11 @@ In collaboration with GPT4 Chat Assistant: Bahram
 -->
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { darkMode, language } from '@/stores/uiStore'
 import { useTranslation } from '@/composables/useTranslation'
 import TopControls from '@/components/top_controls.vue'
 import axios from '@/utils/axiosInstance'
 
-const router = useRouter()
 const { translate } = useTranslation()
 const translations = ref({})
 const workspace = ref(null)
@@ -269,7 +267,7 @@ onMounted(async () => {
           </label>
           <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
             <p class="max-w-2xl text-xs text-muted">{{ t('profile.governance.menu_notice', 'This submits a request only. The commercial system administrator decides and applies menu and permission changes.') }}</p>
-            <button type="button" class="rounded-xl bg-button px-4 py-2 text-sm font-semibold text-button disabled:opacity-50" :disabled="saving || !selectedMemberId || !requestReason.trim() || (requestType === 'PAGE_ACCESS' ? (!pageKey.trim() || !hasRequestedAccess) : !permissionCode.trim())" @click="submitAccessRequest">
+            <button type="button" class="rounded-xl bg-button px-4 py-2 text-sm font-semibold text-button disabled:opacity-50" :disabled="saving || !selectedMemberId || requestReason.trim().length < 5 || (requestType === 'PAGE_ACCESS' ? (!pageKey.trim() || !hasRequestedAccess) : !permissionCode.trim())" @click="submitAccessRequest">
               {{ t('profile.governance.submit', 'Submit request') }}
             </button>
           </div>
