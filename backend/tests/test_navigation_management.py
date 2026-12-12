@@ -106,8 +106,8 @@ async def test_group_creation_requires_existing_parent_and_persists_metadata():
     )
     assert result == {"group_id": 42}
     assert session.committed is True
-    assert "INSERT INTO pulsar.t_navigation_group" in session.statements[1]
-    assert session.parameters[1]["group_code"] == "BUSINESS"
+    assert "INSERT INTO pulsar.t_navigation_group" in session.statements[2]
+    assert session.parameters[2]["group_code"] == "BUSINESS"
 
 
 @pytest.mark.asyncio
