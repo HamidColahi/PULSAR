@@ -1,77 +1,80 @@
 # PULSAR Administration Workspace
 
-- **Status:** Implemented; local end-to-end verification pending.
-- **Scope:** Central entry point for permission administration, Renderer access, and external component placement.
-- **Architecture:** Existing authorization services and management components are reused; this workspace does not create a parallel permission model.
+- **Status:** Implemented in the dashboard; local end-to-end verification pending.
+- **Scope:** Three independently authorized administration capabilities presented in one dashboard category.
+- **Architecture:** Existing management components and authorization services are reused. Each capability has its own catalog permission; existing page and grant scopes remain additional security boundaries.
 
-## Navigation
+## Dashboard placement
 
-The authenticated user chip in `top_controls.vue` exposes the **System Administrator** menu when the current user has at least one Administration capability:
+The Administration Workspace is a dedicated category on the authenticated Dashboard. It is not part of `top_controls.vue` and does not add another Navigation menu entry.
 
-- An effective `SECURITY.PERMISSION.GRANT` permission.
-- Active view access to `page_external_component_manager`.
-
-The menu contains one **Administration Workspace** action that routes to `/administration`. This is the single entry point for all three tools; the former Navigation → Administration workspace action is removed to avoid duplicate entry points. Other dynamic pages may continue to appear in the metadata-driven Navigation → Administration group.
-
-The old global Permission Management icon, page-level Renderer Access action in `generic_page.vue`, and Dashboard external-component shortcut remain removed. The page is an authenticated frontend route. Each management API continues to enforce its own server-side permission checks; hiding a menu entry is not treated as an authorization boundary. The user menu closes on outside click, Escape, or route change.
-
-## Required permissions
-
-The user menu is shown when at least one of the following capabilities is available. The workspace then displays only the sections the user can access:
-
-| Capability | Required authorization |
-|---|---|
-| Permission Management | Active, currently valid `SECURITY.PERMISSION.GRANT`. Page-scoped grants limit administration to their page scope. |
-| Renderer Access Management | Active, currently valid `SECURITY.PERMISSION.GRANT` for the target page, or a confirmed global grant. The page list is limited to eligible dynamic pages. |
-| External Component Management — view | Active `t_page_usracc` access to `page_external_component_manager` with `c_page_view = TRUE`. |
-| External Component Management — modify placements | The same page access with both `c_page_view = TRUE` and `c_page_update = TRUE`. |
-
-For unrestricted Permission Management and Renderer administration across all eligible pages, grant `SECURITY.PERMISSION.GRANT` globally with `page_key = NULL` and `global_confirmed = TRUE`. A NULL page key without explicit global confirmation is not a global grant. External Component Management remains independently controlled by the page access flags above; the global permission does not replace them.
-
-## Workspace sections
+The category contains three independently evaluated cards:
 
 1. **Permission Management** — opens the existing `PermissionManager.vue`.
-2. **Renderer Access Management** — choose a page covered by the caller's effective grant scope, then open `RendererAccessPanel.vue`.
-3. **External Component Management** — opens `/external-components`; view-only users can inspect metadata, while update controls remain disabled unless they hold update access.
+2. **Renderer Access Management** — searches and selects an authorized dynamic page, then opens `RendererAccessPanel.vue`.
+3. **External Component Management** — opens `/external-components`.
+
+Only cards whose capability permission is effective and whose underlying scope checks succeed are displayed. The legacy `/administration` URL redirects to `/dashboard`.
+
+## Capability permissions
+
+| Dashboard capability | Required permission | Additional authorization boundary |
+|---|---|---|
+| Permission Management | `SECURITY.PERMISSION.MANAGE` | `SECURITY.PERMISSION.GRANT` remains mandatory for grant operations and limits the target page/global scope. |
+| Renderer Access Management | `RENDERER.ACCESS.MANAGE` | `SECURITY.PERMISSION.GRANT` is also required for the selected page; Renderer type administration requires confirmed global grant scope. |
+| External Component Management | `EXTERNAL_COMPONENT.MANAGE` | Active `t_page_usracc` view access to `page_external_component_manager`; update operations additionally require `c_page_update = TRUE`. |
+
+All three capability permissions are independent catalog entries. They are intended to be granted explicitly and may be scoped globally or to a dynamic page according to the permission model. A NULL `page_key` is global only with `global_confirmed = TRUE`.
+
+The migration `SQL/005_administration_workspace_permissions.sql` creates the capability definitions and preserves existing effective access by migrating:
+- Existing `SECURITY.PERMISSION.GRANT` scopes to `SECURITY.PERMISSION.MANAGE` and `RENDERER.ACCESS.MANAGE`.
+- Existing active External Component Manager page-view access to `EXTERNAL_COMPONENT.MANAGE`.
+
+This compatibility migration does not broaden the existing page/grant scope. External Component Manager page flags remain independently enforced.
+
+## API enforcement
+
+- Permission catalog, manageable-page, user lookup, grant-history, grant creation, grant update, and revoke APIs require `SECURITY.PERMISSION.MANAGE`. Grant mutations continue to require the existing `SECURITY.PERMISSION.GRANT` scope.
+- Renderer administration APIs require `RENDERER.ACCESS.MANAGE` and retain the existing `SECURITY.PERMISSION.GRANT` page/global scope check.
+- External Component Manager APIs require `EXTERNAL_COMPONENT.MANAGE` and retain the existing page view/update checks.
+
+Dashboard visibility is a usability feature, not a security boundary. The backend independently enforces every capability and its underlying scope.
 
 ## Search and large lists
 
-- User lookup in Permission Management searches through the existing server endpoint using the entered name/email query.
-- Permission catalog search filters permission code, localized/title text, scope, subsystem, and page key.
-- Grant history search filters permission, scope/page, grantor/revoker, and reason for the selected user.
-- Renderer page selection searches page title and page key.
-- Renderer user lookup is server-side and paginated (50 users per page), searching full name, email, and user ID. The backend returns a total count and applies the permission-scope check before returning results.
-- External Component Management filters target pages, active component keys/tags/descriptions, and placement component/slot/type/order metadata.
+- Permission Management retains server-side user lookup and searchable permission catalog/history.
+- Renderer Access Management searches page title and page key before opening the existing paginated user-management panel.
+- External Component Management retains its existing page, component, and placement search facilities.
 
-## Backend/API changes
+## Deployment
 
-- `GET /renderer/admin/pages` returns only dynamic pages covered by the caller's effective `SECURITY.PERMISSION.GRANT` scope.
-- `GET /renderer/admin/access` accepts `page_key`, `search`, `limit`, and `offset`; results are paginated by user before expanding Renderer types.
-- `PUT /renderer/admin/access` retains its existing page-scoped authorization and audit behavior.
+After pulling the branch, back up the database and apply `SQL/005_administration_workspace_permissions.sql` once. In the same database session, set the active deployment actor and client IP before execution:
 
-## Translation migration
+```sql
+SELECT set_config('pulsar.log_user', '<ACTIVE_PULSAR_USER_UUID>', FALSE);
+SELECT set_config('pulsar.log_ip', '<DEPLOYMENT_CLIENT_IP>', FALSE);
+```
 
-After pulling the branch, run `SQL/navigation_metadata.sql` first. It maintains the metadata-driven navigation schema and removes the former Administration Workspace navigation action, leaving the user menu as the only workspace entry point. Then run `SQL/administration_navigation_translations.sql` to upsert English and Persian labels for the workspace and search controls. Neither migration grants permissions.
+The migration is additive. It does not remove `SECURITY.PERMISSION.GRANT` or existing page access assignments.
 
 ## Verification status
 
-Repository implementation is complete. The System Administrator user-menu entry and capability checks are implemented. The following still require local verification:
+Repository changes are committed. The following still require local verification:
 
-- Pull and build the frontend.
-- Run the translation SQL migration.
-- Confirm the Administration entry appears in the System Administrator user menu for users with at least one capability and is hidden for users without any capability.
-- Verify that Permission Management, Renderer Access, and External Component Management open with their expected authorization.
-- Test user search and pagination with more than 50 eligible users.
-- Verify search in permission definitions, grant history, pages, components, and placements.
+- Pull the branch and build the frontend.
+- Apply migration 005 once.
+- Confirm the dashboard category shows only the capabilities assigned to the signed-in user.
+- Confirm each API returns HTTP 403 when its capability permission is absent.
+- Confirm Permission Management and Renderer operations still enforce the original grant scopes.
+- Confirm External Component Manager still enforces independent page view/update flags.
 
 ## Implementation files
 
+- `frontend/src/pages/dashboard_page.vue`
 - `frontend/src/components/top_controls.vue`
-- `frontend/src/pages/administration_page.vue`
-- `frontend/src/components/navigation/NavigationSidebar.vue`
-- `frontend/src/components/navigation/NavigationGroup.vue`
-- `frontend/src/components/security/PermissionManager.vue`
-- `frontend/src/components/renderer/RendererAccessPanel.vue`
-- `frontend/src/pages/external_component_manager_page.vue`
+- `frontend/src/router/index.js`
+- `backend/general/permissions/routes.py`
 - `backend/renderer/routes.py`
-- `SQL/administration_navigation_translations.sql`
+- `backend/external_components/routes.py`
+- `backend/general/permissions/service.py`
+- `SQL/005_administration_workspace_permissions.sql`
