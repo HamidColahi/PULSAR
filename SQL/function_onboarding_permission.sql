@@ -10,6 +10,7 @@ INSERT INTO pulsar.t_permission
     permission_code,
     permission_title,
     permission_desc,
+    permission_desc_fa,
     is_active
 )
 VALUES
@@ -17,6 +18,7 @@ VALUES
     'FUNCTION.ONBOARDING.MANAGE',
     'Manage Function Onboarding',
     'Discover, validate, and configure registered PostgreSQL Functions for authorized PULSAR Panel use.',
+    'امکان شناسایی، اعتبارسنجی و پیکربندی فانکشن‌های ثبت‌شده PostgreSQL برای استفاده مجاز در پنل‌های PULSAR.',
     TRUE
 )
 ON CONFLICT DO NOTHING;
