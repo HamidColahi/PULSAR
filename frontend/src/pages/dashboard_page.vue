@@ -165,7 +165,7 @@ loadExternalComponents()
             <div class="mt-1 text-xs text-muted">{{ workspace.profile_type }} · {{ workspace.profile_sector }}</div>
             <div class="mt-3 text-xs text-muted">
               <template v-if="workspace.is_profile_admin">
-                {{ t('onboarding.profile_admin.description', 'As a profile administrator, you can manage profile information and submit access requests for its members.') }}
+                {{ t('onboarding.profile_admin.description', 'As a profile administrator, you can manage profile administrators and submit access requests for members.') }}
               </template>
               <template v-else>
                 {{ t('onboarding.profile_member.description', 'You can maintain your personal identity. Profile administration is handled by the profile administrators.') }}
