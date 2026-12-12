@@ -22,13 +22,14 @@ The implementation follows these rules:
 Apply:
 
 ```bash
+psql -d <database> -f SQL/003_permission_catalog_and_grant_scope.sql
 psql -d <database> -f SQL/grid_inline_edit_and_bulk_delete.sql
 ```
 
 The migration adds:
 
 - `pulsar.components_config.grid_editable BOOLEAN NOT NULL DEFAULT FALSE`
-- Page-scoped `GRID.BULK_DELETE` permission definitions for registered pages.
+- One unique `GRID.BULK_DELETE` catalog definition. The page scope is selected on each user grant in `t_permit_usracc`.
 - English and Persian dictionary entries for the new metadata, permission, and Grid actions.
 
 Enable inline editing for a field explicitly:
@@ -86,7 +87,7 @@ A request may contain at most 200 unique identities. Composite primary-key ident
 
 ## Operational Notes
 
-- Grant `GRID.BULK_DELETE` through Permission Management for each required page.
+- Grant the unique `GRID.BULK_DELETE` permission through Permission Management and choose the required `page_key` for each user assignment. A GLOBAL assignment requires the additional explicit confirmation.
 - Also grant ordinary page DELETE access; the new permission does not replace CRUD.
 - Existing fields remain non-editable until `grid_editable` is enabled.
 - Binary fields and primary-key fields cannot be edited inline.
