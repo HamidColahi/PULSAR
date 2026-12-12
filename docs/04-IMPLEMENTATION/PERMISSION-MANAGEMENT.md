@@ -91,7 +91,7 @@ If page context is missing, the resolver recognizes only a confirmed global gran
 - Administrators cannot grant, modify, or revoke their own grants through the Permission Manager API.
 - The Permission Management API does not reactivate a revoked global grant; a new grant with fresh explicit global confirmation is required.
 
-The backend enforces this policy for every mutation. Frontend filtering is not an authorization boundary.
+The backend enforces this policy for every mutation. Frontend filtering is not an authorization boundary. A duplicate active assignment in the same scope is rejected by PostgreSQL and returned by the API as HTTP 409.
 
 ## 6. API contract
 
