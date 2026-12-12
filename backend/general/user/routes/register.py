@@ -10,7 +10,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Depends, status
 from pydantic import BaseModel, Field
 from passlib.context import CryptContext
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -53,8 +53,9 @@ async def register_user(
                 detail="The selected profile does not exist.",
             )
 
+        normalized_email = register_req.email.strip().lower()
         existing_user = await db.scalar(
-            select(User).where(User.c_user_email == register_req.email)
+            select(User).where(func.lower(User.c_user_email) == normalized_email)
         )
         if existing_user is not None:
             raise HTTPException(
@@ -78,7 +79,7 @@ async def register_user(
         )
 
         user = User(
-            c_user_email=register_req.email.strip().lower(),
+            c_user_email=normalized_email,
             c_user_password=hash_password(register_req.password),
             profile_id=register_req.profile_id,
             c_user_active=True,
