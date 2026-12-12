@@ -63,7 +63,7 @@ const uiKeys = [
   'onboarding.personal_identity', 'onboarding.personal_identity.description',
   'onboarding.my_profile', 'onboarding.profile_admin.description',
   'onboarding.profile_member.description', 'onboarding.menu.governance',
-  'onboarding.manage_profile',
+  'onboarding.manage_profile', 'onboarding.complete_identity',
 ]
 
 async function loadTranslations() {
@@ -151,6 +151,13 @@ loadExternalComponents()
             <div class="mt-2 text-sm font-semibold text-label">{{ workspace.full_name || workspace.email }}</div>
             <div class="mt-1 text-xs text-muted">{{ workspace.email }}</div>
             <div class="mt-3 text-xs text-muted">{{ t('onboarding.personal_identity.description', 'Your personal account identity is separate from your organization profile.') }}</div>
+            <button
+              type="button"
+              class="mt-3 rounded-lg bg-primary/10 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-primary/15"
+              @click="router.push('/profile')"
+            >
+              {{ t('onboarding.complete_identity', 'Complete personal identity') }}
+            </button>
           </div>
           <div class="rounded-xl border border-border bg-panel/60 p-4">
             <div class="text-xs font-semibold uppercase tracking-wide text-muted">{{ t('onboarding.my_profile', 'My Profile') }}</div>
