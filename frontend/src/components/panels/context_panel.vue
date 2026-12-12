@@ -519,7 +519,10 @@ async function loadPageRecordCounts() {
   }
 
   const pages = accessList.value.filter(
-    item => item?.panelType === 'PAGE' && item?.panelKey
+    item =>
+      item?.panelType === 'PAGE' &&
+      item?.panelKey &&
+      !item?.routePath
   )
   const nextCounts = {}
 
