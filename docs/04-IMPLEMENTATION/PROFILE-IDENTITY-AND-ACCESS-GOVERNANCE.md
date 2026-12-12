@@ -1,6 +1,6 @@
 # Profile Identity, Membership, and Access Governance
 
-**Status:** Foundation migration committed; backend registration integration, management APIs, onboarding navigation, identity/profile data screens, and authorization tests remain in implementation.
+**Status:** Foundation migration, transaction-safe registration, profile administrator APIs, and profile access-request APIs committed. Onboarding navigation, identity/profile data screens, support authorization tests, and local integration verification remain pending.
 **Implementation branch:** `feature/colony-deterministic-guidance`
 **Database migration:** `SQL/profile_identity_access_foundation.sql`
 
@@ -29,8 +29,10 @@ When the first account registers for a profile, the registration transaction mus
 
 1. Lock the target `t_profile` row to serialize concurrent registrations.
 2. Insert the account.
-3. Insert `t_profile_user` with role `OWNER` if no active membership exists for that profile; otherwise insert role `MEMBER`.
+3. Insert `t_profile_user` with role `OWNER` if no active owner exists for that profile; otherwise insert role `MEMBER`.
 4. Commit the account and membership together.
+
+The current registration endpoint implements this transaction in `backend/general/user/routes/register.py`. It requires `SQL/profile_identity_access_foundation.sql` to have been applied first.
 
 The database migration backfills existing users. For each profile, the earliest account by `c_user_created_at` (then user UUID as a deterministic tie-breaker) becomes OWNER; remaining accounts become MEMBER.
 
@@ -61,7 +63,9 @@ Lifecycle:
 
 A request may also be cancelled while it is still pending. Approval is not itself an authorization grant. The commercial system administrator must configure the effective page access or permission through the existing administrative facilities and then mark the request fulfilled.
 
-Only active profile owners/administrators may create and view requests for their profile. Only the commercial system administrator may review or fulfill requests. All endpoints must derive the actor from the authenticated JWT; client-supplied actor IDs are never trusted.
+Only active profile owners/administrators may create and view requests for their profile. The API also supports member listing, administrator appointment/removal, a commercial-system review inbox, and review status changes. Only the commercial system administrator may review or fulfill requests. Fulfillment is rejected unless the requested page flags or permission are already effective for the target user. All endpoints derive the actor from the authenticated JWT; client-supplied actor IDs are never trusted.
+
+Backend implementation: `backend/general/user/routes/profile_governance.py`, registered in `backend/main.py`. System review currently uses the existing system-scoped `SECURITY.PERMISSION.GRANT` authority. Profile administration does not confer this authority.
 
 ## 5. Profile and personal identity separation
 
@@ -102,3 +106,8 @@ The backend is authoritative for list, detail, response, status, and attachment 
 7. **Support hardening:** audit all list/detail/attachment/status/response paths and verify two-user isolation with tests.
 
 Each phase must include English-only source comments, translations, database comments, backend authorization tests, and an implementation update in this document. Do not duplicate the archived PULSAR-COLONY sources.
+
+
+## 9. Current verification boundary
+
+The foundation migration and backend changes are committed to the implementation branch. They have not yet been executed or tested in the project owner's local PostgreSQL/Python environment. Apply the migration before exercising registration. Then run the focused backend tests and add coverage for first-user OWNER assignment, subsequent MEMBER assignment, concurrent first registrations, cross-profile administrator denial, profile-admin access-request restrictions, and fulfillment only after the actual access grant exists. The onboarding frontend and profile/personal identity CRUD are not yet implemented.
