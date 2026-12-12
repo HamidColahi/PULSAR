@@ -206,7 +206,7 @@ async def create_profile_access_request(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail="PAGE_ACCESS requires page_key and must not include permission_code.",
             )
-        allowed_access_keys = {"view", "insert", "update", "delete", "renderer"}
+        allowed_access_keys = {"view", "insert", "update", "delete"}
         if not payload.requested_access or not set(payload.requested_access).issubset(allowed_access_keys) or not any(payload.requested_access.values()):
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -460,7 +460,6 @@ async def fulfill_system_access_request(
                       AND (NOT COALESCE((CAST(:requested_access AS JSONB)->>'insert')::boolean, FALSE) OR ua.c_page_insert IS TRUE)
                       AND (NOT COALESCE((CAST(:requested_access AS JSONB)->>'update')::boolean, FALSE) OR ua.c_page_update IS TRUE)
                       AND (NOT COALESCE((CAST(:requested_access AS JSONB)->>'delete')::boolean, FALSE) OR ua.c_page_delete IS TRUE)
-                      AND (NOT COALESCE((CAST(:requested_access AS JSONB)->>'renderer')::boolean, FALSE) OR ua.c_page_renderer IS TRUE)
                 )
                 """
             ),
