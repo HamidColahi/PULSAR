@@ -588,6 +588,36 @@ const isAuthenticated = computed(() => {
   )
 })
 
+async function loadUserPermissions() {
+  if (!isAuthenticated.value) {
+    canViewSourceTrace.value = false
+    canViewSupportInbox.value = false
+    canViewDocumentation.value = false
+    return
+  }
+
+  try {
+    const response = await axios.get('/permissions/me')
+    const effectivePermissions = new Set(
+      (response.data || [])
+        .filter(grant => grant.is_effective === true)
+        .map(grant => grant.permission_code)
+    )
+
+    canViewSourceTrace.value = effectivePermissions.has('SOURCE_TRACE.VIEW')
+    canViewSupportInbox.value = effectivePermissions.has('SUPPORT.INBOX.VIEW')
+    canViewDocumentation.value = (
+      effectivePermissions.has('DOCUMENTATION.VIEW') ||
+      effectivePermissions.has('DOCUMENTATION.EDIT')
+    )
+  } catch (error) {
+    canViewSourceTrace.value = false
+    canViewSupportInbox.value = false
+    canViewDocumentation.value = false
+    console.warn('top_controls: failed to load user permissions', error)
+  }
+}
+
 async function loadSupportUnreadCount() {
   if (!isAuthenticated.value) {
     supportUnreadCount.value = 0
@@ -827,6 +857,7 @@ onMounted(async () => {
   updateAIAvatarTitle()
   await updateDocumentationTitle()
   await updateNavigationTitle()
+  await loadUserPermissions()
   await loadSupportUnreadCount()
   await loadSupportPageStatus()
   supportStatusRefreshHandle = window.setInterval(() => {
@@ -878,6 +909,7 @@ watch(
 watch(
   isAuthenticated,
   async authenticated => {
+    await loadUserPermissions()
     if (authenticated) {
       await loadSupportUnreadCount()
       await loadSupportPageStatus()
