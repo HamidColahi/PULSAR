@@ -59,6 +59,10 @@ const uiKeys = [
   'navigation.specialized_workspaces', 'navigation.specialized_workspaces.subtitle',
   'navigation.recent_description', 'navigation.no_recent',
   'navigation.visits', 'navigation.remove_favorite', 'navigation.workspace.loading',
+  'onboarding.workspace.title', 'onboarding.workspace.subtitle',
+  'onboarding.personal_identity', 'onboarding.personal_identity.description',
+  'onboarding.my_profile', 'onboarding.profile_admin.description',
+  'onboarding.profile_member.description', 'onboarding.menu.governance',
 ]
 
 async function loadTranslations() {
