@@ -36,6 +36,7 @@ const requestedAccess = ref({
 })
 
 const memberOptions = computed(() => members.value.filter(member => member.state === 'active'))
+const hasRequestedAccess = computed(() => Object.values(requestedAccess.value).some(Boolean))
 
 const translationKeys = [
   'profile.governance.title', 'profile.governance.subtitle',
@@ -268,7 +269,7 @@ onMounted(async () => {
           </label>
           <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
             <p class="max-w-2xl text-xs text-muted">{{ t('profile.governance.menu_notice', 'This submits a request only. The commercial system administrator decides and applies menu and permission changes.') }}</p>
-            <button type="button" class="rounded-xl bg-button px-4 py-2 text-sm font-semibold text-button disabled:opacity-50" :disabled="saving || !selectedMemberId || !requestReason.trim() || (requestType === 'PAGE_ACCESS' ? !pageKey.trim() : !permissionCode.trim())" @click="submitAccessRequest">
+            <button type="button" class="rounded-xl bg-button px-4 py-2 text-sm font-semibold text-button disabled:opacity-50" :disabled="saving || !selectedMemberId || !requestReason.trim() || (requestType === 'PAGE_ACCESS' ? (!pageKey.trim() || !hasRequestedAccess) : !permissionCode.trim())" @click="submitAccessRequest">
               {{ t('profile.governance.submit', 'Submit request') }}
             </button>
           </div>
