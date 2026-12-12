@@ -92,8 +92,6 @@ CREATE TABLE IF NOT EXISTS pulsar.t_profile_access_request
         CHECK (c_request_type IN ('PAGE_ACCESS', 'PERMISSION')),
     CONSTRAINT ck_profile_access_request_status
         CHECK (c_request_status IN ('PENDING', 'IN_REVIEW', 'APPROVED', 'REJECTED', 'FULFILLED', 'CANCELLED')),
-    CONSTRAINT ck_profile_access_request_target
-        CHECK (c_target_user_id IS NULL OR c_target_user_id IS NOT NULL),
     CONSTRAINT ck_profile_access_request_reason
         CHECK (NULLIF(BTRIM(c_request_reason), '') IS NOT NULL),
     CONSTRAINT ck_profile_access_request_subject
