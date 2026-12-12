@@ -623,6 +623,15 @@ async def update_navigation_group(
     session: AsyncSession = Depends(get_async_session),
 ):
     await _ensure_navigation_manager(session, str(current_user.id))
+    protected_group = await session.execute(
+        text("SELECT c_group_code FROM pulsar.t_navigation_group WHERE c_group_id = :group_id"),
+        {"group_id": group_id},
+    )
+    existing_code = protected_group.scalar()
+    if existing_code is None:
+        raise HTTPException(status_code=404, detail="Navigation group was not found.")
+    if str(existing_code).upper() == "GENERAL" and payload.group_code.strip().upper() != "GENERAL":
+        raise HTTPException(status_code=409, detail="The GENERAL fallback group code is reserved.")
     state = _validate_navigation_state(payload.state)
     if payload.parent_group_id == group_id:
         raise HTTPException(status_code=422, detail="A navigation group cannot be its own parent.")
@@ -680,6 +689,15 @@ async def deactivate_navigation_group(
     session: AsyncSession = Depends(get_async_session),
 ):
     await _ensure_navigation_manager(session, str(current_user.id))
+    group_code_result = await session.execute(
+        text("SELECT c_group_code FROM pulsar.t_navigation_group WHERE c_group_id = :group_id"),
+        {"group_id": group_id},
+    )
+    group_code = group_code_result.scalar()
+    if group_code is None:
+        raise HTTPException(status_code=404, detail="Navigation group was not found.")
+    if str(group_code).upper() == "GENERAL":
+        raise HTTPException(status_code=409, detail="The GENERAL fallback group cannot be deactivated.")
     usage = await session.execute(
         text(
             """
