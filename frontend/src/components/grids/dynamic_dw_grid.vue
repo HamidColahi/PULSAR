@@ -102,6 +102,22 @@ const props = defineProps({
   hasRetrieved: {
     type: Boolean,
     default: true
+  },
+  canInlineEdit: {
+    type: Boolean,
+    default: false
+  },
+  canBulkDelete: {
+    type: Boolean,
+    default: false
+  },
+  pageKey: {
+    type: String,
+    default: null
+  },
+  scopeParams: {
+    type: Object,
+    default: () => ({})
   }
 })
 
@@ -116,7 +132,8 @@ const emit = defineEmits([
   'filters-change',
   'search',
   'auto-retrieve-ready',
-  'update:auto-retrieve'
+  'update:auto-retrieve',
+  'bulk-deleted'
 ])
 
 
@@ -129,6 +146,13 @@ const domainOptionsMap = ref({})
 const domainOptionRefs = ref({})
 const selectedRowLocal = ref(null)
 const selectedIdentities = ref([])
+const inlineEdit = ref({ identity: null, field: null, value: null, original: null })
+const inlineSaving = ref(false)
+const inlineError = ref('')
+const bulkDeleting = ref(false)
+const bulkDeleteLabel = ref('Delete selected')
+const bulkDeleteConfirm = ref('Delete the selected records? This action cannot be undone.')
+const inlineSaveLabel = ref('Save cell')
 const selectionAnchor = ref(null)
 const sortSpec = ref([])
 const sortPreferenceReady = ref(false)
@@ -249,6 +273,112 @@ function selectRow(item, event) {
   emit('row-selected', item || null)
 }
 
+
+
+// --------------------------------------------------
+// Inline Grid Editing
+// --------------------------------------------------
+function canEditColumn(col) {
+  const meta = props.config?.fields?.[col.field] || {}
+  return props.canInlineEdit === true &&
+    meta.grid_editable === true &&
+    meta.is_readonly !== true &&
+    meta.aggregate_enabled !== true
+}
+
+function isEditingCell(item, col) {
+  return inlineEdit.value.identity === getRowIdentity(item) &&
+    inlineEdit.value.field === col.field
+}
+
+function startInlineEdit(item, col) {
+  if (!canEditColumn(col)) return
+  inlineError.value = ''
+  inlineEdit.value = {
+    identity: getRowIdentity(item),
+    field: col.field,
+    value: item?.[col.field] ?? '',
+    original: item?.[col.field] ?? ''
+  }
+}
+
+function updateInlineValue(value) {
+  inlineEdit.value = { ...inlineEdit.value, value }
+}
+
+function cancelInlineEdit() {
+  inlineEdit.value = { identity: null, field: null, value: null, original: null }
+  inlineError.value = ''
+}
+
+async function saveInlineEdit(item, col) {
+  if (!canEditColumn(col) || inlineSaving.value || !isEditingCell(item, col)) return
+  if (String(inlineEdit.value.value ?? '') === String(inlineEdit.value.original ?? '')) {
+    cancelInlineEdit()
+    return
+  }
+
+  const identity = getRowIdentity(item)
+  const name = componentName.value
+  if (!identity || !name || !props.pageKey) return
+
+  inlineSaving.value = true
+  inlineError.value = ''
+  try {
+    const response = await axios.put(
+      `/dw/${encodeURIComponent(name)}/grid/inline-update/${encodeURIComponent(identity)}`,
+      { field: col.field, value: inlineEdit.value.value },
+      { params: { ...(props.scopeParams || {}), page_key: props.pageKey } }
+    )
+    Object.assign(item, response.data || {})
+    cancelInlineEdit()
+  } catch (err) {
+    inlineError.value = err?.response?.data?.detail?.message ||
+      err?.response?.data?.detail ||
+      err?.message ||
+      'Cell update failed'
+  } finally {
+    inlineSaving.value = false
+  }
+}
+
+// --------------------------------------------------
+// Grid Bulk Delete
+// --------------------------------------------------
+async function deleteSelectedRows() {
+  if (
+    props.canBulkDelete !== true ||
+    selectedIdentities.value.length === 0 ||
+    bulkDeleting.value ||
+    !props.pageKey ||
+    !componentName.value
+  ) return
+
+  if (!window.confirm(bulkDeleteConfirm.value)) return
+
+  bulkDeleting.value = true
+  inlineError.value = ''
+  try {
+    const response = await axios.post(
+      `/dw/${encodeURIComponent(componentName.value)}/grid/bulk-delete`,
+      { identities: [...selectedIdentities.value] },
+      { params: { ...(props.scopeParams || {}), page_key: props.pageKey } }
+    )
+    selectedIdentities.value = []
+    selectedRowLocal.value = null
+    selectionAnchor.value = null
+    emit('selection-change', [], { replace: true })
+    emit('bulk-deleted', response.data || {})
+  } catch (err) {
+    inlineError.value = err?.response?.data?.detail?.message ||
+      err?.response?.data?.detail?.message_key ||
+      err?.response?.data?.detail ||
+      err?.message ||
+      'Bulk deletion failed'
+  } finally {
+    bulkDeleting.value = false
+  }
+}
 
 // --------------------------------------------------
 // Expanded Field
@@ -1204,14 +1334,20 @@ async function loadTranslations() {
   })
   translations.value = result
 
-  const [none, asc, desc, forced, selectedTotalLabel, allTotalLabel] = await Promise.all([
+  const [none, asc, desc, forced, selectedTotalLabel, allTotalLabel, inlineSave, bulkDelete, bulkConfirm] = await Promise.all([
     translate('pulsar.grid.sortNone', lang.value, 'Default'),
     translate('pulsar.grid.sortAscending', lang.value, 'Default'),
     translate('pulsar.grid.sortDescending', lang.value, 'Default'),
     translate('pulsar.grid.sortForced', lang.value, 'Default'),
     translate('pulsar.grid.selectedTotal', lang.value, 'Default'),
-    translate('pulsar.grid.allTotal', lang.value, 'Default')
+    translate('pulsar.grid.allTotal', lang.value, 'Default'),
+    translate('pulsar.grid.inline_save', lang.value, 'Default'),
+    translate('pulsar.grid.bulk_delete', lang.value, 'Default'),
+    translate('pulsar.grid.bulk_delete_confirm', lang.value, 'Default')
   ])
+  inlineSaveLabel.value = inlineSave || 'Save cell'
+  bulkDeleteLabel.value = bulkDelete || 'Delete selected'
+  bulkDeleteConfirm.value = bulkConfirm || 'Delete the selected records? This action cannot be undone.'
 
   footerLabels.value = {
     selectedTotal: selectedTotalLabel || 'Selected total',
@@ -1635,6 +1771,19 @@ onBeforeUnmount(() => {
             {{ filteredItems.length }}
             {{ translations.records || 'records' }}
           </span>
+          <button
+            v-if="!props.reportMode && props.canBulkDelete && selectedIdentities.length > 0"
+            type="button"
+            class="pulsar-action h-8 min-h-8 px-2 text-xs disabled:opacity-50"
+            :disabled="bulkDeleting"
+            :title="bulkDeleteLabel"
+            @click="deleteSelectedRows"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4" aria-hidden="true">
+              <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5" />
+            </svg>
+            <span>{{ bulkDeleteLabel }} ({{ selectedIdentities.length }})</span>
+          </button>
 
           <template v-if="!props.reportMode">
             <button
@@ -1724,6 +1873,10 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
+
+      <div v-if="inlineError" class="shrink-0 border-b px-3 py-2 text-xs text-red-600" style="border-color:var(--pulsar-level-border)" role="alert">
+        {{ inlineError }}
+      </div>
 
       <div
         class="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-auto overscroll-contain pb-2.5"
@@ -1860,17 +2013,71 @@ onBeforeUnmount(() => {
                   maxWidth: col.width_px + 'px'
                 }"
               >
-                <span
-                  class="block overflow-hidden text-ellipsis whitespace-nowrap"
-                  :title="String(formatValue(item, col) ?? '')"
-                >
-                  {{
-                    formatValue(
-                      item,
-                      col
-                    )
-                  }}
-                </span>
+                <div v-if="isEditingCell(item, col)" class="flex min-w-0 items-center gap-1" @click.stop>
+                  <select
+                    v-if="isDDLB(props.config?.fields?.[col.field])"
+                    class="min-w-0 w-full rounded border border-border bg-panel px-1.5 py-1 text-xs"
+                    :value="inlineEdit.value"
+                    @change="updateInlineValue($event.target.value)"
+                  >
+                    <option v-for="option in (domainOptionsMap[col.field] || [])" :key="String(option.value)" :value="option.value">
+                      {{ option.label }}
+                    </option>
+                  </select>
+                  <select
+                    v-else-if="String(props.config?.fields?.[col.field]?.control_type || '').toLowerCase() === 'boolean'"
+                    class="min-w-0 w-full rounded border border-border bg-panel px-1.5 py-1 text-xs"
+                    :value="String(inlineEdit.value)"
+                    @change="updateInlineValue($event.target.value === 'true')"
+                  >
+                    <option value="true">True</option>
+                    <option value="false">False</option>
+                  </select>
+                  <input
+                    v-else
+                    class="min-w-0 w-full rounded border border-border bg-panel px-1.5 py-1 text-xs"
+                    :type="['number','numeric','integer','decimal'].includes(String(props.config?.fields?.[col.field]?.control_type || '').toLowerCase()) ? 'number' : String(props.config?.fields?.[col.field]?.control_type || '').toLowerCase() === 'date' ? 'date' : 'text'"
+                    :value="inlineEdit.value"
+                    @input="updateInlineValue($event.target.value)"
+                    @keydown.enter.prevent="saveInlineEdit(item, col)"
+                    @keydown.esc.prevent="cancelInlineEdit"
+                  />
+                  <button
+                    type="button"
+                    class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-primary hover:bg-hover disabled:opacity-40"
+                    :disabled="inlineSaving"
+                    :title="inlineSaveLabel"
+                    :aria-label="inlineSaveLabel"
+                    @click.stop="saveInlineEdit(item, col)"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4" aria-hidden="true">
+                      <path d="M5 3h12l4 4v14H3V3h2Z" />
+                      <path d="M7 3v6h10V3M7 21v-8h10v8" />
+                    </svg>
+                  </button>
+                  <button type="button" class="text-muted hover:text-label" @click.stop="cancelInlineEdit" aria-label="Cancel">×</button>
+                </div>
+                <div v-else class="flex min-w-0 items-center gap-1">
+                  <span
+                    class="block min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
+                    :title="String(formatValue(item, col) ?? '')"
+                  >
+                    {{ formatValue(item, col) }}
+                  </span>
+                  <button
+                    v-if="canEditColumn(col)"
+                    type="button"
+                    class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted opacity-0 transition hover:bg-hover hover:text-primary group-hover:opacity-100 focus:opacity-100"
+                    :title="translations.edit || 'Edit'"
+                    :aria-label="translations.edit || 'Edit'"
+                    @click.stop="startInlineEdit(item, col)"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-3.5 w-3.5" aria-hidden="true">
+                      <path d="m16 3 5 5L8 21H3v-5L16 3Z" />
+                      <path d="m14 5 5 5" />
+                    </svg>
+                  </button>
+                </div>
               </td>
 
             </tr>
