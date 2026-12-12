@@ -89,7 +89,7 @@ If page context is missing, the resolver recognizes only a confirmed global gran
 - A page-scoped grant authorizes management only for grants on that exact page.
 - A page administrator cannot issue a global grant.
 - Administrators cannot grant, modify, or revoke their own grants through the Permission Manager API.
-- A revoked global grant cannot be reactivated through the same row; a new grant with fresh explicit global confirmation is required.
+- The Permission Management API does not reactivate a revoked global grant; a new grant with fresh explicit global confirmation is required.
 
 The backend enforces this policy for every mutation. Frontend filtering is not an authorization boundary.
 
