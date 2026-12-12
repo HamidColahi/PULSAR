@@ -3,7 +3,9 @@
 -- Modified: 2026-12-12 (Asia/Baku)
 -- In collaboration with GPT4 Chat Assistant: Bahram
 --
--- Apply after the existing permission/security seed migrations.
+-- Apply once after SQL/001_report_generator_security.sql. On a fresh install,
+-- run the updated Grid, Function Onboarding, and Colony permission seed scripts after this migration.
+-- On an existing installation, seed rows already present are migrated too.
 -- Existing global grants are migrated as explicitly confirmed because
 -- their former SYSTEM scope was an explicit administrative decision.
 -- Existing subsystem grants are expanded to their matching page grants.
