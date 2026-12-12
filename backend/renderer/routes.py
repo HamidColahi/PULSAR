@@ -255,9 +255,9 @@ async def list_renderer_admin_pages(
                     SELECT 1
                     FROM pulsar.t_permit_usracc AS grant_row
                     INNER JOIN pulsar.t_permission AS permission_row
-                        ON permission_row.permission_code = grant_row.permission_code
+                        ON permission_row.permission_id = grant_row.permission_id
                     WHERE grant_row.c_user_id = :user_id
-                      AND grant_row.permission_code = 'SECURITY.PERMISSION.GRANT'
+                      AND permission_row.permission_code = 'SECURITY.PERMISSION.GRANT'
                       AND permission_row.is_active IS TRUE
                       AND grant_row.is_active IS TRUE
                       AND grant_row.valid_from <= CURRENT_TIMESTAMP
@@ -277,9 +277,9 @@ async def list_renderer_admin_pages(
                     SELECT 1
                     FROM pulsar.t_permit_usracc capability_grant
                     INNER JOIN pulsar.t_permission capability_permission
-                        ON capability_permission.permission_code = capability_grant.permission_code
+                        ON capability_permission.permission_id = capability_grant.permission_id
                     WHERE capability_grant.c_user_id = :user_id
-                      AND capability_grant.permission_code = 'RENDERER.ACCESS.MANAGE'
+                      AND capability_permission.permission_code = 'RENDERER.ACCESS.MANAGE'
                       AND capability_permission.is_active IS TRUE
                       AND capability_grant.is_active IS TRUE
                       AND capability_grant.valid_from <= CURRENT_TIMESTAMP
