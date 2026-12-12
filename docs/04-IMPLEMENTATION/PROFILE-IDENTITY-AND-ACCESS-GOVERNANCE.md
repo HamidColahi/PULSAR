@@ -1,6 +1,6 @@
 # Profile Identity, Membership, and Access Governance
 
-**Status:** Profile membership/governance foundation and dashboard page-type restriction are implemented. The identity/credentials database foundation and commercial-system profile/user search plus CSV reporting API are committed. Identity/contact/document CRUD, document-type administration, review endpoints, frontend pages, and local integration verification remain pending.
+**Status:** Profile membership/governance foundation and dashboard page-type restriction are implemented. The identity/credentials database foundation, self/profile identity and contact read/write APIs, and commercial-system profile/user search plus CSV reporting API are committed. Dynamic document CRUD/review, managed-file attachment integration, frontend pages, and local integration verification remain pending.
 **Implementation branch:** `feature/colony-deterministic-guidance`
 **Database migration:** `SQL/profile_identity_access_foundation.sql`
 
@@ -150,7 +150,7 @@ Endpoints:
 - `POST /profile/system/search`: searches profile and account records with a free-text query, up to 20 structured filters, sorting, and pagination.
 - `POST /profile/system/search/report`: exports the same filtered result set as UTF-8 CSV (with BOM), limited to 5,000 rows per request.
 
-Search spans profile title/type/sector, account email/name/active state, personal and legal identifiers, economic and registration codes, JSONB contact data, descriptions, and registered document titles/numbers/types. Document status/type filters use correlated existence checks to avoid duplicate profile rows.
+Search spans profile title/type/sector, account email/name/active state, personal and legal identifiers, economic and registration codes, both personal and profile JSONB contact data, descriptions, and registered document titles/numbers/types. Document status/type filters use correlated existence checks to avoid duplicate profile rows.
 
 All search and report endpoints require the existing system-scoped `SECURITY.PERMISSION.GRANT` permission. This is intentionally conservative for the first API slice: profile administrators do not receive cross-profile search or reporting access. Search fields and sort expressions are allow-listed; user-provided field names are never interpolated into SQL. Search results and CSV reports include sensitive identity/contact data, so access remains restricted to authorized commercial-system operators and must be audited.
 
@@ -158,7 +158,7 @@ The search API is a backend foundation, not yet a complete search/reporting UI. 
 
 ## 13. Implementation boundary and next steps
 
-The current commit delivers database foundations and a protected search/report API. It does not yet deliver create/update endpoints for identity, contact, affiliation, document type, documents, attachments, or review decisions. Those must be implemented against the actual platform file-service contract and permission metadata rather than guessing file-table relationships or exposing public file URLs.
+The current commit delivers database foundations, self/profile identity and contact read/write endpoints, and a protected search/report API. It does not yet deliver CRUD endpoints for affiliations, document types, documents, managed-file attachments, or review decisions. Those must be implemented against the actual platform file-service contract and permission metadata rather than guessing file-table relationships or exposing public file URLs.
 
 Next implementation slices:
 1. Identity and contact CRUD with self/profile ownership enforcement.
