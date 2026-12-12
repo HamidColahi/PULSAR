@@ -550,6 +550,16 @@ async def update_permission_grant(
     if is_active is None:
         raise HTTPException(status_code=422, detail="is_active must be true or false.")
 
+    if (
+        grant["page_key"] is None
+        and grant["is_active"] is False
+        and is_active is True
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="A revoked global grant cannot be reactivated. Create a new grant with explicit global confirmation.",
+        )
+
     if "is_active" in changes:
         revoked_by = None if is_active else str(current_user.id)
         revoked_at = None if is_active else datetime.now(timezone.utc)
