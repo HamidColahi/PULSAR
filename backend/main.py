@@ -33,7 +33,6 @@ from admin.routes import (
 from general.user.routes.profile import (
     router as profile_router
 )
-)
 from general.user.routes.profile_governance import (
     router as profile_governance_router
 )
