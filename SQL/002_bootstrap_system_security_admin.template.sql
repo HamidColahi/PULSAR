@@ -7,7 +7,7 @@
 -- Replace all three placeholders before execution.
 -- The deployment actor must be an existing active PULSAR user.
 -- The initial administrator may be the same user or another user.
--- Run once, in the same database session, after migrations 001 and 003.
+-- Run once, in the same database session, after migrations 001, 003, 004, 005, and 006.
 -- ============================================================
 
 BEGIN;
@@ -17,6 +17,7 @@ DECLARE
     v_initial_admin_user UUID := '<INITIAL_ADMIN_USER_UUID>'::UUID;
     v_deployment_actor_user UUID := '<DEPLOYMENT_ACTOR_USER_UUID>'::UUID;
     v_deployment_client_ip TEXT := '<DEPLOYMENT_CLIENT_IP>';
+    v_permission_id BIGINT;
 BEGIN
     IF NOT EXISTS (
         SELECT 1
@@ -51,6 +52,12 @@ BEGIN
         RAISE EXCEPTION 'Permission definition SECURITY.PERMISSION.GRANT was not found.';
     END IF;
 
+    SELECT permission_id
+    INTO v_permission_id
+    FROM pulsar.t_permission
+    WHERE permission_code = 'SECURITY.PERMISSION.GRANT'
+      AND is_active IS TRUE;
+
     PERFORM set_config(
         'pulsar.log_user',
         v_deployment_actor_user::TEXT,
@@ -67,7 +74,7 @@ BEGIN
         SELECT 1
         FROM pulsar.t_permit_usracc
         WHERE c_user_id = v_initial_admin_user
-          AND permission_code = 'SECURITY.PERMISSION.GRANT'
+          AND permission_id = v_permission_id
           AND page_key IS NULL
           AND global_confirmed IS TRUE
           AND is_active IS TRUE
@@ -77,7 +84,7 @@ BEGIN
         INSERT INTO pulsar.t_permit_usracc
         (
             c_user_id,
-            permission_code,
+            permission_id,
             page_key,
             global_confirmed,
             valid_from,
@@ -90,7 +97,7 @@ BEGIN
         VALUES
         (
             v_initial_admin_user,
-            'SECURITY.PERMISSION.GRANT',
+            v_permission_id,
             NULL,
             TRUE,
             CURRENT_TIMESTAMP,
