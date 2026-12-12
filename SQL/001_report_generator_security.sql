@@ -1310,61 +1310,15 @@ DO UPDATE SET
 COMMIT;
 
 -- ============================================================
--- Subsystem security administrator definitions are developer-owned.
--- Before executing developer-owned permission catalog INSERT/UPDATE statements,
--- set the authenticated database audit context in the same session:
+-- Follow-up security model
+-- ============================================================
+-- This file establishes the legacy permission schema for compatibility.
+-- Apply SQL/003_permission_catalog_and_grant_scope.sql immediately after
+-- this migration to consolidate permission definitions and move assignment
+-- scope to t_permit_usracc. Do not use the legacy SYSTEM/SUBSYSTEM/PAGE
+-- examples from earlier versions of this file.
 --
--- SELECT set_config('pulsar.log_user', '<ACTIVE_PULSAR_USER_UUID>', FALSE);
--- SELECT set_config('pulsar.log_ip', '<DEVELOPER_CLIENT_IP>', FALSE);
---
--- For each subsystem, create one SECURITY.PERMISSION.GRANT catalog row:
---
--- INSERT INTO pulsar.t_permission
---     (permission_code, permission_title, scope_type, scope_key,
---      subsystem_key, permission_desc, created_by)
--- VALUES
---     (
---         'SECURITY.PERMISSION.GRANT',
---         'Manage subsystem permissions',
---         'SUBSYSTEM',
---         '<SUBSYSTEM_CODE>',
---         '<SUBSYSTEM_CODE>',
---         'Manage permission definitions assigned to this subsystem.',
---         NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID
---     );
---
--- Associate page-level permission definitions with their owning subsystem:
---
--- UPDATE pulsar.t_permission
--- SET subsystem_key = '<SUBSYSTEM_CODE>'
--- WHERE page_key IN ('<PAGE_KEY_1>', '<PAGE_KEY_2>');
---
--- A subsystem administrator can then grant only definitions whose
--- subsystem_key matches the administrator's SECURITY.PERMISSION.GRANT scope.
-
--- Initial System Security Administrator bootstrap
---
--- This is intentionally a separate, explicit operation. Replace
--- the UUID with the user selected by the trusted deployment owner.
--- The initial administrator receives the same permission stored
--- in t_permit_usracc; no permanent hard-coded administrator role
--- or bypass is introduced.
---
--- INSERT INTO pulsar.t_permit_usracc
---     (c_user_id, permission_id, permission_code, valid_from,
---      valid_until, is_active, granted_by, grant_reason)
--- SELECT
---     '<INITIAL_ADMIN_USER_UUID>'::UUID,
---     p.permission_id,
---     p.permission_code,
---     CURRENT_TIMESTAMP,
---     NULL,
---     TRUE,
---     '<INITIAL_ADMIN_USER_UUID>'::UUID,
---     'Initial trusted system security administrator bootstrap'
--- FROM pulsar.t_permission p
--- WHERE p.permission_code = 'SECURITY.PERMISSION.GRANT'
---   AND p.scope_type = 'SYSTEM'
---   AND p.scope_key IS NULL
---   AND p.page_key IS NULL;
+-- The initial system security administrator must be bootstrapped with
+-- SQL/002_bootstrap_system_security_admin.template.sql after migration 003.
+-- That template records page_key = NULL and global_confirmed = TRUE.
 -- ============================================================
