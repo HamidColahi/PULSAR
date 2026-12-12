@@ -112,7 +112,7 @@ async def test_group_creation_requires_existing_parent_and_persists_metadata():
 
 @pytest.mark.asyncio
 async def test_group_update_prevents_parent_cycles():
-    session = NavigationSession([ScalarResult(True), ScalarResult(1)])
+    session = NavigationSession([ScalarResult(True), ScalarResult('BUSINESS'), ScalarResult(True)])
     payload = NavigationGroupPayload(
         group_code="BUSINESS",
         title="Business",
