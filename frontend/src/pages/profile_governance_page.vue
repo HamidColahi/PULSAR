@@ -51,7 +51,9 @@ const translationKeys = [
   'profile.governance.success', 'profile.governance.view',
   'profile.governance.insert', 'profile.governance.update',
   'profile.governance.delete', 'profile.governance.renderer',
-  'profile.governance.menu_notice'
+  'profile.governance.menu_notice', 'profile.governance.loading',
+  'profile.governance.select_member', 'profile.governance.appoint_error',
+  'profile.governance.remove_error', 'profile.governance.submit_error'
 ]
 
 async function loadTranslations() {
@@ -109,7 +111,7 @@ async function appointAdministrator() {
     selectedMemberId.value = ''
     await loadMembers()
   } catch (error) {
-    errorMessage.value = error?.response?.data?.detail || 'Unable to appoint administrator.'
+    errorMessage.value = error?.response?.data?.detail || t('profile.governance.appoint_error', 'Unable to appoint administrator.')
   } finally {
     saving.value = false
   }
@@ -124,7 +126,7 @@ async function removeAdministrator(userId) {
     successMessage.value = t('profile.governance.success', 'Profile administrator assignment updated.')
     await loadMembers()
   } catch (error) {
-    errorMessage.value = error?.response?.data?.detail || 'Unable to remove administrator.'
+    errorMessage.value = error?.response?.data?.detail || t('profile.governance.remove_error', 'Unable to remove administrator.')
   } finally {
     saving.value = false
   }
@@ -153,7 +155,7 @@ async function submitAccessRequest() {
     permissionCode.value = ''
     await loadRequests()
   } catch (error) {
-    errorMessage.value = error?.response?.data?.detail || 'Unable to submit access request.'
+    errorMessage.value = error?.response?.data?.detail || t('profile.governance.submit_error', 'Unable to submit access request.')
   } finally {
     saving.value = false
   }
@@ -174,7 +176,7 @@ onMounted(async () => {
         <p class="mt-1 text-sm text-muted">{{ t('profile.governance.subtitle', 'Manage profile administrators and submit access requests for members.') }}</p>
       </header>
 
-      <div v-if="loading" class="pulsar-surface p-5 text-sm text-muted">Loading...</div>
+      <div v-if="loading" class="pulsar-surface p-5 text-sm text-muted">{{ t('profile.governance.loading', 'Loading...') }}</div>
       <div v-else-if="errorMessage" class="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-600" role="alert">
         {{ errorMessage }}
       </div>
@@ -233,7 +235,7 @@ onMounted(async () => {
             <label class="text-xs font-semibold text-label">
               {{ t('profile.governance.target_member', 'Target member') }}
               <select v-model="selectedMemberId" class="pulsar-field mt-1">
-                <option value="" disabled>Select member</option>
+                <option value="" disabled>{{ t('profile.governance.select_member', 'Select member') }}</option>
                 <option v-for="member in memberOptions" :key="member.user_id" :value="member.user_id">
                   {{ member.full_name || member.email }}
                 </option>
