@@ -587,7 +587,7 @@ async def create_navigation_group(
     state = _validate_navigation_state(payload.state)
     if payload.parent_group_id is not None:
         parent = await session.execute(
-            text("SELECT 1 FROM pulsar.t_navigation_group WHERE c_group_id = :group_id"),
+            text("SELECT 1 FROM pulsar.t_navigation_group WHERE c_group_id = :group_id AND c_state = 'active'"),
             {"group_id": payload.parent_group_id},
         )
         if parent.scalar() is None:
@@ -633,6 +633,19 @@ async def update_navigation_group(
     if str(existing_code).upper() == "GENERAL" and payload.group_code.strip().upper() != "GENERAL":
         raise HTTPException(status_code=409, detail="The GENERAL fallback group code is reserved.")
     state = _validate_navigation_state(payload.state)
+    if state == "inactive":
+        active_usage = await session.execute(
+            text(
+                """
+                SELECT
+                    EXISTS (SELECT 1 FROM pulsar.t_navigation_group WHERE c_parent_group_id = :group_id AND c_state = 'active')
+                    OR EXISTS (SELECT 1 FROM pulsar.t_navigation_item WHERE c_group_id = :group_id AND c_state = 'active')
+                """
+            ),
+            {"group_id": group_id},
+        )
+        if bool(active_usage.scalar()):
+            raise HTTPException(status_code=409, detail="Move or deactivate active child groups and navigation items first.")
     if payload.parent_group_id == group_id:
         raise HTTPException(status_code=422, detail="A navigation group cannot be its own parent.")
     if payload.parent_group_id is not None:
