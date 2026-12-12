@@ -1895,6 +1895,26 @@ def create_component_data_router(
         if not page_key:
             raise HTTPException(status_code=400, detail="page_key is required.")
 
+        component_access = await session.execute(
+            sql_text("""
+                SELECT 1
+                FROM pulsar.dynamic_components
+                WHERE component_name = :component_name
+                  AND page_key = :page_key
+                  AND field_mode = 'list'
+                LIMIT 1
+            """),
+            {
+                "component_name": component_name,
+                "page_key": page_key,
+            },
+        )
+        if component_access.scalar_one_or_none() is None:
+            raise HTTPException(
+                status_code=403,
+                detail="The Grid component is not registered on this page.",
+            )
+
         page_access = await require_page_view_access(
             session,
             str(current_user.id),
