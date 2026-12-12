@@ -136,7 +136,7 @@ UUID نمونه صرفاً نمایشی است و نباید به‌عنوان �
 
 ## ۷. Migration و انتقال داده‌ها
 
-فایل `SQL/003_permission_catalog_and_grant_scope.sql` را یک بار، پس از اجرای ساختار اولیه و Seedهای فعلی مجوزها اجرا کنید.
+فایل `SQL/003_permission_catalog_and_grant_scope.sql` را یک بار پس از `SQL/001_report_generator_security.sql` اجرا کنید. در نصب تازه، Seedهای به‌روزشده Grid، Function Onboarding و Colony باید پس از Migration 003 اجرا شوند. در نصب موجود، رکوردهای Seed که قبلاً ثبت شده‌اند نیز توسط Migration منتقل می‌شوند.
 
 این Migration اقدامات زیر را انجام می‌دهد:
 
@@ -151,7 +151,7 @@ UUID نمونه صرفاً نمایشی است و نباید به‌عنوان �
 
 پیش از اجرا از پایگاه داده Backup بگیرید و ابتدا Migration را روی یک نسخه بازیابی‌شده آزمایش کنید. این Migration برای اجرای مجدد روی ساختار جدید طراحی نشده است. در صورت بروز خطا، تراکنش کامل Rollback می‌شود.
 
-پس از Migration از Seedهای به‌روزشده و نسخه جدید فایل Bootstrap استفاده کنید. Bootstrap مدیر امنیتی اولیه باید بعد از Migration 003 اجرا شود.
+پس از Migration، در صورت نصب این قابلیت‌ها فایل‌های `SQL/grid_inline_edit_and_bulk_delete.sql`، `SQL/function_onboarding_permission.sql` و `SQL/colony_guidance_access.sql` را اجرا کنید و سپس از فایل Bootstrap به‌روزشده استفاده کنید. Bootstrap مدیر امنیتی اولیه باید بعد از Migration 003 اجرا شود.
 
 ## ۸. مسیر معماری
 
