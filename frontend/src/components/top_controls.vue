@@ -362,64 +362,6 @@ In collaboration with GPT4 Chat Assistant: Bahram
           />
         </div>
 
-        <!-- System Administrator User Menu -->
-        <div class="pulsar-user-menu relative">
-          <button
-            type="button"
-            class="pulsar-user-chip flex h-9 items-center gap-2 rounded-xl border border-border bg-panel px-2.5 text-label shadow-sm transition hover:border-focus disabled:cursor-default"
-            :title="userEmail"
-            :aria-haspopup="canAccessAdministrationWorkspace ? 'menu' : undefined"
-            :aria-expanded="canAccessAdministrationWorkspace ? adminMenuOpen : undefined"
-            :disabled="!isAuthenticated || !canAccessAdministrationWorkspace"
-            @click="toggleAdminMenu"
-            @keydown.esc="adminMenuOpen = false"
-          >
-            <span
-              class="pulsar-user-avatar flex h-6 w-6 items-center justify-center rounded-lg text-[11px] font-bold text-white"
-              style="background:var(--pulsar-level-accent)"
-            >
-              {{ userInitial }}
-            </span>
-
-            <span class="hidden max-w-32 truncate text-xs font-medium xl:block">
-              {{ userEmail }}
-            </span>
-            <svg
-              v-if="canAccessAdministrationWorkspace"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              class="h-3.5 w-3.5"
-              :class="{ 'rotate-180': adminMenuOpen }"
-            >
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </button>
-
-          <div
-            v-if="adminMenuOpen && canAccessAdministrationWorkspace"
-            class="absolute end-0 top-full z-[90] mt-2 w-64 rounded-xl border border-border bg-panel p-2 shadow-2xl"
-            role="menu"
-            @keydown.esc="adminMenuOpen = false"
-          >
-            <p class="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-muted">
-              {{ systemAdministratorTitle }}
-            </p>
-            <button
-              type="button"
-              class="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-start text-sm font-medium text-label transition hover:bg-primary/10 hover:text-primary"
-              role="menuitem"
-              @click="openAdministrationWorkspace"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4">
-                <path d="M12 3 4.5 6v5.2c0 4.7 3.2 8 7.5 9.8 4.3-1.8 7.5-5.1 7.5-9.8V6L12 3Z" />
-                <path d="M8.5 12h7" />
-              </svg>
-              {{ administrationWorkspaceTitle }}
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   </header>
@@ -460,8 +402,7 @@ import { useSystemMetrics } from '@/composables/useSystemMetrics'
 
 import {
   darkMode,
-  language,
-  userIdentity
+  language
 } from '@/stores/uiStore'
 
 import {
@@ -570,12 +511,7 @@ const supportUnreadCount = ref(0)
 const supportPageStatus = ref('')
 const canViewSupportInbox = ref(false)
 const canViewDocumentation = ref(false)
-const canAccessAdministrationWorkspace = ref(false)
-const adminMenuOpen = ref(false)
-const systemAdministratorTitle = ref('System Administrator')
-const administrationWorkspaceTitle = ref('Administration Workspace')
 let supportStatusRefreshHandle = null
-let permissionLoadSequence = 0
 const canViewSourceTrace = ref(false)
 const documentationTitle = ref('PULSAR Documentation')
 const navigationTitle = ref('Navigation')
@@ -625,10 +561,6 @@ const supportPageStatusTitle = computed(() => {
   return labels[supportPageStatus.value] || 'Support & Feedback'
 })
 
-const userEmail = computed(() => {
-  return userIdentity.value?.email || 'userid'
-})
-
 const isLoginRoute = computed(() => {
   const routeName = String(route.name || '').toLowerCase()
 
@@ -655,84 +587,6 @@ const isAuthenticated = computed(() => {
     Boolean(getAuthToken())
   )
 })
-
-async function loadUserPermissions() {
-  const requestSequence = ++permissionLoadSequence
-
-  if (!isAuthenticated.value) {
-    canViewSourceTrace.value = false
-    canViewSupportInbox.value = false
-    canViewDocumentation.value = false
-    canAccessAdministrationWorkspace.value = false
-    adminMenuOpen.value = false
-    return
-  }
-
-  try {
-    const response = await axios.get('/permissions/me')
-
-    if (
-      requestSequence !== permissionLoadSequence ||
-      !isAuthenticated.value
-    ) {
-      return
-    }
-
-    const effectivePermissions = new Set(
-      (response.data || [])
-        .filter(grant => grant.is_effective === true)
-        .map(grant => grant.permission_code)
-    )
-
-    canViewSourceTrace.value = effectivePermissions.has(
-      'SOURCE_TRACE.VIEW'
-    )
-    canViewSupportInbox.value = effectivePermissions.has(
-      'SUPPORT.INBOX.VIEW'
-    )
-    canViewDocumentation.value = (
-      effectivePermissions.has('DOCUMENTATION.VIEW') ||
-      effectivePermissions.has('DOCUMENTATION.EDIT')
-    )
-
-    const [rendererResponse, externalComponentResponse] = await Promise.all([
-      axios.get('/renderer/admin/pages').catch(() => ({ data: [] })),
-      axios.get('/external-components/manager/access').catch(() => ({ data: { can_view: false } }))
-    ])
-
-    if (
-      requestSequence !== permissionLoadSequence ||
-      !isAuthenticated.value
-    ) {
-      return
-    }
-
-    canAccessAdministrationWorkspace.value = (
-      effectivePermissions.has('SECURITY.PERMISSION.GRANT') ||
-      (Array.isArray(rendererResponse.data) && rendererResponse.data.length > 0) ||
-      externalComponentResponse.data?.can_view === true
-    )
-
-    if (!canAccessAdministrationWorkspace.value) {
-      adminMenuOpen.value = false
-    }
-  } catch (error) {
-    if (requestSequence !== permissionLoadSequence) {
-      return
-    }
-
-    console.warn(
-      'top_controls: failed to load administration capabilities',
-      error
-    )
-
-    canViewSourceTrace.value = false
-    canViewSupportInbox.value = false
-    canViewDocumentation.value = false
-    canAccessAdministrationWorkspace.value = false
-    adminMenuOpen.value = false
-  }
-}
 
 async function loadSupportUnreadCount() {
   if (!isAuthenticated.value) {
@@ -794,43 +648,6 @@ async function updateNavigationTitle() {
     language.value
   )
 }
-
-async function updateAdministrationMenuTitles() {
-  const [administrator, workspace] = await Promise.all([
-    translate('user_menu.system_administrator', language.value),
-    translate('user_menu.administration_workspace', language.value)
-  ])
-  systemAdministratorTitle.value = administrator && administrator !== 'user_menu.system_administrator'
-    ? administrator
-    : 'System Administrator'
-  administrationWorkspaceTitle.value = workspace && workspace !== 'user_menu.administration_workspace'
-    ? workspace
-    : 'Administration Workspace'
-}
-
-function toggleAdminMenu() {
-  if (!canAccessAdministrationWorkspace.value) return
-  adminMenuOpen.value = !adminMenuOpen.value
-}
-
-function openAdministrationWorkspace() {
-  adminMenuOpen.value = false
-  router.push('/administration')
-}
-
-function closeAdminMenuOnOutsideClick(event) {
-  if (!event.target.closest('.pulsar-user-menu')) {
-    adminMenuOpen.value = false
-  }
-}
-
-const userInitial = computed(() => {
-  if (!userEmail.value) {
-    return '?'
-  }
-
-  return userEmail.value.trim().charAt(0).toUpperCase()
-})
 
 const systemMonitorTooltip = computed(() => {
   if (!systemMetricsOnline.value) {
@@ -1010,9 +827,6 @@ onMounted(async () => {
   updateAIAvatarTitle()
   await updateDocumentationTitle()
   await updateNavigationTitle()
-  await updateAdministrationMenuTitles()
-  document.addEventListener('click', closeAdminMenuOnOutsideClick)
-  await loadUserPermissions()
   await loadSupportUnreadCount()
   await loadSupportPageStatus()
   supportStatusRefreshHandle = window.setInterval(() => {
@@ -1021,7 +835,6 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
-  document.removeEventListener('click', closeAdminMenuOnOutsideClick)
   stopSystemMetrics()
   if (supportStatusRefreshHandle !== null) {
     window.clearInterval(supportStatusRefreshHandle)
@@ -1063,22 +876,8 @@ watch(
 )
 
 watch(
-  () => language.value,
-  updateAdministrationMenuTitles
-)
-
-watch(
-  () => route.fullPath,
-  () => {
-    adminMenuOpen.value = false
-  }
-)
-
-watch(
   isAuthenticated,
   async authenticated => {
-    await loadUserPermissions()
-
     if (authenticated) {
       await loadSupportUnreadCount()
       await loadSupportPageStatus()
