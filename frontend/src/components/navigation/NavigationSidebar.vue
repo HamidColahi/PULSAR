@@ -34,7 +34,6 @@ function t(key, fallback) {
 }
 
 function pageTitle(item) {
-  if (item.action_key === 'ADMINISTRATION_WORKSPACE') return t('navigation.administration_workspace', 'Administration Workspace')
   const translated = translations.value[item.page_key]
   return translated && translated !== item.page_key
     ? translated
@@ -45,7 +44,7 @@ async function loadTranslations() {
   const keys = [
     'navigation.title', 'navigation.search', 'navigation.loading',
     'navigation.no_matches', 'navigation.add_favorite',
-    'navigation.remove_favorite', 'navigation.dashboard', 'navigation.available_pages', 'navigation.administration', 'navigation.administration_workspace'
+    'navigation.remove_favorite', 'navigation.dashboard', 'navigation.available_pages', 'navigation.administration'
   ]
   const visit = groups => {
     for (const group of groups || []) {
