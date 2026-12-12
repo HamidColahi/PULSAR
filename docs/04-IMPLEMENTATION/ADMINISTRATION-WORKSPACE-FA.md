@@ -6,16 +6,14 @@
 
 ## مسیر Navigation
 
-گزینه **Administration Workspace** در گروه موجود **Navigation → Administration** برای کاربرانی نمایش داده می‌شود که دست‌کم یکی از شرایط زیر را داشته باشند:
+در منوی کاربری احراز هویت‌شده در `top_controls.vue`، گزینه **System Administrator** برای کاربری نمایش داده می‌شود که حداقل یکی از قابلیت‌های مدیریتی زیر را داشته باشد:
 
 - مجوز مؤثر `SECURITY.PERMISSION.GRANT`.
 - دسترسی مشاهده فعال به `page_external_component_manager`.
 
-آیکن سراسری Permission Management از `top_controls.vue`، گزینه Renderer Access از نوار ابزار صفحه پویا در `generic_page.vue` و میانبر مستقل مدیریت کامپاننت‌ها از Dashboard حذف شده‌اند. هر سه قابلیت از فضای مدیریت متمرکز با مسیر `/administration` در دسترس هستند.
+این منو فقط یک گزینه **Administration Workspace** دارد که به مسیر `/administration` می‌رود. این مسیر تنها نقطه ورود به هر سه ابزار است؛ گزینه قبلی Administration Workspace از Navigation → Administration حذف شده تا ورودی تکراری وجود نداشته باشد. سایر صفحات پویای مدیریتی می‌توانند همچنان در گروه Metadata-driven با عنوان Navigation → Administration نمایش داده شوند.
 
-این صفحه فقط به کاربران احراز هویت‌شده ارائه می‌شود. هر API مدیریتی همچنان مجوزهای خود را در Backend بررسی می‌کند؛ مخفی کردن گزینه منو جایگزین کنترل دسترسی سمت سرور نیست.
-
-در منوی کاربری واقع در `top_controls.vue` نیز برای کاربری که حداقل به یکی از قابلیت‌های مدیریتی دسترسی داشته باشد، منوی **System Administrator** نمایش داده می‌شود. این منو فقط یک گزینه **Administration Workspace** دارد و به مسیر `/administration` می‌رود؛ برای سه ابزار مدیریتی مسیرهای ورودی جداگانه ایجاد نمی‌کند. منو با کلیک بیرون، کلید Escape یا تغییر مسیر بسته می‌شود.
+آیکن سراسری Permission Management، گزینه Renderer Access از نوار ابزار صفحه پویا در `generic_page.vue` و میانبر مستقل مدیریت کامپاننت‌ها از Dashboard حذف شده‌اند. صفحه Workspace فقط برای کاربران احراز هویت‌شده قابل دسترسی است و هر API مدیریتی مجوز خود را مستقلاً در Backend بررسی می‌کند. مخفی کردن گزینه منو جایگزین کنترل دسترسی سمت سرور نیست. منوی کاربری با کلیک بیرون، کلید Escape یا تغییر مسیر بسته می‌شود.
 
 ## مجوزهای لازم
 
@@ -55,7 +53,7 @@
 
 ## مهاجرت ترجمه‌ها
 
-پس از Pull شاخه، ابتدا Migration زیر را اجرا کن تا Action مربوط به Administration در Metadata منو ثبت شود:
+پس از Pull شاخه، ابتدا Migration زیر را اجرا کن تا Schema مربوط به Navigation به‌روز شود و Action قدیمی Administration Workspace از منوی Navigation حذف شود؛ ورودی Workspace فقط در منوی کاربری مدیر سیستم باقی می‌ماند:
 
 `SQL/navigation_metadata.sql`
 
@@ -63,7 +61,7 @@
 
 `SQL/administration_navigation_translations.sql`
 
-این فایل عناوین انگلیسی و فارسی فضای مدیریت و کنترل‌های جستجوی جدید را به‌روزرسانی می‌کند. این Migration هیچ مجوزی اعطا نمی‌کند و دسترسی Navigation را تغییر نمی‌دهد.
+این فایل عناوین انگلیسی و فارسی فضای مدیریت و کنترل‌های جستجوی جدید را به‌روزرسانی می‌کند. این Migration هیچ مجوزی اعطا نمی‌کند.
 
 ## وضعیت تأیید
 
