@@ -62,9 +62,9 @@ async def has_permission(
                 SELECT 1
                 FROM pulsar.t_permit_usracc grant_row
                 INNER JOIN pulsar.t_permission permission_row
-                    ON permission_row.permission_code = grant_row.permission_code
+                    ON permission_row.permission_id = grant_row.permission_id
                 WHERE grant_row.c_user_id = :user_id
-                  AND grant_row.permission_code = :permission_code
+                  AND permission_row.permission_code = :permission_code
                   AND permission_row.is_active IS TRUE
                   AND grant_row.is_active IS TRUE
                   AND grant_row.valid_from <= CURRENT_TIMESTAMP
@@ -155,9 +155,9 @@ async def require_grant_authority(
                 SELECT 1
                 FROM pulsar.t_permit_usracc admin_grant
                 INNER JOIN pulsar.t_permission admin_permission
-                    ON admin_permission.permission_code = admin_grant.permission_code
+                    ON admin_permission.permission_id = admin_grant.permission_id
                 WHERE admin_grant.c_user_id = :grantor_user_id
-                  AND admin_grant.permission_code = 'SECURITY.PERMISSION.GRANT'
+                  AND admin_permission.permission_code = 'SECURITY.PERMISSION.GRANT'
                   AND admin_permission.is_active IS TRUE
                   AND admin_grant.is_active IS TRUE
                   AND admin_grant.valid_from <= CURRENT_TIMESTAMP
