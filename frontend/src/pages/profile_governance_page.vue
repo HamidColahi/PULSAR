@@ -324,7 +324,7 @@ onMounted(async () => {
           <h3 class="mb-2 mt-4 text-xs font-semibold text-label">{{ t('profile.identity.communication', 'Communication channels') }}</h3>
           <div v-for="(item, index) in profileContact.contacts" :key="'contact-' + index" class="mb-3 grid grid-cols-1 gap-2 border-b border-border pb-3 sm:grid-cols-3">
             <select v-model="item.type" class="pulsar-field">
-              <option value="PHONE">Phone</option><option value="MOBILE">Mobile</option><option value="EMAIL">Email</option><option value="WEBSITE">Website</option><option value="OTHER">Other</option>
+              <option value="PHONE">{{ t('identity.phone', 'Phone') }}</option><option value="MOBILE">{{ t('identity.mobile', 'Mobile') }}</option><option value="EMAIL">{{ t('identity.email_contact', 'Email') }}</option><option value="WEBSITE">{{ t('identity.website', 'Website') }}</option><option value="OTHER">{{ t('identity.other', 'Other') }}</option>
             </select>
             <input v-model="item.value" class="pulsar-field" :placeholder="t('profile.identity.contact_value', 'Contact value')" />
             <label class="flex items-center gap-2 text-xs text-label"><input v-model="item.is_primary" type="checkbox" />{{ t('profile.identity.primary', 'Primary') }}</label>
