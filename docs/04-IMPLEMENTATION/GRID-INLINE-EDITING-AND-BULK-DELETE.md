@@ -19,10 +19,9 @@ The implementation follows these rules:
 
 ## Database Configuration
 
-Apply:
+The permission-model migration `003` is a one-time upgrade. If it has not yet been applied, run it once first; never rerun it on the redesigned schema. Then apply the Grid configuration:
 
 ```bash
-psql -d <database> -f SQL/003_permission_catalog_and_grant_scope.sql
 psql -d <database> -f SQL/grid_inline_edit_and_bulk_delete.sql
 ```
 
