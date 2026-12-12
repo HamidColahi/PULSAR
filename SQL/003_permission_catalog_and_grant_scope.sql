@@ -1,0 +1,295 @@
+-- ============================================================
+-- PULSAR Permission Catalog and Grant Scope Redesign
+-- Modified: 2026-12-12 (Asia/Baku)
+-- In collaboration with GPT4 Chat Assistant: Bahram
+--
+-- Apply after the existing permission/security seed migrations.
+-- Existing global grants are migrated as explicitly confirmed because
+-- their former SYSTEM scope was an explicit administrative decision.
+-- Existing subsystem grants are expanded to their matching page grants.
+-- ============================================================
+
+BEGIN;
+
+LOCK TABLE pulsar.t_permission IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE pulsar.t_permit_usracc IN ACCESS EXCLUSIVE MODE;
+
+CREATE TEMP TABLE _pulsar_permission_legacy_scope ON COMMIT DROP AS
+SELECT
+    permission_id,
+    permission_code,
+    scope_type,
+    scope_key,
+    page_key,
+    subsystem_key,
+    is_active
+FROM pulsar.t_permission;
+
+CREATE TEMP TABLE _pulsar_grant_legacy_snapshot ON COMMIT DROP AS
+SELECT *
+FROM pulsar.t_permit_usracc;
+
+ALTER TABLE pulsar.t_permit_usracc
+    ADD COLUMN IF NOT EXISTS page_key TEXT NULL,
+    ADD COLUMN IF NOT EXISTS global_confirmed BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Preserve the exact page scope of legacy PAGE grants.
+UPDATE pulsar.t_permit_usracc grant_row
+SET
+    page_key = permission_scope.page_key,
+    global_confirmed = FALSE
+FROM _pulsar_permission_legacy_scope permission_scope
+WHERE grant_row.permission_id = permission_scope.permission_id
+  AND permission_scope.scope_type = 'PAGE';
+
+-- Legacy SYSTEM grants explicitly represented global authority.
+UPDATE pulsar.t_permit_usracc grant_row
+SET
+    page_key = NULL,
+    global_confirmed = TRUE
+FROM _pulsar_permission_legacy_scope permission_scope
+WHERE grant_row.permission_id = permission_scope.permission_id
+  AND permission_scope.scope_type = 'SYSTEM';
+
+-- Expand each legacy SUBSYSTEM grant into one grant per matching page.
+CREATE TEMP TABLE _pulsar_subsystem_grant_pages ON COMMIT DROP AS
+SELECT
+    grant_row.permit_id,
+    page_definition.page_key,
+    ROW_NUMBER() OVER (
+        PARTITION BY grant_row.permit_id
+        ORDER BY page_definition.page_key
+    ) AS page_number
+FROM _pulsar_grant_legacy_snapshot grant_row
+INNER JOIN _pulsar_permission_legacy_scope subsystem_definition
+    ON subsystem_definition.permission_id = grant_row.permission_id
+   AND subsystem_definition.scope_type = 'SUBSYSTEM'
+INNER JOIN _pulsar_permission_legacy_scope page_definition
+    ON page_definition.permission_code = subsystem_definition.permission_code
+   AND page_definition.scope_type = 'PAGE'
+   AND page_definition.page_key IS NOT NULL
+   AND page_definition.subsystem_key = COALESCE(
+       subsystem_definition.subsystem_key,
+       subsystem_definition.scope_key
+   );
+
+DO $subsystem_validation$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM _pulsar_grant_legacy_snapshot grant_row
+        INNER JOIN _pulsar_permission_legacy_scope permission_scope
+            ON permission_scope.permission_id = grant_row.permission_id
+        WHERE permission_scope.scope_type = 'SUBSYSTEM'
+          AND NOT EXISTS (
+              SELECT 1
+              FROM _pulsar_subsystem_grant_pages expanded
+              WHERE expanded.permit_id = grant_row.permit_id
+          )
+    ) THEN
+        RAISE EXCEPTION
+            'A legacy SUBSYSTEM permission grant has no matching PAGE definitions. Resolve the subsystem mapping before applying this migration.';
+    END IF;
+END;
+$subsystem_validation$;
+
+UPDATE pulsar.t_permit_usracc grant_row
+SET
+    page_key = expanded.page_key,
+    global_confirmed = FALSE
+FROM _pulsar_subsystem_grant_pages expanded
+WHERE expanded.permit_id = grant_row.permit_id
+  AND expanded.page_number = 1;
+
+INSERT INTO pulsar.t_permit_usracc
+(
+    c_user_id,
+    permission_id,
+    permission_code,
+    valid_from,
+    valid_until,
+    is_active,
+    granted_by,
+    granted_at,
+    revoked_by,
+    revoked_at,
+    grant_reason,
+    page_key,
+    global_confirmed
+)
+SELECT
+    snapshot.c_user_id,
+    snapshot.permission_id,
+    snapshot.permission_code,
+    snapshot.valid_from,
+    snapshot.valid_until,
+    snapshot.is_active,
+    snapshot.granted_by,
+    snapshot.granted_at,
+    snapshot.revoked_by,
+    snapshot.revoked_at,
+    snapshot.grant_reason,
+    expanded.page_key,
+    FALSE
+FROM _pulsar_grant_legacy_snapshot snapshot
+INNER JOIN _pulsar_subsystem_grant_pages expanded
+    ON expanded.permit_id = snapshot.permit_id
+WHERE expanded.page_number > 1;
+
+-- Every grant must reference a known dynamic page unless it is explicitly global.
+ALTER TABLE pulsar.t_permit_usracc
+    ADD CONSTRAINT t_permit_usracc_page_fk
+    FOREIGN KEY (page_key)
+    REFERENCES pulsar.dynamic_page(page_key)
+    ON UPDATE CASCADE
+    ON DELETE RESTRICT;
+
+ALTER TABLE pulsar.t_permit_usracc
+    ADD CONSTRAINT t_permit_usracc_global_confirmation_ck
+    CHECK (
+        (page_key IS NULL AND global_confirmed IS TRUE)
+        OR
+        (page_key IS NOT NULL AND global_confirmed IS FALSE)
+    );
+
+-- Remove the old composite catalog foreign key before consolidating definitions.
+DO $drop_legacy_permission_fk$
+DECLARE
+    constraint_row RECORD;
+BEGIN
+    FOR constraint_row IN
+        SELECT conname
+        FROM pg_constraint
+        WHERE conrelid = 'pulsar.t_permit_usracc'::regclass
+          AND contype = 'f'
+          AND confrelid = 'pulsar.t_permission'::regclass
+    LOOP
+        EXECUTE FORMAT(
+            'ALTER TABLE pulsar.t_permit_usracc DROP CONSTRAINT %I',
+            constraint_row.conname
+        );
+    END LOOP;
+END;
+$drop_legacy_permission_fk$;
+
+-- Consolidate duplicate definitions by permission_code.
+WITH ranked AS (
+    SELECT
+        permission_id,
+        permission_code,
+        ROW_NUMBER() OVER (
+            PARTITION BY permission_code
+            ORDER BY permission_id
+        ) AS row_number,
+        BOOL_OR(is_active) OVER (PARTITION BY permission_code) AS any_active
+    FROM pulsar.t_permission
+)
+UPDATE pulsar.t_permission permission_row
+SET is_active = ranked.any_active
+FROM ranked
+WHERE ranked.permission_id = permission_row.permission_id
+  AND ranked.row_number = 1;
+
+WITH ranked AS (
+    SELECT
+        permission_id,
+        ROW_NUMBER() OVER (
+            PARTITION BY permission_code
+            ORDER BY permission_id
+        ) AS row_number
+    FROM pulsar.t_permission
+)
+DELETE FROM pulsar.t_permission permission_row
+USING ranked
+WHERE ranked.permission_id = permission_row.permission_id
+  AND ranked.row_number > 1;
+
+DROP INDEX IF EXISTS pulsar.t_permission_code_scope_uq;
+DROP INDEX IF EXISTS pulsar.t_permission_page_idx;
+
+ALTER TABLE pulsar.t_permission
+    DROP CONSTRAINT IF EXISTS t_permission_scope_type_ck,
+    DROP CONSTRAINT IF EXISTS t_permission_scope_ck,
+    DROP CONSTRAINT IF EXISTS t_permission_page_fk,
+    DROP CONSTRAINT IF EXISTS t_permission_id_code_uq;
+
+ALTER TABLE pulsar.t_permission
+    DROP COLUMN IF EXISTS page_key,
+    DROP COLUMN IF EXISTS scope_type,
+    DROP COLUMN IF EXISTS scope_key,
+    DROP COLUMN IF EXISTS subsystem_key;
+
+ALTER TABLE pulsar.t_permission
+    ADD CONSTRAINT t_permission_permission_code_uq UNIQUE (permission_code);
+
+ALTER TABLE pulsar.t_permit_usracc
+    DROP COLUMN IF EXISTS permission_id;
+
+ALTER TABLE pulsar.t_permit_usracc
+    ADD CONSTRAINT t_permit_usracc_permission_code_fk
+    FOREIGN KEY (permission_code)
+    REFERENCES pulsar.t_permission(permission_code)
+    ON UPDATE CASCADE
+    ON DELETE RESTRICT;
+
+DROP INDEX IF EXISTS pulsar.t_permit_usracc_effective_idx;
+
+CREATE INDEX IF NOT EXISTS t_permit_usracc_effective_idx
+    ON pulsar.t_permit_usracc
+    (c_user_id, permission_code, page_key, valid_from, valid_until)
+    WHERE is_active IS TRUE;
+
+CREATE INDEX IF NOT EXISTS t_permit_usracc_grantor_idx
+    ON pulsar.t_permit_usracc(granted_by, granted_at DESC);
+
+CREATE INDEX IF NOT EXISTS t_permit_usracc_page_scope_idx
+    ON pulsar.t_permit_usracc(c_user_id, page_key, permission_code)
+    WHERE is_active IS TRUE;
+
+COMMENT ON TABLE pulsar.t_permission IS
+    'Unique central catalog of permission definitions. Each permission_code is defined exactly once; assignment scope is stored in t_permit_usracc.';
+
+COMMENT ON COLUMN pulsar.t_permission.permission_code IS
+    'Unique stable permission identifier referenced by user permission grants.';
+
+COMMENT ON TABLE pulsar.t_permit_usracc IS
+    'Auditable user permission assignments. page_key NULL means global scope and requires explicit global_confirmed=true.';
+
+COMMENT ON COLUMN pulsar.t_permit_usracc.page_key IS
+    'Optional dynamic page scope. NULL means the permission applies globally and requires global_confirmed=true.';
+
+COMMENT ON COLUMN pulsar.t_permit_usracc.global_confirmed IS
+    'Explicit second confirmation required for global permission grants. The database rejects global grants unless this value is TRUE.';
+
+INSERT INTO pulsar.translation_dictionary
+(
+    item_code,
+    language_code,
+    translated_text,
+    context_type,
+    owner_column_table,
+    form_name
+)
+VALUES
+('security.globalScope', 'en', 'All pages (GLOBAL)', 'permission_manager', 't_permit_usracc', 'permission_manager'),
+('security.globalScope', 'fa', 'تمام صفحات (سراسری)', 'permission_manager', 't_permit_usracc', 'permission_manager'),
+('security.pageScope', 'en', 'Selected page', 'permission_manager', 't_permit_usracc', 'permission_manager'),
+('security.pageScope', 'fa', 'صفحه انتخاب‌شده', 'permission_manager', 't_permit_usracc', 'permission_manager'),
+('security.selectPage', 'en', 'Select a page', 'permission_manager', 't_permit_usracc', 'permission_manager'),
+('security.selectPage', 'fa', 'انتخاب صفحه', 'permission_manager', 't_permit_usracc', 'permission_manager'),
+('security.confirmGlobal', 'en', 'I explicitly confirm that this permission will apply to ALL pages.', 'permission_manager', 't_permit_usracc', 'permission_manager'),
+('security.confirmGlobal', 'fa', 'تأیید می‌کنم که این مجوز در تمام صفحات سامانه معتبر خواهد بود.', 'permission_manager', 't_permit_usracc', 'permission_manager'),
+('security.globalConfirmRequired', 'en', 'Global scope requires explicit confirmation.', 'permission_manager', 't_permit_usracc', 'permission_manager'),
+('security.globalConfirmRequired', 'fa', 'برای اعطای مجوز سراسری، تأیید صریح الزامی است.', 'permission_manager', 't_permit_usracc', 'permission_manager'),
+('security.globalConfirmPrompt', 'en', 'You are granting this permission across ALL pages. Continue only if this global access is intentional.', 'permission_manager', 't_permit_usracc', 'permission_manager'),
+('security.globalConfirmPrompt', 'fa', 'این مجوز به تمام صفحات اعطا می‌شود. فقط در صورت اطمینان از نیاز به دسترسی سراسری ادامه دهید.', 'permission_manager', 't_permit_usracc', 'permission_manager'),
+('security.grantScope', 'en', 'Grant scope', 'permission_manager', 't_permit_usracc', 'permission_manager'),
+('security.grantScope', 'fa', 'دامنه اعطای مجوز', 'permission_manager', 't_permit_usracc', 'permission_manager')
+ON CONFLICT (item_code, language_code)
+DO UPDATE SET
+    translated_text = EXCLUDED.translated_text,
+    context_type = EXCLUDED.context_type,
+    owner_column_table = EXCLUDED.owner_column_table,
+    form_name = EXCLUDED.form_name;
+
+COMMIT;
