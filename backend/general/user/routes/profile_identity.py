@@ -41,7 +41,7 @@ FIELD_SQL = {
     "registration_number": "COALESCE(pi.c_registration_number, ui.c_registration_number)",
     "document_status": "EXISTS (SELECT 1 FROM pulsar.t_profile_document fd WHERE fd.profile_id = p.profile_id AND fd.c_status ILIKE :filter_value AND fd.c_deleted_at IS NULL)",
     "document_type_code": "EXISTS (SELECT 1 FROM pulsar.t_profile_document fd JOIN pulsar.t_document_type ft ON ft.c_document_type_id = fd.c_document_type_id WHERE fd.profile_id = p.profile_id AND ft.c_document_code ILIKE :filter_value AND fd.c_deleted_at IS NULL)",
-    "contact": "COALESCE(ci.c_contact_data, '{}'::jsonb)::text",
+    "contact": "COALESCE(uci.c_contact_data, ci.c_contact_data, '{}'::jsonb)::text",
     "description": "COALESCE(ui.c_description, pi.c_description, '')",
 }
 
@@ -129,7 +129,7 @@ def _build_where(
                     pi.c_economic_code, pi.c_registration_number,
                     ui.c_description, pi.c_description
                 ) ILIKE :search_text
-                OR COALESCE(ci.c_contact_data, '{}'::jsonb)::text ILIKE :search_text
+                OR COALESCE(uci.c_contact_data, ci.c_contact_data, '{}'::jsonb)::text ILIKE :search_text
                 OR EXISTS (
                     SELECT 1
                     FROM pulsar.t_profile_document sd
@@ -212,8 +212,8 @@ BASE_SELECT = """
         pi.c_legal_national_id AS legal_national_id,
         pi.c_economic_code AS economic_code,
         pi.c_registration_number AS registration_number,
-        COALESCE(ci.c_contact_data, '{}'::jsonb) AS contact_data,
-        COALESCE(ci.c_contact_data, '{}'::jsonb)::text AS contact,
+        COALESCE(uci.c_contact_data, ci.c_contact_data, '{}'::jsonb) AS contact_data,
+        COALESCE(uci.c_contact_data, ci.c_contact_data, '{}'::jsonb)::text AS contact,
         COALESCE(ui.c_description, pi.c_description, '') AS description,
         (SELECT array_agg(DISTINCT ds.c_status ORDER BY ds.c_status)
          FROM pulsar.t_profile_document ds
@@ -235,7 +235,9 @@ BASE_SELECT = """
     LEFT JOIN pulsar.t_profile_identity ui
       ON ui.c_user_id = u.c_user_id AND ui.c_subject_type = 'USER'
     LEFT JOIN pulsar.t_profile_contact_info ci
-      ON ci.profile_id = p.profile_id
+      ON ci.profile_id = p.profile_id AND ci.c_subject_type = 'PROFILE'
+    LEFT JOIN pulsar.t_profile_contact_info uci
+      ON uci.c_user_id = u.c_user_id AND uci.c_subject_type = 'USER'
 """
 
 
@@ -270,7 +272,10 @@ async def search_profiles_and_users(
               ON pi.profile_id = p.profile_id AND pi.c_subject_type = 'PROFILE'
             LEFT JOIN pulsar.t_profile_identity ui
               ON ui.c_user_id = u.c_user_id AND ui.c_subject_type = 'USER'
-            LEFT JOIN pulsar.t_profile_contact_info ci ON ci.profile_id = p.profile_id
+            LEFT JOIN pulsar.t_profile_contact_info ci
+              ON ci.profile_id = p.profile_id AND ci.c_subject_type = 'PROFILE'
+            LEFT JOIN pulsar.t_profile_contact_info uci
+              ON uci.c_user_id = u.c_user_id AND uci.c_subject_type = 'USER'
             WHERE {where_sql}
             """
         ),
