@@ -24,7 +24,7 @@ The catalog stores the permission definition only:
 | `permission_id` | Internal catalog identity |
 | `permission_code` | Stable, unique permission code |
 | `permission_title` | Display title |
-| `permission_desc` | Description |
+| `permission_desc` | English description |\n| `permission_desc_fa` | Required Persian translation of the description |
 | `is_active` | Definition activation |
 | `created_by`, `created_at` | Creation audit |
 | `updated_by`, `updated_at` | Update audit |
@@ -158,7 +158,7 @@ Take a database backup before applying the migration. Do not execute it against 
 
 After migration, run the updated `SQL/grid_inline_edit_and_bulk_delete.sql`, `SQL/function_onboarding_permission.sql`, and `SQL/colony_guidance_access.sql` when those features are installed, then use the updated bootstrap template. The initial system security administrator bootstrap must run after migration 003.
 
-## 8. Implementation trace
+After migration 003, apply `SQL/004_permission_description_persian.sql` once. It adds `permission_desc_fa`, populates Persian descriptions for existing permission definitions, and aborts if any catalog entry remains untranslated. Updated permission seed scripts also provide Persian descriptions for newly registered permissions.\n\n## 8. Implementation trace
 
 ```text
 PermissionManager.vue
