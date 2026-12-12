@@ -95,6 +95,38 @@ VALUES
     'DefaultGrid'
 ),
 (
+    'pulsar.grid.edit_cell',
+    'en',
+    'Edit cell',
+    'grid',
+    'components_config',
+    'DefaultGrid'
+),
+(
+    'pulsar.grid.edit_cell',
+    'fa',
+    'ویرایش سلول',
+    'grid',
+    'components_config',
+    'DefaultGrid'
+),
+(
+    'pulsar.grid.cancel_edit',
+    'en',
+    'Cancel',
+    'grid',
+    'components_config',
+    'DefaultGrid'
+),
+(
+    'pulsar.grid.cancel_edit',
+    'fa',
+    'انصراف',
+    'grid',
+    'components_config',
+    'DefaultGrid'
+),
+(
     'pulsar.grid.bulk_delete',
     'en',
     'Delete selected',
