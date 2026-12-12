@@ -7,6 +7,7 @@
 # ================================================
  
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
@@ -66,41 +67,69 @@ async def register(
     return RegisterResponse(message="User registered successfully")
 
 
-# ================================================
-#  POST /auth/login
-# 📝 Description: Log in an existing user using email & password
-#  Input: email, password
-#  Output: JWT access token or 401 on failure
-# ================================================
-@router.post("/login", response_model=LoginResponse)
-async def login(
-    data: LoginRequest,
-    db: AsyncSession = Depends(get_async_session)
-):
-    # Find user by email
-    query = select(User).where(User.c_user_email == data.email)
+async def _create_user_access_token(
+    email: str,
+    password: str,
+    db: AsyncSession
+) -> str:
+    """Validate user credentials and create the standard PULSAR JWT."""
+    query = select(User).where(User.c_user_email == email)
     result = await db.execute(query)
     user = result.scalars().first()
 
-    # Verify user and password
-    if not user or not verify_password(data.password, user.c_user_password):
+    if not user or not verify_password(password, user.c_user_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid credentials",
             headers={"WWW-Authenticate": "Bearer"}
         )
 
-    # Create token payload
     token_data = {
         "sub": user.c_user_email,
         "uid": str(user.c_user_id),
         "pid": str(user.profile_id)
-    } 
-    
-    # Generate JWT access token
-    access_token = create_access_token(data=token_data)
+    }
 
+    return create_access_token(data=token_data)
+
+
+# ================================================
+#  POST /auth/login
+#  JSON login endpoint retained for the PULSAR frontend.
+#  Input: email, password
+# ================================================
+@router.post("/login", response_model=LoginResponse)
+async def login(
+    data: LoginRequest,
+    db: AsyncSession = Depends(get_async_session)
+):
+    access_token = await _create_user_access_token(
+        data.email,
+        data.password,
+        db
+    )
     return LoginResponse(access_token=access_token)
+
+
+# ================================================
+#  POST /auth/token
+#  OAuth2 password-flow endpoint used by Swagger UI.
+#  Input: username (user email), password
+# ================================================
+@router.post("/token")
+async def issue_oauth2_token(
+    form_data: OAuth2PasswordRequestForm = Depends(),
+    db: AsyncSession = Depends(get_async_session)
+):
+    access_token = await _create_user_access_token(
+        form_data.username,
+        form_data.password,
+        db
+    )
+    return {
+        "access_token": access_token,
+        "token_type": "bearer"
+    }
 
 #import logging 
 #logger = logging.getLogger(__name__)
