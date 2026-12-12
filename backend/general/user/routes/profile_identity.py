@@ -7,6 +7,8 @@
 
 import csv
 import io
+import json
+from datetime import date
 from typing import Any, Literal
 from uuid import UUID
 
@@ -76,13 +78,13 @@ SORT_SQL = {
 class IdentityPayload(BaseModel):
     first_name: str | None = Field(default=None, max_length=150)
     last_name: str | None = Field(default=None, max_length=150)
-    birth_date: str | None = None
+    birth_date: date | None = None
     national_id: str | None = Field(default=None, max_length=40)
     organization_name: str | None = Field(default=None, max_length=300)
     legal_national_id: str | None = Field(default=None, max_length=40)
     economic_code: str | None = Field(default=None, max_length=60)
     registration_number: str | None = Field(default=None, max_length=80)
-    registration_date: str | None = None
+    registration_date: date | None = None
     description: str | None = None
 
 
@@ -411,6 +413,9 @@ async def update_personal_identity(
     current_user: UserProfileResponse = Depends(get_current_user),
     session: AsyncSession = Depends(get_audited_session),
 ):
+    if any((payload.organization_name, payload.legal_national_id, payload.economic_code,
+            payload.registration_number, payload.registration_date)):
+        raise HTTPException(status_code=422, detail="Organization-only identity fields cannot be changed in personal identity.")
     values = _identity_values(payload)
     await session.execute(
         text(
@@ -522,7 +527,7 @@ async def update_personal_contact_data(
         {
             "profile_id": str(current_user.profile_id),
             "user_id": str(current_user.id),
-            "contact_data": __import__("json").dumps(contact_data),
+            "contact_data": json.dumps(contact_data),
             "actor_id": str(current_user.id),
         },
     )
@@ -561,3 +566,94 @@ async def update_profile_contact_data(
     )
     await session.commit()
     return {"message": "Profile contact information updated."}
+
+
+@router.get("/identity/me")
+async def get_personal_identity(
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    result = await session.execute(
+        text(
+            """
+            SELECT c_first_name AS first_name, c_last_name AS last_name,
+                   c_birth_date AS birth_date, c_national_id AS national_id,
+                   c_description AS description, c_media_data AS media_data,
+                   c_updated_at AS updated_at
+            FROM pulsar.t_profile_identity
+            WHERE c_subject_type = 'USER' AND c_user_id = :user_id
+            """
+        ),
+        {"user_id": str(current_user.id)},
+    )
+    row = result.mappings().first()
+    return dict(row) if row else {}
+
+
+@router.get("/identity/me/contact")
+async def get_personal_contact_data(
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    result = await session.execute(
+        text(
+            """
+            SELECT c_contact_data, c_updated_at
+            FROM pulsar.t_profile_contact_info
+            WHERE c_subject_type = 'USER' AND c_user_id = :user_id
+            """
+        ),
+        {"user_id": str(current_user.id)},
+    )
+    row = result.mappings().first()
+    return dict(row) if row else {"c_contact_data": {"addresses": [], "contacts": []}}
+
+
+@router.get("/{profile_id}/identity")
+async def get_profile_identity(
+    profile_id: UUID,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    await _require_profile_admin(session, profile_id, current_user)
+    result = await session.execute(
+        text(
+            """
+            SELECT c_first_name AS first_name, c_last_name AS last_name,
+                   c_birth_date AS birth_date, c_national_id AS national_id,
+                   c_organization_name AS organization_name,
+                   c_legal_national_id AS legal_national_id,
+                   c_economic_code AS economic_code,
+                   c_registration_number AS registration_number,
+                   c_registration_date AS registration_date,
+                   c_description AS description, c_media_data AS media_data,
+                   c_updated_at AS updated_at
+            FROM pulsar.t_profile_identity
+            WHERE c_subject_type = 'PROFILE' AND profile_id = :profile_id
+            """
+        ),
+        {"profile_id": str(profile_id)},
+    )
+    row = result.mappings().first()
+    return dict(row) if row else {}
+
+
+@router.get("/{profile_id}/contact")
+async def get_profile_contact_data(
+    profile_id: UUID,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    await _require_profile_admin(session, profile_id, current_user)
+    result = await session.execute(
+        text(
+            """
+            SELECT c_contact_data, c_updated_at
+            FROM pulsar.t_profile_contact_info
+            WHERE c_subject_type = 'PROFILE' AND profile_id = :profile_id
+            """
+        ),
+        {"profile_id": str(profile_id)},
+    )
+    row = result.mappings().first()
+    return dict(row) if row else {"c_contact_data": {"addresses": [], "contacts": []}}
