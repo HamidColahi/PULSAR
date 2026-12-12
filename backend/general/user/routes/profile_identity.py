@@ -152,7 +152,7 @@ def _build_where(
     for index, item in enumerate(payload.filters):
         if item.field not in FIELD_SQL:
             raise HTTPException(status_code=422, detail=f"Unsupported search field: {item.field}")
-        expression = FIELD_SQL[item.field]
+        expression = FIELD_SQL[item.field].replace(":filter_value", f":{bind_name}")
         bind_name = f"filter_{index}"
 
         if item.operator in {"is_true", "is_false"}:
@@ -167,7 +167,7 @@ def _build_where(
         if item.operator == "contains":
             if item.field in {"document_status", "document_type_code"}:
                 clauses.append(expression)
-                params["filter_value"] = f"%{str(item.value).strip()}%"
+                params[bind_name] = f"%{str(item.value).strip()}%"
             elif item.field == "contact":
                 clauses.append(f"{expression} ILIKE :{bind_name}")
                 params[bind_name] = f"%{str(item.value).strip()}%"
@@ -177,10 +177,10 @@ def _build_where(
         elif item.operator == "eq":
             if item.field == "document_status":
                 clauses.append(expression)
-                params["filter_value"] = str(item.value).upper()
+                params[bind_name] = str(item.value).upper()
             elif item.field == "document_type_code":
                 clauses.append(expression)
-                params["filter_value"] = str(item.value)
+                params[bind_name] = str(item.value)
             else:
                 clauses.append(f"CAST({expression} AS text) = :{bind_name}")
                 params[bind_name] = str(item.value)
@@ -213,6 +213,15 @@ BASE_SELECT = """
         pi.c_economic_code AS economic_code,
         pi.c_registration_number AS registration_number,
         COALESCE(ci.c_contact_data, '{}'::jsonb) AS contact_data,
+        COALESCE(ci.c_contact_data, '{}'::jsonb)::text AS contact,
+        COALESCE(ui.c_description, pi.c_description, '') AS description,
+        (SELECT array_agg(DISTINCT ds.c_status ORDER BY ds.c_status)
+         FROM pulsar.t_profile_document ds
+         WHERE ds.profile_id = p.profile_id AND ds.c_deleted_at IS NULL) AS document_status,
+        (SELECT array_agg(DISTINCT dt.c_document_code ORDER BY dt.c_document_code)
+         FROM pulsar.t_profile_document dd
+         JOIN pulsar.t_document_type dt ON dt.c_document_type_id = dd.c_document_type_id
+         WHERE dd.profile_id = p.profile_id AND dd.c_deleted_at IS NULL) AS document_type_code,
         (SELECT COUNT(*) FROM pulsar.t_profile_document d
          WHERE d.profile_id = p.profile_id AND d.c_deleted_at IS NULL) AS document_count,
         (SELECT COUNT(*) FROM pulsar.t_profile_document d
