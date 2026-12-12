@@ -14,12 +14,14 @@ INSERT INTO pulsar.t_permission (
     permission_code,
     permission_title,
     permission_desc,
+    permission_desc_fa,
     is_active
 )
 VALUES (
     'COLONY.GUIDANCE.VIEW',
     'View Colony Development Guidance',
     'Allows the user to open and view the context-aware Colony development guidance panel on authorized Colony pages.',
+    'امکان بازکردن و مشاهده راهنمای توسعه مبتنی بر زمینه در صفحات مجاز Colony.',
     TRUE
 )
 ON CONFLICT DO NOTHING;
