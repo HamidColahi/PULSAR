@@ -51,16 +51,31 @@ In collaboration with GPT4 Chat Assistant: Bahram
             <div class="space-y-1">
               <label class="text-[10px] text-muted">{{ labels.permission }}</label>
               <input v-model="permissionQuery" type="search" class="w-full rounded-lg border border-border bg-panel px-2.5 py-2 text-xs" :placeholder="labels.permissionSearch" />
-              <select v-model="permissionId" class="w-full rounded-lg border border-border bg-panel px-2.5 py-2 text-xs">
+              <select v-model="permissionCode" class="w-full rounded-lg border border-border bg-panel px-2.5 py-2 text-xs">
                 <option value="">{{ labels.selectPermission }}</option>
-                <option v-for="permission in filteredManageableCatalog" :key="permission.permission_id" :value="String(permission.permission_id)">
-                  {{ permission.permission_code }} · {{ permission.localized_title || permission.permission_title }}{{ permission.page_key ? ' · ' + permission.page_key : '' }}
+                <option v-for="permission in filteredManageableCatalog" :key="permission.permission_code" :value="permission.permission_code">
+                  {{ permission.permission_code }} · {{ permission.localized_title || permission.permission_title }}
                 </option>
               </select>
               <p v-if="permissionQuery && !filteredManageableCatalog.length" class="text-[10px] text-muted">{{ labels.noPermissionMatches }}</p>
-              <p v-if="selectedPermission" class="text-[10px] text-muted">
-                {{ labels.scope }}: {{ selectedPermission.scope_type }}{{ selectedPermission.scope_key ? ' / ' + selectedPermission.scope_key : '' }}
+            </div>
+
+            <div class="space-y-1">
+              <label class="text-[10px] text-muted">{{ labels.grantScope }}</label>
+              <select v-model="grantScope" class="w-full rounded-lg border border-border bg-panel px-2.5 py-2 text-xs">
+                <option v-if="canGrantGlobal" value="__GLOBAL__">{{ labels.globalScope }}</option>
+                <option v-for="page in manageablePages" :key="page.page_key" :value="page.page_key">
+                  {{ page.page_title }} · {{ page.page_key }}
+                </option>
+              </select>
+              <label v-if="grantScope === '__GLOBAL__'" class="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-[10px] text-amber-900">
+                <input v-model="globalConfirmed" type="checkbox" class="mt-0.5" />
+                <span>{{ labels.confirmGlobal }}</span>
+              </label>
+              <p v-if="grantScope === '__GLOBAL__' && !globalConfirmed" class="text-[10px] text-amber-700">
+                {{ labels.globalConfirmRequired }}
               </p>
+            </div>
             </div>
 
             <div class="grid grid-cols-2 gap-2">
@@ -79,7 +94,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
               <textarea v-model="grantReason" rows="2" class="w-full rounded-lg border border-border bg-panel px-2.5 py-2 text-xs" />
             </div>
 
-            <button class="permission-action permission-primary w-full" :disabled="loading || !selectedUserId || !permissionId" @click="grantPermission">
+            <button class="permission-action permission-primary w-full"  :disabled="loading || !selectedUserId || !permissionCode || !grantScope || (grantScope === '__GLOBAL__' && !globalConfirmed)" @click="grantPermission">
               {{ labels.grant }}
             </button>
           </section>
@@ -107,7 +122,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0">
                     <div class="break-all text-xs font-semibold text-label">{{ grant.permission_code }}</div>
-                    <div class="mt-0.5 text-[10px] text-muted">{{ grant.permission_title }} · {{ grant.page_key || grant.scope_key || grant.scope_type }}</div>
+                    <div class="mt-0.5 text-[10px] text-muted">{{ grant.permission_title }} · {{ grant.page_key || labels.globalScope }}</div>
                   </div>
                   <span class="shrink-0 rounded-full px-2 py-0.5 text-[10px]" :class="grant.is_effective ? 'bg-emerald-100 text-emerald-700' : 'bg-hover text-muted'">
                     {{ grant.is_effective ? labels.active : labels.inactive }}
@@ -213,7 +228,10 @@ const userQuery = ref('')
 const users = ref([])
 const selectedUser = ref(null)
 const selectedUserId = ref('')
-const permissionId = ref('')
+const permissionCode = ref('')
+const grantScope = ref('')
+const globalConfirmed = ref(false)
+const manageablePages = ref([])
 const permissionQuery = ref('')
 const historyQuery = ref('')
 const catalog = ref([])
@@ -239,6 +257,13 @@ const translationKeys = {
   noPermissionMatches: 'security.noPermissionMatches',
   noHistoryMatches: 'security.noHistoryMatches',
   scope: 'security.scope',
+  grantScope: 'security.grantScope',
+  globalScope: 'security.globalScope',
+  pageScope: 'security.pageScope',
+  selectPage: 'security.selectPage',
+  confirmGlobal: 'security.confirmGlobal',
+  globalConfirmRequired: 'security.globalConfirmRequired',
+  globalConfirmPrompt: 'security.globalConfirmPrompt',
   startAt: 'security.startAt',
   endAt: 'security.endAt',
   reason: 'security.reason',
@@ -301,26 +326,13 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString()
 }
 
-const manageableCatalog = computed(() => {
-  return catalog.value.filter(permission =>
-    adminGrants.value.some(admin => {
-      if (admin.scope_type === 'SYSTEM') return true
-      if (
-        admin.scope_type === 'SUBSYSTEM' &&
-        (
-          permission.subsystem_key === admin.scope_key ||
-          (permission.scope_type === 'SUBSYSTEM' && permission.scope_key === admin.scope_key)
-        )
-      ) return true
-      if (
-        admin.scope_type === 'PAGE' &&
-        permission.page_key &&
-        permission.page_key === admin.page_key
-      ) return true
-      return false
-    })
+const manageableCatalog = computed(() => catalog.value)
+
+const canGrantGlobal = computed(() =>
+  adminGrants.value.some(item =>
+    item.page_key === null && item.global_confirmed === true
   )
-})
+)
 
 const filteredManageableCatalog = computed(() => {
   const query = permissionQuery.value.trim().toLocaleLowerCase()
@@ -360,28 +372,31 @@ const filteredHistory = computed(() => {
 
 const selectedPermission = computed(() =>
   manageableCatalog.value.find(item =>
-    String(item.permission_id) === String(permissionId.value)
+    item.permission_code === permissionCode.value
   ) || null
 )
 
-const canManageReportConfig = computed(() =>
-  adminGrants.value.some(item => item.scope_type === 'SYSTEM')
-)
+const canManageReportConfig = computed(() => canGrantGlobal.value)
 
 async function loadManagerData() {
   loading.value = true
   error.value = ''
 
   try {
-    const [grantResponse, catalogResponse] = await Promise.all([
+    const [grantResponse, catalogResponse, pagesResponse] = await Promise.all([
       axios.get('/permissions/me'),
-      axios.get('/permissions/catalog')
+      axios.get('/permissions/catalog'),
+      axios.get('/permissions/pages')
     ])
 
     adminGrants.value = (grantResponse.data || []).filter(item =>
       item.permission_code === 'SECURITY.PERMISSION.GRANT' &&
       item.is_effective === true
     )
+    manageablePages.value = pagesResponse.data || []
+    if (!grantScope.value && manageablePages.value.length) {
+      grantScope.value = manageablePages.value[0].page_key
+    }
     catalog.value = await Promise.all(
       (catalogResponse.data || []).map(async permission => {
         const translated = await translate(
@@ -497,9 +512,17 @@ async function grantPermission() {
   error.value = ''
 
   try {
+    if (grantScope.value === '__GLOBAL__') {
+      if (!globalConfirmed.value) return
+      const confirmed = window.confirm(labels.value.globalConfirmPrompt)
+      if (!confirmed) return
+    }
+
     await axios.post('/permissions/grants', {
       c_user_id: selectedUserId.value,
-      permission_id: Number(permissionId.value),
+      permission_code: permissionCode.value,
+      page_key: grantScope.value === '__GLOBAL__' ? null : grantScope.value,
+      global_confirmed: grantScope.value === '__GLOBAL__' && globalConfirmed.value === true,
       valid_from: toIso(validFrom.value),
       valid_until: toIso(validUntil.value),
       grant_reason: grantReason.value || null
@@ -507,6 +530,7 @@ async function grantPermission() {
 
     grantReason.value = ''
     validUntil.value = ''
+    globalConfirmed.value = false
     await loadHistory()
   } catch (err) {
     error.value = errorMessage(err, labels.value.errorGrant)
@@ -542,6 +566,10 @@ watch(
     }
   }
 )
+
+watch(grantScope, value => {
+  if (value !== '__GLOBAL__') globalConfirmed.value = false
+})
 
 watch(language, loadLabels)
 </script>
