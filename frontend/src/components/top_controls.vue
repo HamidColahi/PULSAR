@@ -362,23 +362,64 @@ In collaboration with GPT4 Chat Assistant: Bahram
           />
         </div>
 
-        <!-- User -->
-        <button
-          type="button"
-          class="pulsar-user-chip flex h-9 items-center gap-2 rounded-xl border border-border bg-panel px-2.5 text-label shadow-sm transition hover:border-focus"
-          :title="userEmail"
-        >
-          <span
-            class="pulsar-user-avatar flex h-6 w-6 items-center justify-center rounded-lg text-[11px] font-bold text-white"
-            style="background:var(--pulsar-level-accent)"
+        <!-- System Administrator User Menu -->
+        <div v-if="isAuthenticated" class="pulsar-user-menu relative">
+          <button
+            type="button"
+            class="pulsar-user-chip flex h-9 items-center gap-2 rounded-xl border border-border bg-panel px-2.5 text-label shadow-sm transition hover:border-focus disabled:cursor-default"
+            :title="userEmail"
+            :aria-haspopup="canAccessAdministrationWorkspace ? 'menu' : undefined"
+            :aria-expanded="canAccessAdministrationWorkspace ? adminMenuOpen : undefined"
+            :disabled="!canAccessAdministrationWorkspace"
+            @click="toggleAdminMenu"
+            @keydown.esc="adminMenuOpen = false"
           >
-            {{ userInitial }}
-          </span>
+            <span
+              class="pulsar-user-avatar flex h-6 w-6 items-center justify-center rounded-lg text-[11px] font-bold text-white"
+              style="background:var(--pulsar-level-accent)"
+            >
+              {{ userInitial }}
+            </span>
 
-          <span class="hidden max-w-32 truncate text-xs font-medium xl:block">
-            {{ userEmail }}
-          </span>
-        </button>
+            <span class="hidden max-w-32 truncate text-xs font-medium xl:block">
+              {{ userEmail }}
+            </span>
+            <svg
+              v-if="canAccessAdministrationWorkspace"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              class="h-3.5 w-3.5"
+              :class="{ 'rotate-180': adminMenuOpen }"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+
+          <div
+            v-if="adminMenuOpen && canAccessAdministrationWorkspace"
+            class="absolute end-0 top-full z-[90] mt-2 w-64 rounded-xl border border-border bg-panel p-2 shadow-2xl"
+            role="menu"
+            @keydown.esc="adminMenuOpen = false"
+          >
+            <p class="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-muted">
+              {{ systemAdministratorTitle }}
+            </p>
+            <button
+              type="button"
+              class="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-start text-sm font-medium text-label transition hover:bg-primary/10 hover:text-primary"
+              role="menuitem"
+              @click="openAdministrationWorkspace"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4">
+                <path d="M12 3 4.5 6v5.2c0 4.7 3.2 8 7.5 9.8 4.3-1.8 7.5-5.1 7.5-9.8V6L12 3Z" />
+                <path d="M8.5 12h7" />
+              </svg>
+              {{ administrationWorkspaceTitle }}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </header>
@@ -528,6 +569,10 @@ const supportUnreadCount = ref(0)
 const supportPageStatus = ref('')
 const canViewSupportInbox = ref(false)
 const canViewDocumentation = ref(false)
+const canAccessAdministrationWorkspace = ref(false)
+const adminMenuOpen = ref(false)
+const systemAdministratorTitle = ref('System Administrator')
+const administrationWorkspaceTitle = ref('Administration Workspace')
 let supportStatusRefreshHandle = null
 let permissionLoadSequence = 0
 const canViewSourceTrace = ref(false)
@@ -619,6 +664,8 @@ async function loadUserPermissions() {
     canViewSourceTrace.value = false
     canViewSupportInbox.value = false
     canViewDocumentation.value = false
+    canAccessAdministrationWorkspace.value = false
+    adminMenuOpen.value = false
     return
   }
 
@@ -648,6 +695,28 @@ async function loadUserPermissions() {
       effectivePermissions.has('DOCUMENTATION.VIEW') ||
       effectivePermissions.has('DOCUMENTATION.EDIT')
     )
+
+    const [rendererResponse, externalComponentResponse] = await Promise.all([
+      axios.get('/renderer/admin/pages').catch(() => ({ data: [] })),
+      axios.get('/external-components/manager/access').catch(() => ({ data: { can_view: false } }))
+    ])
+
+    if (
+      requestSequence !== permissionLoadSequence ||
+      !isAuthenticated.value
+    ) {
+      return
+    }
+
+    canAccessAdministrationWorkspace.value = (
+      effectivePermissions.has('SECURITY.PERMISSION.GRANT') ||
+      (Array.isArray(rendererResponse.data) && rendererResponse.data.length > 0) ||
+      externalComponentResponse.data?.can_view === true
+    )
+
+    if (!canAccessAdministrationWorkspace.value) {
+      adminMenuOpen.value = false
+    }
   } catch {
     if (requestSequence !== permissionLoadSequence) {
       return
@@ -656,6 +725,8 @@ async function loadUserPermissions() {
     canViewSourceTrace.value = false
     canViewSupportInbox.value = false
     canViewDocumentation.value = false
+    canAccessAdministrationWorkspace.value = false
+    adminMenuOpen.value = false
   }
 }
 
@@ -718,6 +789,31 @@ async function updateNavigationTitle() {
     'navigation.title',
     language.value
   )
+}
+
+async function updateAdministrationMenuTitles() {
+  const [administrator, workspace] = await Promise.all([
+    translate('user_menu.system_administrator', language.value),
+    translate('navigation.administration_workspace', language.value)
+  ])
+  systemAdministratorTitle.value = administrator || 'System Administrator'
+  administrationWorkspaceTitle.value = workspace || 'Administration Workspace'
+}
+
+function toggleAdminMenu() {
+  if (!canAccessAdministrationWorkspace.value) return
+  adminMenuOpen.value = !adminMenuOpen.value
+}
+
+function openAdministrationWorkspace() {
+  adminMenuOpen.value = false
+  router.push('/administration')
+}
+
+function closeAdminMenuOnOutsideClick(event) {
+  if (!event.target.closest('.pulsar-user-menu')) {
+    adminMenuOpen.value = false
+  }
 }
 
 const userInitial = computed(() => {
@@ -915,6 +1011,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  document.removeEventListener('click', closeAdminMenuOnOutsideClick)
   stopSystemMetrics()
   if (supportStatusRefreshHandle !== null) {
     window.clearInterval(supportStatusRefreshHandle)
@@ -953,6 +1050,18 @@ watch(
 watch(
   () => language.value,
   updateNavigationTitle
+)
+
+watch(
+  () => language.value,
+  updateAdministrationMenuTitles
+)
+
+watch(
+  () => route.fullPath,
+  () => {
+    adminMenuOpen.value = false
+  }
 )
 
 watch(
