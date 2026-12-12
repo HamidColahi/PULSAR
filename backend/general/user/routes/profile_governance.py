@@ -25,6 +25,11 @@ router = APIRouter(tags=["Profile Governance"])
 SYSTEM_ACCESS_REVIEW_PERMISSION = "SECURITY.PERMISSION.GRANT"
 
 
+
+class PersonalIdentityUpdate(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=100)
+
+
 class AccessRequestCreate(BaseModel):
     target_user_id: UUID
     request_type: Literal["PAGE_ACCESS", "PERMISSION"]
@@ -541,3 +546,41 @@ async def get_profile_workspace(
     data["can_manage_profile"] = data["is_profile_admin"]
     data["can_manage_application_menu"] = False
     return data
+
+
+@router.patch("/identity")
+async def update_personal_identity(
+    payload: PersonalIdentityUpdate,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Update only the authenticated user's personal identity fields."""
+    full_name = payload.full_name.strip()
+    if len(full_name) < 2:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Full name must contain at least two non-whitespace characters.",
+        )
+
+    result = await session.execute(
+        text(
+            """
+            UPDATE pulsar.t_user
+            SET c_user_full_name = :full_name
+            WHERE c_user_id = :user_id
+              AND c_user_active IS TRUE
+            RETURNING c_user_id, c_user_full_name
+            """
+        ),
+        {"full_name": full_name, "user_id": str(current_user.id)},
+    )
+    row = result.mappings().first()
+    if row is None:
+        await session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="The active user account was not found.",
+        )
+
+    await session.commit()
+    return {"user_id": str(row["c_user_id"]), "full_name": row["c_user_full_name"]}
