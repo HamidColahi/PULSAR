@@ -1,6 +1,6 @@
 -- PULSAR Function Onboarding Manager permission
 -- Apply after the PULSAR permission catalog is installed. Safe to re-run to refresh translations.
--- The permission is SYSTEM-scoped; grant it only to trusted developers.
+-- The catalog definition is global-neutral; global or page scope is selected only when a user grant is created.
 
 BEGIN;
 
@@ -18,7 +18,7 @@ VALUES
     'Discover, validate, and configure registered PostgreSQL Functions for authorized PULSAR Panel use.',
     TRUE
 )
-ON CONFLICT (permission_code) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 INSERT INTO pulsar.translation_dictionary
 (
