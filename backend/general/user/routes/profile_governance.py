@@ -494,3 +494,51 @@ async def fulfill_system_access_request(
     )
     await session.commit()
     return {"request_id": str(request_id), "status": "FULFILLED"}
+
+@router.get("/workspace")
+async def get_profile_workspace(
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Return the authenticated user's profile context for the onboarding workspace."""
+    result = await session.execute(
+        text(
+            """
+            SELECT
+                u.c_user_id AS user_id,
+                u.c_user_email AS email,
+                u.c_user_full_name AS full_name,
+                u.c_user_active AS is_active,
+                p.profile_id,
+                p.c_profile_type AS profile_type,
+                p.c_profile_sector AS profile_sector,
+                p.c_profile_title AS profile_title,
+                membership.c_role_code AS profile_role,
+                membership.c_state AS membership_state
+            FROM pulsar.t_user u
+            INNER JOIN pulsar.t_profile p
+                ON p.profile_id = u.profile_id
+            INNER JOIN pulsar.t_profile_user membership
+                ON membership.profile_id = p.profile_id
+               AND membership.c_user_id = u.c_user_id
+            WHERE u.c_user_id = :user_id
+              AND membership.c_state = 'active'
+            """
+        ),
+        {"user_id": str(current_user.id)},
+    )
+    row = result.mappings().first()
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No active profile membership is associated with this account.",
+        )
+
+    data = dict(row)
+    data["user_id"] = str(data["user_id"])
+    data["profile_id"] = str(data["profile_id"])
+    data["is_profile_admin"] = data["profile_role"] in ("OWNER", "ADMIN")
+    data["can_request_access"] = data["is_profile_admin"]
+    data["can_manage_profile"] = data["is_profile_admin"]
+    data["can_manage_application_menu"] = False
+    return data
