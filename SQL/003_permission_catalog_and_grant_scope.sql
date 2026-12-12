@@ -442,6 +442,7 @@ BEGIN
         WHERE conrelid = 'pulsar.t_permit_usracc'::regclass
           AND conname = 't_permit_usracc_page_fk'
           AND contype = 'f'
+          AND confrelid = 'pulsar.dynamic_page'::regclass
     ) THEN
         RAISE EXCEPTION 'The dynamic_page foreign key is missing from t_permit_usracc.';
     END IF;
@@ -452,6 +453,7 @@ BEGIN
         WHERE conrelid = 'pulsar.t_permit_usracc'::regclass
           AND conname = 't_permit_usracc_permission_code_fk'
           AND contype = 'f'
+          AND confrelid = 'pulsar.t_permission'::regclass
     ) THEN
         RAISE EXCEPTION 'The permission_code foreign key is missing from t_permit_usracc.';
     END IF;
