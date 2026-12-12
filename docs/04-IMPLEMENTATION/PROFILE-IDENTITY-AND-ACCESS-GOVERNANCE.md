@@ -1,0 +1,104 @@
+# Profile Identity, Membership, and Access Governance
+
+**Status:** Foundation migration committed; backend registration integration, management APIs, onboarding navigation, identity/profile data screens, and authorization tests remain in implementation.
+**Implementation branch:** `feature/colony-deterministic-guidance`
+**Database migration:** `SQL/profile_identity_access_foundation.sql`
+
+## 1. Governance principles
+
+PULSAR separates profile administration from commercial-system administration.
+
+| Actor | Authority |
+|---|---|
+| Commercial System Administrator | Reviews profile access requests and is the only actor who assigns application page/menu access and system permissions to users. |
+| Profile Owner | The first account registered for a profile. Holds the immutable ownership seat and profile-administration authority. |
+| Profile Administrator | Manages profile information, appoints or removes additional profile administrators, and submits access requests for profile members. |
+| Profile Member | Maintains their own personal identity information and uses only the application pages and permissions assigned by the commercial system administrator. |
+
+Profile roles are not application permissions. Being an OWNER or ADMIN must never automatically create a row in `t_page_usracc`, grant a permission, or expose a dynamic page.
+
+A profile administrator may submit a request for a member's page/menu access or a system permission. The request is a reviewable workflow record, not an access grant. The commercial system administrator independently reviews the request and configures the actual access through the existing permission and page-access administration facilities.
+
+Profile administrators cannot create, remove, reorder, or otherwise modify users' application menus.
+
+## 2. Registration and initial ownership
+
+The current registration model associates each account with one `t_profile` through `t_user.profile_id`. This remains the canonical account-to-profile relationship for this implementation slice.
+
+When the first account registers for a profile, the registration transaction must:
+
+1. Lock the target `t_profile` row to serialize concurrent registrations.
+2. Insert the account.
+3. Insert `t_profile_user` with role `OWNER` if no active membership exists for that profile; otherwise insert role `MEMBER`.
+4. Commit the account and membership together.
+
+The database migration backfills existing users. For each profile, the earliest account by `c_user_created_at` (then user UUID as a deterministic tie-breaker) becomes OWNER; remaining accounts become MEMBER.
+
+The unique partial index `uq_profile_user_single_owner` protects the single active ownership seat. The profile-row lock and membership transaction protect the registration decision from races.
+
+## 3. Membership model
+
+`pulsar.t_profile_user` stores profile-scoped roles:
+
+- `OWNER`: initial account and immutable ownership seat.
+- `ADMIN`: may manage profile data and appoint additional administrators.
+- `MEMBER`: ordinary profile membership.
+
+The membership table is intentionally separate from `t_user`. The current account schema remains one-profile-per-user; the membership relation provides explicit role and lifecycle semantics without introducing a second account or profile system.
+
+## 4. Access request workflow
+
+`pulsar.t_profile_access_request` stores requests submitted by an active OWNER or ADMIN.
+
+Supported request types:
+
+- `PAGE_ACCESS`: request application page/menu access for a profile member. `c_requested_access` contains requested page action flags for review.
+- `PERMISSION`: request a named system permission for a profile member.
+
+Lifecycle:
+
+`PENDING → IN_REVIEW → APPROVED / REJECTED → FULFILLED`
+
+A request may also be cancelled while it is still pending. Approval is not itself an authorization grant. The commercial system administrator must configure the effective page access or permission through the existing administrative facilities and then mark the request fulfilled.
+
+Only active profile owners/administrators may create and view requests for their profile. Only the commercial system administrator may review or fulfill requests. All endpoints must derive the actor from the authenticated JWT; client-supplied actor IDs are never trusted.
+
+## 5. Profile and personal identity separation
+
+The existing `t_profile` remains the source of profile-level identity. Profile details such as legal/business data, addresses, contacts, licenses, documents, logo, and stamps belong to profile-scoped records and are editable only by active profile OWNER/ADMIN members.
+
+Personal identity data belongs to the authenticated user and is editable only by that user (with any explicitly approved support/admin exception handled separately). Personal photos, addresses, and contact methods must not be stored as company profile data.
+
+The existing `t_prfimg` is a profile-media asset, not a complete license/document registry. Its role and storage lifecycle must be assessed before extending it; document metadata and access control must not be duplicated in an unrelated upload table.
+
+## 6. Onboarding and navigation
+
+Newly registered users must receive a dedicated onboarding/workspace entry point even when they have no dynamic-page grants. It must not be implemented by granting broad page access.
+
+The initial workspace should expose only actions authorized for the current account:
+
+- Personal Identity
+- My Profile
+- Profile Administrators (OWNER/ADMIN only)
+- Profile Access Requests (OWNER/ADMIN only)
+- Support & Feedback
+
+Dynamic application pages continue to be filtered by `t_page_usracc`. Profile roles must not alter that query or become a shortcut around page-level authorization.
+
+## 7. Support privacy
+
+Ordinary users may list, read, and download attachments only for their own support reports. The support inbox and cross-user report access are restricted to designated commercial support operators with the explicit support-inbox permission.
+
+The backend is authoritative for list, detail, response, status, and attachment endpoints. Frontend visibility is only a usability layer. A profile OWNER/ADMIN is not automatically a support operator and cannot see another member's support reports merely because they administer that member's profile.
+
+## 8. Implementation sequence
+
+1. **Foundation and registration:** membership roles, migration/backfill, transaction-safe initial OWNER assignment.
+2. **Profile administration:** membership listing and administrator appointment/removal; profile-level edit authorization.
+3. **Access request workflow:** profile-admin submission and tracking; commercial-system-admin review/fulfillment; no direct menu editing by profile admins.
+4. **Personal identity:** self-service identity, addresses, contacts, and personal media.
+5. **Profile records:** business/private profile details, licenses, documents, addresses, contacts, logo, and stamp.
+6. **Onboarding navigation:** metadata-driven workspace actions independent of dynamic page grants.
+7. **Support hardening:** audit all list/detail/attachment/status/response paths and verify two-user isolation with tests.
+
+Each phase must include English-only source comments, translations, database comments, backend authorization tests, and an implementation update in this document. Do not duplicate the archived PULSAR-COLONY sources.
