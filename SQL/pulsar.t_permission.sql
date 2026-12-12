@@ -39,7 +39,7 @@ COMMENT ON TABLE pulsar.t_permission
     IS 'Unique central catalog of permission definitions. Each permission_code is defined exactly once; assignment scope is stored in t_permit_usracc. @ROOT@';
 
 COMMENT ON COLUMN pulsar.t_permission.permission_code
-    IS 'Unique stable permission identifier referenced by user permission grants.';
+    IS 'Unique stable business identifier for API, metadata, and integration use. User grants reference permission_id.';
 
 COMMENT ON COLUMN pulsar.t_permission.permission_desc_fa
     IS 'Persian translation of permission_desc, displayed when the interface language is Persian.';
