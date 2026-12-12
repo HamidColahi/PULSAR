@@ -39,7 +39,7 @@ FIELD_SQL = {
     "legal_national_id": "COALESCE(pi.c_legal_national_id, ui.c_legal_national_id)",
     "economic_code": "COALESCE(pi.c_economic_code, ui.c_economic_code)",
     "registration_number": "COALESCE(pi.c_registration_number, ui.c_registration_number)",
-    "document_status": "EXISTS (SELECT 1 FROM pulsar.t_profile_document fd WHERE fd.profile_id = p.profile_id AND fd.c_status = :filter_value AND fd.c_deleted_at IS NULL)",
+    "document_status": "EXISTS (SELECT 1 FROM pulsar.t_profile_document fd WHERE fd.profile_id = p.profile_id AND fd.c_status ILIKE :filter_value AND fd.c_deleted_at IS NULL)",
     "document_type_code": "EXISTS (SELECT 1 FROM pulsar.t_profile_document fd JOIN pulsar.t_document_type ft ON ft.c_document_type_id = fd.c_document_type_id WHERE fd.profile_id = p.profile_id AND ft.c_document_code ILIKE :filter_value AND fd.c_deleted_at IS NULL)",
     "contact": "COALESCE(ci.c_contact_data, '{}'::jsonb)::text",
     "description": "COALESCE(ui.c_description, pi.c_description, '')",
