@@ -98,6 +98,14 @@ const routes = [
     }
   },
   {
+    path: '/navigation/manage',
+    name: 'navigation-management',
+    component: () => import('@/pages/navigation_management_page.vue'),
+    meta: {
+      requiresAuth: true
+    }
+  },
+  {
     path: '/template/workbench',
     name: 'template-workbench',
     component: () => import('@/template/TemplateWorkbenchPage.vue'),
