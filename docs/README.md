@@ -6,6 +6,8 @@
 
 - [PULSAR Platform Overview](./01-FOUNDATION/PULSAR-PLATFORM-OVERVIEW.md) — what PULSAR is, its main capabilities, technology stack, and governance.
 - [PULSAR Platform Architecture](./02-ARCHITECTURE/PULSAR-PLATFORM-ARCHITECTURE.md) — frontend/backend/database boundaries and end-to-end runtime flows.
+- [Navigation Management (EN)](./02-ARCHITECTURE/NAVIGATION-MANAGEMENT-EN.md) — metadata-driven navigation groups, page assignments, and administration security.
+- [مدیریت ناوبری (FA)](./02-ARCHITECTURE/NAVIGATION-MANAGEMENT-FA.md) — راهنمای فارسی معماری و مدیریت گروه‌ها و صفحات منو.
 - [Local Installation and Setup](./06-OPERATIONS/LOCAL-INSTALLATION-AND-SETUP.md) — prepare the development environment and run the application.
 - [Configuration and Dependencies](./06-OPERATIONS/CONFIGURATION-AND-DEPENDENCIES.md) — dependency ownership, environment variables, database URL, and CORS.
 - [Testing and Verification](./05-VERIFICATION/TESTING-AND-VERIFICATION.md) — automated test commands, smoke checks, and evidence reporting.
