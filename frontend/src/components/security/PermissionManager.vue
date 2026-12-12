@@ -340,6 +340,17 @@ function localizedPermissionDescription(permission) {
     : (permission.permission_desc || permission.permission_desc_fa || '')
 }
 
+const selectedPermissionDescription = computed(() => {
+  const permission = catalog.value.find(item => item.permission_code === permissionCode.value)
+  return permission ? localizedPermissionDescription(permission) : ''
+})
+
+function localizedPermissionDescription(permission) {
+  return language.value === 'fa'
+    ? (permission.permission_desc_fa || permission.permission_desc || '')
+    : (permission.permission_desc || permission.permission_desc_fa || '')
+}
+
 const canGrantGlobal = computed(() =>
   adminGrants.value.some(item =>
     item.page_key === null && item.global_confirmed === true
