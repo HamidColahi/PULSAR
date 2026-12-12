@@ -343,4 +343,77 @@ DO UPDATE SET
     owner_column_table = EXCLUDED.owner_column_table,
     form_name = EXCLUDED.form_name;
 
+
+DO $permission_model_verification$
+BEGIN
+    IF EXISTS (
+        SELECT permission_code
+        FROM pulsar.t_permission
+        GROUP BY permission_code
+        HAVING COUNT(*) > 1
+    ) THEN
+        RAISE EXCEPTION 'Permission catalog still contains duplicate permission_code values.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM pulsar.t_permit_usracc
+        WHERE (page_key IS NULL AND global_confirmed IS NOT TRUE)
+           OR (page_key IS NOT NULL AND global_confirmed IS NOT FALSE)
+    ) THEN
+        RAISE EXCEPTION 'Permission grants contain an invalid global confirmation state.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'pulsar'
+          AND table_name = 't_permit_usracc'
+          AND column_name = 'permission_id'
+    ) THEN
+        RAISE EXCEPTION 'Legacy permission_id remains in t_permit_usracc.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'pulsar'
+          AND table_name = 't_permission'
+          AND column_name IN ('page_key', 'scope_type', 'scope_key', 'subsystem_key')
+    ) THEN
+        RAISE EXCEPTION 'Legacy assignment-scope columns remain in t_permission.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conrelid = 'pulsar.t_permit_usracc'::regclass
+          AND conname = 't_permit_usracc_page_fk'
+          AND contype = 'f'
+    ) THEN
+        RAISE EXCEPTION 'The dynamic_page foreign key is missing from t_permit_usracc.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conrelid = 'pulsar.t_permit_usracc'::regclass
+          AND conname = 't_permit_usracc_permission_code_fk'
+          AND contype = 'f'
+    ) THEN
+        RAISE EXCEPTION 'The permission_code foreign key is missing from t_permit_usracc.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conrelid = 'pulsar.t_permission'::regclass
+          AND conname = 't_permission_permission_code_uq'
+          AND contype = 'u'
+    ) THEN
+        RAISE EXCEPTION 'The unique permission_code constraint is missing from t_permission.';
+    END IF;
+END;
+$permission_model_verification$;
+
 COMMIT;
