@@ -5,6 +5,7 @@
 # In collaboration with GPT4 Chat Assistant: Bahram
 # ===============================================
 
+import json
 from typing import Any, Literal
 from uuid import UUID
 
@@ -34,7 +35,7 @@ class AccessRequestCreate(BaseModel):
 
 
 class AccessRequestReview(BaseModel):
-    status: Literal["IN_REVIEW", "APPROVED", "REJECTED", "FULFILLED"]
+    status: Literal["IN_REVIEW", "APPROVED", "REJECTED"]
     admin_note: str | None = Field(default=None, max_length=8000)
 
 
@@ -204,7 +205,7 @@ async def create_profile_access_request(
                 detail="PAGE_ACCESS requires page_key and must not include permission_code.",
             )
         allowed_access_keys = {"view", "insert", "update", "delete", "renderer"}
-        if not payload.requested_access or not set(payload.requested_access).issubset(allowed_access_keys):
+        if not payload.requested_access or not set(payload.requested_access).issubset(allowed_access_keys) or not any(payload.requested_access.values()):
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail="Requested page access must contain supported action flags.",
@@ -272,7 +273,7 @@ async def create_profile_access_request(
             "request_type": payload.request_type,
             "page_key": payload.page_key,
             "permission_code": payload.permission_code,
-            "requested_access": __import__("json").dumps(payload.requested_access),
+            "requested_access": json.dumps(payload.requested_access),
             "reason": payload.reason.strip(),
         },
     )
@@ -376,12 +377,8 @@ async def review_system_access_request(
                 c_admin_note = :admin_note,
                 c_reviewed_by = :reviewed_by,
                 c_reviewed_at = CASE
-                    WHEN :new_status IN ('IN_REVIEW', 'APPROVED', 'REJECTED', 'FULFILLED')
+                    WHEN :new_status IN ('IN_REVIEW', 'APPROVED', 'REJECTED')
                     THEN CURRENT_TIMESTAMP ELSE c_reviewed_at
-                END,
-                c_fulfilled_at = CASE
-                    WHEN :new_status = 'FULFILLED' THEN CURRENT_TIMESTAMP
-                    ELSE c_fulfilled_at
                 END,
                 c_updated_at = CURRENT_TIMESTAMP
             WHERE c_request_id = :request_id
