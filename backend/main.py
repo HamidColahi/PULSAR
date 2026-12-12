@@ -33,6 +33,10 @@ from admin.routes import (
 from general.user.routes.profile import (
     router as profile_router
 )
+)
+from general.user.routes.profile_governance import (
+    router as profile_governance_router
+)
 from general.user.routes.register import (
     router as register_router
 )
@@ -234,6 +238,12 @@ app.include_router(
     profile_router,
     prefix="/profile",
     tags=["Profile"]
+)
+
+app.include_router(
+    profile_governance_router,
+    prefix="/profile",
+    tags=["Profile Governance"]
 )
 
 app.include_router(
