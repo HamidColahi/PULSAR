@@ -111,10 +111,6 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
-  pageKey: {
-    type: String,
-    default: null
-  },
   scopeParams: {
     type: Object,
     default: () => ({})
