@@ -14,6 +14,8 @@ import { useNavigation } from '@/composables/useNavigation'
 import { useTranslation } from '@/composables/useTranslation'
 import axios from '@/utils/axiosInstance'
 import ExternalWebComponent from '@/components/common/ExternalWebComponent.vue'
+import PermissionManager from '@/components/security/PermissionManager.vue'
+import RendererAccessPanel from '@/components/renderer/RendererAccessPanel.vue'
 
 const router = useRouter()
 const { navigation, loading, loadError, loadNavigation, setFavorite, flattenGroups } = useNavigation()
@@ -23,9 +25,25 @@ const externalComponents = ref([])
 const workspace = ref(null)
 const workspaceError = ref('')
 const externalComponentsError = ref(null)
+const administrationPermissions = ref(new Set())
+const rendererAdminPages = ref([])
+const canManageExternalComponents = ref(false)
+const rendererPageSearch = ref('')
+const selectedRendererPageKey = ref('')
+const permissionManagerOpen = ref(false)
+const rendererAccessOpen = ref(false)
 const specialPages = computed(() =>
   flattenGroups(navigation.value.groups || []).filter(item => item?.route_path)
 )
+const canManagePermissions = computed(() => administrationPermissions.value.has('SECURITY.PERMISSION.MANAGE'))
+const canManageRenderer = computed(() => administrationPermissions.value.has('RENDERER.ACCESS.MANAGE') && rendererAdminPages.value.length > 0)
+const canManageExternalComponentWorkspace = computed(() => administrationPermissions.value.has('EXTERNAL_COMPONENT.MANAGE') && canManageExternalComponents.value)
+const hasAdministrationWorkspace = computed(() => canManagePermissions.value || canManageRenderer.value || canManageExternalComponentWorkspace.value)
+const filteredRendererPages = computed(() => {
+  const query = rendererPageSearch.value.trim().toLocaleLowerCase()
+  if (!query) return rendererAdminPages.value
+  return rendererAdminPages.value.filter(item => `${item.page_title} ${item.page_key}`.toLocaleLowerCase().includes(query))
+})
 
 async function loadWorkspace() {
   try {
@@ -37,6 +55,41 @@ async function loadWorkspace() {
     workspaceError.value = error?.response?.data?.detail || 'Workspace information could not be loaded'
     console.error('dashboard_page: workspace loading failed', error)
   }
+}
+
+async function loadAdministrationCapabilities() {
+  try {
+    const response = await axios.get('/permissions/me')
+    administrationPermissions.value = new Set(
+      (Array.isArray(response.data) ? response.data : [])
+        .filter(grant => grant.is_effective === true)
+        .map(grant => grant.permission_code)
+    )
+
+    const [rendererResponse, externalResponse] = await Promise.all([
+      administrationPermissions.value.has('RENDERER.ACCESS.MANAGE')
+        ? axios.get('/renderer/admin/pages').catch(() => ({ data: [] }))
+        : Promise.resolve({ data: [] }),
+      administrationPermissions.value.has('EXTERNAL_COMPONENT.MANAGE')
+        ? axios.get('/external-components/manager/access').catch(() => ({ data: { can_view: false } }))
+        : Promise.resolve({ data: { can_view: false } })
+    ])
+
+    rendererAdminPages.value = Array.isArray(rendererResponse.data) ? rendererResponse.data : []
+    canManageExternalComponents.value = externalResponse.data?.can_view === true
+    if (selectedRendererPageKey.value && !rendererAdminPages.value.some(page => page.page_key === selectedRendererPageKey.value)) {
+      selectedRendererPageKey.value = ''
+    }
+  } catch (error) {
+    administrationPermissions.value = new Set()
+    rendererAdminPages.value = []
+    canManageExternalComponents.value = false
+    console.error('dashboard_page: administration capability loading failed', error)
+  }
+}
+
+function openRendererAccess() {
+  if (selectedRendererPageKey.value) rendererAccessOpen.value = true
 }
 
 async function loadExternalComponents() {
@@ -59,6 +112,12 @@ const uiKeys = [
   'navigation.specialized_workspaces', 'navigation.specialized_workspaces.subtitle',
   'navigation.recent_description', 'navigation.no_recent',
   'navigation.visits', 'navigation.remove_favorite', 'navigation.workspace.loading',
+  'administration.workspaceTitle', 'administration.workspaceSubtitle',
+  'administration.permissions', 'administration.permissionCapability',
+  'administration.renderer', 'administration.rendererCapability',
+  'administration.externalComponents', 'administration.externalCapability',
+  'administration.open', 'administration.searchPages', 'administration.selectPage',
+  'administration.manageRendererAccess',
   'onboarding.workspace.title', 'onboarding.workspace.subtitle',
   'onboarding.personal_identity', 'onboarding.personal_identity.description',
   'onboarding.my_profile', 'onboarding.profile_admin.description',
@@ -116,6 +175,7 @@ async function toggleFavorite(item) {
 loadNavigation().catch(() => {})
 loadWorkspace()
 loadExternalComponents()
+loadAdministrationCapabilities()
 </script>
 
 <template>
@@ -198,6 +258,39 @@ loadExternalComponents()
         ]"
       />
 
+      <section v-if="hasAdministrationWorkspace" class="pulsar-surface dashboard-panel mb-4 p-4 sm:p-5">
+        <div class="mb-4">
+          <h3 class="text-base font-bold text-label">{{ t('administration.workspaceTitle', 'Administration Workspace') }}</h3>
+          <p class="mt-1 text-xs text-muted">{{ t('administration.workspaceSubtitle', 'Administrative capabilities available to your account') }}</p>
+        </div>
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <article v-if="canManagePermissions" class="rounded-xl border border-border bg-panel/60 p-4">
+            <h4 class="text-sm font-semibold text-label">{{ t('administration.permissions', 'Permission Management') }}</h4>
+            <p class="mt-2 min-h-10 text-xs text-muted">{{ t('administration.permissionCapability', 'Manage permission definitions and user grants.') }}</p>
+            <button type="button" class="mt-3 w-full rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:opacity-90" @click="permissionManagerOpen = true">{{ t('administration.open', 'Open') }}</button>
+          </article>
+
+          <article v-if="canManageRenderer" class="rounded-xl border border-border bg-panel/60 p-4">
+            <h4 class="text-sm font-semibold text-label">{{ t('administration.renderer', 'Renderer Access Management') }}</h4>
+            <p class="mt-2 min-h-10 text-xs text-muted">{{ t('administration.rendererCapability', 'Manage Renderer access for authorized pages.') }}</p>
+            <div class="mt-3 space-y-2">
+              <input v-model="rendererPageSearch" type="search" class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label" :placeholder="t('administration.searchPages', 'Search pages...')" />
+              <select v-model="selectedRendererPageKey" class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label">
+                <option value="">{{ t('administration.selectPage', 'Select a page') }}</option>
+                <option v-for="page in filteredRendererPages" :key="page.page_key" :value="page.page_key">{{ page.page_title }} · {{ page.page_key }}</option>
+              </select>
+              <button type="button" class="w-full rounded-lg border border-border px-3 py-2 text-xs font-semibold text-label hover:border-primary disabled:opacity-40" :disabled="!selectedRendererPageKey" @click="openRendererAccess">{{ t('administration.manageRendererAccess', 'Manage Renderer Access') }}</button>
+            </div>
+          </article>
+
+          <article v-if="canManageExternalComponentWorkspace" class="rounded-xl border border-border bg-panel/60 p-4">
+            <h4 class="text-sm font-semibold text-label">{{ t('administration.externalComponents', 'External Component Management') }}</h4>
+            <p class="mt-2 min-h-10 text-xs text-muted">{{ t('administration.externalCapability', 'Manage external component definitions and placements.') }}</p>
+            <button type="button" class="mt-3 w-full rounded-lg border border-border px-3 py-2 text-xs font-semibold text-label hover:border-primary" @click="router.push('/external-components')">{{ t('administration.open', 'Open') }}</button>
+          </article>
+        </div>
+      </section>
+
       <section v-if="specialPages.length" class="pulsar-surface dashboard-panel mb-4 p-4 sm:p-5">
         <div class="mb-3">
           <h3 class="text-base font-bold text-label">{{ t('navigation.specialized_workspaces', 'Specialized workspaces') }}</h3>
@@ -256,6 +349,8 @@ loadExternalComponents()
         </section>
       </div>
     </main>
+    <PermissionManager v-model="permissionManagerOpen" />
+    <RendererAccessPanel :open="rendererAccessOpen" :page-key="selectedRendererPageKey" @close="rendererAccessOpen = false" />
   </div>
 </template>
 
