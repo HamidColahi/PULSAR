@@ -48,6 +48,7 @@ const memberOptions = computed(() => members.value.filter(member => member.state
 const hasRequestedAccess = computed(() => Object.values(requestedAccess.value).some(Boolean))
 
 const translationKeys = [
+  'common.back_to_dashboard',
   'profile.governance.title', 'profile.governance.subtitle',
   'profile.governance.members', 'profile.governance.appoint',
   'profile.governance.remove', 'profile.governance.role',
