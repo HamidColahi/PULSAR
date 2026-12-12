@@ -136,7 +136,7 @@ The migration also creates:
 - `t_profile_affiliation`: time-bounded person-to-organization roles, with a pending/verified/rejected lifecycle.
 - `t_document_type`: commercial-system-defined document types with person/organization/both applicability and basic field requirements.
 - `t_profile_document`: common document records with draft/submission/review status and logical deletion.
-- `t_profile_document_attachment`: references to managed file-service objects; binary data is not stored in this table.
+- `t_profile_document_attachment`: storage-agnostic references to managed file-service objects; binary data is not stored in this table.
 - `t_profile_document_review_log`: append-only review transition history.
 
 The attachment table deliberately stores a file-service UUID reference without assuming a specific file-service table or duplicating the platform's existing media storage. The existing `t_prfimg` remains available for legacy profile media and must be reconciled with the file service before the document upload UI is implemented.
