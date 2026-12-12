@@ -1,7 +1,9 @@
+import inspect
+
 import pytest
 from fastapi import HTTPException
 
-from navigation.routes import _ensure_page_access
+from navigation.routes import _ensure_page_access, get_navigation
 
 
 class FakeResult:
@@ -69,3 +71,13 @@ async def test_recent_tracking_uses_same_dashboard_page_type_guard():
 
     assert "pulsar.get_page_type(ua.page_key) IN ('O', 'RG')" in session.statement
     assert "allow_subpages" not in session.parameters
+
+
+
+def test_dashboard_navigation_filters_all_page_link_sources_by_page_type():
+    source = inspect.getsource(get_navigation)
+
+    assert source.count("pulsar.get_page_type") >= 3
+    assert "pulsar.get_page_type(ua.page_key) IN ('O', 'RG')" in source
+    assert "pulsar.get_page_type(item.page_key) IN ('O', 'RG')" in source
+    assert "recent.c_user_id" in source
