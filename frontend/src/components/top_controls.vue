@@ -219,46 +219,6 @@ In collaboration with GPT4 Chat Assistant: Bahram
           </svg>
         </button>
 
-        <!-- Security & Administration -->
-        <div v-if="isAuthenticated && canManagePermissions" class="relative">
-          <button
-            type="button"
-            class="pulsar-icon-button"
-            :aria-label="securityMenuTitle"
-            :title="securityMenuTitle"
-            :aria-expanded="securityMenuOpen"
-            @click="securityMenuOpen = !securityMenuOpen"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
-              <path d="M12 3 19 6v5c0 4.5-2.8 7.7-7 10-4.2-2.3-7-5.5-7-10V6l7-3Z" />
-              <path d="m9 12 2 2 4-4" />
-            </svg>
-          </button>
-
-          <div
-            v-if="securityMenuOpen"
-            class="absolute right-0 top-full z-[70] mt-2 w-64 overflow-hidden rounded-xl border border-border bg-panel p-2 shadow-xl"
-            role="menu"
-            :aria-label="securityMenuTitle"
-          >
-            <div class="px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-muted">
-              {{ securityMenuTitle }}
-            </div>
-            <button
-              type="button"
-              class="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-label transition hover:bg-hover"
-              role="menuitem"
-              @click="openPermissionManager"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4 shrink-0">
-                <path d="M12 3 19 6v5c0 4.5-2.8 7.7-7 10-4.2-2.3-7-5.5-7-10V6l7-3Z" />
-                <path d="M9 12h6M12 9v6" />
-              </svg>
-              <span>{{ permissionManagerMenuTitle }}</span>
-            </button>
-          </div>
-        </div>
-
         <!-- Source Trace -->
         <button
           v-if="canViewSourceTrace"
@@ -423,7 +383,6 @@ In collaboration with GPT4 Chat Assistant: Bahram
     </div>
   </header>
 
-  <PermissionManager v-model="permissionManagerOpen" />
   <SourceTracePanel v-model="sourceTraceOpen" />
   <SupportFeedbackPanel
     v-model="supportPanelOpen"
@@ -454,7 +413,6 @@ import { useRoute, useRouter } from 'vue-router'
 
 import SourceTracePanel from '@/components/tools/source_trace_panel.vue'
 import SupportFeedbackPanel from '@/components/support/SupportFeedbackPanel.vue'
-import PermissionManager from '@/components/security/PermissionManager.vue'
 import axios from '@/utils/axiosInstance'
 import { useSystemMetrics } from '@/composables/useSystemMetrics'
 
@@ -566,15 +524,10 @@ const aiAvatarTitle = ref('AI Avatar')
 const sourceTraceOpen = ref(false)
 const supportPanelOpen = ref(false)
 const supportInboxOpen = ref(false)
-const permissionManagerOpen = ref(false)
-const securityMenuOpen = ref(false)
 const supportUnreadCount = ref(0)
 const supportPageStatus = ref('')
 const canViewSupportInbox = ref(false)
 const canViewDocumentation = ref(false)
-const canManagePermissions = ref(false)
-const securityMenuTitle = ref('Security & Administration')
-const permissionManagerMenuTitle = ref('Permission Manager')
 let supportStatusRefreshHandle = null
 let permissionLoadSequence = 0
 const canViewSourceTrace = ref(false)
@@ -666,8 +619,6 @@ async function loadUserPermissions() {
     canViewSourceTrace.value = false
     canViewSupportInbox.value = false
     canViewDocumentation.value = false
-    canManagePermissions.value = false
-    securityMenuOpen.value = false
     return
   }
 
@@ -697,9 +648,6 @@ async function loadUserPermissions() {
       effectivePermissions.has('DOCUMENTATION.VIEW') ||
       effectivePermissions.has('DOCUMENTATION.EDIT')
     )
-    canManagePermissions.value = effectivePermissions.has(
-      'SECURITY.PERMISSION.GRANT'
-    )
   } catch {
     if (requestSequence !== permissionLoadSequence) {
       return
@@ -708,27 +656,7 @@ async function loadUserPermissions() {
     canViewSourceTrace.value = false
     canViewSupportInbox.value = false
     canViewDocumentation.value = false
-    canManagePermissions.value = false
-    securityMenuOpen.value = false
   }
-}
-
-async function updateSecurityMenuTitles() {
-  const [menuTitle, managerTitle] = await Promise.all([
-    translate('security.administration', language.value),
-    translate('security.permissionManager', language.value)
-  ])
-  securityMenuTitle.value = menuTitle === 'security.administration'
-    ? 'Security & Administration'
-    : menuTitle
-  permissionManagerMenuTitle.value = managerTitle === 'security.permissionManager'
-    ? 'Permission Manager'
-    : managerTitle
-}
-
-function openPermissionManager() {
-  securityMenuOpen.value = false
-  permissionManagerOpen.value = true
 }
 
 async function loadSupportUnreadCount() {
@@ -978,7 +906,6 @@ onMounted(async () => {
   updateAIAvatarTitle()
   await updateDocumentationTitle()
   await updateNavigationTitle()
-  await updateSecurityMenuTitles()
   await loadUserPermissions()
   await loadSupportUnreadCount()
   await loadSupportPageStatus()
@@ -1026,11 +953,6 @@ watch(
 watch(
   () => language.value,
   updateNavigationTitle
-)
-
-watch(
-  () => language.value,
-  updateSecurityMenuTitles
 )
 
 watch(
