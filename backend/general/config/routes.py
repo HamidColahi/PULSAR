@@ -78,6 +78,7 @@ class ComponentFieldConfig(BaseModel):
     visible_in_search: bool | None = None
 
     is_readonly: bool | None = None
+    grid_editable: bool = False
 
     default_value: str | None = None
     label_color: str | None = None
@@ -304,6 +305,7 @@ async def read_component_config(
                 grid_max_width_px=config.grid_max_width_px,
 
                 is_readonly=config.is_readonly,
+                grid_editable=bool(config.grid_editable),
 
                 default_value=config.default_value,
                 label_color=config.label_color,
