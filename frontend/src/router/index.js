@@ -44,6 +44,14 @@ const routes = [
     }
   },
   {
+    path: '/profile/governance',
+    name: 'profile-governance',
+    component: () => import('@/pages/profile_governance_page.vue'),
+    meta: {
+      requiresAuth: true
+    }
+  },
+  {
     path: '/profile/create',
     name: 'ProfileCreate',
     component: () =>
