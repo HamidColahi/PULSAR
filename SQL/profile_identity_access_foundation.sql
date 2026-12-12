@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS pulsar.t_profile_access_request
         REFERENCES pulsar.t_profile(profile_id) ON DELETE RESTRICT,
     c_requested_by UUID NOT NULL
         REFERENCES pulsar.t_user(c_user_id) ON DELETE RESTRICT,
-    c_target_user_id UUID NULL
+    c_target_user_id UUID NOT NULL
         REFERENCES pulsar.t_user(c_user_id) ON DELETE RESTRICT,
     c_request_type VARCHAR(30) NOT NULL,
     page_key VARCHAR(255) NULL
