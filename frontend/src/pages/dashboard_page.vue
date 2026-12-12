@@ -62,7 +62,7 @@ async function loadAdministrationCapabilities() {
     const response = await axios.get('/permissions/me')
     administrationPermissions.value = new Set(
       (Array.isArray(response.data) ? response.data : [])
-        .filter(grant => grant.is_effective === true)
+        .filter(grant => grant.is_effective === true && grant.page_key === null && grant.global_confirmed === true)
         .map(grant => grant.permission_code)
     )
 
