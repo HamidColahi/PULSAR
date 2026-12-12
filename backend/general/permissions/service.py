@@ -1,7 +1,7 @@
 # ===============================================
 # File: backend/general/permissions/service.py
-# Description: Scoped PULSAR permission authorization
-# Modified: 2026-11-26 (Asia/Baku)
+# Description: Global and page-scoped PULSAR permission authorization
+# Modified: 2026-12-12 (Asia/Baku)
 # In collaboration with GPT4 Chat Assistant: Bahram
 # ===============================================
 
@@ -32,31 +32,19 @@ async def require_page_view_access(
               AND page_key = :page_key
               AND c_page_state = 'active'
               AND c_page_view IS TRUE
-              AND CURRENT_TIMESTAMP >= COALESCE(
-                    c_page_acc_start,
-                    '-infinity'::timestamptz
-                  )
-              AND CURRENT_TIMESTAMP <= COALESCE(
-                    c_page_acc_end,
-                    'infinity'::timestamptz
-                  )
+              AND CURRENT_TIMESTAMP >= COALESCE(c_page_acc_start, '-infinity'::timestamptz)
+              AND CURRENT_TIMESTAMP <= COALESCE(c_page_acc_end, 'infinity'::timestamptz)
             LIMIT 1
             """
         ),
-        {
-            "user_id": str(user_id),
-            "page_key": page_key,
-        },
+        {"user_id": str(user_id), "page_key": page_key},
     )
-
     access = result.mappings().first()
-
     if access is None:
         raise HTTPException(
             status_code=403,
             detail="You do not have active view access to this page.",
         )
-
     return dict(access)
 
 
@@ -66,7 +54,7 @@ async def has_permission(
     permission_code: str,
     page_key: str | None = None,
 ) -> bool:
-    """Resolve an effective permission using the authenticated user's grants."""
+    """Resolve a global or exact-page grant; missing page context never implies global access."""
     result = await session.execute(
         text(
             """
@@ -74,10 +62,9 @@ async def has_permission(
                 SELECT 1
                 FROM pulsar.t_permit_usracc grant_row
                 INNER JOIN pulsar.t_permission permission_row
-                    ON permission_row.permission_id = grant_row.permission_id
-                   AND permission_row.permission_code = grant_row.permission_code
+                    ON permission_row.permission_code = grant_row.permission_code
                 WHERE grant_row.c_user_id = :user_id
-                  AND permission_row.permission_code = :permission_code
+                  AND grant_row.permission_code = :permission_code
                   AND permission_row.is_active IS TRUE
                   AND grant_row.is_active IS TRUE
                   AND grant_row.valid_from <= CURRENT_TIMESTAMP
@@ -86,27 +73,13 @@ async def has_permission(
                         OR CURRENT_TIMESTAMP < grant_row.valid_until
                   )
                   AND (
-                        permission_row.scope_type = 'SYSTEM'
-                        OR (
-                            permission_row.scope_type = 'PAGE'
-                            AND CAST(:page_key AS text) IS NOT NULL
-                            AND permission_row.page_key = CAST(:page_key AS text)
+                        (
+                            grant_row.page_key IS NULL
+                            AND grant_row.global_confirmed IS TRUE
                         )
                         OR (
-                            permission_row.scope_type = 'SUBSYSTEM'
-                            AND CAST(:page_key AS text) IS NOT NULL
-                            AND EXISTS (
-                                SELECT 1
-                                FROM pulsar.t_permission page_definition
-                                WHERE page_definition.permission_code = permission_row.permission_code
-                                  AND page_definition.scope_type = 'PAGE'
-                                  AND page_definition.page_key = CAST(:page_key AS text)
-                                  AND page_definition.subsystem_key = COALESCE(
-                                      permission_row.subsystem_key,
-                                      permission_row.scope_key
-                                  )
-                                  AND page_definition.is_active IS TRUE
-                            )
+                            CAST(:page_key AS TEXT) IS NOT NULL
+                            AND grant_row.page_key = CAST(:page_key AS TEXT)
                         )
                   )
             )
@@ -118,7 +91,6 @@ async def has_permission(
             "page_key": page_key,
         },
     )
-
     return bool(result.scalar())
 
 
@@ -129,12 +101,7 @@ async def require_permission(
     page_key: str | None = None,
 ) -> None:
     """Raise HTTP 403 unless the user holds the requested effective permission."""
-    if not await has_permission(
-        session=session,
-        user_id=user_id,
-        permission_code=permission_code,
-        page_key=page_key,
-    ):
+    if not await has_permission(session, user_id, permission_code, page_key):
         raise HTTPException(
             status_code=403,
             detail={
@@ -147,96 +114,66 @@ async def require_permission(
 
 async def load_permission(
     session: AsyncSession,
-    permission_id: int,
+    permission_code: str,
     *,
     for_update: bool = False,
 ) -> dict[str, Any]:
-    """Load one permission definition by its stable catalog identity."""
+    """Load one active catalog definition by its unique permission code."""
     query = """
-        SELECT
-            permission_id,
-            permission_code,
-            permission_title,
-            page_key,
-            scope_type,
-            scope_key,
-            subsystem_key,
-            is_active
+        SELECT permission_id, permission_code, permission_title,
+               permission_desc, is_active
         FROM pulsar.t_permission
-        WHERE permission_id = :permission_id
+        WHERE permission_code = :permission_code
     """
-
     if for_update:
         query += " FOR UPDATE"
-
-    result = await session.execute(
-        text(query),
-        {"permission_id": permission_id},
-    )
-
+    result = await session.execute(text(query), {"permission_code": permission_code})
     permission = result.mappings().first()
-
     if permission is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Permission definition was not found.",
-        )
-
+        raise HTTPException(status_code=404, detail="Permission definition was not found.")
     if not permission["is_active"]:
-        raise HTTPException(
-            status_code=409,
-            detail="The permission definition is inactive.",
-        )
-
+        raise HTTPException(status_code=409, detail="The permission definition is inactive.")
     return dict(permission)
 
 
 async def require_grant_authority(
     session: AsyncSession,
     grantor_user_id: str,
-    target_permission: dict[str, Any],
+    target_page_key: str | None,
+    *,
+    target_is_global: bool = False,
 ) -> None:
     """
-    Require SECURITY.PERMISSION.GRANT in a scope that covers the target definition.
-
-    SYSTEM administrators can manage every scope.
-    SUBSYSTEM administrators can manage definitions assigned to their subsystem_key.
-    PAGE administrators can manage definitions for their exact page_key.
+    Require an effective SECURITY.PERMISSION.GRANT assignment.
+    Global administrators can manage all page grants and explicitly confirmed global grants.
+    Page administrators can manage grants for their exact page only.
     """
     result = await session.execute(
         text(
             """
             SELECT EXISTS (
                 SELECT 1
-                FROM pulsar.t_permit_usracc grant_row
+                FROM pulsar.t_permit_usracc admin_grant
                 INNER JOIN pulsar.t_permission admin_permission
-                    ON admin_permission.permission_id = grant_row.permission_id
-                   AND admin_permission.permission_code = grant_row.permission_code
-                WHERE grant_row.c_user_id = :grantor_user_id
-                  AND admin_permission.permission_code = 'SECURITY.PERMISSION.GRANT'
+                    ON admin_permission.permission_code = admin_grant.permission_code
+                WHERE admin_grant.c_user_id = :grantor_user_id
+                  AND admin_grant.permission_code = 'SECURITY.PERMISSION.GRANT'
                   AND admin_permission.is_active IS TRUE
-                  AND grant_row.is_active IS TRUE
-                  AND grant_row.valid_from <= CURRENT_TIMESTAMP
+                  AND admin_grant.is_active IS TRUE
+                  AND admin_grant.valid_from <= CURRENT_TIMESTAMP
                   AND (
-                        grant_row.valid_until IS NULL
-                        OR CURRENT_TIMESTAMP < grant_row.valid_until
+                        admin_grant.valid_until IS NULL
+                        OR CURRENT_TIMESTAMP < admin_grant.valid_until
                   )
                   AND (
-                        admin_permission.scope_type = 'SYSTEM'
-                        OR (
-                            admin_permission.scope_type = 'SUBSYSTEM'
-                            AND (
-                                :target_subsystem_key = admin_permission.scope_key
-                                OR (
-                                    :target_scope_type = 'SUBSYSTEM'
-                                    AND :target_scope_key = admin_permission.scope_key
-                                )
-                            )
+                        (
+                            admin_grant.page_key IS NULL
+                            AND admin_grant.global_confirmed IS TRUE
                         )
                         OR (
-                            admin_permission.scope_type = 'PAGE'
-                            AND :target_page_key IS NOT NULL
-                            AND admin_permission.page_key = :target_page_key
+                            :target_page_key IS NOT NULL
+                            AND admin_grant.page_key = :target_page_key
+                            AND :target_is_global IS FALSE
                         )
                   )
             )
@@ -244,15 +181,12 @@ async def require_grant_authority(
         ),
         {
             "grantor_user_id": str(grantor_user_id),
-            "target_subsystem_key": target_permission.get("subsystem_key"),
-            "target_scope_type": target_permission.get("scope_type"),
-            "target_scope_key": target_permission.get("scope_key"),
-            "target_page_key": target_permission.get("page_key"),
+            "target_page_key": target_page_key,
+            "target_is_global": target_is_global,
         },
     )
-
     if not bool(result.scalar()):
         raise HTTPException(
             status_code=403,
-            detail="You are not authorized to manage permissions in this scope.",
+            detail="You are not authorized to manage permission grants in this scope.",
         )
