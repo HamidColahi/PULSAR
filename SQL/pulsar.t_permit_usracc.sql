@@ -49,6 +49,9 @@ ALTER TABLE IF EXISTS pulsar.t_permit_usracc
 COMMENT ON TABLE pulsar.t_permit_usracc
     IS 'Auditable user permission assignments. page_key NULL means global scope and requires explicit global_confirmed=true.';
 
+COMMENT ON COLUMN pulsar.t_permit_usracc.permission_id
+    IS 'Foreign key to the numeric primary key of pulsar.t_permission.';
+
 COMMENT ON COLUMN pulsar.t_permit_usracc.page_key
     IS 'Optional dynamic page scope. NULL means the permission applies globally and requires global_confirmed=true.';
 
