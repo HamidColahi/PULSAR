@@ -794,12 +794,12 @@ async function updateNavigationTitle() {
 async function updateAdministrationMenuTitles() {
   const [administrator, workspace] = await Promise.all([
     translate('user_menu.system_administrator', language.value),
-    translate('navigation.administration_workspace', language.value)
+    translate('user_menu.administration_workspace', language.value)
   ])
   systemAdministratorTitle.value = administrator && administrator !== 'user_menu.system_administrator'
     ? administrator
     : 'System Administrator'
-  administrationWorkspaceTitle.value = workspace && workspace !== 'navigation.administration_workspace'
+  administrationWorkspaceTitle.value = workspace && workspace !== 'user_menu.administration_workspace'
     ? workspace
     : 'Administration Workspace'
 }
