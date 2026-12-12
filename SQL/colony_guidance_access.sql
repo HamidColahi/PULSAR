@@ -22,7 +22,7 @@ VALUES (
     'Allows the user to open and view the context-aware Colony development guidance panel on authorized Colony pages.',
     TRUE
 )
-ON CONFLICT (permission_code) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 INSERT INTO pulsar.translation_dictionary (
     item_code,
