@@ -60,13 +60,29 @@ CREATE INDEX IF NOT EXISTS ix_profile_identity_economic_code
 
 CREATE TABLE IF NOT EXISTS pulsar.t_profile_contact_info
 (
-    profile_id UUID PRIMARY KEY REFERENCES pulsar.t_profile(profile_id) ON DELETE CASCADE,
+    c_contact_info_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    profile_id UUID NOT NULL REFERENCES pulsar.t_profile(profile_id) ON DELETE CASCADE,
+    c_subject_type VARCHAR(12) NOT NULL,
+    c_user_id UUID NULL REFERENCES pulsar.t_user(c_user_id) ON DELETE CASCADE,
     c_contact_data JSONB NOT NULL DEFAULT '{"addresses":[],"contacts":[]}'::JSONB,
     c_updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     c_updated_by UUID NULL REFERENCES pulsar.t_user(c_user_id) ON DELETE SET NULL,
+    CONSTRAINT ck_profile_contact_subject
+        CHECK (
+            (c_subject_type = 'PROFILE' AND c_user_id IS NULL)
+            OR (c_subject_type = 'USER' AND c_user_id IS NOT NULL)
+        ),
     CONSTRAINT ck_profile_contact_data_object
         CHECK (jsonb_typeof(c_contact_data) = 'object')
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_profile_contact_profile
+    ON pulsar.t_profile_contact_info(profile_id)
+    WHERE c_subject_type = 'PROFILE';
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_profile_contact_user
+    ON pulsar.t_profile_contact_info(c_user_id)
+    WHERE c_subject_type = 'USER';
 
 CREATE INDEX IF NOT EXISTS ix_profile_contact_data_gin
     ON pulsar.t_profile_contact_info USING GIN (c_contact_data jsonb_path_ops);
