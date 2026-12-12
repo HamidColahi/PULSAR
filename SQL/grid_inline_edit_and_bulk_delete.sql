@@ -1,0 +1,149 @@
+-- PULSAR Grid Inline Editing and Bulk Delete
+-- Additive migration for metadata-driven Grid editing and page-scoped bulk deletion.
+
+BEGIN;
+
+ALTER TABLE pulsar.components_config
+    ADD COLUMN IF NOT EXISTS grid_editable BOOLEAN NOT NULL DEFAULT FALSE;
+
+COMMENT ON COLUMN pulsar.components_config.grid_editable
+    IS 'Allows direct editing of this field in the Grid when the user has page UPDATE access; is_readonly must be false.';
+
+-- Register one page-scoped permission for each dynamic page.
+INSERT INTO pulsar.t_permission
+(
+    permission_code,
+    permission_title,
+    page_key,
+    scope_type,
+    scope_key,
+    subsystem_key,
+    permission_desc,
+    is_active
+)
+SELECT
+    'GRID.BULK_DELETE',
+    'Bulk Delete Grid Records',
+    page.page_key,
+    'PAGE',
+    page.page_key,
+    NULL,
+    'Allows deleting multiple selected records from the Grid on this page. Page DELETE access is also required.',
+    TRUE
+FROM pulsar.dynamic_page page
+ON CONFLICT DO NOTHING;
+
+INSERT INTO pulsar.translation_dictionary
+(
+    item_code,
+    language_code,
+    translated_text,
+    context_type,
+    owner_column_table,
+    form_name
+)
+VALUES
+(
+    'GRID.BULK_DELETE',
+    'en',
+    'Bulk Delete Grid Records',
+    'permission',
+    't_permission',
+    'permission_catalog'
+),
+(
+    'GRID.BULK_DELETE',
+    'fa',
+    'حذف دسته‌ای رکوردهای گرید',
+    'permission',
+    't_permission',
+    'permission_catalog'
+),
+(
+    'pulsar.grid.inline_save',
+    'en',
+    'Save cell',
+    'grid',
+    'components_config',
+    'DefaultGrid'
+),
+(
+    'pulsar.grid.inline_save',
+    'fa',
+    'ذخیره سلول',
+    'grid',
+    'components_config',
+    'DefaultGrid'
+),
+(
+    'pulsar.grid.bulk_delete',
+    'en',
+    'Delete selected',
+    'grid',
+    'components_config',
+    'DefaultGrid'
+),
+(
+    'pulsar.grid.bulk_delete',
+    'fa',
+    'حذف موارد انتخاب‌شده',
+    'grid',
+    'components_config',
+    'DefaultGrid'
+),
+(
+    'pulsar.grid.bulk_delete_confirm',
+    'en',
+    'Delete the selected records? This action cannot be undone.',
+    'grid',
+    'components_config',
+    'DefaultGrid'
+),
+(
+    'pulsar.grid.bulk_delete_confirm',
+    'fa',
+    'رکوردهای انتخاب‌شده حذف شوند؟ این عملیات قابل بازگشت نیست.',
+    'grid',
+    'components_config',
+    'DefaultGrid'
+),
+(
+    'pulsar.grid.bulk_delete_success',
+    'en',
+    'Selected records were deleted.',
+    'grid',
+    'components_config',
+    'DefaultGrid'
+),
+(
+    'pulsar.grid.bulk_delete_success',
+    'fa',
+    'رکوردهای انتخاب‌شده حذف شدند.',
+    'grid',
+    'components_config',
+    'DefaultGrid'
+),
+(
+    'pulsar.grid.bulk_delete_partial',
+    'en',
+    'Bulk deletion was not completed. No selected record was deleted.',
+    'grid',
+    'components_config',
+    'DefaultGrid'
+),
+(
+    'pulsar.grid.bulk_delete_partial',
+    'fa',
+    'حذف دسته‌ای انجام نشد؛ هیچ‌یک از رکوردهای انتخاب‌شده حذف نشد.',
+    'grid',
+    'components_config',
+    'DefaultGrid'
+)
+ON CONFLICT (item_code, language_code)
+DO UPDATE SET
+    translated_text = EXCLUDED.translated_text,
+    context_type = EXCLUDED.context_type,
+    owner_column_table = EXCLUDED.owner_column_table,
+    form_name = EXCLUDED.form_name;
+
+COMMIT;
