@@ -69,3 +69,16 @@ Source changes are committed, but no local database migration, API integration t
 - Opening a dynamic page updates Recent Pages.
 - Revoking page-view access removes the page from navigation and blocks Favorite/Recent writes; authorized subpages opened through Context Panels appear in Recent without being added to the top-level menu.
 - English and Persian labels resolve through the translation dictionary.
+
+
+## Dashboard page-type boundary
+
+The dashboard is a curated launch surface, not a list of every internal page. Every page link returned for dashboard groups, action links, favorites, and recent pages must satisfy:
+
+```sql
+pulsar.get_page_type(page_key) IN ('O', 'RG')
+```
+
+Intermediate pages must not be emitted as dashboard links, even when the user has direct page-view access or a navigation metadata row exists. The restriction is enforced in `backend/navigation/routes.py` for the main page query, action entries, and recent-page query. Favorite entries are derived only from the already-filtered dashboard page set. Favorite mutation and recent tracking use the same strict `_ensure_page_access` check; recent tracking no longer has a subpage bypass.
+
+This is a dashboard-link restriction. It does not replace authorization in the dynamic page runtime: backend page access checks remain authoritative for every page request.
