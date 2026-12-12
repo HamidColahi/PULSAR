@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_async_session
 from core.audit_context import get_audited_session
 from general.auth.dependencies import get_current_user
+from general.permissions.service import require_permission
 
 router = APIRouter(prefix="/external-components/manager", tags=["External Component Manager"])
 
@@ -51,6 +52,7 @@ async def _require_manager_access(
     *,
     write: bool = False,
 ) -> None:
+    await require_permission(session, user_id, "EXTERNAL_COMPONENT.MANAGE")
     result = await session.execute(
         text(
             """
