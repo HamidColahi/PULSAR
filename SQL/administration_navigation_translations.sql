@@ -10,10 +10,6 @@ INSERT INTO pulsar.translation_dictionary
 VALUES
     ('navigation.administration', 'en', 'Administration'),
     ('navigation.administration', 'fa', 'مدیریت سامانه'),
-    ('user_menu.system_administrator', 'en', 'System Administrator'),
-    ('user_menu.system_administrator', 'fa', 'مدیر سیستم'),
-    ('user_menu.administration_workspace', 'en', 'Administration Workspace'),
-    ('user_menu.administration_workspace', 'fa', 'محیط مدیریت'),
     ('administration.title', 'en', 'Administration'),
     ('administration.title', 'fa', 'مدیریت سامانه'),
     ('administration.subtitle', 'en', 'Centralized administration and access management'),
