@@ -102,6 +102,13 @@ const groupForm = ref({ group_code: '', title: '', icon: 'folder', parent_group_
 const itemForm = ref({ page_key: '', group_id: null, title: '', icon: 'file-text', ordering: 100, state: 'active' })
 
 const activeGroups = computed(() => groups.value.filter(group => group.c_state === 'active'))
+const filteredGroups = computed(() => {
+  const query = searchQuery.value.trim().toLocaleLowerCase()
+  if (!query) return groups.value
+  return groups.value.filter(group =>
+    `${group.c_group_code} ${group.c_title} ${group.c_state}`.toLocaleLowerCase().includes(query)
+  )
+})
 const filteredItems = computed(() => {
   const query = searchQuery.value.trim().toLocaleLowerCase()
   if (!query) return items.value
@@ -351,7 +358,7 @@ onMounted(async () => {
             <label class="text-xs text-muted">{{ text('parent') }}
               <select v-model="groupForm.parent_group_id" class="mt-1 w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label">
                 <option :value="null">{{ text('root') }}</option>
-                <option v-for="group in groups" :key="group.c_group_id" :value="group.c_group_id" :disabled="group.c_group_id === editingGroupId">{{ group.c_title }} · {{ group.c_group_code }}</option>
+                <option v-for="group in filteredGroups" :key="group.c_group_id" :value="group.c_group_id" :disabled="group.c_group_id === editingGroupId">{{ group.c_title }} · {{ group.c_group_code }}</option>
               </select>
             </label>
             <label class="text-xs text-muted">{{ text('order') }}
@@ -370,7 +377,7 @@ onMounted(async () => {
         </div>
 
         <div v-if="loading" class="py-6 text-center text-xs text-muted">...</div>
-        <div v-else-if="!groups.length" class="rounded-lg bg-panel px-3 py-6 text-center text-xs text-muted">{{ text('emptyGroups') }}</div>
+        <div v-else-if="!filteredGroups.length" class="rounded-lg bg-panel px-3 py-6 text-center text-xs text-muted">{{ text('emptyGroups') }}</div>
         <div v-else class="overflow-x-auto rounded-lg border border-border">
           <table class="w-full min-w-[700px] text-xs">
             <thead class="bg-panel-alt text-left text-muted"><tr>
