@@ -179,7 +179,7 @@ async def get_navigation(
                             SELECT 1
                             FROM pulsar.t_permit_usracc AS grant_row
                             INNER JOIN pulsar.t_permission AS permission_row
-                                ON permission_row.permission_code = grant_row.permission_code
+                                ON permission_row.permission_id = grant_row.permission_id
                             WHERE grant_row.c_user_id = :user_id
                               AND permission_row.permission_code = item.c_permission_code
                               AND permission_row.is_active IS TRUE
