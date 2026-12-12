@@ -332,6 +332,7 @@ onMounted(async () => {
 
       <div v-if="errorMessage" class="mb-3 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/20 dark:text-rose-300" role="alert">{{ errorMessage }}</div>
       <div v-if="successMessage" class="mb-3 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-300" role="status">{{ successMessage }}</div>
+      <input v-model="searchQuery" type="search" class="mb-3 w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label" :placeholder="text('search')" />
 
       <section class="pulsar-surface dashboard-panel mb-4 p-4 sm:p-5">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -435,7 +436,6 @@ onMounted(async () => {
           </div>
         </div>
 
-        <input v-model="searchQuery" type="search" class="mb-3 w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label" :placeholder="text('search')" />
         <div v-if="loading" class="py-6 text-center text-xs text-muted">...</div>
         <div v-else-if="!filteredItems.length" class="rounded-lg bg-panel px-3 py-6 text-center text-xs text-muted">{{ text('emptyItems') }}</div>
         <div v-else class="overflow-x-auto rounded-lg border border-border">
