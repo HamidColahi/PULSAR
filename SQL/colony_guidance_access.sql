@@ -1,6 +1,6 @@
 /*
 File: PULSAR/SQL/colony_guidance_access.sql
-Requires: SQL/003_permission_catalog_and_grant_scope.sql
+Requires: SQL/003_permission_catalog_and_grant_scope.sql and SQL/004_permission_description_persian.sql
 Description: Permission catalog and translations for context-aware Colony Guidance
 Change Date: 2026-12-03 (Asia/Baku)
 In collaboration with GPT4 Chat Assistant: Bahram
