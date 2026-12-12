@@ -29,7 +29,6 @@ async def _ensure_page_access(
     session: AsyncSession,
     user_id: str,
     page_key: str,
-    *,
 ) -> None:
     result = await session.execute(
         text(
