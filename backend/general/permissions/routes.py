@@ -11,6 +11,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.audit_context import get_audited_session
@@ -99,7 +100,7 @@ async def _load_grant_for_management(
             SELECT
                 grant_row.permit_id,
                 grant_row.c_user_id,
-                grant_row.permission_code,
+                permission_row.permission_code,
                 grant_row.page_key,
                 grant_row.global_confirmed,
                 grant_row.valid_from,
@@ -109,6 +110,8 @@ async def _load_grant_for_management(
                 grant_row.revoked_at,
                 grant_row.grant_reason
             FROM pulsar.t_permit_usracc grant_row
+            INNER JOIN pulsar.t_permission permission_row
+                ON permission_row.permission_id = grant_row.permission_id
             WHERE grant_row.permit_id = :permit_id
             FOR UPDATE
             """
@@ -150,9 +153,9 @@ async def read_permission_catalog(
                 SELECT 1
                 FROM pulsar.t_permit_usracc grant_row
                 INNER JOIN pulsar.t_permission permission_row
-                    ON permission_row.permission_code = grant_row.permission_code
+                    ON permission_row.permission_id = grant_row.permission_id
                 WHERE grant_row.c_user_id = :user_id
-                  AND grant_row.permission_code = 'SECURITY.PERMISSION.GRANT'
+                  AND permission_row.permission_code = 'SECURITY.PERMISSION.GRANT'
                   AND permission_row.is_active IS TRUE
                   AND grant_row.is_active IS TRUE
                   AND grant_row.valid_from <= CURRENT_TIMESTAMP
@@ -199,9 +202,9 @@ async def read_manageable_pages(
                 SELECT 1
                 FROM pulsar.t_permit_usracc admin_grant
                 INNER JOIN pulsar.t_permission admin_permission
-                    ON admin_permission.permission_code = admin_grant.permission_code
+                    ON admin_permission.permission_id = admin_grant.permission_id
                 WHERE admin_grant.c_user_id = :user_id
-                  AND admin_grant.permission_code = 'SECURITY.PERMISSION.GRANT'
+                  AND admin_permission.permission_code = 'SECURITY.PERMISSION.GRANT'
                   AND admin_permission.is_active IS TRUE
                   AND admin_grant.is_active IS TRUE
                   AND admin_grant.valid_from <= CURRENT_TIMESTAMP
@@ -230,7 +233,7 @@ async def read_my_permission_history(
             """
             SELECT
                 grant_row.permit_id,
-                grant_row.permission_code,
+                permission_row.permission_code,
                 permission_row.permission_title,
                 permission_row.permission_desc,
                 permission_row.permission_desc_fa,
@@ -257,7 +260,7 @@ async def read_my_permission_history(
                 ) AS is_effective
             FROM pulsar.t_permit_usracc grant_row
             INNER JOIN pulsar.t_permission permission_row
-                ON permission_row.permission_code = grant_row.permission_code
+                ON permission_row.permission_id = grant_row.permission_id
             LEFT JOIN pulsar.t_user grantor_user
                 ON grantor_user.c_user_id = grant_row.granted_by
             LEFT JOIN pulsar.t_user revoker_user
@@ -289,9 +292,9 @@ async def lookup_permission_target_users(
                 SELECT 1
                 FROM pulsar.t_permit_usracc grant_row
                 INNER JOIN pulsar.t_permission permission_row
-                    ON permission_row.permission_code = grant_row.permission_code
+                    ON permission_row.permission_id = grant_row.permission_id
                 WHERE grant_row.c_user_id = :user_id
-                  AND grant_row.permission_code = 'SECURITY.PERMISSION.GRANT'
+                  AND permission_row.permission_code = 'SECURITY.PERMISSION.GRANT'
                   AND permission_row.is_active IS TRUE
                   AND grant_row.is_active IS TRUE
                   AND grant_row.valid_from <= CURRENT_TIMESTAMP
@@ -353,9 +356,9 @@ async def read_user_permission_history(
                 SELECT 1
                 FROM pulsar.t_permit_usracc admin_grant
                 INNER JOIN pulsar.t_permission admin_permission
-                    ON admin_permission.permission_code = admin_grant.permission_code
+                    ON admin_permission.permission_id = admin_grant.permission_id
                 WHERE admin_grant.c_user_id = :admin_user_id
-                  AND admin_grant.permission_code = 'SECURITY.PERMISSION.GRANT'
+                  AND admin_permission.permission_code = 'SECURITY.PERMISSION.GRANT'
                   AND admin_permission.is_active IS TRUE
                   AND admin_grant.is_active IS TRUE
                   AND admin_grant.valid_from <= CURRENT_TIMESTAMP
@@ -373,7 +376,7 @@ async def read_user_permission_history(
             """
             SELECT
                 grant_row.permit_id,
-                grant_row.permission_code,
+                permission_row.permission_code,
                 permission_row.permission_title,
                 permission_row.permission_desc,
                 permission_row.permission_desc_fa,
@@ -400,7 +403,7 @@ async def read_user_permission_history(
                 ) AS is_effective
             FROM pulsar.t_permit_usracc grant_row
             INNER JOIN pulsar.t_permission permission_row
-                ON permission_row.permission_code = grant_row.permission_code
+                ON permission_row.permission_id = grant_row.permission_id
             LEFT JOIN pulsar.t_user grantor_user
                 ON grantor_user.c_user_id = grant_row.granted_by
             LEFT JOIN pulsar.t_user revoker_user
@@ -411,9 +414,9 @@ async def read_user_permission_history(
                         SELECT 1
                         FROM pulsar.t_permit_usracc admin_grant
                         INNER JOIN pulsar.t_permission admin_permission
-                            ON admin_permission.permission_code = admin_grant.permission_code
+                            ON admin_permission.permission_id = admin_grant.permission_id
                         WHERE admin_grant.c_user_id = :admin_user_id
-                          AND admin_grant.permission_code = 'SECURITY.PERMISSION.GRANT'
+                          AND admin_permission.permission_code = 'SECURITY.PERMISSION.GRANT'
                           AND admin_permission.is_active IS TRUE
                           AND admin_grant.page_key IS NULL
                           AND admin_grant.global_confirmed IS TRUE
@@ -425,9 +428,9 @@ async def read_user_permission_history(
                         SELECT 1
                         FROM pulsar.t_permit_usracc admin_grant
                         INNER JOIN pulsar.t_permission admin_permission
-                            ON admin_permission.permission_code = admin_grant.permission_code
+                            ON admin_permission.permission_id = admin_grant.permission_id
                         WHERE admin_grant.c_user_id = :admin_user_id
-                          AND admin_grant.permission_code = 'SECURITY.PERMISSION.GRANT'
+                          AND admin_permission.permission_code = 'SECURITY.PERMISSION.GRANT'
                           AND admin_permission.is_active IS TRUE
                           AND admin_grant.page_key = grant_row.page_key
                           AND admin_grant.page_key IS NOT NULL
@@ -482,13 +485,14 @@ async def create_permission_grant(
         target_is_global=payload.page_key is None,
     )
 
-    result = await session.execute(
-        text(
-            """
+    try:
+        result = await session.execute(
+            text(
+                """
             INSERT INTO pulsar.t_permit_usracc
             (
                 c_user_id,
-                permission_code,
+                permission_id,
                 page_key,
                 global_confirmed,
                 valid_from,
@@ -501,7 +505,7 @@ async def create_permission_grant(
             VALUES
             (
                 :c_user_id,
-                :permission_code,
+                :permission_id,
                 :page_key,
                 :global_confirmed,
                 :valid_from,
@@ -512,21 +516,29 @@ async def create_permission_grant(
                 :grant_reason
             )
             RETURNING permit_id
-            """
-        ),
-        {
-            "c_user_id": str(payload.c_user_id),
-            "permission_code": permission["permission_code"],
-            "page_key": payload.page_key,
-            "global_confirmed": payload.global_confirmed,
-            "valid_from": payload.valid_from,
-            "valid_until": payload.valid_until,
-            "granted_by": str(current_user.id),
-            "grant_reason": payload.grant_reason,
-        },
-    )
-    permit_id = result.scalar_one()
-    await session.commit()
+                """
+            ),
+            {
+                "c_user_id": str(payload.c_user_id),
+                "permission_id": permission["permission_id"],
+                "page_key": payload.page_key,
+                "global_confirmed": payload.global_confirmed,
+                "valid_from": payload.valid_from,
+                "valid_until": payload.valid_until,
+                "granted_by": str(current_user.id),
+                "grant_reason": payload.grant_reason,
+            },
+        )
+        permit_id = result.scalar_one()
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        if "uq_permit_usracc_global" in str(exc.orig) or "uq_permit_usracc_page" in str(exc.orig):
+            raise HTTPException(
+                status_code=409,
+                detail="This permission is already actively assigned to the user in the selected scope.",
+            ) from exc
+        raise
     return {
         "permit_id": permit_id,
         "c_user_id": str(payload.c_user_id),
@@ -581,9 +593,10 @@ async def update_permission_grant(
         revoked_by = grant["revoked_by"]
         revoked_at = grant["revoked_at"]
 
-    await session.execute(
-        text(
-            """
+    try:
+        await session.execute(
+            text(
+                """
             UPDATE pulsar.t_permit_usracc
             SET valid_from = :valid_from,
                 valid_until = :valid_until,
@@ -592,19 +605,27 @@ async def update_permission_grant(
                 revoked_by = :revoked_by,
                 revoked_at = :revoked_at
             WHERE permit_id = :permit_id
-            """
-        ),
-        {
-            "valid_from": valid_from,
-            "valid_until": valid_until,
-            "is_active": is_active,
-            "grant_reason": changes.get("grant_reason", grant["grant_reason"]),
-            "revoked_by": revoked_by,
-            "revoked_at": revoked_at,
-            "permit_id": permit_id,
-        },
-    )
-    await session.commit()
+                """
+            ),
+            {
+                "valid_from": valid_from,
+                "valid_until": valid_until,
+                "is_active": is_active,
+                "grant_reason": changes.get("grant_reason", grant["grant_reason"]),
+                "revoked_by": revoked_by,
+                "revoked_at": revoked_at,
+                "permit_id": permit_id,
+            },
+        )
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        if "uq_permit_usracc_global" in str(exc.orig) or "uq_permit_usracc_page" in str(exc.orig):
+            raise HTTPException(
+                status_code=409,
+                detail="An active assignment already exists for this user, permission, and scope.",
+            ) from exc
+        raise
     return {"permit_id": permit_id, "is_active": is_active, "revoked_by": revoked_by, "revoked_at": revoked_at}
 
 
