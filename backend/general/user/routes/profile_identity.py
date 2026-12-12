@@ -73,6 +73,24 @@ SORT_SQL = {
 }
 
 
+class IdentityPayload(BaseModel):
+    first_name: str | None = Field(default=None, max_length=150)
+    last_name: str | None = Field(default=None, max_length=150)
+    birth_date: str | None = None
+    national_id: str | None = Field(default=None, max_length=40)
+    organization_name: str | None = Field(default=None, max_length=300)
+    legal_national_id: str | None = Field(default=None, max_length=40)
+    economic_code: str | None = Field(default=None, max_length=60)
+    registration_number: str | None = Field(default=None, max_length=80)
+    registration_date: str | None = None
+    description: str | None = None
+
+
+class ContactDataPayload(BaseModel):
+    addresses: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
+    contacts: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
+
+
 class SearchFilter(BaseModel):
     field: str
     operator: Literal["eq", "contains", "gte", "lte", "is_true", "is_false"]
@@ -347,3 +365,199 @@ async def export_profile_search_report(
         media_type="text/csv; charset=utf-8",
         headers=headers,
     )
+
+
+async def _require_profile_admin(
+    session: AsyncSession,
+    profile_id: UUID,
+    user: UserProfileResponse,
+) -> None:
+    result = await session.execute(
+        text(
+            """
+            SELECT 1
+            FROM pulsar.t_profile_user
+            WHERE profile_id = :profile_id
+              AND c_user_id = :user_id
+              AND c_state = 'active'
+              AND c_role_code IN ('OWNER', 'ADMIN')
+            """
+        ),
+        {"profile_id": str(profile_id), "user_id": str(user.id)},
+    )
+    if result.first() is None:
+        raise HTTPException(status_code=403, detail="Active profile administrator access is required.")
+
+
+def _identity_values(payload: IdentityPayload) -> dict[str, Any]:
+    values = payload.model_dump()
+    return {
+        "first_name": values["first_name"],
+        "last_name": values["last_name"],
+        "birth_date": values["birth_date"],
+        "national_id": values["national_id"],
+        "organization_name": values["organization_name"],
+        "legal_national_id": values["legal_national_id"],
+        "economic_code": values["economic_code"],
+        "registration_number": values["registration_number"],
+        "registration_date": values["registration_date"],
+        "description": values["description"],
+    }
+
+
+@router.put("/identity/me")
+async def update_personal_identity(
+    payload: IdentityPayload,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    values = _identity_values(payload)
+    await session.execute(
+        text(
+            """
+            INSERT INTO pulsar.t_profile_identity
+                (profile_id, c_subject_type, c_user_id, c_first_name, c_last_name,
+                 c_birth_date, c_national_id, c_organization_name, c_legal_national_id,
+                 c_economic_code, c_registration_number, c_registration_date,
+                 c_description, c_created_by, c_updated_by)
+            VALUES
+                (:profile_id, 'USER', :user_id, :first_name, :last_name,
+                 CAST(:birth_date AS date), :national_id, :organization_name, :legal_national_id,
+                 :economic_code, :registration_number, CAST(:registration_date AS date),
+                 :description, :actor_id, :actor_id)
+            ON CONFLICT (c_user_id) WHERE c_subject_type = 'USER'
+            DO UPDATE SET
+                c_first_name = EXCLUDED.c_first_name,
+                c_last_name = EXCLUDED.c_last_name,
+                c_birth_date = EXCLUDED.c_birth_date,
+                c_national_id = EXCLUDED.c_national_id,
+                c_organization_name = EXCLUDED.c_organization_name,
+                c_legal_national_id = EXCLUDED.c_legal_national_id,
+                c_economic_code = EXCLUDED.c_economic_code,
+                c_registration_number = EXCLUDED.c_registration_number,
+                c_registration_date = EXCLUDED.c_registration_date,
+                c_description = EXCLUDED.c_description,
+                c_updated_at = CURRENT_TIMESTAMP,
+                c_updated_by = EXCLUDED.c_updated_by
+            RETURNING c_identity_id, c_updated_at
+            """
+        ),
+        {
+            **values,
+            "profile_id": str(current_user.profile_id),
+            "user_id": str(current_user.id),
+            "actor_id": str(current_user.id),
+        },
+    )
+    await session.commit()
+    return {"message": "Personal identity updated."}
+
+
+@router.put("/{profile_id}/identity")
+async def update_profile_identity(
+    profile_id: UUID,
+    payload: IdentityPayload,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    await _require_profile_admin(session, profile_id, current_user)
+    values = _identity_values(payload)
+    await session.execute(
+        text(
+            """
+            INSERT INTO pulsar.t_profile_identity
+                (profile_id, c_subject_type, c_first_name, c_last_name, c_birth_date,
+                 c_national_id, c_organization_name, c_legal_national_id, c_economic_code,
+                 c_registration_number, c_registration_date, c_description,
+                 c_created_by, c_updated_by)
+            VALUES
+                (:profile_id, 'PROFILE', :first_name, :last_name, CAST(:birth_date AS date),
+                 :national_id, :organization_name, :legal_national_id, :economic_code,
+                 :registration_number, CAST(:registration_date AS date), :description,
+                 :actor_id, :actor_id)
+            ON CONFLICT (profile_id) WHERE c_subject_type = 'PROFILE'
+            DO UPDATE SET
+                c_first_name = EXCLUDED.c_first_name,
+                c_last_name = EXCLUDED.c_last_name,
+                c_birth_date = EXCLUDED.c_birth_date,
+                c_national_id = EXCLUDED.c_national_id,
+                c_organization_name = EXCLUDED.c_organization_name,
+                c_legal_national_id = EXCLUDED.c_legal_national_id,
+                c_economic_code = EXCLUDED.c_economic_code,
+                c_registration_number = EXCLUDED.c_registration_number,
+                c_registration_date = EXCLUDED.c_registration_date,
+                c_description = EXCLUDED.c_description,
+                c_updated_at = CURRENT_TIMESTAMP,
+                c_updated_by = EXCLUDED.c_updated_by
+            RETURNING c_identity_id, c_updated_at
+            """
+        ),
+        {**values, "profile_id": str(profile_id), "actor_id": str(current_user.id)},
+    )
+    await session.commit()
+    return {"message": "Profile identity updated."}
+
+
+@router.put("/identity/me/contact")
+async def update_personal_contact_data(
+    payload: ContactDataPayload,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    contact_data = {"addresses": payload.addresses, "contacts": payload.contacts}
+    await session.execute(
+        text(
+            """
+            INSERT INTO pulsar.t_profile_contact_info
+                (profile_id, c_subject_type, c_user_id, c_contact_data, c_updated_by)
+            VALUES
+                (:profile_id, 'USER', :user_id, CAST(:contact_data AS jsonb), :actor_id)
+            ON CONFLICT (c_user_id) WHERE c_subject_type = 'USER'
+            DO UPDATE SET
+                c_contact_data = EXCLUDED.c_contact_data,
+                c_updated_at = CURRENT_TIMESTAMP,
+                c_updated_by = EXCLUDED.c_updated_by
+            """
+        ),
+        {
+            "profile_id": str(current_user.profile_id),
+            "user_id": str(current_user.id),
+            "contact_data": __import__("json").dumps(contact_data),
+            "actor_id": str(current_user.id),
+        },
+    )
+    await session.commit()
+    return {"message": "Personal contact information updated."}
+
+
+@router.put("/{profile_id}/contact")
+async def update_profile_contact_data(
+    profile_id: UUID,
+    payload: ContactDataPayload,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    await _require_profile_admin(session, profile_id, current_user)
+    contact_data = {"addresses": payload.addresses, "contacts": payload.contacts}
+    await session.execute(
+        text(
+            """
+            INSERT INTO pulsar.t_profile_contact_info
+                (profile_id, c_subject_type, c_contact_data, c_updated_by)
+            VALUES
+                (:profile_id, 'PROFILE', CAST(:contact_data AS jsonb), :actor_id)
+            ON CONFLICT (profile_id) WHERE c_subject_type = 'PROFILE'
+            DO UPDATE SET
+                c_contact_data = EXCLUDED.c_contact_data,
+                c_updated_at = CURRENT_TIMESTAMP,
+                c_updated_by = EXCLUDED.c_updated_by
+            """
+        ),
+        {
+            "profile_id": str(profile_id),
+            "contact_data": __import__("json").dumps(contact_data),
+            "actor_id": str(current_user.id),
+        },
+    )
+    await session.commit()
+    return {"message": "Profile contact information updated."}
