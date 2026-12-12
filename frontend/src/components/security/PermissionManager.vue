@@ -342,10 +342,7 @@ const filteredManageableCatalog = computed(() => {
       item.permission_code,
       item.localized_title,
       item.permission_title,
-      item.scope_type,
-      item.scope_key,
-      item.subsystem_key,
-      item.page_key
+      item.permission_desc
     ].filter(Boolean).join(' ').toLocaleLowerCase().includes(query)
   )
 })
@@ -358,8 +355,7 @@ const filteredHistory = computed(() => {
       item.permission_code,
       item.permission_title,
       item.page_key,
-      item.scope_key,
-      item.scope_type,
+      item.global_confirmed ? 'global' : 'page',
       item.granted_by_name,
       item.granted_by_email,
       item.granted_by,
@@ -369,12 +365,6 @@ const filteredHistory = computed(() => {
     ].filter(Boolean).join(' ').toLocaleLowerCase().includes(query)
   )
 })
-
-const selectedPermission = computed(() =>
-  manageableCatalog.value.find(item =>
-    item.permission_code === permissionCode.value
-  ) || null
-)
 
 const canManageReportConfig = computed(() => canGrantGlobal.value)
 
@@ -507,7 +497,7 @@ async function loadHistory() {
 }
 
 async function grantPermission() {
-  if (!selectedUserId.value || !permissionId.value) return
+  if (!selectedUserId.value || !permissionCode.value || !grantScope.value) return
   loading.value = true
   error.value = ''
 
