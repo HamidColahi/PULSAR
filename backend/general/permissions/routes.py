@@ -371,6 +371,7 @@ async def read_user_permission_history(
                 grant_row.permission_code,
                 permission_row.permission_title,
                 permission_row.permission_desc,
+                permission_row.permission_desc_fa,
                 grant_row.page_key,
                 grant_row.global_confirmed,
                 grant_row.valid_from,
