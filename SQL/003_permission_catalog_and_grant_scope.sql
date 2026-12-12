@@ -413,6 +413,16 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'The unique permission_code constraint is missing from t_permission.';
     END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conrelid = 'pulsar.t_permit_usracc'::regclass
+          AND conname = 't_permit_usracc_global_confirmation_ck'
+          AND contype = 'c'
+    ) THEN
+        RAISE EXCEPTION 'The global confirmation check is missing from t_permit_usracc.';
+    END IF;
 END;
 $permission_model_verification$;
 
