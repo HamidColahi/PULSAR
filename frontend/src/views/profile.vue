@@ -8,6 +8,20 @@ In collaboration with GPT4 Chat Assistant: Bahram
   <div :class="{ dark: darkMode }" class="pulsar-shell min-h-screen px-4 pb-10 pt-20">
     <TopControls pageTitleKey="profile_identity_page" />
     <main class="mx-auto w-full max-w-4xl space-y-4">
+      <div class="flex justify-start">
+        <router-link
+          to="/dashboard"
+          class="inline-flex items-center gap-2 rounded-xl border border-border bg-panel px-3 py-2 text-sm font-semibold text-label transition hover:bg-panel-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          :aria-label="t('common.back_to_dashboard', 'Back to dashboard')"
+          :title="t('common.back_to_dashboard', 'Back to dashboard')"
+        >
+          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5" />
+            <path d="m12 19-7-7 7-7" />
+          </svg>
+          <span>{{ t('common.back_to_dashboard', 'Back to dashboard') }}</span>
+        </router-link>
+      </div>
       <section class="pulsar-surface overflow-hidden">
         <header class="border-b border-border bg-panel-alt px-6 py-5">
           <div class="pulsar-section-label">{{ t('identity.account', 'Account') }}</div>
@@ -149,7 +163,7 @@ const keys = [
   'identity.communication', 'identity.add_contact', 'identity.phone', 'identity.mobile',
   'identity.email_contact', 'identity.website', 'identity.other', 'identity.contact_value',
   'identity.contact_label', 'identity.no_contacts', 'identity.save_contacts',
-  'identity.contacts_success', 'identity.contacts_error'
+  'identity.contacts_success', 'identity.contacts_error', 'common.back_to_dashboard'
 ]
 function t(key, fallback) {
   const value = translations.value[key]
