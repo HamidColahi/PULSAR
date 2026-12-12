@@ -58,6 +58,12 @@ SET permission_desc_fa = CASE permission_code
     WHEN 'GRID.BULK_DELETE' THEN 'امکان حذف هم‌زمان چند رکورد انتخاب‌شده از گرید؛ دسترسی حذف (DELETE) همان صفحه نیز الزامی است.'
     WHEN 'FUNCTION.ONBOARDING.MANAGE' THEN 'امکان شناسایی، اعتبارسنجی و پیکربندی فانکشن‌های ثبت‌شده PostgreSQL برای استفاده مجاز در پنل‌های PULSAR.'
     WHEN 'COLONY.GUIDANCE.VIEW' THEN 'امکان بازکردن و مشاهده راهنمای توسعه مبتنی بر زمینه در صفحات مجاز Colony.'
+    WHEN 'DOCUMENTATION.EDIT' THEN 'امکان ایجاد و ویرایش مستندات و محتوای راهنمای سامانه در محدوده دسترسی مجاز.'
+    WHEN 'DOCUMENTATION.VIEW' THEN 'امکان مشاهده مستندات و محتوای راهنمای سامانه در محدوده دسترسی مجاز.'
+    WHEN 'GRID.PERSONALIZATION.ANALYTICS' THEN 'امکان مشاهده و تحلیل اطلاعات آماری مربوط به شخصی‌سازی گریدها.'
+    WHEN 'GRID.PERSONALIZATION.SAVE' THEN 'امکان ذخیره و مدیریت تنظیمات شخصی‌سازی گریدها، مانند چیدمان و ترجیحات نمایش.'
+    WHEN 'SOURCE_TRACE.VIEW' THEN 'امکان مشاهده زنجیره ردیابی منبع و ارتباطات بین اجزای سامانه.'
+    WHEN 'SUPPORT.INBOX.VIEW' THEN 'امکان مشاهده درخواست‌ها و پیام‌های ثبت‌شده در صندوق ورودی پشتیبانی.'
     ELSE permission_desc_fa
 END,
     updated_by = NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID,
