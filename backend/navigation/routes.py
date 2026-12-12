@@ -631,7 +631,7 @@ async def update_navigation_group(
     if existing_code is None:
         raise HTTPException(status_code=404, detail="Navigation group was not found.")
     if str(existing_code).upper() == "GENERAL":
-        if payload.group_code.strip().upper() != "GENERAL" or payload.parent_group_id is not None or payload.state != "active":
+        if payload.group_code.strip().upper() != "GENERAL" or payload.parent_group_id is not None or str(payload.state).strip().lower() != "active":
             raise HTTPException(status_code=409, detail="The GENERAL fallback group must remain active, root-level, and retain its reserved code.")
     state = _validate_navigation_state(payload.state)
     if state == "inactive":
