@@ -13,6 +13,40 @@
 
 BEGIN;
 
+DO $audit_context$
+DECLARE
+    v_actor_text TEXT;
+    v_actor UUID;
+    v_ip_text TEXT;
+BEGIN
+    v_actor_text := NULLIF(current_setting('pulsar.log_user', TRUE), '');
+    IF v_actor_text IS NULL THEN
+        RAISE EXCEPTION
+            'Set pulsar.log_user to an active PULSAR user UUID before applying this migration.';
+    END IF;
+
+    v_actor := v_actor_text::UUID;
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pulsar.t_user
+        WHERE c_user_id = v_actor
+          AND c_user_active IS TRUE
+    ) THEN
+        RAISE EXCEPTION 'The migration audit actor does not exist or is inactive.';
+    END IF;
+
+    v_ip_text := NULLIF(current_setting('pulsar.log_ip', TRUE), '');
+    IF v_ip_text IS NULL THEN
+        RAISE EXCEPTION
+            'Set pulsar.log_ip to the deployment client IP before applying this migration.';
+    END IF;
+
+    PERFORM v_ip_text::INET;
+    PERFORM set_config('pulsar.log_user', v_actor::TEXT, TRUE);
+    PERFORM set_config('pulsar.log_ip', v_ip_text, TRUE);
+END;
+$audit_context$;
+
 LOCK TABLE pulsar.t_permission IN ACCESS EXCLUSIVE MODE;
 LOCK TABLE pulsar.t_permit_usracc IN ACCESS EXCLUSIVE MODE;
 
@@ -187,7 +221,10 @@ WITH ranked AS (
     FROM pulsar.t_permission
 )
 UPDATE pulsar.t_permission permission_row
-SET is_active = ranked.any_active
+SET
+    is_active = ranked.any_active,
+    updated_by = NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID,
+    updated_at = CURRENT_TIMESTAMP
 FROM ranked
 WHERE ranked.permission_id = permission_row.permission_id
   AND ranked.row_number = 1;
@@ -208,7 +245,10 @@ WHERE ranked.permission_id = permission_row.permission_id
 
 -- Report page enablement is governed by t_report_page_config, not catalog activation.
 UPDATE pulsar.t_permission
-SET is_active = TRUE
+SET
+    is_active = TRUE,
+    updated_by = NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID,
+    updated_at = CURRENT_TIMESTAMP
 WHERE permission_code IN (
     'REPORT.PUBLIC.PUBLISH',
     'REPORT.DESIGN.DELETE',
@@ -279,38 +319,50 @@ INSERT INTO pulsar.t_permission
     permission_code,
     permission_title,
     permission_desc,
-    is_active
+    is_active,
+    created_by,
+    created_at
 )
 VALUES
 (
     'REPORT.PUBLIC.PUBLISH',
     'Publish public reports',
     'Publish reports as public where the Report Generator configuration permits it.',
-    TRUE
+    TRUE,
+    NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID,
+    CURRENT_TIMESTAMP
 ),
 (
     'REPORT.DESIGN.DELETE',
     'Delete users reports',
     'Delete reports created by other users within the granted page scope.',
-    TRUE
+    TRUE,
+    NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID,
+    CURRENT_TIMESTAMP
 ),
 (
     'REPORT.FILTER.ADVANCED',
     'Use advanced report filters',
     'Use nested AND/OR groups and advanced filter logic within the granted page scope.',
-    TRUE
+    TRUE,
+    NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID,
+    CURRENT_TIMESTAMP
 ),
 (
     'REPORT.FILTER.SQL',
     'Use SQL report filters',
     'Write restricted WHERE predicates using searchable fields of the current Grid within the granted page scope.',
-    TRUE
+    TRUE,
+    NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID,
+    CURRENT_TIMESTAMP
 )
 ON CONFLICT (permission_code)
 DO UPDATE SET
     is_active = TRUE,
     permission_title = EXCLUDED.permission_title,
-    permission_desc = EXCLUDED.permission_desc;
+    permission_desc = EXCLUDED.permission_desc,
+    updated_by = NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID,
+    updated_at = CURRENT_TIMESTAMP;
 
 INSERT INTO pulsar.translation_dictionary
 (
