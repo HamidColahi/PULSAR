@@ -131,7 +131,7 @@ The example UUID is illustrative only and must not be used as an actual user ide
 
 ## 7. Migration
 
-Apply `SQL/003_permission_catalog_and_grant_scope.sql` once after the existing permission catalog and its current seed scripts have been applied.
+Apply `SQL/003_permission_catalog_and_grant_scope.sql` once after `SQL/001_report_generator_security.sql`. On a fresh installation, run the updated Grid, Function Onboarding, and Colony permission seed scripts after migration 003. On an existing installation, any seed rows already present are migrated by 003.
 
 The migration:
 
@@ -146,7 +146,7 @@ The migration:
 
 Take a database backup before applying the migration. Do not execute it against a database where the new structure is already installed. The migration is transactional; a raised exception rolls back the complete migration.
 
-After migration, use the updated seed scripts and the updated bootstrap template. The initial system security administrator bootstrap must run after migration 003.
+After migration, run the updated `SQL/grid_inline_edit_and_bulk_delete.sql`, `SQL/function_onboarding_permission.sql`, and `SQL/colony_guidance_access.sql` when those features are installed, then use the updated bootstrap template. The initial system security administrator bootstrap must run after migration 003.
 
 ## 8. Implementation trace
 
