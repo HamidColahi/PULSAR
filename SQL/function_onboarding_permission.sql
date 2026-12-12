@@ -1,4 +1,5 @@
 -- PULSAR Function Onboarding Manager permission
+-- Requires SQL/003_permission_catalog_and_grant_scope.sql.
 -- Apply after the PULSAR permission catalog is installed. Safe to re-run to refresh translations.
 -- The catalog definition is global-neutral; global or page scope is selected only when a user grant is created.
 
