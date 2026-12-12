@@ -253,6 +253,20 @@ onMounted(async () => {
     <TopControls pageTitleKey="profile_governance_page" />
     <main class="mx-auto w-full max-w-[1250px] px-3 pb-10 pt-20 sm:px-5">
       <header class="mb-5">
+        <div class="mb-4 flex justify-start">
+          <router-link
+            to="/dashboard"
+            class="inline-flex items-center gap-2 rounded-xl border border-border bg-panel px-3 py-2 text-sm font-semibold text-label transition hover:bg-panel-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            :aria-label="t('common.back_to_dashboard', 'Back to dashboard')"
+            :title="t('common.back_to_dashboard', 'Back to dashboard')"
+          >
+            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 12H5" />
+              <path d="m12 19-7-7 7-7" />
+            </svg>
+            <span>{{ t('common.back_to_dashboard', 'Back to dashboard') }}</span>
+          </router-link>
+        </div>
         <h1 class="text-xl font-bold text-label">{{ t('profile.governance.title', 'Profile Administration') }}</h1>
         <p class="mt-1 text-sm text-muted">{{ t('profile.governance.subtitle', 'Manage profile administrators and submit access requests for members.') }}</p>
       </header>
