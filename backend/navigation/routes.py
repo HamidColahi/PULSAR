@@ -649,6 +649,12 @@ async def update_navigation_group(
     if payload.parent_group_id == group_id:
         raise HTTPException(status_code=422, detail="A navigation group cannot be its own parent.")
     if payload.parent_group_id is not None:
+        parent_exists = await session.execute(
+            text("SELECT 1 FROM pulsar.t_navigation_group WHERE c_group_id = :parent_id AND c_state = 'active'"),
+            {"parent_id": payload.parent_group_id},
+        )
+        if parent_exists.scalar() is None:
+            raise HTTPException(status_code=404, detail="Active parent navigation group was not found.")
         parent = await session.execute(
             text(
                 """
