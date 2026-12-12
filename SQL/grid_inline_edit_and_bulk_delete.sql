@@ -44,6 +44,22 @@ INSERT INTO pulsar.translation_dictionary
 )
 VALUES
 (
+    'pulsar.components_config.grid_editable',
+    'en',
+    'Editable in Grid',
+    'COLUMN',
+    'components_config',
+    'components_config'
+),
+(
+    'pulsar.components_config.grid_editable',
+    'fa',
+    'قابل ویرایش در گرید',
+    'COLUMN',
+    'components_config',
+    'components_config'
+),
+(
     'GRID.BULK_DELETE',
     'en',
     'Bulk Delete Grid Records',
