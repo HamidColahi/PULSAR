@@ -13,27 +13,16 @@ BEGIN;
 INSERT INTO pulsar.t_permission (
     permission_code,
     permission_title,
-    page_key,
-    scope_type,
-    scope_key,
-    subsystem_key,
     permission_desc,
     is_active
 )
-SELECT
+VALUES (
     'COLONY.GUIDANCE.VIEW',
     'View Colony Development Guidance',
-    NULL,
-    'SYSTEM',
-    NULL,
-    NULL,
     'Allows the user to open and view the context-aware Colony development guidance panel on authorized Colony pages.',
     TRUE
-WHERE NOT EXISTS (
-    SELECT 1
-    FROM pulsar.t_permission
-    WHERE permission_code = 'COLONY.GUIDANCE.VIEW'
-);
+)
+ON CONFLICT (permission_code) DO NOTHING;
 
 INSERT INTO pulsar.translation_dictionary (
     item_code,
