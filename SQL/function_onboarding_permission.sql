@@ -8,10 +8,6 @@ INSERT INTO pulsar.t_permission
 (
     permission_code,
     permission_title,
-    page_key,
-    scope_type,
-    scope_key,
-    subsystem_key,
     permission_desc,
     is_active
 )
@@ -19,14 +15,10 @@ VALUES
 (
     'FUNCTION.ONBOARDING.MANAGE',
     'Manage Function Onboarding',
-    NULL,
-    'SYSTEM',
-    NULL,
-    NULL,
     'Discover, validate, and configure registered PostgreSQL Functions for authorized PULSAR Panel use.',
     TRUE
 )
-ON CONFLICT DO NOTHING;
+ON CONFLICT (permission_code) DO NOTHING;
 
 INSERT INTO pulsar.translation_dictionary
 (
