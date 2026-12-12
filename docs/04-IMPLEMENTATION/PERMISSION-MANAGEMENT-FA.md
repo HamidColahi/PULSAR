@@ -149,7 +149,16 @@ UUID نمونه صرفاً نمایشی است و نباید به‌عنوان �
 - حذف ستون‌های دامنه از کاتالوگ و حذف `permission_id` از جدول اعطا.
 - افزودن Foreign Key صفحه، قید تأیید GLOBAL و ایندکس‌های موردنیاز.
 
-پیش از اجرا از پایگاه داده Backup بگیرید و ابتدا Migration را روی یک نسخه بازیابی‌شده آزمایش کنید. این Migration برای اجرای مجدد روی ساختار جدید طراحی نشده است. در صورت بروز خطا، تراکنش کامل Rollback می‌شود.
+پیش از اجرا، شناسه کاربر فعالِ اجراکننده و IP کلاینت را در همان نشست PostgreSQL تنظیم کنید:
+
+```sql
+SELECT set_config('pulsar.log_user', '<ACTIVE_PULSAR_USER_UUID>', FALSE);
+SELECT set_config('pulsar.log_ip', '<DEPLOYMENT_CLIENT_IP>', FALSE);
+```
+
+سپس Migration را در همان نشست اجرا کنید. اسکریپت پیش از هر تغییری صحت زمینه Audit را بررسی می‌کند.
+
+از پایگاه داده Backup بگیرید و ابتدا Migration را روی یک نسخه بازیابی‌شده آزمایش کنید. این Migration برای اجرای مجدد روی ساختار جدید طراحی نشده است. در صورت بروز خطا، تراکنش کامل Rollback می‌شود.
 
 پس از Migration، در صورت نصب این قابلیت‌ها فایل‌های `SQL/grid_inline_edit_and_bulk_delete.sql`، `SQL/function_onboarding_permission.sql` و `SQL/colony_guidance_access.sql` را اجرا کنید و سپس از فایل Bootstrap به‌روزشده استفاده کنید. Bootstrap مدیر امنیتی اولیه باید بعد از Migration 003 اجرا شود.
 
