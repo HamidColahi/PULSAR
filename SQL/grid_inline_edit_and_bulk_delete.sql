@@ -19,6 +19,7 @@ INSERT INTO pulsar.t_permission
     permission_code,
     permission_title,
     permission_desc,
+    permission_desc_fa,
     is_active
 )
 VALUES
@@ -26,6 +27,7 @@ VALUES
     'GRID.BULK_DELETE',
     'Bulk Delete Grid Records',
     'Allows deleting multiple selected records from a Grid. Page DELETE access is also required.',
+    'امکان حذف هم‌زمان چند رکورد انتخاب‌شده از گرید؛ دسترسی حذف (DELETE) همان صفحه نیز الزامی است.',
     TRUE
 )
 ON CONFLICT DO NOTHING;
