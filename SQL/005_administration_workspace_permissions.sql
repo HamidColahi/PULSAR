@@ -180,7 +180,4 @@ VALUES
 ON CONFLICT (item_code, language_code)
 DO UPDATE SET translated_text = EXCLUDED.translated_text;
 
-COMMENT ON TABLE pulsar.t_permission IS
-    'Unique permission catalog. Administration Workspace capability permissions are independent of their underlying page or grant scopes.';
-
 COMMIT;
