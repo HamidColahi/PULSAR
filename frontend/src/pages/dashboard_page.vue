@@ -20,10 +20,24 @@ const { navigation, loading, loadError, loadNavigation, setFavorite, flattenGrou
 const { translate } = useTranslation()
 const translations = ref({})
 const externalComponents = ref([])
+const workspace = ref(null)
+const workspaceError = ref('')
 const externalComponentsError = ref(null)
 const specialPages = computed(() =>
   flattenGroups(navigation.value.groups || []).filter(item => item?.route_path)
 )
+
+async function loadWorkspace() {
+  try {
+    const response = await axios.get('/profile/workspace')
+    workspace.value = response.data || null
+    workspaceError.value = ''
+  } catch (error) {
+    workspace.value = null
+    workspaceError.value = error?.response?.data?.detail || 'Workspace information could not be loaded'
+    console.error('dashboard_page: workspace loading failed', error)
+  }
+}
 
 async function loadExternalComponents() {
   try {
@@ -95,6 +109,7 @@ async function toggleFavorite(item) {
 }
 
 loadNavigation().catch(() => {})
+loadWorkspace()
 loadExternalComponents()
 </script>
 
@@ -114,6 +129,44 @@ loadExternalComponents()
       </section>
       <div v-if="externalComponentsError" class="mb-3 text-xs text-rose-500" role="status">
         {{ externalComponentsError }}
+      </div>
+      <section v-if="workspace" class="pulsar-surface dashboard-panel mb-4 p-4 sm:p-5">
+        <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-label">{{ t('onboarding.workspace.title', 'My Workspace') }}</h2>
+            <p class="mt-1 text-xs text-muted">{{ t('onboarding.workspace.subtitle', 'Your personal identity and profile responsibilities') }}</p>
+          </div>
+          <span class="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+            {{ workspace.profile_role }}
+          </span>
+        </div>
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div class="rounded-xl border border-border bg-panel/60 p-4">
+            <div class="text-xs font-semibold uppercase tracking-wide text-muted">{{ t('onboarding.personal_identity', 'Personal identity') }}</div>
+            <div class="mt-2 text-sm font-semibold text-label">{{ workspace.full_name || workspace.email }}</div>
+            <div class="mt-1 text-xs text-muted">{{ workspace.email }}</div>
+            <div class="mt-3 text-xs text-muted">{{ t('onboarding.personal_identity.description', 'Your personal account identity is separate from your organization profile.') }}</div>
+          </div>
+          <div class="rounded-xl border border-border bg-panel/60 p-4">
+            <div class="text-xs font-semibold uppercase tracking-wide text-muted">{{ t('onboarding.my_profile', 'My Profile') }}</div>
+            <div class="mt-2 text-sm font-semibold text-label">{{ workspace.profile_title }}</div>
+            <div class="mt-1 text-xs text-muted">{{ workspace.profile_type }} · {{ workspace.profile_sector }}</div>
+            <div class="mt-3 text-xs text-muted">
+              <template v-if="workspace.is_profile_admin">
+                {{ t('onboarding.profile_admin.description', 'As a profile administrator, you can manage profile information and submit access requests for its members.') }}
+              </template>
+              <template v-else>
+                {{ t('onboarding.profile_member.description', 'You can maintain your personal identity. Profile administration is handled by the profile administrators.') }}
+              </template>
+            </div>
+          </div>
+        </div>
+        <p v-if="workspace.is_profile_admin" class="mt-3 rounded-lg border border-border bg-panel/60 px-3 py-2 text-xs text-muted">
+          {{ t('onboarding.menu.governance', 'Application menus and page permissions are managed only by the commercial system administrator. You may submit requests, but cannot edit user menus.') }}
+        </p>
+      </section>
+      <div v-else-if="workspaceError" class="mb-3 text-xs text-rose-500" role="status">
+        {{ workspaceError }}
       </div>
       <PulsarNavigationHero
         :title="t('navigation.hero.title', 'Your universe, connected')"
