@@ -127,6 +127,7 @@ const uiKeys = [
   'administration.permissions', 'administration.permissionCapability',
   'administration.renderer', 'administration.rendererCapability',
   'administration.externalComponents', 'administration.externalCapability',
+  'administration.navigation', 'administration.navigationCapability',
   'administration.open', 'administration.searchPages', 'administration.selectPage',
   'administration.manageRendererAccess', 'administration.rendererNoPages',
   'onboarding.workspace.title', 'onboarding.workspace.subtitle',
@@ -381,6 +382,12 @@ loadAdministrationCapabilities()
             <h4 class="text-sm font-semibold text-label">{{ t('administration.externalComponents', 'External Component Management') }}</h4>
             <p class="mt-2 min-h-10 text-xs text-muted">{{ t('administration.externalCapability', 'Manage external component definitions and placements.') }}</p>
             <button type="button" class="mt-3 w-full rounded-lg border border-border px-3 py-2 text-xs font-semibold text-label hover:border-primary" @click="router.push('/external-components')">{{ t('administration.open', 'Open') }}</button>
+          </article>
+
+          <article v-if="administrationPermissions.has('NAVIGATION.MANAGE')" class="rounded-xl border border-border bg-panel/60 p-4">
+            <h4 class="text-sm font-semibold text-label">{{ t('administration.navigation', 'Navigation Management') }}</h4>
+            <p class="mt-2 min-h-10 text-xs text-muted">{{ t('administration.navigationCapability', 'Manage navigation groups, nested categories, and page placement.') }}</p>
+            <button type="button" class="mt-3 w-full rounded-lg border border-border px-3 py-2 text-xs font-semibold text-label hover:border-primary" @click="router.push('/navigation/manage')">{{ t('administration.open', 'Open') }}</button>
           </article>
         </div>
       </section>
