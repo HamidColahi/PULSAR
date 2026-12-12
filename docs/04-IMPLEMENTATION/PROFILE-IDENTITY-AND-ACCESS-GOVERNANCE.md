@@ -1,6 +1,6 @@
 # Profile Identity, Membership, and Access Governance
 
-**Status:** Foundation migration, transaction-safe registration, profile administrator APIs, and profile access-request APIs committed. Onboarding navigation, identity/profile data screens, support authorization tests, and local integration verification remain pending.
+**Status:** Foundation migration, transaction-safe registration, profile administrator APIs, profile access-request APIs, authenticated workspace context, and initial dashboard workspace panel committed. Personal/profile data CRUD screens, support authorization tests, and local integration verification remain pending.
 **Implementation branch:** `feature/colony-deterministic-guidance`
 **Database migration:** `SQL/profile_identity_access_foundation.sql`
 
@@ -65,7 +65,7 @@ A request may also be cancelled while it is still pending. Approval is not itsel
 
 Only active profile owners/administrators may create and view requests for their profile. The API also supports member listing, administrator appointment/removal, a commercial-system review inbox, and review status changes. Only the commercial system administrator may review or fulfill requests. Fulfillment is rejected unless the requested page flags or permission are already effective for the target user. All endpoints derive the actor from the authenticated JWT; client-supplied actor IDs are never trusted.
 
-Backend implementation: `backend/general/user/routes/profile_governance.py`, registered in `backend/main.py`. System review currently uses the existing system-scoped `SECURITY.PERMISSION.GRANT` authority. Profile administration does not confer this authority.
+Backend implementation: `backend/general/user/routes/profile_governance.py`, registered in `backend/main.py`. System review currently uses the existing system-scoped `SECURITY.PERMISSION.GRANT` authority. Profile administration does not confer this authority. The dashboard workspace context endpoint is `GET /profile/workspace`.
 
 ## 5. Profile and personal identity separation
 
@@ -79,7 +79,7 @@ The existing `t_prfimg` is a profile-media asset, not a complete license/documen
 
 Newly registered users must receive a dedicated onboarding/workspace entry point even when they have no dynamic-page grants. It must not be implemented by granting broad page access.
 
-The initial workspace should expose only actions authorized for the current account:
+The initial workspace context is supplied by authenticated `GET /profile/workspace`; the dashboard displays the account identity, profile identity, and profile role. It explicitly communicates that application menus remain controlled by the commercial system administrator. The initial workspace should expose only actions authorized for the current account:
 
 - Personal Identity
 - My Profile
@@ -111,3 +111,8 @@ Each phase must include English-only source comments, translations, database com
 ## 9. Current verification boundary
 
 The foundation migration and backend changes are committed to the implementation branch. They have not yet been executed or tested in the project owner's local PostgreSQL/Python environment. Apply the migration before exercising registration. Then run the focused backend tests and add coverage for first-user OWNER assignment, subsequent MEMBER assignment, concurrent first registrations, cross-profile administrator denial, profile-admin access-request restrictions, and fulfillment only after the actual access grant exists. The onboarding frontend and profile/personal identity CRUD are not yet implemented.
+
+
+## 10. Dashboard launch-page restriction
+
+The dashboard may expose a dynamic page link only when `pulsar.get_page_type(page_key) IN ('O', 'RG')`. This applies to navigation groups, action links, favorites, and recent pages. Intermediate pages must not appear as dashboard links, even if a direct page-view grant or navigation metadata exists. The backend applies the rule in `backend/navigation/routes.py`; the dashboard frontend receives an already-filtered page set. This restriction does not replace runtime page authorization.
