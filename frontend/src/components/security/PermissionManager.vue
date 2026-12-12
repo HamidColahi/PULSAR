@@ -93,7 +93,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
               <textarea v-model="grantReason" rows="2" class="w-full rounded-lg border border-border bg-panel px-2.5 py-2 text-xs" />
             </div>
 
-            <button class="permission-action permission-primary w-full"  :disabled="loading || !selectedUserId || !permissionCode || !grantScope || (grantScope === '__GLOBAL__' && !globalConfirmed)" @click="grantPermission">
+            <button class="permission-action permission-primary w-full" :disabled="loading || !selectedUserId || !permissionCode || !grantScope || (grantScope === '__GLOBAL__' && !globalConfirmed)" @click="grantPermission">
               {{ labels.grant }}
             </button>
           </section>
@@ -383,8 +383,12 @@ async function loadManagerData() {
       item.is_effective === true
     )
     manageablePages.value = pagesResponse.data || []
-    if (!grantScope.value && manageablePages.value.length) {
+    if (grantScope.value === '__GLOBAL__' && !canGrantGlobal.value) {
+      grantScope.value = manageablePages.value[0]?.page_key || ''
+    } else if (!grantScope.value && manageablePages.value.length) {
       grantScope.value = manageablePages.value[0].page_key
+    } else if (!grantScope.value && canGrantGlobal.value) {
+      grantScope.value = '__GLOBAL__'
     }
     catalog.value = await Promise.all(
       (catalogResponse.data || []).map(async permission => {
