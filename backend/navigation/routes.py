@@ -463,3 +463,388 @@ async def record_recent_page(
     )
     await session.commit()
     return {"page_key": page_key, "recorded": True}
+
+
+# ============================================================
+# Navigation Management
+# ============================================================
+
+from pydantic import BaseModel, Field
+
+
+class NavigationGroupPayload(BaseModel):
+    group_code: str = Field(min_length=2, max_length=80, pattern=r"^[A-Z0-9_]+$")
+    title: str = Field(min_length=1, max_length=160)
+    icon: str = Field(default="folder", min_length=1, max_length=80)
+    parent_group_id: int | None = None
+    ordering: int = 100
+    state: str = "active"
+
+
+class NavigationItemPayload(BaseModel):
+    page_key: str = Field(min_length=1, max_length=160)
+    group_id: int
+    title: str | None = Field(default=None, max_length=160)
+    icon: str = Field(default="file-text", min_length=1, max_length=80)
+    ordering: int = 100
+    state: str = "active"
+
+
+async def _ensure_navigation_manager(
+    session: AsyncSession,
+    user_id: str,
+) -> None:
+    result = await session.execute(
+        text(
+            """
+            SELECT EXISTS (
+                SELECT 1
+                FROM pulsar.t_permit_usracc grant_row
+                INNER JOIN pulsar.t_permission permission_row
+                    ON permission_row.permission_id = grant_row.permission_id
+                WHERE grant_row.c_user_id = CAST(:user_id AS uuid)
+                  AND permission_row.permission_code = 'NAVIGATION.MANAGE'
+                  AND permission_row.is_active IS TRUE
+                  AND grant_row.is_active IS TRUE
+                  AND grant_row.valid_from <= CURRENT_TIMESTAMP
+                  AND (grant_row.valid_until IS NULL OR CURRENT_TIMESTAMP < grant_row.valid_until)
+                  AND grant_row.page_key IS NULL
+                  AND grant_row.global_confirmed IS TRUE
+            )
+            """
+        ),
+        {"user_id": user_id},
+    )
+    if not bool(result.scalar()):
+        raise HTTPException(status_code=403, detail="Navigation management access is not granted.")
+
+
+def _validate_navigation_state(state: str) -> str:
+    normalized = str(state or "").strip().lower()
+    if normalized not in {"active", "inactive"}:
+        raise HTTPException(status_code=422, detail="State must be active or inactive.")
+    return normalized
+
+
+@router.get("/admin/catalog")
+async def get_navigation_admin_catalog(
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_async_session),
+):
+    user_id = str(current_user.id)
+    await _ensure_navigation_manager(session, user_id)
+
+    groups_result = await session.execute(
+        text(
+            """
+            SELECT c_group_id, c_group_code, c_parent_group_id, c_title,
+                   c_icon, c_order, c_state
+            FROM pulsar.t_navigation_group
+            ORDER BY c_order, c_title, c_group_id
+            """
+        )
+    )
+    items_result = await session.execute(
+        text(
+            """
+            SELECT item.c_navigation_item_id, item.page_key, item.c_group_id,
+                   item.c_title, item.c_icon, item.c_order, item.c_state,
+                   COALESCE(NULLIF(BTRIM(dp."Page_desc"::text), ''), item.page_key) AS page_title,
+                   group_row.c_title AS group_title
+            FROM pulsar.t_navigation_item item
+            LEFT JOIN pulsar.dynamic_page dp ON dp.page_key = item.page_key
+            LEFT JOIN pulsar.t_navigation_group group_row
+                ON group_row.c_group_id = item.c_group_id
+            WHERE item.c_action_key IS NULL
+            ORDER BY item.c_order, page_title, item.page_key
+            """
+        )
+    )
+    pages_result = await session.execute(
+        text(
+            """
+            SELECT page_key,
+                   COALESCE(NULLIF(BTRIM("Page_desc"::text), ''), page_key) AS page_title
+            FROM pulsar.dynamic_page
+            ORDER BY page_title, page_key
+            """
+        )
+    )
+    return {
+        "groups": [dict(row) for row in groups_result.mappings().all()],
+        "items": [dict(row) for row in items_result.mappings().all()],
+        "pages": [dict(row) for row in pages_result.mappings().all()],
+    }
+
+
+@router.post("/admin/groups")
+async def create_navigation_group(
+    payload: NavigationGroupPayload,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_async_session),
+):
+    await _ensure_navigation_manager(session, str(current_user.id))
+    state = _validate_navigation_state(payload.state)
+    if payload.parent_group_id is not None:
+        parent = await session.execute(
+            text("SELECT 1 FROM pulsar.t_navigation_group WHERE c_group_id = :group_id"),
+            {"group_id": payload.parent_group_id},
+        )
+        if parent.scalar() is None:
+            raise HTTPException(status_code=404, detail="Parent navigation group was not found.")
+    result = await session.execute(
+        text(
+            """
+            INSERT INTO pulsar.t_navigation_group
+                (c_group_code, c_parent_group_id, c_title, c_icon, c_order, c_state)
+            VALUES (:group_code, :parent_group_id, :title, :icon, :ordering, :state)
+            RETURNING c_group_id
+            """
+        ),
+        {
+            "group_code": payload.group_code.strip().upper(),
+            "parent_group_id": payload.parent_group_id,
+            "title": payload.title.strip(),
+            "icon": payload.icon.strip(),
+            "ordering": payload.ordering,
+            "state": state,
+        },
+    )
+    group_id = result.scalar_one()
+    await session.commit()
+    return {"group_id": group_id}
+
+
+@router.put("/admin/groups/{group_id}")
+async def update_navigation_group(
+    group_id: int,
+    payload: NavigationGroupPayload,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_async_session),
+):
+    await _ensure_navigation_manager(session, str(current_user.id))
+    state = _validate_navigation_state(payload.state)
+    if payload.parent_group_id == group_id:
+        raise HTTPException(status_code=422, detail="A navigation group cannot be its own parent.")
+    if payload.parent_group_id is not None:
+        parent = await session.execute(
+            text(
+                """
+                WITH RECURSIVE descendants AS (
+                    SELECT c_group_id FROM pulsar.t_navigation_group WHERE c_group_id = :group_id
+                    UNION ALL
+                    SELECT child.c_group_id
+                    FROM pulsar.t_navigation_group child
+                    JOIN descendants parent ON child.c_parent_group_id = parent.c_group_id
+                )
+                SELECT EXISTS (SELECT 1 FROM descendants WHERE c_group_id = :parent_id)
+                """
+            ),
+            {"group_id": group_id, "parent_id": payload.parent_group_id},
+        )
+        if bool(parent.scalar()):
+            raise HTTPException(status_code=422, detail="A group cannot be moved below one of its descendants.")
+    result = await session.execute(
+        text(
+            """
+            UPDATE pulsar.t_navigation_group
+            SET c_group_code = :group_code,
+                c_parent_group_id = :parent_group_id,
+                c_title = :title,
+                c_icon = :icon,
+                c_order = :ordering,
+                c_state = :state
+            WHERE c_group_id = :group_id
+            """
+        ),
+        {
+            "group_id": group_id,
+            "group_code": payload.group_code.strip().upper(),
+            "parent_group_id": payload.parent_group_id,
+            "title": payload.title.strip(),
+            "icon": payload.icon.strip(),
+            "ordering": payload.ordering,
+            "state": state,
+        },
+    )
+    if result.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Navigation group was not found.")
+    await session.commit()
+    return {"group_id": group_id, "updated": True}
+
+
+@router.delete("/admin/groups/{group_id}")
+async def deactivate_navigation_group(
+    group_id: int,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_async_session),
+):
+    await _ensure_navigation_manager(session, str(current_user.id))
+    usage = await session.execute(
+        text(
+            """
+            SELECT
+                EXISTS (SELECT 1 FROM pulsar.t_navigation_group WHERE c_parent_group_id = :group_id AND c_state = 'active')
+                OR EXISTS (SELECT 1 FROM pulsar.t_navigation_item WHERE c_group_id = :group_id AND c_state = 'active')
+            """
+        ),
+        {"group_id": group_id},
+    )
+    if bool(usage.scalar()):
+        raise HTTPException(status_code=409, detail="Move or deactivate active child groups and navigation items first.")
+    result = await session.execute(
+        text("UPDATE pulsar.t_navigation_group SET c_state = 'inactive' WHERE c_group_id = :group_id"),
+        {"group_id": group_id},
+    )
+    if result.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Navigation group was not found.")
+    await session.commit()
+    return {"group_id": group_id, "deactivated": True}
+
+
+@router.post("/admin/items")
+async def create_navigation_item(
+    payload: NavigationItemPayload,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_async_session),
+):
+    await _ensure_navigation_manager(session, str(current_user.id))
+    state = _validate_navigation_state(payload.state)
+    page_result = await session.execute(
+        text("SELECT 1 FROM pulsar.dynamic_page WHERE page_key = :page_key"),
+        {"page_key": payload.page_key.strip()},
+    )
+    if page_result.scalar() is None:
+        raise HTTPException(status_code=404, detail="Dynamic page was not found.")
+    group_result = await session.execute(
+        text("SELECT 1 FROM pulsar.t_navigation_group WHERE c_group_id = :group_id"),
+        {"group_id": payload.group_id},
+    )
+    if group_result.scalar() is None:
+        raise HTTPException(status_code=404, detail="Navigation group was not found.")
+    existing = await session.execute(
+        text(
+            """
+            SELECT c_navigation_item_id
+            FROM pulsar.t_navigation_item
+            WHERE page_key = :page_key AND c_action_key IS NULL
+            ORDER BY c_navigation_item_id
+            LIMIT 1
+            """
+        ),
+        {"page_key": payload.page_key.strip()},
+    )
+    existing_id = existing.scalar()
+    if existing_id is not None:
+        raise HTTPException(status_code=409, detail="This page already has a navigation item. Edit the existing item.")
+    result = await session.execute(
+        text(
+            """
+            INSERT INTO pulsar.t_navigation_item
+                (page_key, c_group_id, c_title, c_icon, c_order, c_state)
+            VALUES (:page_key, :group_id, :title, :icon, :ordering, :state)
+            RETURNING c_navigation_item_id
+            """
+        ),
+        {
+            "page_key": payload.page_key.strip(),
+            "group_id": payload.group_id,
+            "title": payload.title.strip() if payload.title else None,
+            "icon": payload.icon.strip(),
+            "ordering": payload.ordering,
+            "state": state,
+        },
+    )
+    item_id = result.scalar_one()
+    await session.commit()
+    return {"navigation_item_id": item_id}
+
+
+@router.put("/admin/items/{item_id}")
+async def update_navigation_item(
+    item_id: int,
+    payload: NavigationItemPayload,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_async_session),
+):
+    await _ensure_navigation_manager(session, str(current_user.id))
+    state = _validate_navigation_state(payload.state)
+    page_result = await session.execute(
+        text("SELECT 1 FROM pulsar.dynamic_page WHERE page_key = :page_key"),
+        {"page_key": payload.page_key.strip()},
+    )
+    if page_result.scalar() is None:
+        raise HTTPException(status_code=404, detail="Dynamic page was not found.")
+    group_result = await session.execute(
+        text("SELECT 1 FROM pulsar.t_navigation_group WHERE c_group_id = :group_id"),
+        {"group_id": payload.group_id},
+    )
+    if group_result.scalar() is None:
+        raise HTTPException(status_code=404, detail="Navigation group was not found.")
+    duplicate = await session.execute(
+        text(
+            """
+            SELECT EXISTS (
+                SELECT 1 FROM pulsar.t_navigation_item
+                WHERE page_key = :page_key
+                  AND c_action_key IS NULL
+                  AND c_navigation_item_id <> :item_id
+            )
+            """
+        ),
+        {"page_key": payload.page_key.strip(), "item_id": item_id},
+    )
+    if bool(duplicate.scalar()):
+        raise HTTPException(status_code=409, detail="This page already has another navigation item.")
+    result = await session.execute(
+        text(
+            """
+            UPDATE pulsar.t_navigation_item
+            SET page_key = :page_key,
+                c_group_id = :group_id,
+                c_title = :title,
+                c_icon = :icon,
+                c_order = :ordering,
+                c_state = :state
+            WHERE c_navigation_item_id = :item_id
+              AND c_action_key IS NULL
+            """
+        ),
+        {
+            "item_id": item_id,
+            "page_key": payload.page_key.strip(),
+            "group_id": payload.group_id,
+            "title": payload.title.strip() if payload.title else None,
+            "icon": payload.icon.strip(),
+            "ordering": payload.ordering,
+            "state": state,
+        },
+    )
+    if result.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Navigation item was not found.")
+    await session.commit()
+    return {"navigation_item_id": item_id, "updated": True}
+
+
+@router.delete("/admin/items/{item_id}")
+async def deactivate_navigation_item(
+    item_id: int,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_async_session),
+):
+    await _ensure_navigation_manager(session, str(current_user.id))
+    result = await session.execute(
+        text(
+            """
+            UPDATE pulsar.t_navigation_item
+            SET c_state = 'inactive'
+            WHERE c_navigation_item_id = :item_id
+              AND c_action_key IS NULL
+            """
+        ),
+        {"item_id": item_id},
+    )
+    if result.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Navigation item was not found.")
+    await session.commit()
+    return {"navigation_item_id": item_id, "deactivated": True}
