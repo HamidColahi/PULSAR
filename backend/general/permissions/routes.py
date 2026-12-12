@@ -274,6 +274,9 @@ async def lookup_permission_target_users(
     session: AsyncSession = Depends(get_audited_session),
 ):
     """Search active users only when the caller has permission-grant authority."""
+    if not current_user.is_active:
+        raise HTTPException(status_code=403, detail="Your account is inactive.")
+
     authority = await session.execute(
         text(
             """
@@ -331,6 +334,9 @@ async def read_user_permission_history(
     session: AsyncSession = Depends(get_audited_session),
 ):
     """Return grant history only within the caller's global or exact-page administration scope."""
+    if not current_user.is_active:
+        raise HTTPException(status_code=403, detail="Your account is inactive.")
+
     if user_id == current_user.id:
         raise HTTPException(status_code=400, detail="Use /permissions/me to read your own permission history.")
 
@@ -432,6 +438,9 @@ async def create_permission_grant(
     session: AsyncSession = Depends(get_audited_session),
 ):
     """Create one page-scoped or explicitly confirmed global permission grant."""
+    if not current_user.is_active:
+        raise HTTPException(status_code=403, detail="Your account is inactive.")
+
     if payload.c_user_id == current_user.id:
         raise HTTPException(status_code=403, detail="Administrators cannot grant permissions to themselves.")
 
@@ -508,6 +517,9 @@ async def update_permission_grant(
     session: AsyncSession = Depends(get_audited_session),
 ):
     """Update grant validity or status without changing its original scope."""
+    if not current_user.is_active:
+        raise HTTPException(status_code=403, detail="Your account is inactive.")
+
     grant = await _load_grant_for_management(session, permit_id, str(current_user.id))
     changes = payload.model_dump(exclude_unset=True)
     if not changes:
@@ -565,6 +577,9 @@ async def revoke_permission_grant(
     session: AsyncSession = Depends(get_audited_session),
 ):
     """Revoke one grant while preserving its audit history."""
+    if not current_user.is_active:
+        raise HTTPException(status_code=403, detail="Your account is inactive.")
+
     await _load_grant_for_management(session, permit_id, str(current_user.id))
     await session.execute(
         text(
