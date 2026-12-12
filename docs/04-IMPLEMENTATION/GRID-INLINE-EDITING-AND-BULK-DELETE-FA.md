@@ -17,10 +17,9 @@
 
 ## تنظیمات پایگاه داده
 
-اسکریپت زیر را اجرا کنید:
+ابتدا باید Migration مدل مجوزها (`003`) را فقط یک بار اجرا کرده باشید. اگر قبلاً اجرا شده است، آن را تکرار نکنید. سپس تنظیمات Grid را اجرا کنید:
 
 ```bash
-psql -d <database> -f SQL/003_permission_catalog_and_grant_scope.sql
 psql -d <database> -f SQL/grid_inline_edit_and_bulk_delete.sql
 ```
 
