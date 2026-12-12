@@ -17,7 +17,7 @@ VALUES
     ('onboarding.personal_identity.description', 'fa', 'اطلاعات هویتی حساب شما مستقل از اطلاعات پروفایل سازمانی است.'),
     ('onboarding.my_profile', 'en', 'My Profile'),
     ('onboarding.my_profile', 'fa', 'پروفایل من'),
-    ('onboarding.profile_admin.description', 'en', 'As a profile administrator, you can manage profile administrators and submit access requests for members.'),
+    ('onboarding.profile_admin.description', 'en', 'As a profile administrator, you can maintain organization identity and contacts, manage profile administrators, and submit access requests for members.'),
     ('onboarding.profile_admin.description', 'fa', 'به‌عنوان ادمین پروفایل می‌توانید ادمین‌های پروفایل را مدیریت کرده و برای اعضا درخواست دسترسی ثبت کنید.'),
     ('onboarding.profile_member.description', 'en', 'You can maintain your personal identity. Profile administration is handled by the profile administrators.'),
     ('onboarding.profile_member.description', 'fa', 'شما می‌توانید اطلاعات هویتی خود را تکمیل کنید. مدیریت پروفایل بر عهده ادمین‌های آن است.'),
