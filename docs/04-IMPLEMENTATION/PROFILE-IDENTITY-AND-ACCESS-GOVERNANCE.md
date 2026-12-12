@@ -1,6 +1,6 @@
 # Profile Identity, Membership, and Access Governance
 
-**Status:** Profile membership/governance foundation and dashboard page-type restriction are implemented. The identity/credentials database foundation, self/profile identity and contact read/write APIs, and commercial-system profile/user search plus CSV reporting API are committed. Dynamic document CRUD/review, managed-file attachment integration, frontend pages, and local integration verification remain pending.
+**Status:** Profile membership/governance foundation and dashboard page-type restriction are implemented. The identity/credentials database foundation, self/profile identity and contact read/write APIs, commercial-system profile/user search plus CSV reporting API, and a bilingual search/reporting page are committed. Dynamic document CRUD/review, managed-file attachment integration, and local integration verification remain pending.
 **Implementation branch:** `feature/colony-deterministic-guidance`
 **Database migration:** `SQL/profile_identity_access_foundation.sql`
 
@@ -143,7 +143,7 @@ The attachment table deliberately stores a file-service UUID reference without a
 
 ## 12. Commercial-system search and reporting
 
-Backend router: `backend/general/user/routes/profile_identity.py`, registered under the existing `/profile` prefix.
+Backend router: `backend/general/user/routes/profile_identity.py`, registered under the existing `/profile` prefix. Frontend page: `frontend/src/pages/profile_identity_search_page.vue`, route: `/profile/system-search`, translations: `SQL/profile_identity_search_translations.sql`.
 
 Endpoints:
 - `GET /profile/system/search/fields`: returns the supported field catalog and operators.
