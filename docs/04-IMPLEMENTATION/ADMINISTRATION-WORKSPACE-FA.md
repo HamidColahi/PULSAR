@@ -26,7 +26,7 @@
 | Renderer Access Management | `RENDERER.ACCESS.MANAGE` | برای صفحه انتخاب‌شده، `SECURITY.PERMISSION.GRANT` نیز لازم است؛ مدیریت انواع Renderer به مجوز Global تأییدشده نیاز دارد. |
 | External Component Management | `EXTERNAL_COMPONENT.MANAGE` | دسترسی مشاهده فعال در `t_page_usracc` برای `page_external_component_manager` الزامی است؛ عملیات تغییر علاوه بر آن به `c_page_update = TRUE` نیاز دارد. |
 
-این سه مجوز در کاتالوگ مجوزها مستقل از یکدیگر تعریف شده‌اند. تخصیص آن‌ها مطابق مدل مجوزدهی PULSAR می‌تواند سراسری یا محدود به صفحه باشد. مقدار NULL در `page_key` فقط همراه با `global_confirmed = TRUE` محدوده Global محسوب می‌شود.
+این سه مجوز در کاتالوگ مستقل هستند و برای فعال‌کردن هر قابلیت باید به‌صورت Global و با `page_key = NULL` و `global_confirmed = TRUE` تخصیص یابند. این مجوزها فقط دسترسی به ابزار مدیریتی را فعال می‌کنند؛ محدوده واقعی عملیات همچنان با `SECURITY.PERMISSION.GRANT` یا پرچم‌های دسترسی صفحه‌ای محدود می‌شود.
 
 Migration زیر تعاریف مجوزها را ایجاد می‌کند و دسترسی مؤثر مدیران فعلی را حفظ می‌کند:
 
