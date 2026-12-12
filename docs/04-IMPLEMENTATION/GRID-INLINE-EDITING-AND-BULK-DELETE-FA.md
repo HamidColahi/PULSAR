@@ -20,13 +20,14 @@
 اسکریپت زیر را اجرا کنید:
 
 ```bash
+psql -d <database> -f SQL/003_permission_catalog_and_grant_scope.sql
 psql -d <database> -f SQL/grid_inline_edit_and_bulk_delete.sql
 ```
 
 این مهاجرت موارد زیر را اضافه می‌کند:
 
 - ستون `pulsar.components_config.grid_editable BOOLEAN NOT NULL DEFAULT FALSE`
-- تعریف مجوز صفحه‌ای `GRID.BULK_DELETE` برای صفحات ثبت‌شده
+- یک تعریف یکتا برای مجوز `GRID.BULK_DELETE` در کاتالوگ؛ دامنه صفحه‌ای هنگام اعطای مجوز به کاربر در `t_permit_usracc` تعیین می‌شود.
 - ترجمه‌های انگلیسی و فارسی تنظیم جدید، مجوز و عملیات گرید
 
 برای فعال کردن ویرایش مستقیم یک فیلد:
@@ -84,7 +85,7 @@ WHERE component_name = '<grid_component_name>'
 
 ## نکات اجرایی
 
-- مجوز `GRID.BULK_DELETE` را از طریق Permission Management برای صفحات موردنظر به کاربران واگذار کنید.
+- مجوز یکتای `GRID.BULK_DELETE` را از طریق Permission Management به کاربر اعطا و برای هر اعطا `page_key` موردنظر را انتخاب کنید. اعطای GLOBAL به تأیید صریح اضافی نیاز دارد.
 - مجوز معمول DELETE صفحه نیز باید وجود داشته باشد؛ مجوز جدید جایگزین CRUD نیست.
 - هیچ فیلدی به‌صورت پیش‌فرض قابل ویرایش نمی‌شود و باید `grid_editable` صریحاً فعال شود.
 - فیلدهای Binary و کلید اصلی در ویرایش مستقیم مجاز نیستند.
