@@ -182,6 +182,9 @@ async def read_manageable_pages(
     session: AsyncSession = Depends(get_audited_session),
 ):
     """Return only pages that the caller may administer; global scope requires explicit confirmation."""
+    if not current_user.is_active:
+        raise HTTPException(status_code=403, detail="Your account is inactive.")
+
     result = await session.execute(
         text(
             """
@@ -345,10 +348,6 @@ async def read_user_permission_history(
                   AND admin_grant.is_active IS TRUE
                   AND admin_grant.valid_from <= CURRENT_TIMESTAMP
                   AND (admin_grant.valid_until IS NULL OR CURRENT_TIMESTAMP < admin_grant.valid_until)
-                  AND (
-                        admin_grant.page_key IS NULL
-                        OR admin_grant.page_key IS NOT NULL
-                  )
             )
             """
         ),
