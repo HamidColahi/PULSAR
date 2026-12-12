@@ -27,7 +27,7 @@ VALUES
     'Allows deleting multiple selected records from a Grid. Page DELETE access is also required.',
     TRUE
 )
-ON CONFLICT (permission_code) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 INSERT INTO pulsar.translation_dictionary
 (
