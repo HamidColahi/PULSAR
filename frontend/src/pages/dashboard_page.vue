@@ -63,6 +63,7 @@ const uiKeys = [
   'onboarding.personal_identity', 'onboarding.personal_identity.description',
   'onboarding.my_profile', 'onboarding.profile_admin.description',
   'onboarding.profile_member.description', 'onboarding.menu.governance',
+  'onboarding.manage_profile',
 ]
 
 async function loadTranslations() {
@@ -163,6 +164,14 @@ loadExternalComponents()
                 {{ t('onboarding.profile_member.description', 'You can maintain your personal identity. Profile administration is handled by the profile administrators.') }}
               </template>
             </div>
+            <button
+              v-if="workspace.is_profile_admin"
+              type="button"
+              class="mt-3 rounded-lg bg-primary/10 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-primary/15"
+              @click="router.push('/profile/governance')"
+            >
+              {{ t('onboarding.manage_profile', 'Profile administration') }}
+            </button>
           </div>
         </div>
         <p v-if="workspace.is_profile_admin" class="mt-3 rounded-lg border border-border bg-panel/60 px-3 py-2 text-xs text-muted">
