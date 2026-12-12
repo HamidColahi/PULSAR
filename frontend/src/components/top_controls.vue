@@ -362,6 +362,12 @@ In collaboration with GPT4 Chat Assistant: Bahram
           />
         </div>
 
+        <div v-if="isAuthenticated" class="pulsar-user-chip flex h-9 items-center gap-2 rounded-xl border border-border bg-panel px-2.5 text-label shadow-sm">
+          <span class="pulsar-user-avatar flex h-6 w-6 items-center justify-center rounded-lg text-[11px] font-bold text-white" style="background:var(--pulsar-level-accent)">
+            {{ userInitial }}
+          </span>
+          <span class="hidden max-w-32 truncate text-xs font-medium xl:block">{{ userEmail }}</span>
+        </div>
       </div>
     </div>
   </header>
@@ -402,7 +408,8 @@ import { useSystemMetrics } from '@/composables/useSystemMetrics'
 
 import {
   darkMode,
-  language
+  language,
+  userIdentity
 } from '@/stores/uiStore'
 
 import {
@@ -560,6 +567,9 @@ const supportPageStatusTitle = computed(() => {
 
   return labels[supportPageStatus.value] || 'Support & Feedback'
 })
+
+const userEmail = computed(() => userIdentity.value?.email || 'userid')
+const userInitial = computed(() => userEmail.value.trim().charAt(0).toUpperCase() || '?')
 
 const isLoginRoute = computed(() => {
   const routeName = String(route.name || '').toLowerCase()
