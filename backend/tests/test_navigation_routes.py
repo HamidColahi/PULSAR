@@ -97,3 +97,23 @@ def test_dashboard_navigation_filters_all_page_link_sources_by_page_type():
     assert "pulsar.get_page_type(ua.page_key) IN ('O', 'RG')" in source
     assert "pulsar.get_page_type(item.page_key) IN ('O', 'RG')" in source
     assert "recent.c_user_id" in source
+
+
+
+def test_navigation_permission_action_uses_numeric_grant_foreign_key():
+    source = inspect.getsource(get_navigation)
+
+    assert "permission_row.permission_id = grant_row.permission_id" in source
+    assert "grant_row.permission_code" not in source
+
+
+def test_renderer_admin_page_query_uses_numeric_grant_foreign_key():
+    from renderer.routes import list_renderer_admin_pages
+
+    source = inspect.getsource(list_renderer_admin_pages)
+
+    assert source.count("permission_id =") >= 2
+    assert "grant_row.permission_code" not in source
+    assert "capability_grant.permission_code" not in source
+    assert "permission_row.permission_code = 'SECURITY.PERMISSION.GRANT'" in source
+    assert "capability_permission.permission_code = 'RENDERER.ACCESS.MANAGE'" in source
