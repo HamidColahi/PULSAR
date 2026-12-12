@@ -407,3 +407,87 @@ async def review_system_access_request(
 
     await session.commit()
     return {"request_id": str(row["c_request_id"]), "status": row["c_request_status"]}
+
+
+@router.post("/system/access-requests/{request_id}/fulfill")
+async def fulfill_system_access_request(
+    request_id: UUID,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Mark a request fulfilled only after its requested access is effective."""
+    await _require_system_access_reviewer(session, current_user)
+
+    result = await session.execute(
+        text(
+            """
+            SELECT c_target_user_id, c_request_type, page_key, permission_code,
+                   c_requested_access, c_request_status
+            FROM pulsar.t_profile_access_request
+            WHERE c_request_id = :request_id
+            FOR UPDATE
+            """
+        ),
+        {"request_id": str(request_id)},
+    )
+    request_row = result.mappings().first()
+    if request_row is None:
+        raise HTTPException(status_code=404, detail="The access request was not found.")
+    if request_row["c_request_status"] != "APPROVED":
+        raise HTTPException(status_code=409, detail="Only an approved access request can be fulfilled.")
+
+    if request_row["c_request_type"] == "PERMISSION":
+        access_is_effective = await has_permission(
+            session=session,
+            user_id=str(request_row["c_target_user_id"]),
+            permission_code=request_row["permission_code"],
+        )
+    else:
+        verification = await session.execute(
+            text(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM pulsar.t_page_usracc ua
+                    WHERE ua.c_user_id = :target_user_id
+                      AND ua.page_key = :page_key
+                      AND ua.c_page_state = 'active'
+                      AND CURRENT_TIMESTAMP >= COALESCE(ua.c_page_acc_start, '-infinity'::timestamptz)
+                      AND CURRENT_TIMESTAMP <= COALESCE(ua.c_page_acc_end, 'infinity'::timestamptz)
+                      AND (NOT COALESCE((CAST(:requested_access AS JSONB)->>'view')::boolean, FALSE) OR ua.c_page_view IS TRUE)
+                      AND (NOT COALESCE((CAST(:requested_access AS JSONB)->>'insert')::boolean, FALSE) OR ua.c_page_insert IS TRUE)
+                      AND (NOT COALESCE((CAST(:requested_access AS JSONB)->>'update')::boolean, FALSE) OR ua.c_page_update IS TRUE)
+                      AND (NOT COALESCE((CAST(:requested_access AS JSONB)->>'delete')::boolean, FALSE) OR ua.c_page_delete IS TRUE)
+                      AND (NOT COALESCE((CAST(:requested_access AS JSONB)->>'renderer')::boolean, FALSE) OR ua.c_page_renderer IS TRUE)
+                )
+                """
+            ),
+            {
+                "target_user_id": str(request_row["c_target_user_id"]),
+                "page_key": request_row["page_key"],
+                "requested_access": json.dumps(request_row["c_requested_access"] or {}),
+            },
+        )
+        access_is_effective = bool(verification.scalar())
+
+    if not access_is_effective:
+        raise HTTPException(
+            status_code=409,
+            detail="The requested access has not been fully assigned. Configure it through the existing access administration workflow first.",
+        )
+
+    await session.execute(
+        text(
+            """
+            UPDATE pulsar.t_profile_access_request
+            SET c_request_status = 'FULFILLED',
+                c_fulfilled_at = CURRENT_TIMESTAMP,
+                c_reviewed_by = :reviewed_by,
+                c_reviewed_at = COALESCE(c_reviewed_at, CURRENT_TIMESTAMP),
+                c_updated_at = CURRENT_TIMESTAMP
+            WHERE c_request_id = :request_id
+            """
+        ),
+        {"reviewed_by": str(current_user.id), "request_id": str(request_id)},
+    )
+    await session.commit()
+    return {"request_id": str(request_id), "status": "FULFILLED"}
