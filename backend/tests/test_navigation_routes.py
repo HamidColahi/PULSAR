@@ -27,7 +27,7 @@ class FakeSession:
 
 
 @pytest.mark.asyncio
-async def test_navigation_write_requires_current_page_view_access():
+async def test_dashboard_page_access_requires_view_and_allowed_page_type():
     session = FakeSession(True)
 
     await _ensure_page_access(
@@ -38,34 +38,34 @@ async def test_navigation_write_requires_current_page_view_access():
 
     assert session.executed is True
     assert session.parameters["page_key"] == "page_t_ai_definition_grid"
-    assert session.parameters["allow_subpages"] is False
+    assert "pulsar.get_page_type(ua.page_key) IN ('O', 'RG')" in session.statement
+    assert "allow_subpages" not in session.parameters
 
 
 @pytest.mark.asyncio
-async def test_navigation_write_rejects_page_without_view_access():
+async def test_dashboard_rejects_pages_outside_allowed_types():
     session = FakeSession(False)
 
     with pytest.raises(HTTPException) as exc_info:
         await _ensure_page_access(
             session,
             "4d10b6e0-0d8c-4a2d-b1ef-00d8f6df5c18",
-            "page_t_ai_definition_grid",
+            "page_t_cln_product_backlog_grid",
         )
 
     assert exc_info.value.status_code == 403
-
+    assert "pulsar.get_page_type(ua.page_key) IN ('O', 'RG')" in session.statement
 
 
 @pytest.mark.asyncio
-async def test_recent_tracking_can_record_authorized_subpages():
+async def test_recent_tracking_uses_same_dashboard_page_type_guard():
     session = FakeSession(True)
 
     await _ensure_page_access(
         session,
         "4d10b6e0-0d8c-4a2d-b1ef-00d8f6df5c18",
         "page_t_cln_product_backlog_grid",
-        allow_subpages=True,
     )
 
-    assert session.parameters["allow_subpages"] is True
-    assert "CAST(:allow_subpages AS BOOLEAN) IS TRUE" in session.statement
+    assert "pulsar.get_page_type(ua.page_key) IN ('O', 'RG')" in session.statement
+    assert "allow_subpages" not in session.parameters
