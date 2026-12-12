@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.audit_context import get_audited_session
 from general.auth.dependencies import get_current_user
 from general.user.schemas.user import UserProfileResponse
-from general.permissions.service import load_permission, require_grant_authority
+from general.permissions.service import load_permission, require_grant_authority, require_permission
 
 
 router = APIRouter(prefix="/permissions", tags=["Permission Management"])
@@ -118,6 +118,7 @@ async def _load_grant_for_management(
     grant = result.mappings().first()
     if grant is None:
         raise HTTPException(status_code=404, detail="Permission grant was not found.")
+    await require_permission(session, grantor_user_id, "SECURITY.PERMISSION.MANAGE")
     if str(grant["c_user_id"]) == str(grantor_user_id):
         raise HTTPException(
             status_code=403,
@@ -140,6 +141,7 @@ async def read_permission_catalog(
     """Return the unique active permission catalog to authorized permission administrators."""
     if not current_user.is_active:
         raise HTTPException(status_code=403, detail="Your account is inactive.")
+    await require_permission(session, str(current_user.id), "SECURITY.PERMISSION.MANAGE")
 
     authority = await session.execute(
         text(
@@ -184,6 +186,7 @@ async def read_manageable_pages(
     """Return only pages that the caller may administer; global scope requires explicit confirmation."""
     if not current_user.is_active:
         raise HTTPException(status_code=403, detail="Your account is inactive.")
+    await require_permission(session, str(current_user.id), "SECURITY.PERMISSION.MANAGE")
 
     result = await session.execute(
         text(
@@ -277,6 +280,7 @@ async def lookup_permission_target_users(
     """Search active users only when the caller has permission-grant authority."""
     if not current_user.is_active:
         raise HTTPException(status_code=403, detail="Your account is inactive.")
+    await require_permission(session, str(current_user.id), "SECURITY.PERMISSION.MANAGE")
 
     authority = await session.execute(
         text(
@@ -337,6 +341,7 @@ async def read_user_permission_history(
     """Return grant history only within the caller's global or exact-page administration scope."""
     if not current_user.is_active:
         raise HTTPException(status_code=403, detail="Your account is inactive.")
+    await require_permission(session, str(current_user.id), "SECURITY.PERMISSION.MANAGE")
 
     if user_id == current_user.id:
         raise HTTPException(status_code=400, detail="Use /permissions/me to read your own permission history.")
@@ -448,6 +453,7 @@ async def create_permission_grant(
     """Create one page-scoped or explicitly confirmed global permission grant."""
     if not current_user.is_active:
         raise HTTPException(status_code=403, detail="Your account is inactive.")
+    await require_permission(session, str(current_user.id), "SECURITY.PERMISSION.MANAGE")
 
     if payload.c_user_id == current_user.id:
         raise HTTPException(status_code=403, detail="Administrators cannot grant permissions to themselves.")
