@@ -26,6 +26,7 @@ const workspace = ref(null)
 const workspaceError = ref('')
 const externalComponentsError = ref(null)
 const administrationPermissions = ref(new Set())
+const hasPermissionGrantAuthority = ref(false)
 const rendererAdminPages = ref([])
 const canManageExternalComponents = ref(false)
 const rendererPageSearch = ref('')
@@ -35,7 +36,7 @@ const rendererAccessOpen = ref(false)
 const specialPages = computed(() =>
   flattenGroups(navigation.value.groups || []).filter(item => item?.route_path)
 )
-const canManagePermissions = computed(() => administrationPermissions.value.has('SECURITY.PERMISSION.MANAGE'))
+const canManagePermissions = computed(() => administrationPermissions.value.has('SECURITY.PERMISSION.MANAGE') && hasPermissionGrantAuthority.value)
 const canManageRenderer = computed(() => administrationPermissions.value.has('RENDERER.ACCESS.MANAGE') && rendererAdminPages.value.length > 0)
 const canManageExternalComponentWorkspace = computed(() => administrationPermissions.value.has('EXTERNAL_COMPONENT.MANAGE') && canManageExternalComponents.value)
 const hasAdministrationWorkspace = computed(() => canManagePermissions.value || canManageRenderer.value || canManageExternalComponentWorkspace.value)
@@ -60,9 +61,11 @@ async function loadWorkspace() {
 async function loadAdministrationCapabilities() {
   try {
     const response = await axios.get('/permissions/me')
+    const effectiveGrants = Array.isArray(response.data) ? response.data.filter(grant => grant.is_effective === true) : []
+    hasPermissionGrantAuthority.value = effectiveGrants.some(grant => grant.permission_code === 'SECURITY.PERMISSION.GRANT')
     administrationPermissions.value = new Set(
-      (Array.isArray(response.data) ? response.data : [])
-        .filter(grant => grant.is_effective === true && grant.page_key === null && grant.global_confirmed === true)
+      effectiveGrants
+        .filter(grant => grant.page_key === null && grant.global_confirmed === true)
         .map(grant => grant.permission_code)
     )
 
@@ -82,6 +85,7 @@ async function loadAdministrationCapabilities() {
     }
   } catch (error) {
     administrationPermissions.value = new Set()
+    hasPermissionGrantAuthority.value = false
     rendererAdminPages.value = []
     canManageExternalComponents.value = false
     console.error('dashboard_page: administration capability loading failed', error)
