@@ -1,126 +1,186 @@
-# Permission Management and Toolbar Authorization
+# Permission Management and Authorization Model
 
-**Status:** Implemented; source reviewed; local runtime verification pending  
-**Scope:** Global Permission Management control in `top_controls.vue`, its modal interface, and permission-grant API authorization  
+**Status:** Implemented in source; database migration and local verification pending  
+**Scope:** Permission catalog, user permission assignments, global/page scope resolution, Permission Manager, and backend authorization  
 **Governing references:** [Golden Basics for PULSAR](../01-FOUNDATION/GOLDEN-BASICS.md), [PULSAR Development Manifest](../01-FOUNDATION/PULSAR-DEVELOPMENT-MANIFEST.md)
 
 ## 1. Purpose
 
-This document records how the global Permission Management control is authorized and how permission administration is enforced. The toolbar visibility check is a user-interface convenience; backend authorization remains authoritative.
+PULSAR separates the definition of a permission from the assignment of that permission to a user.
 
-## 2. Toolbar visibility contract
+- `pulsar.t_permission` is the unique central permission catalog.
+- `pulsar.t_permit_usracc` records who receives a permission, its page scope, validity period, and audit history.
 
-The Permission Management shield is rendered only when both conditions are true:
+A permission code is defined once. The same definition may be granted to different users, globally or for individual dynamic pages.
 
-- The current session is authenticated.
-- The authenticated user's permission history contains an effective `SECURITY.PERMISSION.GRANT` grant.
+## 2. Data model
 
-The frontend loads the current user's grants from `GET /permissions/me`. A grant is considered effective by the API only when its permission definition is active, the grant is active, its start time has passed, and its optional end time has not passed.
+### 2.1 Permission catalog: `pulsar.t_permission`
 
-The grant may be scoped to `SYSTEM`, `SUBSYSTEM`, or `PAGE`. The global toolbar icon is shown when the user has an effective grant at any supported scope; the modal then limits the permission catalog to definitions covered by that scope.
+The catalog stores the permission definition only:
 
-## 3. Frontend trace
-
-| Responsibility | Source |
+| Column | Responsibility |
 |---|---|
-| Global toolbar and icon visibility | `frontend/src/components/top_controls.vue` |
-| Permission administration modal | `frontend/src/components/security/PermissionManager.vue` |
-| Effective grant source | `GET /permissions/me` |
-| Permission catalog | `GET /permissions/catalog` |
+| `permission_id` | Internal catalog identity |
+| `permission_code` | Stable, unique permission code |
+| `permission_title` | Display title |
+| `permission_desc` | Description |
+| `is_active` | Definition activation |
+| `created_by`, `created_at` | Creation audit |
+| `updated_by`, `updated_at` | Update audit |
 
-The toolbar uses the shared permission response and checks `is_effective === true` before recognizing `SECURITY.PERMISSION.GRANT`.
+Database invariant: `UNIQUE (permission_code)`.
 
-The permission-state loader uses a monotonically increasing request sequence. A delayed response from an earlier request is ignored if a newer request has started or the session is no longer authenticated. The icon also checks authentication directly in its render condition. Logging out closes the open Permission Management modal.
+The catalog no longer stores `page_key`, `scope_type`, `scope_key`, or `subsystem_key`. These describe assignment scope, not the permission definition.
 
-When the modal closes, the toolbar reloads permission state so that grants changed during administration are reflected in the toolbar.
+### 2.2 User assignments: `pulsar.t_permit_usracc`
 
-## 4. Backend authorization boundary
-
-The backend routes are registered from `backend/general/permissions/routes.py`; shared scope authorization is implemented in `backend/general/permissions/service.py`.
-
-| API | Authorization behavior |
+| Column | Responsibility |
 |---|---|
-| `GET /permissions/me` | Authenticated user can read their own grant history. |
-| `GET /permissions/catalog` | Authenticated user can read active permission definitions; this endpoint does not grant administration authority. |
-| `GET /permissions/users/lookup` | Requires an active `SECURITY.PERMISSION.GRANT` grant. |
-| `GET /permissions/users/{user_id}/grants` | Requires permission-administration authority and returns grants covered by the caller's scope. |
-| `POST /permissions/grants` | Loads the target permission definition and calls `require_grant_authority` before inserting a grant. |
-| `PATCH /permissions/grants/{permit_id}` | Locks the target grant, checks scope authority, and prevents self-modification. |
-| `DELETE /permissions/grants/{permit_id}` | Locks the target grant, checks scope authority, and prevents self-revocation. |
+| `permit_id` | Assignment identity |
+| `c_user_id` | Receiving user |
+| `permission_code` | FK to the unique permission catalog |
+| `page_key` | Optional FK to `pulsar.dynamic_page(page_key)` |
+| `global_confirmed` | Explicit confirmation for global scope |
+| `valid_from`, `valid_until` | Half-open validity interval |
+| `is_active` | Assignment status |
+| `granted_by`, `granted_at` | Grant audit |
+| `revoked_by`, `revoked_at` | Revocation audit |
+| `grant_reason` | Administrative reason |
 
-The shared `require_grant_authority` rule allows:
+The assignment table does not duplicate `permission_id`; `permission_code` is the sole catalog reference.
 
-- `SYSTEM`: manage definitions in every scope.
-- `SUBSYSTEM`: manage definitions belonging to the matching subsystem.
-- `PAGE`: manage definitions for the exact page.
+## 3. Scope and global confirmation
 
-The UI's manageable-catalog filter is only a usability filter. The backend repeats the scope check for grant creation, update, and revocation; frontend visibility is never treated as a security boundary.
+Exactly two assignment scopes are supported:
 
-## 5. Corrections applied
+| `page_key` | `global_confirmed` | Meaning |
+|---|---:|---|
+| A valid dynamic page key | `FALSE` | Permission is valid only on that page |
+| `NULL` | `TRUE` | Permission is valid on all pages |
 
-### 5.1 Stale permission response protection
+The database enforces both conditions:
 
-A permission request could finish after an authentication transition and overwrite the newer permission state. The toolbar now ignores responses from superseded requests and responses received after authentication has ended.
+- `page_key` references `pulsar.dynamic_page(page_key)`.
+- A global assignment cannot be inserted or retained unless `global_confirmed = TRUE`.
+- A page-scoped assignment must have `global_confirmed = FALSE`.
 
-### 5.2 Explicit authenticated render condition
+Global assignment also requires two explicit user actions in Permission Manager: the administrator checks the global-scope confirmation and then confirms the browser prompt. The API independently validates the submitted flag. The database constraint remains the final enforcement layer.
 
-The shield now requires both `isAuthenticated` and `canManagePermissions` in its render condition. This prevents a stale permission flag from making the control visible in a logged-out state.
+A page-scoped grant never becomes global because the user has another page grant. A global grant is a separate assignment and remains independently revocable.
 
-### 5.3 Close modal on logout
+## 4. Effective permission resolution
 
-The global Permission Management modal is closed when the session becomes unauthenticated.
+For a requested `permission_code` and a known `page_key`, a grant is effective only when:
 
-### 5.4 Consistent self-revocation protection
+1. The permission catalog entry is active.
+2. The assignment is active.
+3. `valid_from <= CURRENT_TIMESTAMP`.
+4. `valid_until` is NULL or is later than the current timestamp.
+5. The assignment is either explicitly global (`page_key IS NULL AND global_confirmed IS TRUE`) or matches the requested page exactly.
 
-The PATCH endpoint already prevented administrators from modifying their own grants, and grant creation already prevented self-grants. The DELETE endpoint did not apply the equivalent self-target check. It now rejects self-revocation with HTTP 403 before changing the grant row.
+If page context is missing, the resolver recognizes only a confirmed global grant. It never infers global access from a missing page key.
 
-## 6. Security and design constraints
+## 5. Permission administration
 
-- The toolbar permission code is `SECURITY.PERMISSION.GRANT`; it is not a generic administrator flag.
-- Grant validity and permission-definition activation are evaluated by the backend.
-- Scope checks are performed server-side for every grant mutation.
-- Grant records are deactivated rather than deleted, preserving audit history.
-- The modal does not provide a separate authorization mechanism.
-- Permission catalog visibility does not imply permission to grant any catalog entry.
+`SECURITY.PERMISSION.GRANT` uses the same assignment model:
 
-## 7. Verification record
+- A confirmed global grant authorizes management of global and page-scoped grants.
+- A page-scoped grant authorizes management only for grants on that exact page.
+- A page administrator cannot issue a global grant.
+- Administrators cannot grant, modify, or revoke their own grants through the Permission Manager API.
 
-Source review confirms the toolbar gate, effective-grant check, request-sequence guard, authentication transition handling, shared backend scope check, and self-revocation rejection.
+The backend enforces this policy for every mutation. Frontend filtering is not an authorization boundary.
 
-The following local verification remains pending and must not be inferred from source inspection:
+## 6. API contract
 
-- Frontend production build.
-- Runtime visibility test with no grant, an expired/inactive grant, and an effective grant.
-- Runtime scope tests for SYSTEM, SUBSYSTEM, and PAGE administrators.
-- HTTP 403 verification for unauthorized grant mutations and self-revocation.
+| API | Contract |
+|---|---|
+| `GET /permissions/me` | Current user's grant history and effective status |
+| `GET /permissions/catalog` | Unique active permission definitions |
+| `GET /permissions/pages` | Pages the caller may administer |
+| `GET /permissions/users/lookup` | Active target-user lookup for permission administrators |
+| `GET /permissions/users/{user_id}/grants` | Grant history limited to the caller's administration scope |
+| `POST /permissions/grants` | Create a grant using `permission_code`, `page_key`, and `global_confirmed` |
+| `PATCH /permissions/grants/{permit_id}` | Update validity/status without changing assignment scope |
+| `DELETE /permissions/grants/{permit_id}` | Revoke while preserving audit history |
 
-Suggested local checks:
+Example page grant:
 
-```bash
-cd frontend
-yarn build
+```json
+{
+  "c_user_id": "00000000-0000-0000-0000-000000000001",
+  "permission_code": "GRID.BULK_DELETE",
+  "page_key": "page_t_customer_grid",
+  "global_confirmed": false
+}
 ```
 
-Exercise the API through the authenticated application session and verify that backend responses—not toolbar visibility alone—determine whether each operation is accepted.
+Example global grant:
 
-## 8. Architecture trace
+```json
+{
+  "c_user_id": "00000000-0000-0000-0000-000000000001",
+  "permission_code": "SECURITY.PERMISSION.GRANT",
+  "page_key": null,
+  "global_confirmed": true
+}
+```
+
+The example UUID is illustrative only and must not be used as an actual user identity.
+
+## 7. Migration
+
+Apply `SQL/003_permission_catalog_and_grant_scope.sql` once after the existing permission catalog and its current seed scripts have been applied.
+
+The migration:
+
+- Adds assignment-level `page_key` and `global_confirmed`.
+- Preserves legacy PAGE assignments.
+- Converts legacy SYSTEM assignments into explicitly confirmed global assignments because their former scope was explicit.
+- Expands legacy SUBSYSTEM assignments into matching page assignments. The migration aborts if a subsystem grant has no matching page definitions.
+- Consolidates duplicate catalog definitions by `permission_code`.
+- Replaces the composite assignment reference with a foreign key on `permission_code`.
+- Removes assignment scope fields from the catalog and removes `permission_id` from the assignment table.
+- Adds the dynamic-page FK, global-confirmation check, and supporting indexes.
+
+Take a database backup before applying the migration. Do not execute it against a database where the new structure is already installed. The migration is transactional; a raised exception rolls back the complete migration.
+
+After migration, use the updated seed scripts and the updated bootstrap template. The initial system security administrator bootstrap must run after migration 003.
+
+## 8. Implementation trace
 
 ```text
-top_controls.vue
-  └── GET /permissions/me
-        └── general/permissions/routes.py
-              └── pulsar.t_permit_usracc
-              └── pulsar.t_permission
-
 PermissionManager.vue
+  ├── GET /permissions/me
   ├── GET /permissions/catalog
-  ├── GET /permissions/users/lookup
-  ├── GET /permissions/users/{user_id}/grants
+  ├── GET /permissions/pages
   ├── POST /permissions/grants
   ├── PATCH /permissions/grants/{permit_id}
   └── DELETE /permissions/grants/{permit_id}
-        └── general/permissions/service.py
-              └── require_grant_authority
+        └── general/permissions/routes.py
+              └── general/permissions/service.py
+                    ├── has_permission
+                    ├── require_permission
+                    └── require_grant_authority
+                          ├── pulsar.t_permission
+                          └── pulsar.t_permit_usracc
+                                └── pulsar.dynamic_page
 ```
 
-This document records the current implementation and its evidence boundary. Future changes must preserve the shared backend authorization rule and update this trace when the API or permission model changes.
+Other permission consumers, including dynamic navigation, Renderer administration, Report Generator, Colony, and Function Onboarding, use the shared resolver or the new assignment scope columns.
+
+## 9. Verification boundary
+
+Source changes and schema migration are committed, but no claim of successful local database migration, API runtime tests, or frontend build is made until those checks have been executed against the target environment.
+
+Required verification:
+
+- Apply migration 003 on a restored database copy first.
+- Confirm one catalog row per `permission_code`.
+- Confirm `t_permit_usracc` has no `permission_id` column and its `permission_code` FK is valid.
+- Confirm the page FK rejects unknown page keys.
+- Confirm a global row with `global_confirmed = FALSE` is rejected by PostgreSQL.
+- Confirm page administrators cannot grant globally or administer another page.
+- Confirm a global administrator can grant and revoke both page and global assignments.
+- Run the permission schema tests and the frontend production build.
