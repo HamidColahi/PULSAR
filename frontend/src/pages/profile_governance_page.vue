@@ -32,8 +32,7 @@ const requestedAccess = ref({
   view: true,
   insert: false,
   update: false,
-  delete: false,
-  renderer: false
+  delete: false
 })
 
 const memberOptions = computed(() => members.value.filter(member => member.state === 'active'))
@@ -258,7 +257,7 @@ onMounted(async () => {
             </label>
           </div>
           <div v-if="requestType === 'PAGE_ACCESS'" class="my-3 flex flex-wrap gap-x-5 gap-y-2">
-            <label v-for="action in ['view', 'insert', 'update', 'delete', 'renderer']" :key="action" class="flex items-center gap-2 text-xs text-label">
+            <label v-for="action in ['view', 'insert', 'update', 'delete']" :key="action" class="flex items-center gap-2 text-xs text-label">
               <input v-model="requestedAccess[action]" type="checkbox" />
               {{ t(`profile.governance.${action}`, action) }}
             </label>
