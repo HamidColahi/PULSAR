@@ -184,12 +184,12 @@ CREATE TABLE IF NOT EXISTS pulsar.t_profile_document_attachment
 (
     c_attachment_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     c_document_id UUID NOT NULL REFERENCES pulsar.t_profile_document(c_document_id) ON DELETE RESTRICT,
-    c_file_id UUID NOT NULL,
+    c_file_reference TEXT NOT NULL,
     c_title VARCHAR(250) NULL,
     c_order INTEGER NOT NULL DEFAULT 1,
     c_created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     c_created_by UUID NULL REFERENCES pulsar.t_user(c_user_id) ON DELETE SET NULL,
-    CONSTRAINT uq_profile_document_file UNIQUE (c_document_id, c_file_id),
+    CONSTRAINT uq_profile_document_file UNIQUE (c_document_id, c_file_reference),
     CONSTRAINT ck_profile_document_attachment_order CHECK (c_order > 0)
 );
 
