@@ -3,7 +3,7 @@ import inspect
 import pytest
 from fastapi import HTTPException
 
-from navigation.routes import _ensure_page_access, get_navigation
+from navigation.routes import _ensure_page_access, _get_accessible_page_type, get_navigation
 
 
 class FakeResult:
@@ -60,17 +60,33 @@ async def test_dashboard_rejects_pages_outside_allowed_types():
 
 
 @pytest.mark.asyncio
-async def test_recent_tracking_uses_same_dashboard_page_type_guard():
-    session = FakeSession(True)
+async def test_recent_tracking_accepts_authorized_subpage_without_dashboard_filter():
+    session = FakeSession("S")
 
-    await _ensure_page_access(
+    page_type = await _get_accessible_page_type(
         session,
         "4d10b6e0-0d8c-4a2d-b1ef-00d8f6df5c18",
         "page_t_cln_product_backlog_grid",
     )
 
-    assert "pulsar.get_page_type(ua.page_key) IN ('O', 'RG')" in session.statement
-    assert "allow_subpages" not in session.parameters
+    assert page_type == "S"
+    assert "pulsar.get_page_type(ua.page_key)" in session.statement
+    assert "pulsar.get_page_type(ua.page_key) IN ('O', 'RG')" not in session.statement
+    assert session.parameters["page_key"] == "page_t_cln_product_backlog_grid"
+
+
+@pytest.mark.asyncio
+async def test_recent_tracking_still_rejects_pages_without_view_access():
+    session = FakeSession(None)
+
+    with pytest.raises(HTTPException) as exc_info:
+        await _get_accessible_page_type(
+            session,
+            "4d10b6e0-0d8c-4a2d-b1ef-00d8f6df5c18",
+            "page_t_cln_product_backlog_grid",
+        )
+
+    assert exc_info.value.status_code == 403
 
 
 
