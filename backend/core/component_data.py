@@ -78,6 +78,7 @@ from starlette.datastructures import UploadFile
 from core.database import get_async_session
 from core.component_base import get_component_base
 from core.component_key import (
+    analyze_primary_key,
     build_primary_key_identity,
     exclude_primary_key_fields,
     resolve_primary_key_identity_values
@@ -89,6 +90,7 @@ from core.query_error import (
     handle_query_error
 )
 from general.auth.dependencies import get_current_user
+from general.permissions.service import has_permission, require_page_view_access
 from general.user.models.user import User
 
 
@@ -1875,6 +1877,268 @@ def create_component_data_router(
                     )
                 },
                 function_name="insert_record"
+            )
+            raise
+
+    # ---------------------------------------------
+    # GRID INLINE UPDATE
+    # ---------------------------------------------
+
+    @router.put("/grid/inline-update/{pk}")
+    async def inline_update_record(
+        pk: str,
+        request: Request,
+        current_user: User = Depends(get_current_user),
+        session: AsyncSession = Depends(get_async_session),
+    ):
+        page_key = request.query_params.get("page_key")
+        if not page_key:
+            raise HTTPException(status_code=400, detail="page_key is required.")
+
+        page_access = await require_page_view_access(
+            session,
+            str(current_user.id),
+            page_key,
+        )
+        if page_access.get("c_page_update") is not True:
+            raise HTTPException(status_code=403, detail="Page UPDATE access is required.")
+
+        try:
+            payload = await request.json()
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="A valid JSON payload is required.") from exc
+
+        field_name = payload.get("field") if isinstance(payload, dict) else None
+        if not isinstance(field_name, str) or not field_name.strip():
+            raise HTTPException(status_code=422, detail="A field name is required.")
+
+        config_result = await session.execute(
+            sql_text("""
+                SELECT grid_editable, is_readonly
+                FROM pulsar.components_config
+                WHERE component_name = :component_name
+                  AND field_name = :field_name
+                  AND field_mode = 'list'
+                LIMIT 1
+            """),
+            {
+                "component_name": component_name,
+                "field_name": field_name,
+            },
+        )
+        field_config = config_result.mappings().first()
+        if (
+            field_config is None
+            or field_config["grid_editable"] is not True
+            or field_config["is_readonly"] is True
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "message": "Inline editing is not enabled for this field.",
+                    "field": field_name,
+                },
+            )
+
+        base = await _load_base(session, component_name, "update")
+        Model = await _build_model(
+            session, base, component_name, request, "GRID_INLINE_UPDATE"
+        )
+        columns = {column.name: column for column in Model.__table__.columns}
+        column = columns.get(field_name)
+        if column is None or field_name in set(
+            analyze_primary_key(base["primary_key"])
+        ):
+            raise HTTPException(status_code=403, detail="The requested field cannot be updated.")
+
+        if isinstance(column.type, LargeBinary):
+            raise HTTPException(status_code=422, detail="Binary fields cannot be edited inline.")
+
+        try:
+            value = _convert_value_for_column(column, payload.get("value"))
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        primary_key_filters = _build_primary_key_filters(
+            base["primary_key"], pk, Model
+        )
+        scope_dict, raw_sql = await _resolve_request_scope(
+            request, base, component_name, session, Model
+        )
+
+        query = update(Model).values(**{field_name: value})
+        query = _apply_primary_key_filters(query, Model, primary_key_filters)
+        if scope_dict:
+            query = apply_scope_query(query, Model, scope_dict)
+        elif raw_sql:
+            query = query.where(sql_text(raw_sql))
+
+        selected_columns, normal_fields, binary_fields = _build_read_projection(Model)
+        query = query.returning(*selected_columns)
+
+        try:
+            result = await session.execute(query)
+            row = result.mappings().one_or_none()
+            if row is None:
+                await session.rollback()
+                raise HTTPException(status_code=404, detail="Record not found in the current page scope.")
+
+            response_data = _projection_row_to_dict(row, normal_fields, binary_fields)
+            await session.commit()
+            return response_data
+        except HTTPException:
+            await session.rollback()
+            raise
+        except SQLAlchemyError as exc:
+            await _handle_database_error(
+                session,
+                exc,
+                error_code=QUERY_COMPONENT_DATA_UPDATE,
+                component_name=component_name,
+                operation_name="GRID_INLINE_UPDATE",
+                base=base,
+                request=request,
+                parameters={
+                    "primary_key": pk,
+                    "field": field_name,
+                    "where_scope": scope_dict,
+                    "raw_sql": raw_sql,
+                },
+                function_name="inline_update_record",
+            )
+            raise
+
+    # ---------------------------------------------
+    # GRID BULK DELETE
+    # ---------------------------------------------
+
+    @router.post("/grid/bulk-delete")
+    async def bulk_delete_records(
+        request: Request,
+        current_user: User = Depends(get_current_user),
+        session: AsyncSession = Depends(get_async_session),
+    ):
+        page_key = request.query_params.get("page_key")
+        if not page_key:
+            raise HTTPException(status_code=400, detail="page_key is required.")
+
+        page_access = await require_page_view_access(
+            session,
+            str(current_user.id),
+            page_key,
+        )
+        if page_access.get("c_page_delete") is not True:
+            raise HTTPException(status_code=403, detail="Page DELETE access is required.")
+
+        if not await has_permission(
+            session,
+            str(current_user.id),
+            "GRID.BULK_DELETE",
+            page_key,
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "message": "Bulk delete permission is not assigned or is not currently valid.",
+                    "permission_code": "GRID.BULK_DELETE",
+                    "page_key": page_key,
+                },
+            )
+
+        try:
+            payload = await request.json()
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="A valid JSON payload is required.") from exc
+
+        identities = payload.get("identities") if isinstance(payload, dict) else None
+        if not isinstance(identities, list) or not identities:
+            raise HTTPException(status_code=422, detail="At least one record identity is required.")
+        if len(identities) > 200:
+            raise HTTPException(status_code=422, detail="A maximum of 200 records can be deleted per request.")
+        if any(not isinstance(identity, str) or not identity.strip() for identity in identities):
+            raise HTTPException(status_code=422, detail="Every record identity must be a non-empty string.")
+        if len(set(identities)) != len(identities):
+            raise HTTPException(status_code=422, detail="Duplicate record identities are not allowed.")
+
+        base = await _load_base(session, component_name, "delete")
+        Model = await _build_model(
+            session, base, component_name, request, "GRID_BULK_DELETE"
+        )
+        scope_dict, raw_sql = await _resolve_request_scope(
+            request, base, component_name, session, Model
+        )
+
+        deleted = 0
+        try:
+            for identity in identities:
+                primary_key_filters = _build_primary_key_filters(
+                    base["primary_key"], identity, Model
+                )
+                query = select(Model)
+                query = _apply_primary_key_filters(query, Model, primary_key_filters)
+                if scope_dict:
+                    query = apply_scope_query(query, Model, scope_dict)
+                elif raw_sql:
+                    query = query.where(sql_text(raw_sql))
+
+                result = await session.execute(query)
+                record = result.scalar_one_or_none()
+                if record is None:
+                    raise HTTPException(
+                        status_code=404,
+                        detail="One or more selected records do not exist in the current page scope.",
+                    )
+
+                child_result = await session.execute(
+                    sql_text("""
+                        SELECT pulsar.fn_has_child(
+                            :p_schema_name,
+                            :p_table_name,
+                            :p_primary_key,
+                            CAST(:p_primary_key_values AS jsonb)
+                        )
+                    """),
+                    {
+                        "p_schema_name": base["schm_name"],
+                        "p_table_name": base["tbl_name"],
+                        "p_primary_key": base["primary_key"],
+                        "p_primary_key_values": json.dumps(_json_safe(primary_key_filters)),
+                    },
+                )
+                if bool(child_result.scalar()):
+                    raise HTTPException(
+                        status_code=409,
+                        detail={
+                            "code": "RECORD_HAS_CHILD",
+                            "message_key": "record_has_child",
+                            "identity": identity,
+                        },
+                    )
+
+                await session.delete(record)
+                deleted += 1
+
+            await session.commit()
+            return {
+                "status": "deleted",
+                "deleted_count": deleted,
+                "identities": identities,
+            }
+        except HTTPException:
+            await session.rollback()
+            raise
+        except SQLAlchemyError as exc:
+            await session.rollback()
+            await _handle_database_error(
+                session,
+                exc,
+                error_code=QUERY_COMPONENT_DATA_DELETE,
+                component_name=component_name,
+                operation_name="GRID_BULK_DELETE",
+                base=base,
+                request=request,
+                parameters={"identities": identities},
+                function_name="bulk_delete_records",
             )
             raise
 
