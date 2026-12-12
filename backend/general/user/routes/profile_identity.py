@@ -12,7 +12,7 @@ from datetime import date
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import text
@@ -86,6 +86,7 @@ class IdentityPayload(BaseModel):
     registration_number: str | None = Field(default=None, max_length=80)
     registration_date: date | None = None
     description: str | None = None
+    media_data: dict[str, Any] = Field(default_factory=dict)
 
 
 class ContactDataPayload(BaseModel):
@@ -404,6 +405,7 @@ def _identity_values(payload: IdentityPayload) -> dict[str, Any]:
         "registration_number": values["registration_number"],
         "registration_date": values["registration_date"],
         "description": values["description"],
+        "media_data": json.dumps(values["media_data"]),
     }
 
 
@@ -424,12 +426,12 @@ async def update_personal_identity(
                 (profile_id, c_subject_type, c_user_id, c_first_name, c_last_name,
                  c_birth_date, c_national_id, c_organization_name, c_legal_national_id,
                  c_economic_code, c_registration_number, c_registration_date,
-                 c_description, c_created_by, c_updated_by)
+                 c_description, c_media_data, c_created_by, c_updated_by)
             VALUES
                 (:profile_id, 'USER', :user_id, :first_name, :last_name,
                  CAST(:birth_date AS date), :national_id, :organization_name, :legal_national_id,
                  :economic_code, :registration_number, CAST(:registration_date AS date),
-                 :description, :actor_id, :actor_id)
+                 :description, CAST(:media_data AS jsonb), :actor_id, :actor_id)
             ON CONFLICT (c_user_id) WHERE c_subject_type = 'USER'
             DO UPDATE SET
                 c_first_name = EXCLUDED.c_first_name,
@@ -442,6 +444,7 @@ async def update_personal_identity(
                 c_registration_number = EXCLUDED.c_registration_number,
                 c_registration_date = EXCLUDED.c_registration_date,
                 c_description = EXCLUDED.c_description,
+                c_media_data = EXCLUDED.c_media_data,
                 c_updated_at = CURRENT_TIMESTAMP,
                 c_updated_by = EXCLUDED.c_updated_by
             RETURNING c_identity_id, c_updated_at
@@ -473,13 +476,13 @@ async def update_profile_identity(
             INSERT INTO pulsar.t_profile_identity
                 (profile_id, c_subject_type, c_first_name, c_last_name, c_birth_date,
                  c_national_id, c_organization_name, c_legal_national_id, c_economic_code,
-                 c_registration_number, c_registration_date, c_description,
+                 c_registration_number, c_registration_date, c_description, c_media_data,
                  c_created_by, c_updated_by)
             VALUES
                 (:profile_id, 'PROFILE', :first_name, :last_name, CAST(:birth_date AS date),
                  :national_id, :organization_name, :legal_national_id, :economic_code,
                  :registration_number, CAST(:registration_date AS date), :description,
-                 :actor_id, :actor_id)
+                 CAST(:media_data AS jsonb), :actor_id, :actor_id)
             ON CONFLICT (profile_id) WHERE c_subject_type = 'PROFILE'
             DO UPDATE SET
                 c_first_name = EXCLUDED.c_first_name,
@@ -492,6 +495,7 @@ async def update_profile_identity(
                 c_registration_number = EXCLUDED.c_registration_number,
                 c_registration_date = EXCLUDED.c_registration_date,
                 c_description = EXCLUDED.c_description,
+                c_media_data = EXCLUDED.c_media_data,
                 c_updated_at = CURRENT_TIMESTAMP,
                 c_updated_by = EXCLUDED.c_updated_by
             RETURNING c_identity_id, c_updated_at
