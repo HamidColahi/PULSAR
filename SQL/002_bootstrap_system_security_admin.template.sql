@@ -7,7 +7,7 @@
 -- Replace all three placeholders before execution.
 -- The deployment actor must be an existing active PULSAR user.
 -- The initial administrator may be the same user or another user.
--- Run once, in the same database session, after migration 001.
+-- Run once, in the same database session, after migrations 001 and 003.
 -- ============================================================
 
 BEGIN;
