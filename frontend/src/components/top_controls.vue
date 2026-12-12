@@ -455,6 +455,7 @@ import { useRoute, useRouter } from 'vue-router'
 import SourceTracePanel from '@/components/tools/source_trace_panel.vue'
 import SupportFeedbackPanel from '@/components/support/SupportFeedbackPanel.vue'
 import axios from '@/utils/axiosInstance'
+import { getAuthToken } from '@/utils/authToken'
 import { useSystemMetrics } from '@/composables/useSystemMetrics'
 
 import {
@@ -647,13 +648,11 @@ const isLoginRoute = computed(() => {
 })
 
 const isAuthenticated = computed(() => {
-  const email = userIdentity.value?.email
-
+  // The in-memory JWT is the canonical authentication signal.
+  // User identity details may still be loading or temporarily unavailable.
   return (
-    !isLoginRoute.value
-    && typeof email === 'string'
-    && email.trim().length > 0
-    && email.trim().toLowerCase() !== 'userid'
+    !isLoginRoute.value &&
+    Boolean(getAuthToken())
   )
 })
 
@@ -717,10 +716,15 @@ async function loadUserPermissions() {
     if (!canAccessAdministrationWorkspace.value) {
       adminMenuOpen.value = false
     }
-  } catch {
+  } catch (error) {
     if (requestSequence !== permissionLoadSequence) {
       return
     }
+
+    console.warn(
+      'top_controls: failed to load administration capabilities',
+      error
+    )
 
     canViewSourceTrace.value = false
     canViewSupportInbox.value = false
