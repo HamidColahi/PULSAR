@@ -1951,7 +1951,7 @@ def create_component_data_router(
             field_config is None
             or field_config["grid_editable"] is not True
             or field_config["is_readonly"] is True
-            or field_config["visible_in_grid"] is not True
+            or field_config["visible_in_grid"] is False
             or field_config["aggregate_enabled"] is True
         ):
             raise HTTPException(
