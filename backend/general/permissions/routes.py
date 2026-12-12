@@ -447,6 +447,20 @@ async def create_permission_grant(
     await _ensure_active_target_user(session, payload.c_user_id)
     permission = await load_permission(session, payload.permission_code)
 
+    if payload.page_key is not None:
+        page_result = await session.execute(
+            text(
+                """
+                SELECT page_key
+                FROM pulsar.dynamic_page
+                WHERE page_key = :page_key
+                """
+            ),
+            {"page_key": payload.page_key},
+        )
+        if page_result.scalar_one_or_none() is None:
+            raise HTTPException(status_code=404, detail="The target dynamic page was not found.")
+
     await require_grant_authority(
         session,
         str(current_user.id),
