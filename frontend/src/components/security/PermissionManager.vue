@@ -76,7 +76,6 @@ In collaboration with GPT4 Chat Assistant: Bahram
                 {{ labels.globalConfirmRequired }}
               </p>
             </div>
-            </div>
 
             <div class="grid grid-cols-2 gap-2">
               <div class="space-y-1">
