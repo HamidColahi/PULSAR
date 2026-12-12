@@ -89,9 +89,26 @@ class IdentityPayload(BaseModel):
     media_data: dict[str, Any] = Field(default_factory=dict)
 
 
+class AddressEntry(BaseModel):
+    label: str = Field(default="", max_length=100)
+    country: str = Field(default="", max_length=100)
+    region: str = Field(default="", max_length=150)
+    city: str = Field(default="", max_length=150)
+    postal_code: str = Field(default="", max_length=30)
+    address: str = Field(default="", max_length=1500)
+    is_primary: bool = False
+
+
+class ContactEntry(BaseModel):
+    type: Literal["PHONE", "MOBILE", "EMAIL", "WEBSITE", "OTHER"] = "OTHER"
+    value: str = Field(..., min_length=1, max_length=500)
+    label: str = Field(default="", max_length=100)
+    is_primary: bool = False
+
+
 class ContactDataPayload(BaseModel):
-    addresses: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
-    contacts: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
+    addresses: list[AddressEntry] = Field(default_factory=list, max_length=100)
+    contacts: list[ContactEntry] = Field(default_factory=list, max_length=100)
 
 
 class SearchFilter(BaseModel):
@@ -519,7 +536,10 @@ async def update_personal_contact_data(
     current_user: UserProfileResponse = Depends(get_current_user),
     session: AsyncSession = Depends(get_audited_session),
 ):
-    contact_data = {"addresses": payload.addresses, "contacts": payload.contacts}
+    contact_data = {
+        "addresses": [item.model_dump() for item in payload.addresses],
+        "contacts": [item.model_dump() for item in payload.contacts],
+    }
     await session.execute(
         text(
             """
@@ -553,7 +573,10 @@ async def update_profile_contact_data(
     session: AsyncSession = Depends(get_audited_session),
 ):
     await _require_profile_admin(session, profile_id, current_user)
-    contact_data = {"addresses": payload.addresses, "contacts": payload.contacts}
+    contact_data = {
+        "addresses": [item.model_dump() for item in payload.addresses],
+        "contacts": [item.model_dump() for item in payload.contacts],
+    }
     await session.execute(
         text(
             """
