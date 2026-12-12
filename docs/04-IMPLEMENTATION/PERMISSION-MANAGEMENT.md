@@ -144,6 +144,15 @@ The migration:
 - Removes assignment scope fields from the catalog and removes `permission_id` from the assignment table.
 - Adds the dynamic-page FK, global-confirmation check, and supporting indexes.
 
+Before applying the migration, set the deployment actor and client IP in the same PostgreSQL session. The actor must be an active PULSAR user:
+
+```sql
+SELECT set_config('pulsar.log_user', '<ACTIVE_PULSAR_USER_UUID>', FALSE);
+SELECT set_config('pulsar.log_ip', '<DEPLOYMENT_CLIENT_IP>', FALSE);
+```
+
+Then run the migration in that same session. The script validates this audit context before changing the security tables.
+
 Take a database backup before applying the migration. Do not execute it against a database where the new structure is already installed. The migration is transactional; a raised exception rolls back the complete migration.
 
 After migration, run the updated `SQL/grid_inline_edit_and_bulk_delete.sql`, `SQL/function_onboarding_permission.sql`, and `SQL/colony_guidance_access.sql` when those features are installed, then use the updated bootstrap template. The initial system security administrator bootstrap must run after migration 003.
