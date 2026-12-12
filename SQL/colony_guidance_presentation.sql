@@ -363,7 +363,7 @@ FROM (
 WHERE target.item_code = source.item_code
   AND target.language_code = source.language_code;
 
-DO $
+DO $$
 BEGIN
     IF NOT EXISTS (
         SELECT 1
