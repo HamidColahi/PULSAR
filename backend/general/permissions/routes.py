@@ -403,8 +403,11 @@ async def read_user_permission_history(
                     EXISTS (
                         SELECT 1
                         FROM pulsar.t_permit_usracc admin_grant
+                        INNER JOIN pulsar.t_permission admin_permission
+                            ON admin_permission.permission_code = admin_grant.permission_code
                         WHERE admin_grant.c_user_id = :admin_user_id
                           AND admin_grant.permission_code = 'SECURITY.PERMISSION.GRANT'
+                          AND admin_permission.is_active IS TRUE
                           AND admin_grant.page_key IS NULL
                           AND admin_grant.global_confirmed IS TRUE
                           AND admin_grant.is_active IS TRUE
@@ -414,8 +417,11 @@ async def read_user_permission_history(
                     OR EXISTS (
                         SELECT 1
                         FROM pulsar.t_permit_usracc admin_grant
+                        INNER JOIN pulsar.t_permission admin_permission
+                            ON admin_permission.permission_code = admin_grant.permission_code
                         WHERE admin_grant.c_user_id = :admin_user_id
                           AND admin_grant.permission_code = 'SECURITY.PERMISSION.GRANT'
+                          AND admin_permission.is_active IS TRUE
                           AND admin_grant.page_key = grant_row.page_key
                           AND admin_grant.page_key IS NOT NULL
                           AND admin_grant.is_active IS TRUE
