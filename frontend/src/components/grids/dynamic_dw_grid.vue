@@ -149,6 +149,8 @@ const bulkDeleting = ref(false)
 const bulkDeleteLabel = ref('Delete selected')
 const bulkDeleteConfirm = ref('Delete the selected records? This action cannot be undone.')
 const inlineSaveLabel = ref('Save cell')
+const inlineEditLabel = ref('Edit cell')
+const inlineCancelLabel = ref('Cancel')
 const selectionAnchor = ref(null)
 const sortSpec = ref([])
 const sortPreferenceReady = ref(false)
@@ -1330,7 +1332,7 @@ async function loadTranslations() {
   })
   translations.value = result
 
-  const [none, asc, desc, forced, selectedTotalLabel, allTotalLabel, inlineSave, bulkDelete, bulkConfirm] = await Promise.all([
+  const [none, asc, desc, forced, selectedTotalLabel, allTotalLabel, inlineSave, inlineEditText, inlineCancelText, bulkDelete, bulkConfirm] = await Promise.all([
     translate('pulsar.grid.sortNone', lang.value, 'Default'),
     translate('pulsar.grid.sortAscending', lang.value, 'Default'),
     translate('pulsar.grid.sortDescending', lang.value, 'Default'),
@@ -1338,10 +1340,14 @@ async function loadTranslations() {
     translate('pulsar.grid.selectedTotal', lang.value, 'Default'),
     translate('pulsar.grid.allTotal', lang.value, 'Default'),
     translate('pulsar.grid.inline_save', lang.value, 'Default'),
+    translate('pulsar.grid.edit_cell', lang.value, 'Default'),
+    translate('pulsar.grid.cancel_edit', lang.value, 'Default'),
     translate('pulsar.grid.bulk_delete', lang.value, 'Default'),
     translate('pulsar.grid.bulk_delete_confirm', lang.value, 'Default')
   ])
   inlineSaveLabel.value = inlineSave || 'Save cell'
+  inlineEditLabel.value = inlineEditText || 'Edit cell'
+  inlineCancelLabel.value = inlineCancelText || 'Cancel'
   bulkDeleteLabel.value = bulkDelete || 'Delete selected'
   bulkDeleteConfirm.value = bulkConfirm || 'Delete the selected records? This action cannot be undone.'
 
@@ -2020,15 +2026,12 @@ onBeforeUnmount(() => {
                       {{ option.label }}
                     </option>
                   </select>
-                  <select
-                    v-else-if="String(props.config?.fields?.[col.field]?.control_type || '').toLowerCase() === 'boolean'"
-                    class="min-w-0 w-full rounded border border-border bg-panel px-1.5 py-1 text-xs"
-                    :value="String(inlineEdit.value)"
-                    @change="updateInlineValue($event.target.value === 'true')"
-                  >
-                    <option value="true">True</option>
-                    <option value="false">False</option>
-                  </select>
+                  <input
+                    v-else-if="['boolean','checkbox'].includes(String(props.config?.fields?.[col.field]?.control_type || '').toLowerCase())"
+                    type="checkbox"
+                    :checked="inlineEdit.value === true"
+                    @change="updateInlineValue($event.target.checked)"
+                  />
                   <input
                     v-else
                     class="min-w-0 w-full rounded border border-border bg-panel px-1.5 py-1 text-xs"
@@ -2051,7 +2054,7 @@ onBeforeUnmount(() => {
                       <path d="M7 3v6h10V3M7 21v-8h10v8" />
                     </svg>
                   </button>
-                  <button type="button" class="text-muted hover:text-label" @click.stop="cancelInlineEdit" aria-label="Cancel">×</button>
+                  <button type="button" class="text-muted hover:text-label" @click.stop="cancelInlineEdit" :aria-label="inlineCancelLabel" :title="inlineCancelLabel">×</button>
                 </div>
                 <div v-else class="flex min-w-0 items-center gap-1">
                   <span
@@ -2064,8 +2067,8 @@ onBeforeUnmount(() => {
                     v-if="canEditColumn(col)"
                     type="button"
                     class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted opacity-0 transition hover:bg-hover hover:text-primary group-hover:opacity-100 focus:opacity-100"
-                    :title="translations.edit || 'Edit'"
-                    :aria-label="translations.edit || 'Edit'"
+                    :title="inlineEditLabel"
+                    :aria-label="inlineEditLabel"
                     @click.stop="startInlineEdit(item, col)"
                   >
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-3.5 w-3.5" aria-hidden="true">
