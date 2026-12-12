@@ -132,7 +132,7 @@ The example UUID is illustrative only and must not be used as an actual user ide
 
 ## 7. Migration
 
-Apply `SQL/003_permission_catalog_and_grant_scope.sql` once after `SQL/001_report_generator_security.sql`. On a fresh installation, run the updated Grid, Function Onboarding, and Colony permission seed scripts after migration 003. On an existing installation, any seed rows already present are migrated by 003.
+Apply `SQL/003_permission_catalog_and_grant_scope.sql` once after `SQL/001_report_generator_security.sql`. On a fresh installation, run migration 004 after migration 003, then run the updated Grid, Function Onboarding, and Colony permission seed scripts. On an existing installation, any seed rows already present are migrated by 003.
 
 The migration:
 
@@ -156,9 +156,9 @@ Then run the migration in that same session. The script validates this audit con
 
 Take a database backup before applying the migration. Do not execute it against a database where the new structure is already installed. The migration is transactional; a raised exception rolls back the complete migration.
 
-After migration, run the updated `SQL/grid_inline_edit_and_bulk_delete.sql`, `SQL/function_onboarding_permission.sql`, and `SQL/colony_guidance_access.sql` when those features are installed, then use the updated bootstrap template. The initial system security administrator bootstrap must run after migration 003.
+After migration 004, run the updated `SQL/grid_inline_edit_and_bulk_delete.sql`, `SQL/function_onboarding_permission.sql`, and `SQL/colony_guidance_access.sql` when those features are installed, then use the updated bootstrap template. The initial system security administrator bootstrap must run after migration 003.
 
-After migration 003, apply `SQL/004_permission_description_persian.sql` once. It adds `permission_desc_fa`, populates Persian descriptions for existing permission definitions, and aborts if any catalog entry remains untranslated. Updated permission seed scripts also provide Persian descriptions for newly registered permissions.\n\n## 8. Implementation trace
+After migration 003, apply `SQL/004_permission_description_persian.sql` once, then run the updated Grid, Function Onboarding, and Colony permission seed scripts. Migration 004 adds `permission_desc_fa`, populates Persian descriptions for existing permission definitions, and aborts if any catalog entry remains untranslated. The updated seed scripts require migrations 003 and 004 and provide Persian descriptions for newly registered permissions.\n\n## 8. Implementation trace
 
 ```text
 PermissionManager.vue
