@@ -24,7 +24,7 @@ Only cards whose capability permission is effective and whose underlying scope c
 | Renderer Access Management | `RENDERER.ACCESS.MANAGE` | `SECURITY.PERMISSION.GRANT` is also required for the selected page; Renderer type administration requires confirmed global grant scope. |
 | External Component Management | `EXTERNAL_COMPONENT.MANAGE` | Active `t_page_usracc` view access to `page_external_component_manager`; update operations additionally require `c_page_update = TRUE`. |
 
-All three capability permissions are independent catalog entries. They are intended to be granted explicitly and may be scoped globally or to a dynamic page according to the permission model. A NULL `page_key` is global only with `global_confirmed = TRUE`.
+All three capability permissions are independent catalog entries and must be assigned as confirmed global grants (`page_key = NULL`, `global_confirmed = TRUE`) to enable their respective workspace tools. These capability grants only enable access to the management tool; the actual operations remain limited by `SECURITY.PERMISSION.GRANT` scope or the independent page access flags.
 
 The migration `SQL/005_administration_workspace_permissions.sql` creates the capability definitions and preserves existing effective access by migrating:
 - Existing `SECURITY.PERMISSION.GRANT` scopes to `SECURITY.PERMISSION.MANAGE` and `RENDERER.ACCESS.MANAGE`.
