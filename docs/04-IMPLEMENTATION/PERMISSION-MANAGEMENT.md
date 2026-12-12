@@ -158,7 +158,9 @@ Take a database backup before applying the migration. Do not execute it against 
 
 After migration 004, run the updated `SQL/grid_inline_edit_and_bulk_delete.sql`, `SQL/function_onboarding_permission.sql`, and `SQL/colony_guidance_access.sql` when those features are installed, then use the updated bootstrap template. The initial system security administrator bootstrap must run after migration 003.
 
-After migration 003, apply `SQL/004_permission_description_persian.sql` once, then run the updated Grid, Function Onboarding, and Colony permission seed scripts. Migration 004 adds `permission_desc_fa`, populates Persian descriptions for existing permission definitions, and aborts if any catalog entry remains untranslated. The updated seed scripts require migrations 003 and 004 and provide Persian descriptions for newly registered permissions.\n\n## 8. Implementation trace
+After migration 003, apply `SQL/004_permission_description_persian.sql` once, then run the updated Grid, Function Onboarding, and Colony permission seed scripts. Migration 004 adds `permission_desc_fa`, populates Persian descriptions for existing permission definitions, and aborts if any catalog entry remains untranslated. The updated seed scripts require migrations 003 and 004 and provide Persian descriptions for newly registered permissions.
+
+## 8. Implementation trace
 
 ```text
 PermissionManager.vue
