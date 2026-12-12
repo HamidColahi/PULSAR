@@ -383,12 +383,15 @@ async function loadManagerData() {
       item.is_effective === true
     )
     manageablePages.value = pagesResponse.data || []
+    const selectedPageIsManageable = manageablePages.value.some(
+      page => page.page_key === grantScope.value
+    )
     if (grantScope.value === '__GLOBAL__' && !canGrantGlobal.value) {
       grantScope.value = manageablePages.value[0]?.page_key || ''
-    } else if (!grantScope.value && manageablePages.value.length) {
-      grantScope.value = manageablePages.value[0].page_key
-    } else if (!grantScope.value && canGrantGlobal.value) {
-      grantScope.value = '__GLOBAL__'
+    } else if (grantScope.value !== '__GLOBAL__' && !selectedPageIsManageable) {
+      grantScope.value = manageablePages.value[0]?.page_key || (
+        canGrantGlobal.value ? '__GLOBAL__' : ''
+      )
     }
     catalog.value = await Promise.all(
       (catalogResponse.data || []).map(async permission => {
