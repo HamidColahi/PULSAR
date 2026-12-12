@@ -387,15 +387,59 @@ async def update_favorite(
     return {"page_key": page_key, "is_favorite": payload.is_favorite}
 
 
+async def _get_accessible_page_type(
+    session: AsyncSession,
+    user_id: str,
+    page_key: str,
+) -> str:
+    """Return the page type when the caller has active page-view access."""
+    result = await session.execute(
+        text(
+            """
+            SELECT pulsar.get_page_type(ua.page_key)
+            FROM pulsar.t_page_usracc ua
+            WHERE ua.c_user_id = :user_id
+              AND ua.page_key = :page_key
+              AND ua.c_page_state = 'active'
+              AND ua.c_page_view IS TRUE
+              AND (
+                    ua.c_page_acc_start IS NULL
+                    OR CURRENT_TIMESTAMP >= ua.c_page_acc_start
+              )
+              AND (
+                    ua.c_page_acc_end IS NULL
+                    OR CURRENT_TIMESTAMP <= ua.c_page_acc_end
+              )
+            LIMIT 1
+            """
+        ),
+        {"user_id": user_id, "page_key": page_key},
+    )
+    page_type = result.scalar()
+    if not page_type:
+        raise HTTPException(
+            status_code=403,
+            detail="The requested page is not available to this user.",
+        )
+    return str(page_type)
+
+
 @router.post("/recent/{page_key}")
 async def record_recent_page(
     page_key: str,
     current_user: UserProfileResponse = Depends(get_current_user),
     session: AsyncSession = Depends(get_async_session),
 ):
-    """Record a visit only after verifying current page-view access."""
+    """Record dashboard pages; safely ignore authorized subpage visits."""
     user_id = str(current_user.id)
-    await _ensure_page_access(session, user_id, page_key)
+    page_type = await _get_accessible_page_type(session, user_id, page_key)
+
+    if page_type not in ("O", "RG"):
+        return {
+            "page_key": page_key,
+            "recorded": False,
+            "reason": "not_dashboard_page",
+        }
 
     await session.execute(
         text(
