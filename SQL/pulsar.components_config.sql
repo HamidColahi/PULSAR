@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS pulsar.components_config
     visible_in_grid boolean DEFAULT true,
     visible_in_search boolean DEFAULT true,
     is_readonly boolean DEFAULT false,
+    grid_editable boolean NOT NULL DEFAULT false,
     default_value text COLLATE pg_catalog."default",
     label_color text COLLATE pg_catalog."default",
     control_type text COLLATE pg_catalog."default",
@@ -69,6 +70,9 @@ COMMENT ON COLUMN pulsar.components_config.visible_in_search
 
 COMMENT ON COLUMN pulsar.components_config.is_readonly
     IS 'Determines whether the field is read-only / تعیین می‌کند که فیلد فقط خواندنی باشد';
+
+COMMENT ON COLUMN pulsar.components_config.grid_editable
+    IS 'Allows direct editing of this field in the Grid when page UPDATE access is granted / امکان ویرایش مستقیم فیلد در گرید در صورت داشتن مجوز UPDATE صفحه';
 
 COMMENT ON COLUMN pulsar.components_config.default_value
     IS 'Default value assigned to the field / مقدار پیش‌فرض اختصاص‌یافته به فیلد';
