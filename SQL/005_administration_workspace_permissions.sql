@@ -3,9 +3,11 @@
 -- Modified: 2026-12-12 (Asia/Baku)
 -- In collaboration with GPT4 Chat Assistant: Bahram
 --
--- Apply once after SQL/004_permission_description_persian.sql.
+-- Apply after SQL/004_permission_description_persian.sql.
 -- Adds independent capability permissions for the three Administration
 -- Workspace tools and preserves existing effective administrator access.
+-- Safe to re-run: catalog entries and effective capability grants are
+-- reconciled without creating duplicate active grants.
 -- ============================================================
 
 BEGIN;
@@ -23,8 +25,10 @@ BEGIN
 
     v_actor := v_actor_text::UUID;
     IF NOT EXISTS (
-        SELECT 1 FROM pulsar.t_user
-        WHERE c_user_id = v_actor AND c_user_active IS TRUE
+        SELECT 1
+        FROM pulsar.t_user
+        WHERE c_user_id = v_actor
+          AND c_user_active IS TRUE
     ) THEN
         RAISE EXCEPTION 'The migration audit actor does not exist or is inactive.';
     END IF;
@@ -40,39 +44,47 @@ BEGIN
 END;
 $audit_context$;
 
+-- t_permission is the permission catalog only.
+-- Scope is stored exclusively in t_permit_usracc.
+-- permission_desc_fa is NOT NULL after migration 004.
 INSERT INTO pulsar.t_permission
     (permission_code, permission_title, permission_desc,
      permission_desc_fa, is_active, created_by, created_at)
-SELECT
-    seed.permission_code,
-    seed.permission_title,
-    seed.permission_desc,
-    seed.permission_desc_fa,
-    TRUE,
-    NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID,
-    CURRENT_TIMESTAMP
-FROM (VALUES
+VALUES
     ('SECURITY.PERMISSION.MANAGE',
      'Permission Management',
      'Access the Permission Management workspace and its catalog, user search, grant history, and grant administration tools.',
-     'دسترسی به بخش مدیریت مجوزها، کاتالوگ مجوزها، جستجوی کاربران، سوابق و مدیریت اعطای مجوزها.'),
+     'دسترسی به بخش مدیریت مجوزها، کاتالوگ مجوزها، جستجوی کاربران، سوابق و مدیریت اعطای مجوزها.',
+     TRUE,
+     NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID,
+     CURRENT_TIMESTAMP),
     ('RENDERER.ACCESS.MANAGE',
      'Renderer Access Management',
      'Access Renderer administration and manage user Renderer access within the separately assigned page grant scope.',
-     'دسترسی به مدیریت Renderer و تنظیم دسترسی کاربران در محدوده مجوز صفحه‌ای که جداگانه تخصیص یافته است.'),
+     'دسترسی به مدیریت Renderer و تنظیم دسترسی کاربران در محدوده مجوز صفحه‌ای که جداگانه تخصیص یافته است.',
+     TRUE,
+     NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID,
+     CURRENT_TIMESTAMP),
     ('EXTERNAL_COMPONENT.MANAGE',
      'External Component Management',
      'Access external component registry and placement management; page view/update access remains independently required.',
-     'دسترسی به مدیریت کاتالوگ و محل استقرار کامپاننت‌های خارجی؛ دسترسی مشاهده و ویرایش صفحه همچنان جداگانه الزامی است.')
-) AS seed(permission_code, permission_title, permission_desc, permission_desc_fa)
-WHERE NOT EXISTS (
-    SELECT 1 FROM pulsar.t_permission existing
-    WHERE existing.permission_code = seed.permission_code
-);
+     'دسترسی به مدیریت کاتالوگ و محل استقرار کامپاننت‌های خارجی؛ دسترسی مشاهده و ویرایش صفحه همچنان جداگانه الزامی است.',
+     TRUE,
+     NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID,
+     CURRENT_TIMESTAMP)
+ON CONFLICT (permission_code)
+DO UPDATE SET
+    permission_title = EXCLUDED.permission_title,
+    permission_desc = EXCLUDED.permission_desc,
+    permission_desc_fa = EXCLUDED.permission_desc_fa,
+    is_active = TRUE,
+    updated_by = NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID,
+    updated_at = CURRENT_TIMESTAMP;
 
--- Preserve effective Permission Management and Renderer administrators.
--- Their existing SECURITY.PERMISSION.GRANT scope remains an additional
--- mandatory boundary for grant and per-page Renderer operations.
+-- Preserve Permission Management and Renderer administration capability
+-- for users who already hold an effective, explicitly confirmed GLOBAL
+-- SECURITY.PERMISSION.GRANT. The original grant remains an independent
+-- authorization boundary for sensitive operations.
 INSERT INTO pulsar.t_permit_usracc
     (c_user_id, permission_code, valid_from, valid_until,
      is_active, granted_by, granted_at, grant_reason, page_key, global_confirmed)
@@ -84,7 +96,7 @@ SELECT DISTINCT
     TRUE,
     NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID,
     CURRENT_TIMESTAMP,
-    'Migrated from an effective SECURITY.PERMISSION.GRANT assignment to preserve Administration Workspace access; original grant scope remains separately enforced.',
+    'Migrated from an effective confirmed GLOBAL SECURITY.PERMISSION.GRANT; the original grant remains separately enforced.',
     NULL,
     TRUE
 FROM pulsar.t_permit_usracc source_grant
@@ -114,8 +126,9 @@ WHERE source_grant.permission_code = 'SECURITY.PERMISSION.GRANT'
         AND (existing.valid_until IS NULL OR CURRENT_TIMESTAMP < existing.valid_until)
   );
 
--- Preserve access for users who already had active External Component Manager
--- view access. The existing page-level view/update flags remain mandatory.
+-- Preserve access for users who already have effective VIEW access to the
+-- External Component Manager page. The page-level VIEW/UPDATE authorization
+-- remains independently required by the manager itself.
 INSERT INTO pulsar.t_permit_usracc
     (c_user_id, permission_code, valid_from, valid_until,
      is_active, granted_by, granted_at, grant_reason, page_key, global_confirmed)
@@ -127,7 +140,7 @@ SELECT DISTINCT
     TRUE,
     NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID,
     CURRENT_TIMESTAMP,
-    'Migrated from existing active External Component Manager page access.',
+    'Migrated from existing effective External Component Manager page VIEW access; page-level authorization remains separately enforced.',
     NULL,
     TRUE
 FROM pulsar.t_page_usracc page_access
@@ -150,12 +163,8 @@ WHERE page_access.page_key = 'page_external_component_manager'
         AND (existing.valid_until IS NULL OR CURRENT_TIMESTAMP < existing.valid_until)
   );
 
-DELETE FROM pulsar.translation_dictionary
-WHERE item_code IN (
-    'user_menu.system_administrator',
-    'user_menu.administration_workspace'
-);
-
+-- Keep existing user-menu translations intact. The dashboard workspace has
+-- its own translation keys; unrelated legacy keys must not be deleted.
 INSERT INTO pulsar.translation_dictionary
     (item_code, language_code, translated_text)
 VALUES
@@ -184,6 +193,7 @@ VALUES
     ('administration.open', 'en', 'Open'),
     ('administration.open', 'fa', 'باز کردن')
 ON CONFLICT (item_code, language_code)
-DO UPDATE SET translated_text = EXCLUDED.translated_text;
+DO UPDATE SET
+    translated_text = EXCLUDED.translated_text;
 
 COMMIT;
