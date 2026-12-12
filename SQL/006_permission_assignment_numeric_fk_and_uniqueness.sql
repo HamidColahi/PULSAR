@@ -63,8 +63,14 @@ BEGIN
         SELECT 1
         FROM pulsar.t_permit_usracc
         WHERE permission_id IS NULL
+    ) OR EXISTS (
+        SELECT 1
+        FROM pulsar.t_permit_usracc grant_row
+        INNER JOIN pulsar.t_permission permission_row
+            ON permission_row.permission_code = grant_row.permission_code
+        WHERE grant_row.permission_id <> permission_row.permission_id
     ) THEN
-        RAISE EXCEPTION 'At least one permission grant cannot be mapped to pulsar.t_permission.permission_id.';
+        RAISE EXCEPTION 'At least one permission grant cannot be mapped consistently to pulsar.t_permission.permission_id.';
     END IF;
 END;
 $permission_reference_validation$;
