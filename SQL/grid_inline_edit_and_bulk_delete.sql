@@ -12,29 +12,22 @@ COMMENT ON COLUMN pulsar.components_config.grid_editable
 COMMENT ON COLUMN pulsar.components_config.grid_editable
     IS 'Allows direct editing of this field in the Grid when the user has page UPDATE access; is_readonly must be false.';
 
--- Register one page-scoped permission for each dynamic page.
+-- Register one unique catalog definition. Page scope belongs to each user grant.
 INSERT INTO pulsar.t_permission
 (
     permission_code,
     permission_title,
-    page_key,
-    scope_type,
-    scope_key,
-    subsystem_key,
     permission_desc,
     is_active
 )
-SELECT
+VALUES
+(
     'GRID.BULK_DELETE',
     'Bulk Delete Grid Records',
-    page.page_key,
-    'PAGE',
-    page.page_key,
-    NULL,
-    'Allows deleting multiple selected records from the Grid on this page. Page DELETE access is also required.',
+    'Allows deleting multiple selected records from a Grid. Page DELETE access is also required.',
     TRUE
-FROM pulsar.dynamic_page page
-ON CONFLICT DO NOTHING;
+)
+ON CONFLICT (permission_code) DO NOTHING;
 
 INSERT INTO pulsar.translation_dictionary
 (
