@@ -1,87 +1,89 @@
-# فضای مدیریت متمرکز PULSAR
+# فضای مدیریت PULSAR
 
-- **وضعیت:** پیاده‌سازی شده؛ آزمون End-to-End در محیط محلی باقی مانده است.
-- **دامنه:** نقطه ورود یکپارچه برای مدیریت مجوزها، دسترسی Renderer و محل استقرار کامپاننت‌های خارجی.
-- **معماری:** از سازوکارهای فعلی مجوزدهی و کامپاننت‌های مدیریتی استفاده می‌شود و مدل امنیتی موازی ایجاد نشده است.
+- **وضعیت:** در داشبورد پیاده‌سازی شده؛ آزمون End-to-End در محیط محلی باقی مانده است.
+- **دامنه:** نمایش سه قابلیت مدیریتی مستقل در یک دسته‌بندی واحد در داشبورد.
+- **معماری:** از کامپاننت‌ها و سرویس‌های مجوزدهی موجود استفاده می‌شود. هر قابلیت مجوز مستقل دارد و محدودیت‌های مجوز صفحه‌ای و محدوده اعطای مجوز همچنان برقرار هستند.
 
-## مسیر Navigation
+## محل قرارگیری در داشبورد
 
-در منوی کاربری احراز هویت‌شده در `top_controls.vue`، گزینه **System Administrator** برای کاربری نمایش داده می‌شود که حداقل یکی از قابلیت‌های مدیریتی زیر را داشته باشد:
+دسته‌بندی **Administration Workspace** در داشبورد کاربران احراز هویت‌شده نمایش داده می‌شود. این بخش دیگر در `top_controls.vue` قرار ندارد و ورودی جداگانه‌ای نیز به Navigation اضافه نمی‌کند.
 
-- مجوز مؤثر `SECURITY.PERMISSION.GRANT`.
-- دسترسی مشاهده فعال به `page_external_component_manager`.
-
-این منو فقط یک گزینه **Administration Workspace** دارد که به مسیر `/administration` می‌رود. این مسیر تنها نقطه ورود به هر سه ابزار است؛ گزینه قبلی Administration Workspace از Navigation → Administration حذف شده تا ورودی تکراری وجود نداشته باشد. سایر صفحات پویای مدیریتی می‌توانند همچنان در گروه Metadata-driven با عنوان Navigation → Administration نمایش داده شوند.
-
-آیکن سراسری Permission Management، گزینه Renderer Access از نوار ابزار صفحه پویا در `generic_page.vue` و میانبر مستقل مدیریت کامپاننت‌ها از Dashboard حذف شده‌اند. صفحه Workspace فقط برای کاربران احراز هویت‌شده قابل دسترسی است و هر API مدیریتی مجوز خود را مستقلاً در Backend بررسی می‌کند. مخفی کردن گزینه منو جایگزین کنترل دسترسی سمت سرور نیست. منوی کاربری با کلیک بیرون، کلید Escape یا تغییر مسیر بسته می‌شود.
-
-## مجوزهای لازم
-
-منوی کاربری مدیر سیستم زمانی نمایش داده می‌شود که کاربر حداقل یکی از قابلیت‌های زیر را داشته باشد. در داخل Workspace نیز فقط بخش‌های مجاز برای او نمایش داده می‌شوند:
-
-| قابلیت | مجوز لازم |
-|---|---|
-| Permission Management | مجوز فعال و معتبر `SECURITY.PERMISSION.GRANT`. اگر مجوز صفحه‌محور باشد، مدیریت به همان محدوده صفحه محدود است. |
-| Renderer Access Management | مجوز فعال و معتبر `SECURITY.PERMISSION.GRANT` برای صفحه مقصد یا مجوز Global تأییدشده. فهرست صفحات فقط شامل صفحات پویای واجد شرایط است. |
-| مشاهده External Component Management | دسترسی فعال در `t_page_usracc` برای `page_external_component_manager` با مقدار `c_page_view = TRUE`. |
-| تغییر محل استقرار کامپاننت‌های خارجی | همان دسترسی صفحه با هر دو مقدار `c_page_view = TRUE` و `c_page_update = TRUE`. |
-
-برای مدیریت بدون محدودیت Permission Management و Renderer در تمام صفحات واجد شرایط، باید مجوز `SECURITY.PERMISSION.GRANT` به‌صورت Global اعطا شود؛ یعنی `page_key = NULL` و `global_confirmed = TRUE`. مقدار NULL بدون تأیید صریح Global به معنی دسترسی سراسری نیست. مدیریت کامپاننت‌های خارجی مستقل از این مجوز است و همچنان به پرچم‌های دسترسی صفحه نیاز دارد.
-
-## بخش‌های فضای مدیریت
+سه کارت این دسته‌بندی به‌صورت مستقل بررسی می‌شوند:
 
 ۱. **Permission Management** — کامپاننت موجود `PermissionManager.vue` را باز می‌کند.
 
-۲. **Renderer Access Management** — مدیر ابتدا صفحه‌ای را از محدوده مجوز مؤثر خود انتخاب می‌کند و سپس `RendererAccessPanel.vue` باز می‌شود.
+۲. **Renderer Access Management** — امکان جستجو و انتخاب صفحه مجاز را فراهم می‌کند و سپس `RendererAccessPanel.vue` را باز می‌کند.
 
-۳. **External Component Management** — صفحه `/external-components` را باز می‌کند. کاربر دارای مجوز مشاهده می‌تواند تنظیمات را ببیند؛ کنترل‌های تغییر فقط با مجوز ویرایش فعال هستند.
+۳. **External Component Management** — صفحه `/external-components` را باز می‌کند.
 
-## جستجو و مدیریت فهرست‌های بزرگ
+فقط کارت‌هایی نمایش داده می‌شوند که مجوز قابلیت مربوط به آن‌ها مؤثر باشد و کنترل محدوده دسترسی نیز موفق شود. مسیر قدیمی `/administration` برای سازگاری به `/dashboard` هدایت می‌شود.
 
-- جستجوی کاربر در Permission Management از Endpoint سمت سرور و بر اساس نام یا ایمیل استفاده می‌کند.
-- جستجوی کاتالوگ مجوزها کد مجوز، عنوان ترجمه‌شده یا اصلی، نوع محدوده، Subsystem و Page Key را بررسی می‌کند.
-- جستجوی سوابق مجوز، کد و عنوان مجوز، محدوده و صفحه، اعطاکننده، لغوکننده و دلیل را برای کاربر انتخاب‌شده بررسی می‌کند.
-- انتخاب صفحه در Renderer Access بر اساس عنوان صفحه و Page Key قابل جستجو است.
-- جستجوی کاربران Renderer در Backend انجام می‌شود و نتایج در صفحه‌های ۵۰ کاربره ارائه می‌شوند. نام کامل، ایمیل و شناسه کاربر قابل جستجو هستند. تعداد کل نتایج نیز برگردانده می‌شود و کنترل محدوده مجوز پیش از ارائه داده‌ها انجام می‌گیرد.
-- در External Component Management جستجو بر اساس صفحه مقصد، کلید/Tag/توضیحات کامپاننت فعال و مشخصات Placement شامل کامپاننت، Slot، نوع و ترتیب انجام می‌شود.
+## مجوزهای مستقل قابلیت‌ها
 
-## تغییرات Backend و API
+| قابلیت داشبورد | مجوز لازم | محدودیت امنیتی تکمیلی |
+|---|---|---|
+| Permission Management | `SECURITY.PERMISSION.MANAGE` | برای عملیات اعطای مجوز، `SECURITY.PERMISSION.GRANT` نیز الزامی است و محدوده صفحه یا Global را تعیین می‌کند. |
+| Renderer Access Management | `RENDERER.ACCESS.MANAGE` | برای صفحه انتخاب‌شده، `SECURITY.PERMISSION.GRANT` نیز لازم است؛ مدیریت انواع Renderer به مجوز Global تأییدشده نیاز دارد. |
+| External Component Management | `EXTERNAL_COMPONENT.MANAGE` | دسترسی مشاهده فعال در `t_page_usracc` برای `page_external_component_manager` الزامی است؛ عملیات تغییر علاوه بر آن به `c_page_update = TRUE` نیاز دارد. |
 
-- `GET /renderer/admin/pages` فقط صفحاتی را برمی‌گرداند که در محدوده مجوز مؤثر `SECURITY.PERMISSION.GRANT` کاربر قرار دارند.
-- `GET /renderer/admin/access` پارامترهای `page_key`، `search`، `limit` و `offset` را می‌پذیرد. صفحه‌بندی ابتدا روی کاربران انجام می‌شود و سپس انواع Renderer به آن‌ها متصل می‌شوند.
-- `PUT /renderer/admin/access` کنترل دسترسی صفحه‌محور و ثبت Audit قبلی را حفظ می‌کند.
+این سه مجوز در کاتالوگ مجوزها مستقل از یکدیگر تعریف شده‌اند. تخصیص آن‌ها مطابق مدل مجوزدهی PULSAR می‌تواند سراسری یا محدود به صفحه باشد. مقدار NULL در `page_key` فقط همراه با `global_confirmed = TRUE` محدوده Global محسوب می‌شود.
 
-## مهاجرت ترجمه‌ها
+Migration زیر تعاریف مجوزها را ایجاد می‌کند و دسترسی مؤثر مدیران فعلی را حفظ می‌کند:
 
-پس از Pull شاخه، ابتدا Migration زیر را اجرا کن تا Schema مربوط به Navigation به‌روز شود و Action قدیمی Administration Workspace از منوی Navigation حذف شود؛ ورودی Workspace فقط در منوی کاربری مدیر سیستم باقی می‌ماند:
+`SQL/005_administration_workspace_permissions.sql`
 
-`SQL/navigation_metadata.sql`
+- محدوده مجوزهای مؤثر قبلی `SECURITY.PERMISSION.GRANT` برای دو قابلیت Permission Management و Renderer Access حفظ می‌شود.
+- دسترسی مشاهده فعال قبلی به صفحه External Component Manager به مجوز مستقل `EXTERNAL_COMPONENT.MANAGE` منتقل می‌شود.
 
-سپس Migration ترجمه‌ها را اجرا کن:
+این Migration محدوده دسترسی موجود را گسترش نمی‌دهد. پرچم‌های دسترسی صفحه‌ای External Component Manager همچنان جداگانه کنترل می‌شوند.
 
-`SQL/administration_navigation_translations.sql`
+## کنترل دسترسی API
 
-این فایل عناوین انگلیسی و فارسی فضای مدیریت و کنترل‌های جستجوی جدید را به‌روزرسانی می‌کند. این Migration هیچ مجوزی اعطا نمی‌کند.
+- APIهای کاتالوگ مجوز، صفحات قابل مدیریت، جستجوی کاربران، سوابق، اعطا، ویرایش و لغو مجوز به `SECURITY.PERMISSION.MANAGE` نیاز دارند. عملیات اعطا و تغییر مجوز همچنان کنترل محدوده `SECURITY.PERMISSION.GRANT` را نیز اعمال می‌کنند.
+- APIهای مدیریت Renderer به `RENDERER.ACCESS.MANAGE` نیاز دارند و کنترل محدوده صفحه‌ای/Global مجوز `SECURITY.PERMISSION.GRANT` را حفظ می‌کنند.
+- APIهای External Component Manager به `EXTERNAL_COMPONENT.MANAGE` نیاز دارند و کنترل مستقل مشاهده/ویرایش صفحه را نیز حفظ می‌کنند.
+
+نمایش یا عدم نمایش کارت‌ها فقط برای تجربه کاربری است؛ Backend هر قابلیت و محدوده امنیتی آن را مستقلاً بررسی می‌کند.
+
+## جستجو
+
+- Permission Management قابلیت‌های جستجوی سمت سرور کاربران، کاتالوگ مجوز و سوابق را حفظ می‌کند.
+- Renderer Access Management امکان جستجو بر اساس عنوان و کلید صفحه را پیش از بازکردن پنل مدیریت کاربران فراهم می‌کند.
+- External Component Management جستجوهای فعلی صفحه، کامپاننت و محل استقرار را حفظ می‌کند.
+
+## استقرار
+
+پس از Pull شاخه، از دیتابیس نسخه پشتیبان تهیه کن و Migration زیر را فقط یک بار اجرا کن:
+
+`SQL/005_administration_workspace_permissions.sql`
+
+پیش از اجرا، در همان Session دیتابیس، کاربر فعال استقرار و IP کلاینت را تنظیم کن:
+
+```sql
+SELECT set_config('pulsar.log_user', '<ACTIVE_PULSAR_USER_UUID>', FALSE);
+SELECT set_config('pulsar.log_ip', '<DEPLOYMENT_CLIENT_IP>', FALSE);
+```
+
+این Migration افزایشی است و مجوز `SECURITY.PERMISSION.GRANT` یا دسترسی‌های صفحه‌ای موجود را حذف نمی‌کند.
 
 ## وضعیت تأیید
 
-پیاده‌سازی در مخزن انجام شده است. ورودی منوی System Administrator و بررسی قابلیت‌های مدیریتی نیز اضافه شده‌اند. موارد زیر هنوز باید در محیط محلی بررسی شوند:
+تغییرات مخزن Commit شده‌اند؛ موارد زیر باید در محیط محلی بررسی شوند:
 
-- Pull و Build فرانت‌اند.
-- اجرای Migration ترجمه‌ها.
-- نمایش ورودی Administration Workspace در منوی System Administrator برای کاربر دارای حداقل یک قابلیت و عدم نمایش آن برای کاربر فاقد هر سه قابلیت.
-- بررسی بازشدن هر سه بخش و رعایت مجوزهای مربوطه.
-- آزمون جستجو و صفحه‌بندی با بیش از ۵۰ کاربر واجد شرایط.
-- بررسی جستجوی تعاریف مجوز، سوابق، صفحات، کامپاننت‌ها و Placementها.
+- Pull شاخه و Build فرانت‌اند.
+- اجرای Migration شماره ۰۰۵ فقط یک بار.
+- نمایش کارت‌های داشبورد متناسب با مجوزهای کاربر واردشده.
+- دریافت HTTP 403 از API هر قابلیت در صورت نبود مجوز مربوطه.
+- حفظ کنترل محدوده مجوزهای قبلی در Permission Management و Renderer.
+- حفظ کنترل مستقل مشاهده و ویرایش صفحه در External Component Manager.
 
 ## فایل‌های اصلی پیاده‌سازی
 
+- `frontend/src/pages/dashboard_page.vue`
 - `frontend/src/components/top_controls.vue`
-- `frontend/src/pages/administration_page.vue`
-- `frontend/src/components/navigation/NavigationSidebar.vue`
-- `frontend/src/components/navigation/NavigationGroup.vue`
-- `frontend/src/components/security/PermissionManager.vue`
-- `frontend/src/components/renderer/RendererAccessPanel.vue`
-- `frontend/src/pages/external_component_manager_page.vue`
+- `frontend/src/router/index.js`
+- `backend/general/permissions/routes.py`
 - `backend/renderer/routes.py`
-- `SQL/administration_navigation_translations.sql`
+- `backend/external_components/routes.py`
+- `backend/general/permissions/service.py`
+- `SQL/005_administration_workspace_permissions.sql`
