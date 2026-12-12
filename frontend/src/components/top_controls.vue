@@ -363,14 +363,14 @@ In collaboration with GPT4 Chat Assistant: Bahram
         </div>
 
         <!-- System Administrator User Menu -->
-        <div v-if="isAuthenticated" class="pulsar-user-menu relative">
+        <div class="pulsar-user-menu relative">
           <button
             type="button"
             class="pulsar-user-chip flex h-9 items-center gap-2 rounded-xl border border-border bg-panel px-2.5 text-label shadow-sm transition hover:border-focus disabled:cursor-default"
             :title="userEmail"
             :aria-haspopup="canAccessAdministrationWorkspace ? 'menu' : undefined"
             :aria-expanded="canAccessAdministrationWorkspace ? adminMenuOpen : undefined"
-            :disabled="!canAccessAdministrationWorkspace"
+            :disabled="!isAuthenticated || !canAccessAdministrationWorkspace"
             @click="toggleAdminMenu"
             @keydown.esc="adminMenuOpen = false"
           >
@@ -796,8 +796,12 @@ async function updateAdministrationMenuTitles() {
     translate('user_menu.system_administrator', language.value),
     translate('navigation.administration_workspace', language.value)
   ])
-  systemAdministratorTitle.value = administrator || 'System Administrator'
-  administrationWorkspaceTitle.value = workspace || 'Administration Workspace'
+  systemAdministratorTitle.value = administrator && administrator !== 'user_menu.system_administrator'
+    ? administrator
+    : 'System Administrator'
+  administrationWorkspaceTitle.value = workspace && workspace !== 'navigation.administration_workspace'
+    ? workspace
+    : 'Administration Workspace'
 }
 
 function toggleAdminMenu() {
