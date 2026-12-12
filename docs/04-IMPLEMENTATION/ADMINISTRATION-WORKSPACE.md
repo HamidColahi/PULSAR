@@ -6,16 +6,14 @@
 
 ## Navigation
 
-The **Administration Workspace** entry is added to the existing metadata-driven **Navigation → Administration** group for users who hold at least one of:
+The authenticated user chip in `top_controls.vue` exposes the **System Administrator** menu when the current user has at least one Administration capability:
 
 - An effective `SECURITY.PERMISSION.GRANT` permission.
 - Active view access to `page_external_component_manager`.
 
-The old global Permission Management icon in `top_controls.vue`, page-level Renderer Access action in `generic_page.vue`, and Dashboard external-component shortcut are removed. The three tools are reached from one Administration workspace at `/administration`.
+The menu contains one **Administration Workspace** action that routes to `/administration`. This is the single entry point for all three tools; the former Navigation → Administration workspace action is removed to avoid duplicate entry points. Other dynamic pages may continue to appear in the metadata-driven Navigation → Administration group.
 
-The page is an authenticated frontend route. Each management API continues to enforce its own server-side permission checks; hiding a navigation entry is not treated as an authorization boundary.
-
-The authenticated user chip in `top_controls.vue` also exposes a **System Administrator** menu when the current user has at least one Administration capability. Its single **Administration Workspace** action routes to `/administration`; it does not create separate entry points for the three tools. The menu closes on outside click, Escape, or route change.
+The old global Permission Management icon, page-level Renderer Access action in `generic_page.vue`, and Dashboard external-component shortcut remain removed. The page is an authenticated frontend route. Each management API continues to enforce its own server-side permission checks; hiding a menu entry is not treated as an authorization boundary. The user menu closes on outside click, Escape, or route change.
 
 ## Required permissions
 
@@ -53,7 +51,7 @@ For unrestricted Permission Management and Renderer administration across all el
 
 ## Translation migration
 
-After pulling the branch, run `SQL/navigation_metadata.sql` first. It adds the navigation-action metadata columns and registers the Administration Workspace action idempotently. Then run `SQL/administration_navigation_translations.sql` to upsert English and Persian labels for the workspace and search controls. Neither migration grants permissions.
+After pulling the branch, run `SQL/navigation_metadata.sql` first. It maintains the metadata-driven navigation schema and removes the former Administration Workspace navigation action, leaving the user menu as the only workspace entry point. Then run `SQL/administration_navigation_translations.sql` to upsert English and Persian labels for the workspace and search controls. Neither migration grants permissions.
 
 ## Verification status
 
