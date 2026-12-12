@@ -64,3 +64,58 @@ def test_global_grant_rejects_false_confirmation_even_with_valid_period():
             page_key=None,
             global_confirmed=False,
         )
+
+
+
+class _ScalarResult:
+    def __init__(self, value):
+        self.value = value
+
+    def scalar(self):
+        return self.value
+
+
+class _CaptureSession:
+    def __init__(self, value=True):
+        self.value = value
+        self.statement = None
+        self.parameters = None
+
+    async def execute(self, statement, parameters):
+        self.statement = str(statement)
+        self.parameters = parameters
+        return _ScalarResult(self.value)
+
+
+@pytest.mark.asyncio
+async def test_permission_resolver_requires_explicit_global_confirmation():
+    from general.permissions.service import has_permission
+
+    session = _CaptureSession(True)
+    result = await has_permission(
+        session,
+        str(uuid4()),
+        "SECURITY.PERMISSION.GRANT",
+        None,
+    )
+
+    assert result is True
+    assert "grant_row.global_confirmed IS TRUE" in session.statement
+    assert "grant_row.page_key IS NULL" in session.statement
+    assert session.parameters["page_key"] is None
+
+
+@pytest.mark.asyncio
+async def test_permission_resolver_passes_exact_page_context():
+    from general.permissions.service import has_permission
+
+    session = _CaptureSession(True)
+    await has_permission(
+        session,
+        str(uuid4()),
+        "GRID.BULK_DELETE",
+        "page_t_customer_grid",
+    )
+
+    assert "grant_row.page_key = CAST(:page_key AS TEXT)" in session.statement
+    assert session.parameters["page_key"] == "page_t_customer_grid"
