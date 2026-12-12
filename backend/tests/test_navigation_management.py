@@ -90,7 +90,7 @@ def test_navigation_state_is_limited_to_active_and_inactive():
 
 @pytest.mark.asyncio
 async def test_group_creation_requires_existing_parent_and_persists_metadata():
-    session = NavigationSession([ScalarResult(1), ScalarResult(42)])
+    session = NavigationSession([ScalarResult(True), ScalarResult(1), ScalarResult(42)])
     payload = NavigationGroupPayload(
         group_code="BUSINESS",
         title="Business",
