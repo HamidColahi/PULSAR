@@ -156,3 +156,38 @@ async def test_page_administrator_can_manage_only_matching_page_scope():
     assert session.parameters["target_page_key"] == "page_t_customer_grid"
     assert session.parameters["target_is_global"] is False
     assert "admin_grant.page_key = :target_page_key" in session.statement
+
+
+
+@pytest.mark.asyncio
+async def test_permission_resolver_joins_grants_by_numeric_permission_id():
+    from general.permissions.service import has_permission
+
+    session = _CaptureSession(True)
+    await has_permission(
+        session,
+        str(uuid4()),
+        "SECURITY.PERMISSION.GRANT",
+        None,
+    )
+
+    assert "permission_row.permission_id = grant_row.permission_id" in session.statement
+    assert "permission_row.permission_code = :permission_code" in session.statement
+    assert "grant_row.permission_code" not in session.statement
+
+
+@pytest.mark.asyncio
+async def test_grant_authority_joins_catalog_by_numeric_permission_id():
+    from general.permissions.service import require_grant_authority
+
+    session = _CaptureSession(True)
+    await require_grant_authority(
+        session,
+        str(uuid4()),
+        "page_t_customer_grid",
+        target_is_global=False,
+    )
+
+    assert "admin_permission.permission_id = admin_grant.permission_id" in session.statement
+    assert "admin_permission.permission_code = 'SECURITY.PERMISSION.GRANT'" in session.statement
+    assert "admin_grant.permission_code" not in session.statement
