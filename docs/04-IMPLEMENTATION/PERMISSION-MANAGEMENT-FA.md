@@ -137,7 +137,7 @@ UUID نمونه صرفاً نمایشی است و نباید به‌عنوان �
 
 ## ۷. Migration و انتقال داده‌ها
 
-فایل `SQL/003_permission_catalog_and_grant_scope.sql` را یک بار پس از `SQL/001_report_generator_security.sql` اجرا کنید. در نصب تازه، Seedهای به‌روزشده Grid، Function Onboarding و Colony باید پس از Migration 003 اجرا شوند. در نصب موجود، رکوردهای Seed که قبلاً ثبت شده‌اند نیز توسط Migration منتقل می‌شوند.
+فایل `SQL/003_permission_catalog_and_grant_scope.sql` را یک بار پس از `SQL/001_report_generator_security.sql` اجرا کنید. در نصب تازه، ابتدا Migration 003، سپس Migration 004 و بعد Seedهای به‌روزشده Grid، Function Onboarding و Colony اجرا شوند. در نصب موجود، رکوردهای Seed که قبلاً ثبت شده‌اند نیز توسط Migration منتقل می‌شوند.
 
 این Migration اقدامات زیر را انجام می‌دهد:
 
@@ -161,9 +161,9 @@ SELECT set_config('pulsar.log_ip', '<DEPLOYMENT_CLIENT_IP>', FALSE);
 
 از پایگاه داده Backup بگیرید و ابتدا Migration را روی یک نسخه بازیابی‌شده آزمایش کنید. این Migration برای اجرای مجدد روی ساختار جدید طراحی نشده است. در صورت بروز خطا، تراکنش کامل Rollback می‌شود.
 
-پس از Migration، در صورت نصب این قابلیت‌ها فایل‌های `SQL/grid_inline_edit_and_bulk_delete.sql`، `SQL/function_onboarding_permission.sql` و `SQL/colony_guidance_access.sql` را اجرا کنید و سپس از فایل Bootstrap به‌روزشده استفاده کنید. Bootstrap مدیر امنیتی اولیه باید بعد از Migration 003 اجرا شود.
+پس از Migration 004، در صورت نصب این قابلیت‌ها فایل‌های `SQL/grid_inline_edit_and_bulk_delete.sql`، `SQL/function_onboarding_permission.sql` و `SQL/colony_guidance_access.sql` را اجرا کنید و سپس از فایل Bootstrap به‌روزشده استفاده کنید. Bootstrap مدیر امنیتی اولیه باید بعد از Migration 003 اجرا شود.
 
-پس از Migration 003، فایل `SQL/004_permission_description_persian.sql` را یک بار اجرا کنید. این فایل ستون `permission_desc_fa` را اضافه می‌کند، توضیحات فارسی مجوزهای موجود را ثبت می‌کند و در صورت باقی‌ماندن هر مجوز بدون ترجمه، با خطا متوقف می‌شود. Seedهای به‌روزشده نیز توضیحات فارسی مجوزهای جدید را ثبت می‌کنند.\n\n## ۸. مسیر معماری
+پس از Migration 003، فایل `SQL/004_permission_description_persian.sql` را یک بار اجرا کنید و سپس Seedهای به‌روزشده Grid، Function Onboarding و Colony را اجرا کنید. این Migration ستون `permission_desc_fa` را اضافه می‌کند، توضیحات فارسی مجوزهای موجود را ثبت می‌کند و در صورت باقی‌ماندن هر مجوز بدون ترجمه، با خطا متوقف می‌شود. Seedهای به‌روزشده به Migrationهای 003 و 004 نیاز دارند و توضیحات فارسی مجوزهای جدید را نیز ثبت می‌کنند.\n\n## ۸. مسیر معماری
 
 ```text
 PermissionManager.vue
