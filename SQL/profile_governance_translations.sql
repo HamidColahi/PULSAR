@@ -67,5 +67,15 @@ VALUES
     ('profile.governance.menu_notice', 'fa', 'این عملیات فقط یک درخواست ثبت می‌کند. مدیر سیستم تجاری درباره تغییر منو و مجوز تصمیم می‌گیرد و آن را اعمال می‌کند.'),
     ('onboarding.manage_profile', 'en', 'Profile administration'),
     ('onboarding.manage_profile', 'fa', 'مدیریت پروفایل')
+    ('profile.governance.loading', 'en', 'Loading...'),
+    ('profile.governance.loading', 'fa', 'در حال بارگذاری...'),
+    ('profile.governance.select_member', 'en', 'Select member'),
+    ('profile.governance.select_member', 'fa', 'انتخاب عضو'),
+    ('profile.governance.appoint_error', 'en', 'Unable to appoint administrator.'),
+    ('profile.governance.appoint_error', 'fa', 'انتصاب ادمین انجام نشد.'),
+    ('profile.governance.remove_error', 'en', 'Unable to remove administrator.'),
+    ('profile.governance.remove_error', 'fa', 'حذف نقش ادمین انجام نشد.'),
+    ('profile.governance.submit_error', 'en', 'Unable to submit access request.'),
+    ('profile.governance.submit_error', 'fa', 'ثبت درخواست دسترسی انجام نشد.'),
 ON CONFLICT (item_code, language_code)
 DO UPDATE SET translated_text = EXCLUDED.translated_text;
