@@ -17,7 +17,6 @@ DECLARE
     v_initial_admin_user UUID := '<INITIAL_ADMIN_USER_UUID>'::UUID;
     v_deployment_actor_user UUID := '<DEPLOYMENT_ACTOR_USER_UUID>'::UUID;
     v_deployment_client_ip TEXT := '<DEPLOYMENT_CLIENT_IP>';
-    v_permission_id BIGINT;
 BEGIN
     IF NOT EXISTS (
         SELECT 1
@@ -43,18 +42,13 @@ BEGIN
 
     PERFORM v_deployment_client_ip::INET;
 
-    SELECT permission_id
-    INTO v_permission_id
-    FROM pulsar.t_permission
-    WHERE permission_code = 'SECURITY.PERMISSION.GRANT'
-      AND scope_type = 'SYSTEM'
-      AND scope_key IS NULL
-      AND page_key IS NULL
-      AND is_active IS TRUE
-    LIMIT 1;
-
-    IF v_permission_id IS NULL THEN
-        RAISE EXCEPTION 'System permission definition SECURITY.PERMISSION.GRANT was not found.';
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pulsar.t_permission
+        WHERE permission_code = 'SECURITY.PERMISSION.GRANT'
+          AND is_active IS TRUE
+    ) THEN
+        RAISE EXCEPTION 'Permission definition SECURITY.PERMISSION.GRANT was not found.';
     END IF;
 
     PERFORM set_config(
@@ -73,19 +67,19 @@ BEGIN
         SELECT 1
         FROM pulsar.t_permit_usracc
         WHERE c_user_id = v_initial_admin_user
-          AND permission_id = v_permission_id
+          AND permission_code = 'SECURITY.PERMISSION.GRANT'
+          AND page_key IS NULL
+          AND global_confirmed IS TRUE
           AND is_active IS TRUE
           AND valid_from <= CURRENT_TIMESTAMP
-          AND (
-                valid_until IS NULL
-                OR CURRENT_TIMESTAMP < valid_until
-          )
+          AND (valid_until IS NULL OR CURRENT_TIMESTAMP < valid_until)
     ) THEN
         INSERT INTO pulsar.t_permit_usracc
         (
             c_user_id,
-            permission_id,
             permission_code,
+            page_key,
+            global_confirmed,
             valid_from,
             valid_until,
             is_active,
@@ -96,14 +90,15 @@ BEGIN
         VALUES
         (
             v_initial_admin_user,
-            v_permission_id,
             'SECURITY.PERMISSION.GRANT',
+            NULL,
+            TRUE,
             CURRENT_TIMESTAMP,
             NULL,
             TRUE,
             v_deployment_actor_user,
             CURRENT_TIMESTAMP,
-            'Initial trusted system security administrator bootstrap'
+            'Initial trusted system security administrator bootstrap; explicit global confirmation'
         );
     END IF;
 END;
