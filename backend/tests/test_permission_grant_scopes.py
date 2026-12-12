@@ -119,3 +119,40 @@ async def test_permission_resolver_passes_exact_page_context():
 
     assert "grant_row.page_key = CAST(:page_key AS TEXT)" in session.statement
     assert session.parameters["page_key"] == "page_t_customer_grid"
+
+
+@pytest.mark.asyncio
+async def test_page_administrator_cannot_manage_global_scope():
+    from fastapi import HTTPException
+
+    from general.permissions.service import require_grant_authority
+
+    session = _CaptureSession(False)
+    with pytest.raises(HTTPException) as error:
+        await require_grant_authority(
+            session,
+            str(uuid4()),
+            None,
+            target_is_global=True,
+        )
+
+    assert error.value.status_code == 403
+    assert session.parameters["target_page_key"] is None
+    assert session.parameters["target_is_global"] is True
+
+
+@pytest.mark.asyncio
+async def test_page_administrator_can_manage_only_matching_page_scope():
+    from general.permissions.service import require_grant_authority
+
+    session = _CaptureSession(True)
+    await require_grant_authority(
+        session,
+        str(uuid4()),
+        "page_t_customer_grid",
+        target_is_global=False,
+    )
+
+    assert session.parameters["target_page_key"] == "page_t_customer_grid"
+    assert session.parameters["target_is_global"] is False
+    assert "admin_grant.page_key = :target_page_key" in session.statement
