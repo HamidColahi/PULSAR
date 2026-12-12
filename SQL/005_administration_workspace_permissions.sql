@@ -187,11 +187,6 @@ VALUES
     ('administration.selectPage', 'fa', 'انتخاب صفحه'),
     ('administration.manageRendererAccess', 'en', 'Manage Renderer Access'),
     ('administration.manageRendererAccess', 'fa', 'مدیریت دسترسی Renderer'),
-    ('administration.permissionCapability', 'fa', 'مدیریت تعاریف مجوزها و تخصیص آن‌ها به کاربران.'),
-    ('administration.rendererCapability', 'en', 'Manage Renderer access for authorized pages.'),
-    ('administration.rendererCapability', 'fa', 'مدیریت دسترسی Renderer برای صفحات مجاز.'),
-    ('administration.externalCapability', 'en', 'Manage external component definitions and placements.'),
-    ('administration.externalCapability', 'fa', 'مدیریت تعاریف و محل استقرار کامپاننت‌های خارجی.'),
     ('administration.open', 'en', 'Open'),
     ('administration.open', 'fa', 'باز کردن')
 ON CONFLICT (item_code, language_code)
