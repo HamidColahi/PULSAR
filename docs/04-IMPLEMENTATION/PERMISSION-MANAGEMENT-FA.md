@@ -163,7 +163,9 @@ SELECT set_config('pulsar.log_ip', '<DEPLOYMENT_CLIENT_IP>', FALSE);
 
 پس از Migration 004، در صورت نصب این قابلیت‌ها فایل‌های `SQL/grid_inline_edit_and_bulk_delete.sql`، `SQL/function_onboarding_permission.sql` و `SQL/colony_guidance_access.sql` را اجرا کنید و سپس از فایل Bootstrap به‌روزشده استفاده کنید. Bootstrap مدیر امنیتی اولیه باید بعد از Migration 003 اجرا شود.
 
-پس از Migration 003، فایل `SQL/004_permission_description_persian.sql` را یک بار اجرا کنید و سپس Seedهای به‌روزشده Grid، Function Onboarding و Colony را اجرا کنید. این Migration ستون `permission_desc_fa` را اضافه می‌کند، توضیحات فارسی مجوزهای موجود را ثبت می‌کند و در صورت باقی‌ماندن هر مجوز بدون ترجمه، با خطا متوقف می‌شود. Seedهای به‌روزشده به Migrationهای 003 و 004 نیاز دارند و توضیحات فارسی مجوزهای جدید را نیز ثبت می‌کنند.\n\n## ۸. مسیر معماری
+پس از Migration 003، فایل `SQL/004_permission_description_persian.sql` را یک بار اجرا کنید و سپس Seedهای به‌روزشده Grid، Function Onboarding و Colony را اجرا کنید. این Migration ستون `permission_desc_fa` را اضافه می‌کند، توضیحات فارسی مجوزهای موجود را ثبت می‌کند و در صورت باقی‌ماندن هر مجوز بدون ترجمه، با خطا متوقف می‌شود. Seedهای به‌روزشده به Migrationهای 003 و 004 نیاز دارند و توضیحات فارسی مجوزهای جدید را نیز ثبت می‌کنند.
+
+## ۸. مسیر معماری
 
 ```text
 PermissionManager.vue
