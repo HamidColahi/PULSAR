@@ -25,6 +25,3 @@ VALUES
     ('onboarding.menu.governance', 'fa', 'مدیریت منوها و مجوز صفحات فقط بر عهده مدیر سیستم تجاری است. شما می‌توانید درخواست ثبت کنید، اما امکان ویرایش منوی کاربران را ندارید.')
 ON CONFLICT (item_code, language_code)
 DO UPDATE SET translated_text = EXCLUDED.translated_text;
-
-COMMENT ON TABLE pulsar.translation_dictionary IS
-    'Translation dictionary used by metadata-driven UI and onboarding workspace.';
