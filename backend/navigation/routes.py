@@ -630,8 +630,9 @@ async def update_navigation_group(
     existing_code = protected_group.scalar()
     if existing_code is None:
         raise HTTPException(status_code=404, detail="Navigation group was not found.")
-    if str(existing_code).upper() == "GENERAL" and payload.group_code.strip().upper() != "GENERAL":
-        raise HTTPException(status_code=409, detail="The GENERAL fallback group code is reserved.")
+    if str(existing_code).upper() == "GENERAL":
+        if payload.group_code.strip().upper() != "GENERAL" or payload.parent_group_id is not None or payload.state != "active":
+            raise HTTPException(status_code=409, detail="The GENERAL fallback group must remain active, root-level, and retain its reserved code.")
     state = _validate_navigation_state(payload.state)
     if state == "inactive":
         active_usage = await session.execute(
@@ -754,7 +755,7 @@ async def create_navigation_item(
     if page_result.scalar() is None:
         raise HTTPException(status_code=404, detail="Dynamic page was not found.")
     group_result = await session.execute(
-        text("SELECT 1 FROM pulsar.t_navigation_group WHERE c_group_id = :group_id"),
+        text("SELECT 1 FROM pulsar.t_navigation_group WHERE c_group_id = :group_id AND c_state = 'active'"),
         {"group_id": payload.group_id},
     )
     if group_result.scalar() is None:
