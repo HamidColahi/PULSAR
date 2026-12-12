@@ -9,6 +9,9 @@ ALTER TABLE pulsar.components_config
 COMMENT ON COLUMN pulsar.components_config.grid_editable
     IS 'Allows direct editing of this field in the Grid when the user has page UPDATE access; is_readonly must be false.';
 
+COMMENT ON COLUMN pulsar.components_config.grid_editable
+    IS 'Allows direct editing of this field in the Grid when the user has page UPDATE access; is_readonly must be false.';
+
 -- Register one page-scoped permission for each dynamic page.
 INSERT INTO pulsar.t_permission
 (
