@@ -28,6 +28,7 @@ const externalComponentsError = ref(null)
 const administrationPermissions = ref(new Set())
 const hasPermissionGrantAuthority = ref(false)
 const rendererAdminPages = ref([])
+const rendererAdminError = ref('')
 const canManageExternalComponents = ref(false)
 const rendererPageSearch = ref('')
 const selectedRendererPageKey = ref('')
@@ -37,7 +38,7 @@ const specialPages = computed(() =>
   flattenGroups(navigation.value.groups || []).filter(item => item?.route_path)
 )
 const canManagePermissions = computed(() => administrationPermissions.value.has('SECURITY.PERMISSION.MANAGE') && hasPermissionGrantAuthority.value)
-const canManageRenderer = computed(() => administrationPermissions.value.has('RENDERER.ACCESS.MANAGE') && rendererAdminPages.value.length > 0)
+const canManageRenderer = computed(() => administrationPermissions.value.has('RENDERER.ACCESS.MANAGE'))
 const canManageExternalComponentWorkspace = computed(() => administrationPermissions.value.has('EXTERNAL_COMPONENT.MANAGE') && canManageExternalComponents.value)
 const hasAdministrationWorkspace = computed(() => canManagePermissions.value || canManageRenderer.value || canManageExternalComponentWorkspace.value)
 const filteredRendererPages = computed(() => {
@@ -69,16 +70,21 @@ async function loadAdministrationCapabilities() {
         .map(grant => grant.permission_code)
     )
 
-    const [rendererResponse, externalResponse] = await Promise.all([
+    const [rendererResult, externalResponse] = await Promise.all([
       administrationPermissions.value.has('RENDERER.ACCESS.MANAGE')
-        ? axios.get('/renderer/admin/pages').catch(() => ({ data: [] }))
-        : Promise.resolve({ data: [] }),
+        ? axios.get('/renderer/admin/pages').then(response => ({ response })).catch(error => ({ error }))
+        : Promise.resolve({ response: { data: [] } }),
       administrationPermissions.value.has('EXTERNAL_COMPONENT.MANAGE')
         ? axios.get('/external-components/manager/access').catch(() => ({ data: { can_view: false } }))
         : Promise.resolve({ data: { can_view: false } })
     ])
 
-    rendererAdminPages.value = Array.isArray(rendererResponse.data) ? rendererResponse.data : []
+    rendererAdminPages.value = Array.isArray(rendererResult.response?.data)
+      ? rendererResult.response.data
+      : []
+    rendererAdminError.value = rendererResult.error
+      ? (rendererResult.error?.response?.data?.detail || 'Renderer administration pages could not be loaded.')
+      : ''
     canManageExternalComponents.value = externalResponse.data?.can_view === true
     if (selectedRendererPageKey.value && !rendererAdminPages.value.some(page => page.page_key === selectedRendererPageKey.value)) {
       selectedRendererPageKey.value = ''
@@ -121,7 +127,7 @@ const uiKeys = [
   'administration.renderer', 'administration.rendererCapability',
   'administration.externalComponents', 'administration.externalCapability',
   'administration.open', 'administration.searchPages', 'administration.selectPage',
-  'administration.manageRendererAccess',
+  'administration.manageRendererAccess', 'administration.rendererNoPages',
   'onboarding.workspace.title', 'onboarding.workspace.subtitle',
   'onboarding.personal_identity', 'onboarding.personal_identity.description',
   'onboarding.my_profile', 'onboarding.profile_admin.description',
@@ -277,7 +283,13 @@ loadAdministrationCapabilities()
           <article v-if="canManageRenderer" class="rounded-xl border border-border bg-panel/60 p-4">
             <h4 class="text-sm font-semibold text-label">{{ t('administration.renderer', 'Renderer Access Management') }}</h4>
             <p class="mt-2 min-h-10 text-xs text-muted">{{ t('administration.rendererCapability', 'Manage Renderer access for authorized pages.') }}</p>
-            <div class="mt-3 space-y-2">
+            <div v-if="rendererAdminError" class="mt-3 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/20 dark:text-rose-300" role="status">
+              {{ rendererAdminError }}
+            </div>
+            <p v-else-if="!rendererAdminPages.length" class="mt-3 text-xs text-muted">
+              {{ t('administration.rendererNoPages', 'No pages are currently available within your Renderer administration scope.') }}
+            </p>
+            <div v-else class="mt-3 space-y-2">
               <input v-model="rendererPageSearch" type="search" class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label" :placeholder="t('administration.searchPages', 'Search pages...')" />
               <select v-model="selectedRendererPageKey" class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label">
                 <option value="">{{ t('administration.selectPage', 'Select a page') }}</option>
