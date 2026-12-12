@@ -1973,6 +1973,8 @@ def create_component_data_router(
 
         if isinstance(column.type, LargeBinary):
             raise HTTPException(status_code=422, detail="Binary fields cannot be edited inline.")
+        if getattr(column, "computed", None) is not None or getattr(column, "identity", None) is not None:
+            raise HTTPException(status_code=403, detail="Generated fields cannot be edited inline.")
 
         try:
             value = _convert_value_for_column(column, payload.get("value"))
@@ -2041,6 +2043,26 @@ def create_component_data_router(
         page_key = request.query_params.get("page_key")
         if not page_key:
             raise HTTPException(status_code=400, detail="page_key is required.")
+
+        component_access = await session.execute(
+            sql_text("""
+                SELECT 1
+                FROM pulsar.dynamic_components
+                WHERE component_name = :component_name
+                  AND page_key = :page_key
+                  AND field_mode = 'list'
+                LIMIT 1
+            """),
+            {
+                "component_name": component_name,
+                "page_key": page_key,
+            },
+        )
+        if component_access.scalar_one_or_none() is None:
+            raise HTTPException(
+                status_code=403,
+                detail="The Grid component is not registered on this page.",
+            )
 
         page_access = await require_page_view_access(
             session,
