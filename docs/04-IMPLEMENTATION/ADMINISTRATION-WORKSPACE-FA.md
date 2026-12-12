@@ -15,6 +15,21 @@
 
 این صفحه فقط به کاربران احراز هویت‌شده ارائه می‌شود. هر API مدیریتی همچنان مجوزهای خود را در Backend بررسی می‌کند؛ مخفی کردن گزینه منو جایگزین کنترل دسترسی سمت سرور نیست.
 
+در منوی کاربری واقع در `top_controls.vue` نیز برای کاربری که حداقل به یکی از قابلیت‌های مدیریتی دسترسی داشته باشد، منوی **System Administrator** نمایش داده می‌شود. این منو فقط یک گزینه **Administration Workspace** دارد و به مسیر `/administration` می‌رود؛ برای سه ابزار مدیریتی مسیرهای ورودی جداگانه ایجاد نمی‌کند. منو با کلیک بیرون، کلید Escape یا تغییر مسیر بسته می‌شود.
+
+## مجوزهای لازم
+
+منوی کاربری مدیر سیستم زمانی نمایش داده می‌شود که کاربر حداقل یکی از قابلیت‌های زیر را داشته باشد. در داخل Workspace نیز فقط بخش‌های مجاز برای او نمایش داده می‌شوند:
+
+| قابلیت | مجوز لازم |
+|---|---|
+| Permission Management | مجوز فعال و معتبر `SECURITY.PERMISSION.GRANT`. اگر مجوز صفحه‌محور باشد، مدیریت به همان محدوده صفحه محدود است. |
+| Renderer Access Management | مجوز فعال و معتبر `SECURITY.PERMISSION.GRANT` برای صفحه مقصد یا مجوز Global تأییدشده. فهرست صفحات فقط شامل صفحات پویای واجد شرایط است. |
+| مشاهده External Component Management | دسترسی فعال در `t_page_usracc` برای `page_external_component_manager` با مقدار `c_page_view = TRUE`. |
+| تغییر محل استقرار کامپاننت‌های خارجی | همان دسترسی صفحه با هر دو مقدار `c_page_view = TRUE` و `c_page_update = TRUE`. |
+
+برای مدیریت بدون محدودیت Permission Management و Renderer در تمام صفحات واجد شرایط، باید مجوز `SECURITY.PERMISSION.GRANT` به‌صورت Global اعطا شود؛ یعنی `page_key = NULL` و `global_confirmed = TRUE`. مقدار NULL بدون تأیید صریح Global به معنی دسترسی سراسری نیست. مدیریت کامپاننت‌های خارجی مستقل از این مجوز است و همچنان به پرچم‌های دسترسی صفحه نیاز دارد.
+
 ## بخش‌های فضای مدیریت
 
 ۱. **Permission Management** — کامپاننت موجود `PermissionManager.vue` را باز می‌کند.
@@ -52,17 +67,18 @@
 
 ## وضعیت تأیید
 
-پیاده‌سازی در مخزن انجام شده است. موارد زیر هنوز باید در محیط محلی بررسی شوند:
+پیاده‌سازی در مخزن انجام شده است. ورودی منوی System Administrator و بررسی قابلیت‌های مدیریتی نیز اضافه شده‌اند. موارد زیر هنوز باید در محیط محلی بررسی شوند:
 
 - Pull و Build فرانت‌اند.
 - اجرای Migration ترجمه‌ها.
-- نمایش Administration برای کاربر مجاز و عدم نمایش آن برای کاربر غیرمجاز.
+- نمایش ورودی Administration Workspace در منوی System Administrator برای کاربر دارای حداقل یک قابلیت و عدم نمایش آن برای کاربر فاقد هر سه قابلیت.
 - بررسی بازشدن هر سه بخش و رعایت مجوزهای مربوطه.
 - آزمون جستجو و صفحه‌بندی با بیش از ۵۰ کاربر واجد شرایط.
 - بررسی جستجوی تعاریف مجوز، سوابق، صفحات، کامپاننت‌ها و Placementها.
 
 ## فایل‌های اصلی پیاده‌سازی
 
+- `frontend/src/components/top_controls.vue`
 - `frontend/src/pages/administration_page.vue`
 - `frontend/src/components/navigation/NavigationSidebar.vue`
 - `frontend/src/components/navigation/NavigationGroup.vue`
