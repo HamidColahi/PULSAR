@@ -32,7 +32,7 @@ const translationKeys = [
   'profile.search.title', 'profile.search.subtitle', 'profile.search.query',
   'profile.search.field', 'profile.search.operator', 'profile.search.value',
   'profile.search.add_filter', 'profile.search.run', 'profile.search.clear',
-  'profile.search.export', 'profile.search.filters', 'profile.search.results',
+  'profile.search.export', 'profile.search.export_success', 'profile.search.sort_by', 'profile.search.sort_order', 'profile.search.filters', 'profile.search.results',
   'profile.search.no_results', 'profile.search.loading', 'profile.search.exporting',
   'profile.search.profile', 'profile.search.account', 'profile.search.email',
   'profile.search.type', 'profile.search.documents', 'profile.search.verified',
@@ -55,7 +55,6 @@ function t(key, fallback) {
   return value && value !== key ? value : fallback
 }
 
-const selectedFieldInfo = computed(() => fields.value.find(item => item.key === selectedField.value))
 const availableOperators = computed(() => {
   if (selectedField.value === 'user_active') return ['is_true', 'is_false']
   return ['contains', 'eq']
@@ -129,7 +128,7 @@ async function exportReport() {
     link.click()
     link.remove()
     window.URL.revokeObjectURL(url)
-    successMessage.value = t('profile.search.export', 'Report exported successfully.')
+    successMessage.value = t('profile.search.export_success', 'Report exported successfully.')
   } catch (error) {
     errorMessage.value = error?.response?.data?.detail || t('profile.search.export_error', 'Unable to export the report.')
   } finally {
@@ -229,7 +228,7 @@ watch(language, loadTranslations)
         <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap gap-2">
             <label class="text-xs text-muted">
-              {{ t('profile.search.results', 'Sort by') }}
+              {{ t('profile.search.sort_by', 'Sort by') }}
               <select v-model="sortBy" class="pulsar-field mt-1 min-w-[150px]">
                 <option value="profile_title">Profile</option>
                 <option value="profile_type">Profile type</option>
@@ -239,7 +238,7 @@ watch(language, loadTranslations)
               </select>
             </label>
             <label class="text-xs text-muted">
-              {{ t('profile.search.operator', 'Order') }}
+              {{ t('profile.search.sort_order', 'Order') }}
               <select v-model="sortDirection" class="pulsar-field mt-1">
                 <option value="asc">Ascending</option>
                 <option value="desc">Descending</option>
