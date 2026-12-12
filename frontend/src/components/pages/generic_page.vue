@@ -168,7 +168,12 @@
               :page-key="props.pageTitleKey"
               :auto-retrieve="autoRetrieve"
               :has-retrieved="gridHasRetrieved"
+              :can-inline-edit="props.c_page_update && !reportGeneratorEnabled"
+              :can-bulk-delete="canBulkDelete && props.c_page_delete && !reportGeneratorEnabled"
+              :page-key="props.pageTitleKey"
+              :scope-params="gridScopeParams"
               @row-selected="handleRowSelected"
+              @bulk-deleted="handleBulkDeleted"
               @auto-retrieve-ready="handleAutoRetrieveReady"
               @update:auto-retrieve="handleAutoRetrieveChange"
               @filters-change="handleGridFiltersChange"
@@ -711,6 +716,8 @@ function resetPanelFunction() {
 
 const navigationRecord = ref(null)
 const canManageFunctionOnboarding = ref(false)
+const canBulkDelete = ref(false)
+const gridScopeParams = ref({})
 const functionOnboardingOpen = ref(false)
 const functionOnboardingTitle = ref('Function Onboarding')
 
@@ -723,15 +730,24 @@ async function loadFunctionOnboardingTitle() {
 
 async function loadPageFeaturePermissions() {
   canManageFunctionOnboarding.value = false
+  canBulkDelete.value = false
 
   try {
     const response = await axios.get('/permissions/me')
-    canManageFunctionOnboarding.value = (response.data || []).some(grant =>
+    const grants = response.data || []
+    canManageFunctionOnboarding.value = grants.some(grant =>
       grant.permission_code === 'FUNCTION.ONBOARDING.MANAGE' &&
+      grant.is_effective === true
+    )
+    canBulkDelete.value = grants.some(grant =>
+      grant.permission_code === 'GRID.BULK_DELETE' &&
+      grant.page_key === props.pageTitleKey &&
+      grant.scope_type === 'PAGE' &&
       grant.is_effective === true
     )
   } catch (err) {
     canManageFunctionOnboarding.value = false
+    canBulkDelete.value = false
     console.warn('generic_page: page feature permissions could not be resolved', err)
   }
 }
@@ -1119,6 +1135,7 @@ async function loadRecords(options = {}) {
       ? { grid_search: JSON.stringify(searchFilters) }
       : {})
   }
+  gridScopeParams.value = { ...finalQuery }
 
   try {
     const result = await loadGridData({
@@ -1228,6 +1245,15 @@ async function refreshGridAfterMutation() {
   } else {
     clearGridRecords()
   }
+}
+
+
+async function handleBulkDeleted(result = {}) {
+  selectedRecord.value = null
+  gridSelectedRecord.value = null
+  gridSelectedId.value = null
+  selectedId.value = null
+  await refreshGridAfterMutation()
 }
 
 async function resolveRecordIdentity(
