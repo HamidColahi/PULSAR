@@ -1,6 +1,6 @@
 # Profile Identity, Membership, and Access Governance
 
-**Status:** Foundation migration, transaction-safe registration, profile administrator APIs, profile access-request APIs, authenticated workspace context, and initial dashboard workspace panel committed. Personal/profile data CRUD screens, support authorization tests, and local integration verification remain pending.
+**Status:** Foundation migration, transaction-safe registration, profile administrator APIs, profile access-request APIs, authenticated workspace context, dashboard workspace panel, profile governance page, and initial self-service full-name editor committed. Extended personal identity and profile data CRUD, support authorization tests, and local integration verification remain pending.
 **Implementation branch:** `feature/colony-deterministic-guidance`
 **Database migration:** `SQL/profile_identity_access_foundation.sql`
 
@@ -65,7 +65,7 @@ A request may also be cancelled while it is still pending. Approval is not itsel
 
 Only active profile owners/administrators may create and view requests for their profile. The API also supports member listing, administrator appointment/removal, a commercial-system review inbox, and review status changes. Only the commercial system administrator may review or fulfill requests. Fulfillment is rejected unless the requested page flags or permission are already effective for the target user. All endpoints derive the actor from the authenticated JWT; client-supplied actor IDs are never trusted.
 
-Backend implementation: `backend/general/user/routes/profile_governance.py`, registered in `backend/main.py`. System review currently uses the existing system-scoped `SECURITY.PERMISSION.GRANT` authority. Profile administration does not confer this authority. The dashboard workspace context endpoint is `GET /profile/workspace`.
+Backend implementation: `backend/general/user/routes/profile_governance.py`, registered in `backend/main.py`. System review currently uses the existing system-scoped `SECURITY.PERMISSION.GRANT` authority. Profile administration does not confer this authority. The dashboard workspace context endpoint is `GET /profile/workspace`. Personal identity updates are handled by `PATCH /profile/identity`; the first delivered field is `c_user_full_name`, scoped strictly to the authenticated user. Profile administrator UI is `frontend/src/pages/profile_governance_page.vue`, and personal identity UI is `frontend/src/views/profile.vue`.
 
 ## 5. Profile and personal identity separation
 
@@ -116,3 +116,8 @@ The foundation migration and backend changes are committed to the implementation
 ## 10. Dashboard launch-page restriction
 
 The dashboard may expose a dynamic page link only when `pulsar.get_page_type(page_key) IN ('O', 'RG')`. This applies to navigation groups, action links, favorites, and recent pages. Intermediate pages must not appear as dashboard links, even if a direct page-view grant or navigation metadata exists. The backend applies the rule in `backend/navigation/routes.py`; the dashboard frontend receives an already-filtered page set. This restriction does not replace runtime page authorization.
+
+
+## 11. Current onboarding scope
+
+The first usable onboarding slice now exposes the user's account identity and profile role on the dashboard. A user can edit their own full name. An active profile OWNER/ADMIN can manage profile ADMIN memberships and submit/track access requests. Addresses, contact methods, personal/profile images, licenses, legal documents, full profile detail editing, and the commercial-system request inbox UI remain future implementation work. The API authorization checks are server-side; UI visibility is not the security boundary.
