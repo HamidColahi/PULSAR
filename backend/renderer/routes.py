@@ -273,6 +273,22 @@ async def list_renderer_admin_pages(
                             OR grant_row.page_key = dp.page_key
                       )
               )
+              AND EXISTS (
+                    SELECT 1
+                    FROM pulsar.t_permit_usracc capability_grant
+                    INNER JOIN pulsar.t_permission capability_permission
+                        ON capability_permission.permission_code = capability_grant.permission_code
+                    WHERE capability_grant.c_user_id = :user_id
+                      AND capability_grant.permission_code = 'RENDERER.ACCESS.MANAGE'
+                      AND capability_permission.is_active IS TRUE
+                      AND capability_grant.is_active IS TRUE
+                      AND capability_grant.valid_from <= CURRENT_TIMESTAMP
+                      AND (capability_grant.valid_until IS NULL OR CURRENT_TIMESTAMP < capability_grant.valid_until)
+                      AND (
+                            (capability_grant.page_key IS NULL AND capability_grant.global_confirmed IS TRUE)
+                            OR capability_grant.page_key = dp.page_key
+                      )
+              )
             ORDER BY page_title, dp.page_key
             """
         ),
@@ -291,6 +307,9 @@ async def list_renderer_access(
     session: AsyncSession = Depends(get_audited_session),
 ):
     """Return a searchable, paginated Renderer grant list for one authorized page."""
+    await require_permission(
+        session, str(current_user.id), "RENDERER.ACCESS.MANAGE", page_key
+    )
     await require_permission(
         session, str(current_user.id), "SECURITY.PERMISSION.GRANT", page_key
     )
@@ -398,6 +417,9 @@ async def update_renderer_access(
     """Grant or revoke one Renderer format for a user/page pair."""
     user_id = str(current_user.id)
     await require_permission(
+        session, user_id, "RENDERER.ACCESS.MANAGE", payload.page_key
+    )
+    await require_permission(
         session, user_id, "SECURITY.PERMISSION.GRANT", payload.page_key
     )
     page_result = await session.execute(
@@ -492,6 +514,9 @@ async def update_renderer_type_state(
 ):
     """Enable or disable a registered Renderer handler."""
     user_id = str(current_user.id)
+    await require_permission(
+        session, user_id, "RENDERER.ACCESS.MANAGE", None
+    )
     await require_permission(
         session, user_id, "SECURITY.PERMISSION.GRANT", None
     )
