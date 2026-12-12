@@ -204,6 +204,16 @@ USING ranked
 WHERE ranked.permission_id = permission_row.permission_id
   AND ranked.row_number > 1;
 
+-- Report page enablement is governed by t_report_page_config, not catalog activation.
+UPDATE pulsar.t_permission
+SET is_active = TRUE
+WHERE permission_code IN (
+    'REPORT.PUBLIC.PUBLISH',
+    'REPORT.DESIGN.DELETE',
+    'REPORT.FILTER.ADVANCED',
+    'REPORT.FILTER.SQL'
+);
+
 DROP INDEX IF EXISTS pulsar.t_permission_code_scope_uq;
 DROP INDEX IF EXISTS pulsar.t_permission_page_idx;
 
@@ -294,7 +304,11 @@ VALUES
     'Write restricted WHERE predicates using searchable fields of the current Grid within the granted page scope.',
     TRUE
 )
-ON CONFLICT (permission_code) DO NOTHING;
+ON CONFLICT (permission_code)
+DO UPDATE SET
+    is_active = TRUE,
+    permission_title = EXCLUDED.permission_title,
+    permission_desc = EXCLUDED.permission_desc;
 
 INSERT INTO pulsar.translation_dictionary
 (
