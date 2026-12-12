@@ -46,7 +46,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { darkMode, language } from '@/stores/uiStore'
 import { useTranslation } from '@/composables/useTranslation'
 import TopControls from '@/components/top_controls.vue'
@@ -99,6 +99,8 @@ async function saveIdentity() {
     saving.value = false
   }
 }
+
+watch(language, loadTranslations)
 
 onMounted(async () => {
   await loadTranslations()
