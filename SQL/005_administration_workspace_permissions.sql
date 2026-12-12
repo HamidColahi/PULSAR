@@ -41,16 +41,11 @@ END;
 $audit_context$;
 
 INSERT INTO pulsar.t_permission
-    (permission_code, permission_title, page_key, scope_type, scope_key,
-     subsystem_key, permission_desc, permission_desc_fa, is_active,
-     created_by, created_at)
+    (permission_code, permission_title, permission_desc,
+     permission_desc_fa, is_active, created_by, created_at)
 SELECT
     seed.permission_code,
     seed.permission_title,
-    NULL,
-    'SYSTEM',
-    NULL,
-    NULL,
     seed.permission_desc,
     seed.permission_desc_fa,
     TRUE,
@@ -79,11 +74,10 @@ WHERE NOT EXISTS (
 -- Their existing SECURITY.PERMISSION.GRANT scope remains an additional
 -- mandatory boundary for grant and per-page Renderer operations.
 INSERT INTO pulsar.t_permit_usracc
-    (c_user_id, permission_id, permission_code, valid_from, valid_until,
+    (c_user_id, permission_code, valid_from, valid_until,
      is_active, granted_by, granted_at, grant_reason, page_key, global_confirmed)
 SELECT DISTINCT
     source_grant.c_user_id,
-    capability.permission_id,
     capability.permission_code,
     CURRENT_TIMESTAMP,
     NULL,
@@ -106,7 +100,8 @@ WHERE source_grant.permission_code = 'SECURITY.PERMISSION.GRANT'
   AND source_grant.is_active IS TRUE
   AND source_grant.valid_from <= CURRENT_TIMESTAMP
   AND (source_grant.valid_until IS NULL OR CURRENT_TIMESTAMP < source_grant.valid_until)
-  AND (source_grant.page_key IS NOT NULL OR source_grant.global_confirmed IS TRUE)
+  AND source_grant.page_key IS NULL
+  AND source_grant.global_confirmed IS TRUE
   AND NOT EXISTS (
       SELECT 1
       FROM pulsar.t_permit_usracc existing
@@ -122,11 +117,10 @@ WHERE source_grant.permission_code = 'SECURITY.PERMISSION.GRANT'
 -- Preserve access for users who already had active External Component Manager
 -- view access. The existing page-level view/update flags remain mandatory.
 INSERT INTO pulsar.t_permit_usracc
-    (c_user_id, permission_id, permission_code, valid_from, valid_until,
+    (c_user_id, permission_code, valid_from, valid_until,
      is_active, granted_by, granted_at, grant_reason, page_key, global_confirmed)
 SELECT DISTINCT
     page_access.c_user_id,
-    capability.permission_id,
     capability.permission_code,
     CURRENT_TIMESTAMP,
     NULL,
