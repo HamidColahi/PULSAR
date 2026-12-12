@@ -98,45 +98,10 @@ VALUES
     ('DEVELOPMENT', 'Development & Documentation', 'code', 50, 'active')
 ON CONFLICT (c_group_code) DO NOTHING;
 
--- Centralized Administration workspace is a navigation action, not a dynamic page.
-INSERT INTO pulsar.t_navigation_item
-    (
-        c_group_id,
-        page_key,
-        c_title,
-        c_icon,
-        c_order,
-        c_state,
-        c_action_key,
-        c_route_path,
-        c_permission_code,
-        c_access_page_key
-    )
-SELECT
-    c_group_id,
-    '__administration_workspace__',
-    'Administration Workspace',
-    'shield-check',
-    10,
-    'active',
-    'ADMINISTRATION_WORKSPACE',
-    '/administration',
-    'SECURITY.PERMISSION.GRANT',
-    'page_external_component_manager'
-FROM pulsar.t_navigation_group
-WHERE c_group_code = 'ADMIN'
-  AND c_state = 'active'
-ON CONFLICT (c_group_id, page_key)
-DO UPDATE SET
-    c_title = EXCLUDED.c_title,
-    c_icon = EXCLUDED.c_icon,
-    c_order = EXCLUDED.c_order,
-    c_state = EXCLUDED.c_state,
-    c_action_key = EXCLUDED.c_action_key,
-    c_route_path = EXCLUDED.c_route_path,
-    c_permission_code = EXCLUDED.c_permission_code,
-    c_access_page_key = EXCLUDED.c_access_page_key;
-
+-- Administration Workspace is exposed through the authenticated System Administrator
+-- user menu; remove the former Navigation action to keep a single entry point.
+DELETE FROM pulsar.t_navigation_item
+WHERE c_action_key = 'ADMINISTRATION_WORKSPACE';
 
 -- Initial page placement is metadata configuration, not frontend routing logic.
 -- Unclassified pages remain visible under the General group.
