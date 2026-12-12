@@ -1,6 +1,6 @@
 # Profile Identity, Membership, and Access Governance
 
-**Status:** Foundation migration, transaction-safe registration, profile administrator APIs, profile access-request APIs, authenticated workspace context, dashboard workspace panel, profile governance page, and initial self-service full-name editor committed. Extended personal identity and profile data CRUD, support authorization tests, and local integration verification remain pending.
+**Status:** Profile membership/governance foundation and dashboard page-type restriction are implemented. The identity/credentials database foundation and commercial-system profile/user search plus CSV reporting API are committed. Identity/contact/document CRUD, document-type administration, review endpoints, frontend pages, and local integration verification remain pending.
 **Implementation branch:** `feature/colony-deterministic-guidance`
 **Database migration:** `SQL/profile_identity_access_foundation.sql`
 
@@ -121,3 +121,48 @@ The dashboard may expose a dynamic page link only when `pulsar.get_page_type(pag
 ## 11. Current onboarding scope
 
 The first usable onboarding slice now exposes the user's account identity and profile role on the dashboard. A user can edit their own full name. An active profile OWNER/ADMIN can manage profile ADMIN memberships and submit/track access requests. Addresses, contact methods, personal/profile images, licenses, legal documents, full profile detail editing, and the commercial-system request inbox UI remain future implementation work. The API authorization checks are server-side; UI visibility is not the security boundary.
+
+
+## 11. Profile identity and credentials foundation
+
+Migration: `SQL/profile_identity_credentials_foundation.sql`.
+
+The migration creates a shared identity registry with two subject scopes:
+- `PROFILE`: legal/business identity owned by the profile.
+- `USER`: personal identity owned by one account within its profile.
+
+The migration also creates:
+- `t_profile_contact_info`: one JSONB document per profile for addresses and communication channels.
+- `t_profile_affiliation`: time-bounded person-to-organization roles, with a pending/verified/rejected lifecycle.
+- `t_document_type`: commercial-system-defined document types with person/organization/both applicability and basic field requirements.
+- `t_profile_document`: common document records with draft/submission/review status and logical deletion.
+- `t_profile_document_attachment`: references to managed file-service objects; binary data is not stored in this table.
+- `t_profile_document_review_log`: append-only review transition history.
+
+The attachment table deliberately stores a file-service UUID reference without assuming a specific file-service table or duplicating the platform's existing media storage. The existing `t_prfimg` remains available for legacy profile media and must be reconciled with the file service before the document upload UI is implemented.
+
+## 12. Commercial-system search and reporting
+
+Backend router: `backend/general/user/routes/profile_identity.py`, registered under the existing `/profile` prefix.
+
+Endpoints:
+- `GET /profile/system/search/fields`: returns the supported field catalog and operators.
+- `POST /profile/system/search`: searches profile and account records with a free-text query, up to 20 structured filters, sorting, and pagination.
+- `POST /profile/system/search/report`: exports the same filtered result set as UTF-8 CSV (with BOM), limited to 5,000 rows per request.
+
+Search spans profile title/type/sector, account email/name/active state, personal and legal identifiers, economic and registration codes, JSONB contact data, descriptions, and registered document titles/numbers/types. Document status/type filters use correlated existence checks to avoid duplicate profile rows.
+
+All search and report endpoints require the existing system-scoped `SECURITY.PERMISSION.GRANT` permission. This is intentionally conservative for the first API slice: profile administrators do not receive cross-profile search or reporting access. Search fields and sort expressions are allow-listed; user-provided field names are never interpolated into SQL. Search results and CSV reports include sensitive identity/contact data, so access remains restricted to authorized commercial-system operators and must be audited.
+
+The search API is a backend foundation, not yet a complete search/reporting UI. Before production rollout, introduce a dedicated least-privilege permission such as `PROFILE.IDENTITY.SEARCH` and separate permissions for sensitive identifiers, document review, and document file access through the existing permission catalog. The current implementation reuses the already-established system grant permission to avoid silently introducing an unregistered authorization code.
+
+## 13. Implementation boundary and next steps
+
+The current commit delivers database foundations and a protected search/report API. It does not yet deliver create/update endpoints for identity, contact, affiliation, document type, documents, attachments, or review decisions. Those must be implemented against the actual platform file-service contract and permission metadata rather than guessing file-table relationships or exposing public file URLs.
+
+Next implementation slices:
+1. Identity and contact CRUD with self/profile ownership enforcement.
+2. Dynamic document type administration and document/attachment CRUD.
+3. Review queue, state-transition validation, immutable submitted snapshots, and review-log writes.
+4. Search/report frontend with metadata-driven field selection, filters, saved report definitions, and safe export.
+5. Focused authorization, filter-safety, audit, and integration tests.
