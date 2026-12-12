@@ -261,6 +261,41 @@ COMMENT ON COLUMN pulsar.t_permit_usracc.page_key IS
 COMMENT ON COLUMN pulsar.t_permit_usracc.global_confirmed IS
     'Explicit second confirmation required for global permission grants. The database rejects global grants unless this value is TRUE.';
 
+-- Ensure report permission definitions exist independently of page assignments.
+INSERT INTO pulsar.t_permission
+(
+    permission_code,
+    permission_title,
+    permission_desc,
+    is_active
+)
+VALUES
+(
+    'REPORT.PUBLIC.PUBLISH',
+    'Publish public reports',
+    'Publish reports as public where the Report Generator configuration permits it.',
+    TRUE
+),
+(
+    'REPORT.DESIGN.DELETE',
+    'Delete users reports',
+    'Delete reports created by other users within the granted page scope.',
+    TRUE
+),
+(
+    'REPORT.FILTER.ADVANCED',
+    'Use advanced report filters',
+    'Use nested AND/OR groups and advanced filter logic within the granted page scope.',
+    TRUE
+),
+(
+    'REPORT.FILTER.SQL',
+    'Use SQL report filters',
+    'Write restricted WHERE predicates using searchable fields of the current Grid within the granted page scope.',
+    TRUE
+)
+ON CONFLICT (permission_code) DO NOTHING;
+
 INSERT INTO pulsar.translation_dictionary
 (
     item_code,
