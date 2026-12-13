@@ -2033,6 +2033,165 @@ def create_component_data_router(
             raise
 
     # ---------------------------------------------
+    # GRID BULK UPDATE
+    # ---------------------------------------------
+
+    @router.post("/grid/bulk-update")
+    async def bulk_update_records(
+        request: Request,
+        current_user: User = Depends(get_current_user),
+        session: AsyncSession = Depends(get_async_session),
+    ):
+        """Apply metadata-authorized Grid cell changes atomically."""
+        page_key = request.query_params.get("page_key")
+        if not page_key:
+            raise HTTPException(status_code=400, detail="page_key is required.")
+
+        component_access = await session.execute(
+            sql_text("""
+                SELECT 1
+                FROM pulsar.dynamic_components
+                WHERE component_name = :component_name
+                  AND page_key = :page_key
+                  AND field_mode = 'list'
+                LIMIT 1
+            """),
+            {"component_name": component_name, "page_key": page_key},
+        )
+        if component_access.scalar_one_or_none() is None:
+            raise HTTPException(status_code=403, detail="The Grid component is not registered on this page.")
+
+        page_access = await require_page_view_access(
+            session, str(current_user.id), page_key
+        )
+        if page_access.get("c_page_update") is not True:
+            raise HTTPException(status_code=403, detail="Page UPDATE access is required.")
+
+        try:
+            payload = await request.json()
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="A valid JSON payload is required.") from exc
+
+        changes = payload.get("changes") if isinstance(payload, dict) else None
+        if not isinstance(changes, list) or not changes:
+            raise HTTPException(status_code=422, detail="At least one cell change is required.")
+        if len(changes) > 1000:
+            raise HTTPException(status_code=422, detail="A maximum of 1000 cell changes is allowed per request.")
+
+        normalized = []
+        seen = set()
+        for change in changes:
+            if not isinstance(change, dict):
+                raise HTTPException(status_code=422, detail="Every cell change must be an object.")
+            identity = change.get("identity")
+            field_name = change.get("field")
+            if not isinstance(identity, str) or not identity.strip():
+                raise HTTPException(status_code=422, detail="Every cell change requires a record identity.")
+            if not isinstance(field_name, str) or not field_name.strip():
+                raise HTTPException(status_code=422, detail="Every cell change requires a field name.")
+            key = (identity, field_name)
+            if key in seen:
+                raise HTTPException(status_code=422, detail="Duplicate record/field changes are not allowed.")
+            seen.add(key)
+            normalized.append((identity, field_name, change.get("value")))
+
+        field_names = sorted({field_name for _, field_name, _ in normalized})
+        config_result = await session.execute(
+            sql_text("""
+                SELECT field_name, grid_editable, is_readonly, visible_in_grid, aggregate_enabled
+                FROM pulsar.components_config
+                WHERE component_name = :component_name
+                  AND field_mode = 'list'
+                  AND field_name = ANY(:field_names)
+            """),
+            {"component_name": component_name, "field_names": field_names},
+        )
+        field_configs = {row["field_name"]: row for row in config_result.mappings().all()}
+        for field_name in field_names:
+            config = field_configs.get(field_name)
+            if (
+                config is None
+                or config["grid_editable"] is not True
+                or config["is_readonly"] is True
+                or config["visible_in_grid"] is False
+                or config["aggregate_enabled"] is True
+            ):
+                raise HTTPException(
+                    status_code=403,
+                    detail={"message": "Grid editing is not enabled for this field.", "field": field_name},
+                )
+
+        base = await _load_base(session, component_name, "update")
+        Model = await _build_model(
+            session, base, component_name, request, "GRID_BULK_UPDATE"
+        )
+        columns = {column.name: column for column in Model.__table__.columns}
+        primary_key_fields = set(analyze_primary_key(base["primary_key"]))
+        converted = []
+        for identity, field_name, raw_value in normalized:
+            column = columns.get(field_name)
+            if column is None or field_name in primary_key_fields:
+                raise HTTPException(status_code=403, detail="A requested field cannot be updated.")
+            if isinstance(column.type, LargeBinary):
+                raise HTTPException(status_code=422, detail="Binary fields cannot be edited in the Grid.")
+            if getattr(column, "computed", None) is not None or getattr(column, "identity", None) is not None:
+                raise HTTPException(status_code=403, detail="Generated fields cannot be edited in the Grid.")
+            try:
+                value = _convert_value_for_column(column, raw_value)
+            except (TypeError, ValueError) as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            converted.append((identity, field_name, value))
+
+        scope_dict, raw_sql = await _resolve_request_scope(
+            request, base, component_name, session, Model
+        )
+        updated = 0
+        try:
+            for identity, field_name, value in converted:
+                primary_key_filters = _build_primary_key_filters(
+                    base["primary_key"], identity, Model
+                )
+                query = update(Model).values(**{field_name: value})
+                query = _apply_primary_key_filters(query, Model, primary_key_filters)
+                if scope_dict:
+                    query = apply_scope_query(query, Model, scope_dict)
+                elif raw_sql:
+                    query = query.where(sql_text(raw_sql))
+                result = await session.execute(query.returning(*[
+                    getattr(Model, key) for key in primary_key_fields
+                ]))
+                if result.first() is None:
+                    raise HTTPException(
+                        status_code=404,
+                        detail={
+                            "message": "A selected record was not found in the current page scope.",
+                            "identity": identity,
+                            "field": field_name,
+                        },
+                    )
+                updated += 1
+
+            await session.commit()
+            return {"status": "updated", "updated_count": updated}
+        except HTTPException:
+            await session.rollback()
+            raise
+        except SQLAlchemyError as exc:
+            await session.rollback()
+            await _handle_database_error(
+                session,
+                exc,
+                error_code=QUERY_COMPONENT_DATA_UPDATE,
+                component_name=component_name,
+                operation_name="GRID_BULK_UPDATE",
+                base=base,
+                request=request,
+                parameters={"change_count": len(converted)},
+                function_name="bulk_update_records",
+            )
+            raise
+
+    # ---------------------------------------------
     # GRID BULK DELETE
     # ---------------------------------------------
 
