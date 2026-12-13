@@ -149,6 +149,7 @@ const activeQuickCell = ref(null)
 const shortcutPrefixActive = ref(false)
 const shortcutHelpOpen = ref(false)
 const gridRoot = ref(null)
+let shortcutPrefixTimer = null
 const bulkUpdating = ref(false)
 const quickEditLabels = ref({
   quick: 'Quick edit',
@@ -432,12 +433,17 @@ function handleGridShortcut(event) {
     event.preventDefault()
     event.stopPropagation()
     shortcutPrefixActive.value = true
+    clearTimeout(shortcutPrefixTimer)
+    shortcutPrefixTimer = setTimeout(() => {
+      shortcutPrefixActive.value = false
+    }, 1500)
     return
   }
   if (!shortcutPrefixActive.value) return
   event.preventDefault()
   event.stopPropagation()
   shortcutPrefixActive.value = false
+  clearTimeout(shortcutPrefixTimer)
   if (key === 's') saveGridChanges()
   else if (key === 'a') applyActiveValueToSelectedRows()
   else if (key === 'r') refreshGrid()
@@ -1873,6 +1879,7 @@ defineExpose({
 
 onBeforeUnmount(() => {
   shortcutPrefixActive.value = false
+  clearTimeout(shortcutPrefixTimer)
   stopDomainOptionScopes()
   stopReportColumnResize()
   stopGridColumnResize()
