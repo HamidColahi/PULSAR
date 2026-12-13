@@ -20,7 +20,15 @@ VALUES
 ('pulsar.grid.pending_changes', 'en', 'Unsaved changes', 'grid', 'components_config', 'DefaultGrid'),
 ('pulsar.grid.pending_changes', 'fa', 'تغییرات ذخیره‌نشده', 'grid', 'components_config', 'DefaultGrid'),
 ('pulsar.grid.shortcut_prefix', 'en', 'Shortcut prefix: Ctrl/⌘ + Alt + Shift + G', 'grid', 'components_config', 'DefaultGrid'),
-('pulsar.grid.shortcut_prefix', 'fa', 'پیشوند میان‌بر: Ctrl/⌘ + Alt + Shift + G', 'grid', 'components_config', 'DefaultGrid')
+('pulsar.grid.shortcut_prefix', 'fa', 'پیشوند میان‌بر: Ctrl/⌘ + Alt + Shift + G', 'grid', 'components_config', 'DefaultGrid'),
+('pulsar.grid.refresh', 'en', 'Refresh', 'grid', 'components_config', 'DefaultGrid'),
+('pulsar.grid.refresh', 'fa', 'بازخوانی', 'grid', 'components_config', 'DefaultGrid'),
+('pulsar.grid.move_in_column', 'en', 'Move in column', 'grid', 'components_config', 'DefaultGrid'),
+('pulsar.grid.move_in_column', 'fa', 'حرکت در ستون', 'grid', 'components_config', 'DefaultGrid'),
+('pulsar.grid.next_row', 'en', 'Next row', 'grid', 'components_config', 'DefaultGrid'),
+('pulsar.grid.next_row', 'fa', 'سطر بعدی', 'grid', 'components_config', 'DefaultGrid'),
+('pulsar.grid.discard_drafts', 'en', 'Discard drafts', 'grid', 'components_config', 'DefaultGrid'),
+('pulsar.grid.discard_drafts', 'fa', 'لغو تغییرات پیش‌نویس', 'grid', 'components_config', 'DefaultGrid')
 ON CONFLICT (item_code, language_code)
 DO UPDATE SET translated_text = EXCLUDED.translated_text,
               context_type = EXCLUDED.context_type,
