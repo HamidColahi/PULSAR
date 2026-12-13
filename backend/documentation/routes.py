@@ -67,8 +67,8 @@ def _resolve_document_path(
     if (
         not isinstance(relative_path, str)
         or not relative_path
-        or "\\\\" in relative_path
-        or "\\x00" in relative_path
+        or "\\" in relative_path
+        or "\x00" in relative_path
     ):
         raise HTTPException(status_code=400, detail="Invalid documentation path.")
 
