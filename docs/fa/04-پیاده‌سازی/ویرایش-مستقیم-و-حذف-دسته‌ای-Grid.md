@@ -89,3 +89,8 @@ WHERE component_name = '<grid_component_name>'
 - هیچ فیلدی به‌صورت پیش‌فرض قابل ویرایش نمی‌شود و باید `grid_editable` صریحاً فعال شود.
 - فیلدهای Binary و کلید اصلی در ویرایش مستقیم مجاز نیستند.
 - تعداد رکوردهای هر درخواست حذف دسته‌ای به ۲۰۰ محدود شده است.
+
+
+## منابع و مراجع
+- PostgreSQL Transactions: https://www.postgresql.org/docs/current/tutorial-transactions.html
+- OWASP ASVS: https://asvs.owasp.org/

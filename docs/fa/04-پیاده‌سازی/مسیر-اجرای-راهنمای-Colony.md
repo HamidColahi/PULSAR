@@ -24,3 +24,8 @@
 - کامپوننت Workspace و دکمه اختصاصی آن از Frontend حذف شده‌اند.
 - تابع Colony دیگر توسط منطق اختصاصی Context Panel پنهان یا به مسیر دیگری هدایت نمی‌شود.
 - اجرای Build فرانت‌اند، تست مرورگر و تأیید End-to-End باید در محیط PULSAR انجام شوند.
+
+
+## منابع و مراجع
+- Agile Manifesto: https://agilemanifesto.org/
+- PostgreSQL Functions: https://www.postgresql.org/docs/current/sql-createfunction.html
