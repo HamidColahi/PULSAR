@@ -115,3 +115,5 @@ For every material implementation change:
 ## Current scope and evidence boundary
 
 The presence of a document does not imply that every capability it describes is complete or production-ready. Each document must state its scope, status, and evidence boundary. Operational instructions must be checked against the current source and dependency manifests.
+
+- [Grid Editing Experience](./04-IMPLEMENTATION/GRID-EDITING-EXPERIENCE.md)
