@@ -6,6 +6,10 @@
 
 - [فهرست مستندات فارسی](./fa/README.md) — نقطه شروع اسناد فارسی و وضعیت پوشش ترجمه.
 
+## Persian documentation
+
+- [Persian documentation index](./fa/README.md) — dedicated Persian documentation, translations, and coverage matrix.
+
 ## Start here
 
 - [PULSAR Platform Overview](./01-FOUNDATION/PULSAR-PLATFORM-OVERVIEW.md) — what PULSAR is, its main capabilities, technology stack, and governance.
