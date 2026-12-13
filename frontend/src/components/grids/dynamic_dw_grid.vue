@@ -1514,13 +1514,13 @@ async function loadTranslations() {
   bulkDeleteLabel.value = bulkDelete || 'Delete selected'
   bulkDeleteConfirm.value = bulkConfirm || 'Delete the selected records? This action cannot be undone.'
   quickEditLabels.value = {
-    quick: quickEdit || 'Quick edit',
-    save: saveChanges || 'Save changes',
-    discard: discardChanges || 'Discard changes',
-    apply: applySelected || 'Apply to selected rows',
-    help: shortcutsHelp || 'Keyboard shortcuts',
-    pending: pendingLabel || 'Unsaved',
-    shortcutPrefix: shortcutPrefix || 'Shortcut prefix: Ctrl/⌘ + Alt + Shift + G'
+    quick: quickEdit && quickEdit !== 'pulsar.grid.quick_edit' ? quickEdit : 'Quick edit',
+    save: saveChanges && saveChanges !== 'pulsar.grid.save_changes' ? saveChanges : 'Save changes',
+    discard: discardChanges && discardChanges !== 'pulsar.grid.discard_changes' ? discardChanges : 'Discard changes',
+    apply: applySelected && applySelected !== 'pulsar.grid.apply_selected' ? applySelected : 'Apply to selected rows',
+    help: shortcutsHelp && shortcutsHelp !== 'pulsar.grid.shortcuts_help' ? shortcutsHelp : 'Keyboard shortcuts',
+    pending: pendingLabel && pendingLabel !== 'pulsar.grid.pending_changes' ? pendingLabel : 'Unsaved',
+    shortcutPrefix: shortcutPrefix && shortcutPrefix !== 'pulsar.grid.shortcut_prefix' ? shortcutPrefix : 'Shortcut prefix: Ctrl/⌘ + Alt + Shift + G'
   }
 
   footerLabels.value = {
@@ -1892,6 +1892,9 @@ onBeforeUnmount(() => {
 
 <template>
   <div
+    ref="gridRoot"
+    tabindex="0"
+    @keydown.capture="handleGridShortcut"
     :class="{ dark: darkMode }"
     :dir="isRtl ? 'rtl' : 'ltr'"
     class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
@@ -1912,7 +1915,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div
-      class="pulsar-surface flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+      class="pulsar-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
       style="
         border-color: var(--pulsar-level-border);
         background-color: var(--pulsar-level-surface);
