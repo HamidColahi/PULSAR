@@ -336,7 +336,7 @@ function setQuickCellValue(item, col, value) {
   const identity = getRowIdentity(item)
   if (!identity) return
   const key = pendingKey(identity, col.field)
-  const original = item?.[col.field] ?? ''
+  const original = item?.[col.field] ?? null
   const next = { ...pendingGridChanges.value }
   if (String(value ?? '') === String(original ?? '')) {
     delete next[key]
