@@ -357,6 +357,24 @@ function focusQuickCell(rowIndex, colIndex) {
 }
 
 function handleQuickCellKeydown(event, rowIndex, colIndex) {
+  if (event.key === 'Tab') {
+    const editableCells = []
+    sortedItems.value.forEach((item, row) => {
+      fields.value.forEach((col, column) => {
+        if (canEditColumn(col)) editableCells.push({ row, column })
+      })
+    })
+    const currentIndex = editableCells.findIndex(cell =>
+      cell.row === rowIndex && cell.column === colIndex
+    )
+    const nextIndex = currentIndex + (event.shiftKey ? -1 : 1)
+    if (currentIndex >= 0 && nextIndex >= 0 && nextIndex < editableCells.length) {
+      event.preventDefault()
+      const target = editableCells[nextIndex]
+      focusQuickCell(target.row, target.column)
+    }
+    return
+  }
   if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
     if (event.target.tagName === 'SELECT') return
     if (event.target instanceof HTMLInputElement && event.target.type === 'checkbox') return
