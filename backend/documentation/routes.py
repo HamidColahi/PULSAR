@@ -197,7 +197,9 @@ def _scan_documentation_directory(
                 "name": entry.name,
                 "path": relative_path,
                 "type": "directory",
-                "children": _scan_documentation_directory(\n                    entry, root_name, f"{relative_prefix}/{entry.name}".strip("/")\n                ),
+                "children": _scan_documentation_directory(
+                    entry, root_name, f"{relative_prefix}/{entry.name}".strip("/")
+                ),
             })
             continue
 
