@@ -1961,12 +1961,12 @@ onBeforeUnmount(() => {
           <button
             v-if="!props.reportMode && props.canBulkDelete && selectedIdentities.length > 0"
             type="button"
-            class="pulsar-action h-8 min-h-8 px-2 text-xs disabled:opacity-50"
+            class="pulsar-action h-9 min-h-9 px-2 text-xs disabled:opacity-50"
             :disabled="bulkDeleting"
             :title="bulkDeleteLabel"
             @click="deleteSelectedRows"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5" aria-hidden="true">
               <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5" />
             </svg>
             <span>{{ bulkDeleteLabel }} ({{ selectedIdentities.length }})</span>
@@ -1976,7 +1976,7 @@ onBeforeUnmount(() => {
             <template v-if="props.canInlineEdit">
               <button
                 type="button"
-                class="pulsar-action h-8 w-8 min-h-8 shrink-0 rounded-md border p-0 transition-colors"
+                class="pulsar-action relative inline-flex h-9 w-9 min-h-9 shrink-0 items-center justify-center rounded-md border p-0 transition-colors"
                 :class="quickEditMode
                   ? 'border-primary bg-primary/15 text-primary ring-1 ring-primary/40 shadow-sm'
                   : 'border-transparent text-muted hover:border-border hover:bg-hover hover:text-label'"
@@ -1985,97 +1985,109 @@ onBeforeUnmount(() => {
                 :aria-pressed="quickEditMode"
                 @click="quickEditMode = !quickEditMode"
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[18px] w-[18px]" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5" aria-hidden="true">
                   <path d="M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4" />
                 </svg>
               </button>
               <button
                 v-if="Object.keys(pendingGridChanges).length"
                 type="button"
-                class="pulsar-action h-8 min-h-8 rounded-md border border-primary/30 px-2 text-xs text-primary"
+                class="pulsar-action relative inline-flex h-9 w-9 min-h-9 shrink-0 items-center justify-center rounded-md border border-emerald-500/40 bg-emerald-500/10 p-0 text-emerald-600 transition-colors hover:bg-emerald-500/20 dark:text-emerald-400"
                 :disabled="bulkUpdating"
                 :title="quickEditLabels.save"
+                :aria-label="quickEditLabels.save"
                 @click="saveGridChanges"
               >
-                <span>{{ Object.keys(pendingGridChanges).length }}</span>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[18px] w-[18px]" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5" aria-hidden="true">
                   <path d="M5 3h12l4 4v14H3V3h2Z" />
                   <path d="M7 3v6h10V3M7 21v-8h10v8" />
+                  <path d="m9 16 2 2 4-4" />
                 </svg>
+                <span class="absolute -right-1 -top-1 min-w-4 rounded-full bg-emerald-600 px-1 text-[9px] font-bold leading-4 text-white">{{ Object.keys(pendingGridChanges).length }}</span>
               </button>
               <button
                 v-if="Object.keys(pendingGridChanges).length"
                 type="button"
-                class="pulsar-action h-8 w-8 min-h-8 shrink-0 rounded-md border border-transparent p-0 text-muted transition-colors hover:border-border hover:bg-hover hover:text-label"
+                class="pulsar-action inline-flex h-9 w-9 min-h-9 shrink-0 items-center justify-center rounded-md border border-transparent p-0 text-muted transition-colors hover:border-border hover:bg-hover hover:text-label"
                 :title="quickEditLabels.discard"
                 :aria-label="quickEditLabels.discard"
                 @click="discardGridChanges"
-              >×</button>
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5" aria-hidden="true">
+                  <path d="m6 6 12 12M18 6 6 18" />
+                </svg>
+              </button>
               <button
                 v-if="selectedIdentities.length && activeQuickCell"
                 type="button"
-                class="pulsar-action h-8 w-8 min-h-8 shrink-0 rounded-md border border-transparent p-0 text-muted transition-colors hover:border-border hover:bg-hover hover:text-label"
+                class="pulsar-action inline-flex h-9 w-9 min-h-9 shrink-0 items-center justify-center rounded-md border border-transparent p-0 text-muted transition-colors hover:border-border hover:bg-hover hover:text-label"
                 :title="quickEditLabels.apply"
                 :aria-label="quickEditLabels.apply"
                 @click="applyActiveValueToSelectedRows"
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[18px] w-[18px]" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5" aria-hidden="true">
                   <path d="M5 12h14M13 6l6 6-6 6" />
                 </svg>
               </button>
             </template>
             <button
               type="button"
-              class="pulsar-action h-8 w-8 min-h-8 shrink-0 rounded-md border border-transparent p-0 text-muted transition-colors hover:border-border hover:bg-hover hover:text-label"
+              class="pulsar-action inline-flex h-9 w-9 min-h-9 shrink-0 items-center justify-center rounded-md border border-transparent p-0 text-muted transition-colors hover:border-border hover:bg-hover hover:text-label"
               :title="quickEditLabels.help"
               :aria-label="quickEditLabels.help"
               @click="shortcutHelpOpen = !shortcutHelpOpen"
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[18px] w-[18px]" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5" aria-hidden="true">
                 <circle cx="12" cy="12" r="9" />
                 <path d="M9.6 9a2.5 2.5 0 1 1 4.1 1.9c-1.1.9-1.7 1.3-1.7 2.6M12 17h.01" />
               </svg>
             </button>
             <button
               type="button"
-              class="pulsar-action h-8 w-8 min-h-8 shrink-0 rounded-md border border-transparent p-0 text-muted transition-colors hover:border-border hover:bg-hover hover:text-label"
+              class="pulsar-action inline-flex h-9 w-9 min-h-9 shrink-0 items-center justify-center rounded-md border border-transparent p-0 text-muted transition-colors hover:border-border hover:bg-hover hover:text-label"
               :title="quickEditLabels.refresh"
               :aria-label="quickEditLabels.refresh"
               @click="refreshGrid"
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[18px] w-[18px]" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5" aria-hidden="true">
                 <path d="M20 7v5h-5M4 17v-5h5" />
                 <path d="M5.5 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.5-3" />
               </svg>
             </button>
             <button
               type="button"
-              class="pulsar-action h-8 min-h-8 px-2 text-xs"
-               :title="searchPanelOpen ? translations.hideSearch : translations.showSearch"
+              class="pulsar-action inline-flex h-9 w-9 min-h-9 shrink-0 items-center justify-center rounded-md border border-transparent p-0 text-muted transition-colors hover:border-border hover:bg-hover hover:text-label"
+              :title="searchPanelOpen ? translations.hideSearch : translations.showSearch"
               :aria-label="searchPanelOpen ? translations.hideSearch : translations.showSearch"
               @click="searchPanelOpen = !searchPanelOpen"
             >
-              <span aria-hidden="true">⌕</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5" aria-hidden="true">
+                <circle cx="10.8" cy="10.8" r="6.8" />
+                <path d="m16 16 5 5" />
+              </svg>
             </button>
             <button
               type="button"
-              class="pulsar-action h-8 min-h-8 px-2 text-xs"
-               :title="translations.personalization || translations.columnsLabel"
+              class="pulsar-action inline-flex h-9 w-9 min-h-9 shrink-0 items-center justify-center rounded-md border border-transparent p-0 text-muted transition-colors hover:border-border hover:bg-hover hover:text-label"
+              :title="translations.personalization || translations.columnsLabel"
               :aria-label="translations.personalization || translations.columnsLabel"
               @click="layoutPanelOpen = !layoutPanelOpen"
             >
-              <span aria-hidden="true">☷</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5" aria-hidden="true">
+                <path d="M4 6h16M4 12h16M4 18h16" />
+                <path d="M8 4v4M15 10v4M10 16v4" />
+              </svg>
             </button>
             <button
               v-if="canSaveLayout"
               type="button"
-              class="pulsar-action h-8 min-h-8 px-2 text-xs"
+              class="pulsar-action inline-flex h-9 w-9 min-h-9 shrink-0 items-center justify-center rounded-md border border-transparent p-0 text-primary transition-colors hover:border-primary/30 hover:bg-primary/10"
               :disabled="!gridPreferenceReady"
-               :title="translations.saveLayout"
+              :title="translations.saveLayout"
               :aria-label="translations.saveLayout"
               @click="saveGridLayout"
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5" aria-hidden="true">
                 <path d="M5 3h12l4 4v14H3V3h2Z" />
                 <path d="M7 3v6h10V3M7 21v-8h10v8" />
               </svg>
