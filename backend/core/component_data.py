@@ -2102,7 +2102,7 @@ def create_component_data_router(
                 FROM pulsar.components_config
                 WHERE component_name = :component_name
                   AND field_mode = 'list'
-                  AND field_name = ANY(:field_names)
+                  AND field_name = ANY(CAST(:field_names AS text[]))
             """),
             {"component_name": component_name, "field_names": field_names},
         )
