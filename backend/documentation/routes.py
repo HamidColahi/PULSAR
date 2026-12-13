@@ -33,7 +33,11 @@ router = APIRouter(
 )
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-REPOSITORY_DOCUMENTATION_PATH = REPOSITORY_ROOT / "docs"
+DOCUMENTATION_ROOTS = {
+    "docs": REPOSITORY_ROOT / "docs",
+    "product-campaign": REPOSITORY_ROOT / "product-campaign",
+}
+REPOSITORY_DOCUMENTATION_PATH = DOCUMENTATION_ROOTS["docs"]
 DOCUMENTATION_ROOT = REPOSITORY_DOCUMENTATION_PATH.resolve()
 MAX_MARKDOWN_BYTES = 1_500_000
 MAX_ASSET_BYTES = 20_000_000
@@ -59,12 +63,12 @@ def _resolve_document_path(
     allowed_suffixes: set[str],
     must_exist: bool = True,
 ) -> Path:
-    """Resolve a docs-relative path without allowing traversal or symlinks."""
+    """Resolve a path inside one of the explicitly approved documentation roots."""
     if (
         not isinstance(relative_path, str)
         or not relative_path
-        or "\\" in relative_path
-        or "\x00" in relative_path
+        or "\\\\" in relative_path
+        or "\\x00" in relative_path
     ):
         raise HTTPException(status_code=400, detail="Invalid documentation path.")
 
@@ -75,20 +79,25 @@ def _resolve_document_path(
     ):
         raise HTTPException(status_code=400, detail="Invalid documentation path.")
 
-    candidate = DOCUMENTATION_ROOT.joinpath(*pure_path.parts)
+    root_name = pure_path.parts[0]
+    root_path = DOCUMENTATION_ROOTS.get(root_name)
+    if root_path is None or len(pure_path.parts) < 2:
+        raise HTTPException(status_code=400, detail="Invalid documentation root.")
 
-    current = DOCUMENTATION_ROOT
-    if REPOSITORY_DOCUMENTATION_PATH.is_symlink() or current.is_symlink():
-        raise HTTPException(status_code=403, detail="Documentation root is not trusted.")
+    resolved_root = root_path.resolve()
+    if root_path.is_symlink() or not resolved_root.is_dir():
+        raise HTTPException(status_code=503, detail="Documentation root is unavailable.")
 
-    for part in pure_path.parts:
+    candidate = resolved_root.joinpath(*pure_path.parts[1:])
+    current = resolved_root
+    for part in pure_path.parts[1:]:
         current = current / part
         if current.is_symlink():
             raise HTTPException(status_code=403, detail="Symbolic links are not allowed.")
 
     try:
         resolved = candidate.resolve(strict=must_exist)
-        resolved.relative_to(DOCUMENTATION_ROOT)
+        resolved.relative_to(resolved_root)
     except (OSError, ValueError):
         raise HTTPException(status_code=404, detail="Documentation file was not found.")
 
@@ -96,7 +105,6 @@ def _resolve_document_path(
         raise HTTPException(status_code=415, detail="This documentation file type is not supported.")
 
     return resolved
-
 
 def _sha256(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
@@ -124,7 +132,7 @@ def _git_status(relative_path: str) -> str | None:
         "--porcelain",
         "--untracked-files=no",
         "--",
-        f"docs/{relative_path}",
+        relative_path,
     )
     if output is None:
         return None
@@ -169,7 +177,7 @@ async def _require_documentation_edit(
         )
 
 
-def _scan_documentation_directory(directory: Path) -> list[dict[str, Any]]:
+def _scan_documentation_directory(\n    directory: Path,\n    root_name: str,\n    relative_prefix: str = "",\n) -> list[dict[str, Any]]:
     """Build a stable tree while excluding hidden entries and symbolic links."""
     nodes: list[dict[str, Any]] = []
 
@@ -177,14 +185,14 @@ def _scan_documentation_directory(directory: Path) -> list[dict[str, Any]]:
         if entry.name.startswith(".") or entry.is_symlink():
             continue
 
-        relative_path = entry.relative_to(DOCUMENTATION_ROOT).as_posix()
+        relative_path = f"{relative_prefix}/{entry.name}".strip("/")\n        relative_path = f"{root_name}/{relative_path}"
 
         if entry.is_dir():
             nodes.append({
                 "name": entry.name,
                 "path": relative_path,
                 "type": "directory",
-                "children": _scan_documentation_directory(entry),
+                "children": _scan_documentation_directory(\n                    entry, root_name, f"{relative_prefix}/{entry.name}".strip("/")\n                ),
             })
             continue
 
@@ -210,17 +218,27 @@ async def read_documentation_tree(
     current_user=Depends(get_current_user),
     session: AsyncSession = Depends(get_audited_session),
 ):
-    """Return the docs directory tree without exposing files outside docs."""
+    """Return approved documentation roots as a single navigable tree."""
     await _require_documentation_view(session, str(current_user.id))
 
-    if REPOSITORY_DOCUMENTATION_PATH.is_symlink() or not DOCUMENTATION_ROOT.is_dir():
-        raise HTTPException(status_code=503, detail="The repository docs directory is unavailable.")
+    items = []
+    for root_name, root_path in DOCUMENTATION_ROOTS.items():
+        if root_path.is_symlink() or not root_path.resolve().is_dir():
+            raise HTTPException(
+                status_code=503,
+                detail=f"The repository {root_name} directory is unavailable.",
+            )
+        items.append({
+            "name": root_name,
+            "path": root_name,
+            "type": "directory",
+            "children": _scan_documentation_directory(root_path.resolve(), root_name),
+        })
 
     return {
-        "root": "docs",
-        "items": _scan_documentation_directory(DOCUMENTATION_ROOT),
+        "root": "repository",
+        "items": items,
     }
-
 
 @router.get("/file")
 async def read_documentation_file(
@@ -367,7 +385,7 @@ async def read_documentation_history(
         "--format=%H%x1f%an%x1f%ad%x1f%s",
         "--date=iso-strict",
         "--",
-        f"docs/{path}",
+        path,
     )
     if output is None:
         return {"available": False, "items": []}
@@ -405,7 +423,7 @@ async def compare_documentation_revision(
 
     previous_content = _git_output(
         "show",
-        f"{commit}:docs/{path}",
+        f"{commit}:{path}",
     )
     if previous_content is None:
         raise HTTPException(status_code=404, detail="The requested Git revision is unavailable.")
