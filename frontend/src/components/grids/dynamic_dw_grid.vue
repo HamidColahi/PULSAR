@@ -1477,7 +1477,12 @@ async function loadTranslations() {
   })
   translations.value = result
 
-  const [none, asc, desc, forced, selectedTotalLabel, allTotalLabel, inlineSave, inlineEditText, inlineCancelText, bulkDelete, bulkConfirm] = await Promise.all([
+  const [
+    none, asc, desc, forced, selectedTotalLabel, allTotalLabel,
+    inlineSave, inlineEditText, inlineCancelText, bulkDelete, bulkConfirm,
+    quickEdit, saveChanges, discardChanges, applySelected, shortcutsHelp,
+    pendingLabel, shortcutPrefix
+  ] = await Promise.all([
     translate('pulsar.grid.sortNone', lang.value, 'Default'),
     translate('pulsar.grid.sortAscending', lang.value, 'Default'),
     translate('pulsar.grid.sortDescending', lang.value, 'Default'),
@@ -1488,13 +1493,29 @@ async function loadTranslations() {
     translate('pulsar.grid.edit_cell', lang.value, 'Default'),
     translate('pulsar.grid.cancel_edit', lang.value, 'Default'),
     translate('pulsar.grid.bulk_delete', lang.value, 'Default'),
-    translate('pulsar.grid.bulk_delete_confirm', lang.value, 'Default')
+    translate('pulsar.grid.bulk_delete_confirm', lang.value, 'Default'),
+    translate('pulsar.grid.quick_edit', lang.value, 'Default'),
+    translate('pulsar.grid.save_changes', lang.value, 'Default'),
+    translate('pulsar.grid.discard_changes', lang.value, 'Default'),
+    translate('pulsar.grid.apply_selected', lang.value, 'Default'),
+    translate('pulsar.grid.shortcuts_help', lang.value, 'Default'),
+    translate('pulsar.grid.pending_changes', lang.value, 'Default'),
+    translate('pulsar.grid.shortcut_prefix', lang.value, 'Default')
   ])
   inlineSaveLabel.value = inlineSave || 'Save cell'
   inlineEditLabel.value = inlineEditText || 'Edit cell'
   inlineCancelLabel.value = inlineCancelText || 'Cancel'
   bulkDeleteLabel.value = bulkDelete || 'Delete selected'
   bulkDeleteConfirm.value = bulkConfirm || 'Delete the selected records? This action cannot be undone.'
+  quickEditLabels.value = {
+    quick: quickEdit || 'Quick edit',
+    save: saveChanges || 'Save changes',
+    discard: discardChanges || 'Discard changes',
+    apply: applySelected || 'Apply to selected rows',
+    help: shortcutsHelp || 'Keyboard shortcuts',
+    pending: pendingLabel || 'Unsaved',
+    shortcutPrefix: shortcutPrefix || 'Shortcut prefix: Ctrl/⌘ + Alt + Shift + G'
+  }
 
   footerLabels.value = {
     selectedTotal: selectedTotalLabel || 'Selected total',
