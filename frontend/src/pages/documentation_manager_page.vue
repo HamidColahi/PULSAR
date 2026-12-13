@@ -1,7 +1,7 @@
 <!--
 File: frontend/src/pages/documentation_manager_page.vue
 Description: Permission-controlled Markdown documentation browser and editor
-Modified: 2026-12-05 (Asia/Baku)
+Modified: 2026-12-14 (Asia/Baku)
 In collaboration with GPT4 Chat Assistant: Bahram
 -->
 
