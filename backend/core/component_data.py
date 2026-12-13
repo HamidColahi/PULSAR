@@ -2150,7 +2150,11 @@ def create_component_data_router(
                 raise HTTPException(status_code=403, detail="Generated fields cannot be edited in the Grid.")
             try:
                 value = _convert_value_for_column(column, raw_value)
-                original_value = _convert_value_for_column(column, raw_original)
+                original_value = (
+                    str(raw_original)
+                    if isinstance(column.type, String) and raw_original is not None
+                    else _convert_value_for_column(column, raw_original)
+                )
             except (TypeError, ValueError) as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
             converted.append((identity, field_name, value, original_value))
