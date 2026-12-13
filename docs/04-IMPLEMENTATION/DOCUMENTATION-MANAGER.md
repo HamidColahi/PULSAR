@@ -1,14 +1,14 @@
 # PULSAR Documentation Manager
 
 **Status:** Implemented in the feature branch; local runtime and deployment verification pending.  
-**Scope:** Browse, preview, edit, save, and compare Markdown files in the repository `docs/` directory.  
+**Scope:** Browse, preview, edit, save, and compare Markdown files under the approved repository roots: `docs/` and `product-campaign/`.  
 **Branch:** `feature/colony-deterministic-guidance`
 
 ## 1. Purpose
 
 Provide an authenticated in-application interface for maintaining PULSAR's canonical technical documentation without introducing a second documentation store.
 
-The `PULSAR` repository is the sole active source for platform implementation and maintained documentation. The Documentation Manager reads and writes existing files directly under this repository's `docs/` directory; it does not copy their contents into a database.
+The `PULSAR` repository is the sole active source for platform implementation, technical documentation, and product campaign material. The Documentation Manager reads and writes existing files directly under the explicitly approved `docs/` and `product-campaign/` roots; it does not copy their contents into a database. The campaign folder is a first-class, long-lived workspace alongside technical documentation.
 
 The former `PULSAR-COLONY` repository is archived and is not updated. Colony and Golden Basics material required for ongoing PULSAR work belongs in `PULSAR/docs/`.
 
@@ -16,7 +16,8 @@ The former `PULSAR-COLONY` repository is archived and is not updated. Colony and
 
 ### Documentation Explorer
 
-- Displays the directory hierarchy and supported files under `docs/`.
+- Displays one collapsible repository tree with two top-level roots: `docs/` and `product-campaign/`.
+- Expands and collapses directories independently; search reveals matching files and their parent folders.
 - Searches document names and relative paths.
 - Opens Markdown documents in the application.
 - Opens supported PDF, DOCX, and image reference assets in a separate browser tab.
@@ -77,10 +78,11 @@ If the file changed after it was opened, the API returns HTTP 409 instead of ove
 
 ## 5. File-system and content safety
 
-- The documentation root is derived from the backend module location; clients cannot choose an arbitrary filesystem root.
+- The two allowed roots are fixed by the backend: `docs/` and `product-campaign/`; clients cannot choose an arbitrary filesystem root.
+- Each request must include one approved root prefix; paths cannot cross between roots.
 - Paths must remain inside the repository `docs/` directory.
 - Absolute paths, traversal segments, backslash paths, and symbolic links are rejected.
-- Only existing `.md` files can be edited. File creation, deletion, and rename are intentionally outside the initial scope.
+- Only existing `.md` files inside the two approved roots can be edited. File creation, deletion, and rename are intentionally outside the initial scope.
 - Markdown files are limited to 1.5 MB.
 - Reference assets are limited to approved image/PDF/DOCX extensions and 20 MB.
 - Raw HTML is disabled in Markdown parsing; rendered HTML is sanitized in the browser with DOMPurify.
@@ -93,7 +95,7 @@ If the file changed after it was opened, the API returns HTTP 409 instead of ove
 | Layer | Responsibility | Source |
 |---|---|---|
 | Permission catalog | View and edit grants | `SQL/documentation_manager.sql` |
-| API package | Path validation, authorization, read/write, asset serving, Git history/diff | `backend/documentation/routes.py` |
+| API package | Allowlisted-root path validation, authorization, read/write, asset serving, Git history/diff | `backend/documentation/routes.py` |
 | Application registration | Register Documentation API | `backend/main.py` |
 | Global entry point | Permission-controlled toolbar icon | `frontend/src/components/top_controls.vue` |
 | Navigation | Authenticated Documentation route | `frontend/src/router/index.js` |
@@ -151,11 +153,12 @@ yarn build
 
 ## 9. Initial scope boundaries
 
-- Markdown is the canonical editable format.
+- Markdown is the canonical editable format in both `docs/` and `product-campaign/`.
 - PDF, DOCX, and image files are reference assets; they are not edited in the manager.
+- The tree exposes only the two explicitly allowlisted roots; other repository folders remain inaccessible.
 - The manager edits existing Markdown files only; it does not create, rename, or delete files.
 - Save does not commit or push Git changes.
-- Git history and diff require the backend runtime to have access to the repository's Git metadata.
+- Git history and diff use repository-relative paths and require the backend runtime to have access to the repository's Git metadata.
 
 ## 10. Engineering governance
 
