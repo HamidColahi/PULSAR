@@ -143,6 +143,22 @@ const domainOptionRefs = ref({})
 const selectedRowLocal = ref(null)
 const selectedIdentities = ref([])
 const inlineEdit = ref({ identity: null, field: null, value: null, original: null })
+const quickEditMode = ref(false)
+const pendingGridChanges = ref({})
+const activeQuickCell = ref(null)
+const shortcutPrefixActive = ref(false)
+const shortcutHelpOpen = ref(false)
+const gridRoot = ref(null)
+const bulkUpdating = ref(false)
+const quickEditLabels = ref({
+  quick: 'Quick edit',
+  save: 'Save changes',
+  discard: 'Discard changes',
+  apply: 'Apply to selected rows',
+  help: 'Keyboard shortcuts',
+  pending: 'Unsaved',
+  shortcutPrefix: 'Shortcut prefix: Ctrl/⌘ + Alt + Shift + G'
+})
 const inlineSaving = ref(false)
 const inlineError = ref('')
 const bulkDeleting = ref(false)
@@ -298,6 +314,135 @@ function startInlineEdit(item, col) {
     value: item?.[col.field] ?? '',
     original: item?.[col.field] ?? ''
   }
+}
+
+function pendingKey(identity, field) {
+  return `${identity}::${field}`
+}
+
+function getQuickCellValue(item, col) {
+  const identity = getRowIdentity(item)
+  const pending = pendingGridChanges.value[pendingKey(identity, col.field)]
+  return pending ? pending.value : (item?.[col.field] ?? '')
+}
+
+function setQuickCellValue(item, col, value) {
+  if (!canEditColumn(col)) return
+  const identity = getRowIdentity(item)
+  if (!identity) return
+  const key = pendingKey(identity, col.field)
+  const original = item?.[col.field] ?? ''
+  const next = { ...pendingGridChanges.value }
+  if (String(value ?? '') === String(original ?? '')) {
+    delete next[key]
+  } else {
+    next[key] = { identity, field: col.field, value, original }
+  }
+  pendingGridChanges.value = next
+  activeQuickCell.value = { identity, field: col.field }
+}
+
+function isQuickCellPending(item, col) {
+  return Boolean(pendingGridChanges.value[pendingKey(getRowIdentity(item), col.field)])
+}
+
+function focusQuickCell(rowIndex, colIndex) {
+  const target = gridRoot.value?.querySelector(
+    `[data-grid-row-index="${rowIndex}"][data-grid-col-index="${colIndex}"]`
+  )
+  target?.focus()
+}
+
+function handleQuickCellKeydown(event, rowIndex, colIndex) {
+  if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+    if (event.target instanceof HTMLInputElement && event.target.type === 'checkbox') return
+    event.preventDefault()
+    const delta = event.key === 'ArrowUp' ? -1 : 1
+    const nextIndex = Math.max(0, Math.min(sortedItems.value.length - 1, rowIndex + delta))
+    focusQuickCell(nextIndex, colIndex)
+  } else if (event.key === 'Enter' && event.target.tagName !== 'SELECT') {
+    event.preventDefault()
+    focusQuickCell(Math.min(sortedItems.value.length - 1, rowIndex + 1), colIndex)
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    discardGridChanges()
+  }
+}
+
+function discardGridChanges() {
+  pendingGridChanges.value = {}
+  activeQuickCell.value = null
+}
+
+async function saveGridChanges() {
+  const changes = Object.values(pendingGridChanges.value)
+  if (!changes.length || bulkUpdating.value || !props.pageKey || !componentName.value) return
+  bulkUpdating.value = true
+  inlineError.value = ''
+  try {
+    await axios.post(
+      `/dw/${encodeURIComponent(componentName.value)}/grid/bulk-update`,
+      { changes: changes.map(({ identity, field, value }) => ({ identity, field, value })) },
+      { params: { ...(props.scopeParams || {}), page_key: props.pageKey } }
+    )
+    for (const change of changes) {
+      const row = props.items.find(item => getRowIdentity(item) === change.identity)
+      if (row) row[change.field] = change.value
+    }
+    discardGridChanges()
+  } catch (err) {
+    inlineError.value = err?.response?.data?.detail?.message ||
+      err?.response?.data?.detail ||
+      err?.message ||
+      'Grid changes could not be saved'
+  } finally {
+    bulkUpdating.value = false
+  }
+}
+
+function applyActiveValueToSelectedRows() {
+  if (!activeQuickCell.value || selectedIdentities.value.length === 0) return
+  const active = activeQuickCell.value
+  const activeRow = sortedItems.value.find(item => getRowIdentity(item) === active.identity)
+  const col = fields.value.find(item => item.field === active.field)
+  if (!activeRow || !col || !canEditColumn(col)) return
+  const value = getQuickCellValue(activeRow, col)
+  for (const item of sortedItems.value) {
+    if (selectedIdentities.value.includes(getRowIdentity(item))) {
+      setQuickCellValue(item, col, value)
+    }
+  }
+}
+
+function refreshGrid() {
+  if (Object.keys(pendingGridChanges.value).length) {
+    const confirmed = window.confirm('Discard unsaved Grid changes and refresh?')
+    if (!confirmed) return
+    discardGridChanges()
+  }
+  onSearch()
+}
+
+function handleGridShortcut(event) {
+  if (props.reportMode || event.defaultPrevented) return
+  const key = String(event.key || '').toLowerCase()
+  const isPrefix = key === 'g' && event.altKey && event.shiftKey &&
+    (event.ctrlKey || event.metaKey) && !event.repeat
+  if (isPrefix) {
+    event.preventDefault()
+    event.stopPropagation()
+    shortcutPrefixActive.value = true
+    return
+  }
+  if (!shortcutPrefixActive.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  shortcutPrefixActive.value = false
+  if (key === 's') saveGridChanges()
+  else if (key === 'a') applyActiveValueToSelectedRows()
+  else if (key === 'r') refreshGrid()
+  else if (key === 'q') quickEditMode.value = !quickEditMode.value
+  else if (key === 'h' || key === '?') shortcutHelpOpen.value = !shortcutHelpOpen.value
 }
 
 function updateInlineValue(value) {
@@ -1706,6 +1851,7 @@ defineExpose({
 })
 
 onBeforeUnmount(() => {
+  shortcutPrefixActive.value = false
   stopDomainOptionScopes()
   stopReportColumnResize()
   stopGridColumnResize()
@@ -1788,6 +1934,79 @@ onBeforeUnmount(() => {
           </button>
 
           <template v-if="!props.reportMode">
+            <template v-if="props.canInlineEdit">
+              <button
+                type="button"
+                class="pulsar-action h-7 w-7 min-h-7 p-0 text-muted"
+                :class="quickEditMode ? 'text-primary' : ''"
+                :title="quickEditLabels.quick"
+                :aria-label="quickEditLabels.quick"
+                :aria-pressed="quickEditMode"
+                @click="quickEditMode = !quickEditMode"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true">
+                  <path d="M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4" />
+                </svg>
+              </button>
+              <button
+                v-if="Object.keys(pendingGridChanges).length"
+                type="button"
+                class="pulsar-action h-7 min-h-7 px-2 text-[10px] text-primary"
+                :disabled="bulkUpdating"
+                :title="quickEditLabels.save"
+                @click="saveGridChanges"
+              >
+                <span>{{ Object.keys(pendingGridChanges).length }}</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-3.5 w-3.5" aria-hidden="true">
+                  <path d="M5 3h12l4 4v14H3V3h2Z" />
+                  <path d="M7 3v6h10V3M7 21v-8h10v8" />
+                </svg>
+              </button>
+              <button
+                v-if="Object.keys(pendingGridChanges).length"
+                type="button"
+                class="pulsar-action h-7 w-7 min-h-7 p-0 text-muted"
+                :title="quickEditLabels.discard"
+                :aria-label="quickEditLabels.discard"
+                @click="discardGridChanges"
+              >×</button>
+              <button
+                v-if="selectedIdentities.length && activeQuickCell"
+                type="button"
+                class="pulsar-action h-7 w-7 min-h-7 p-0 text-muted"
+                :title="quickEditLabels.apply"
+                :aria-label="quickEditLabels.apply"
+                @click="applyActiveValueToSelectedRows"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </button>
+            </template>
+            <button
+              type="button"
+              class="pulsar-action h-7 w-7 min-h-7 p-0 text-muted"
+              :title="quickEditLabels.help"
+              :aria-label="quickEditLabels.help"
+              @click="shortcutHelpOpen = !shortcutHelpOpen"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M9.6 9a2.5 2.5 0 1 1 4.1 1.9c-1.1.9-1.7 1.3-1.7 2.6M12 17h.01" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="pulsar-action h-7 w-7 min-h-7 p-0 text-muted"
+              title="Refresh Grid (Ctrl/⌘ + Alt + Shift + G, then R)"
+              aria-label="Refresh Grid"
+              @click="refreshGrid"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true">
+                <path d="M20 7v5h-5M4 17v-5h5" />
+                <path d="M5.5 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.5-3" />
+              </svg>
+            </button>
             <button
               type="button"
               class="pulsar-action h-8 min-h-8 px-2 text-xs"
@@ -1823,6 +2042,24 @@ onBeforeUnmount(() => {
           </template>
         </div>
 
+      </div>
+
+      <div v-if="shortcutHelpOpen" class="absolute right-3 top-14 z-30 w-64 rounded-lg border p-3 shadow-xl" style="border-color:var(--pulsar-level-border);background:var(--pulsar-level-surface)">
+        <div class="mb-2 flex items-center justify-between">
+          <span class="text-xs font-semibold text-label">{{ quickEditLabels.help }}</span>
+          <button type="button" class="text-muted" aria-label="Close shortcuts" @click="shortcutHelpOpen = false">×</button>
+        </div>
+        <p class="mb-2 text-[10px] text-muted">{{ quickEditLabels.shortcutPrefix }}</p>
+        <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-[10px] text-label">
+          <span>Q</span><span>{{ quickEditLabels.quick }}</span>
+          <span>S</span><span>{{ quickEditLabels.save }}</span>
+          <span>A</span><span>{{ quickEditLabels.apply }}</span>
+          <span>R</span><span>Refresh</span>
+          <span>H / ?</span><span>Help</span>
+          <span>↑ / ↓</span><span>Move in column</span>
+          <span>Enter</span><span>Next row</span>
+          <span>Esc</span><span>Discard drafts</span>
+        </div>
       </div>
 
       <div
@@ -2015,7 +2252,44 @@ onBeforeUnmount(() => {
                   maxWidth: col.width_px + 'px'
                 }"
               >
-                <div v-if="isEditingCell(item, col)" class="flex min-w-0 items-center gap-1" @click.stop>
+                <div v-if="quickEditMode && canEditColumn(col)" class="flex min-w-0 items-center gap-1" @click.stop>
+                  <select
+                    v-if="isDDLB(props.config?.fields?.[col.field])"
+                    class="min-w-0 w-full border-0 border-b border-transparent bg-transparent px-0 py-0.5 text-xs focus:border-primary focus:outline-none"
+                    :value="getQuickCellValue(item, col)"
+                    :data-grid-row-index="index"
+                    :data-grid-col-index="fields.findIndex(field => field.field === col.field)"
+                    @focus="activeQuickCell = { identity: getRowIdentity(item), field: col.field }"
+                    @change="setQuickCellValue(item, col, $event.target.value)"
+                    @keydown="handleQuickCellKeydown($event, index, fields.findIndex(field => field.field === col.field))"
+                  >
+                    <option v-for="option in (domainOptionsMap[col.field] || [])" :key="String(option.value)" :value="option.value">{{ option.label }}</option>
+                  </select>
+                  <input
+                    v-else-if="['boolean','checkbox'].includes(String(props.config?.fields?.[col.field]?.control_type || '').toLowerCase())"
+                    type="checkbox"
+                    class="h-3 w-3"
+                    :checked="getQuickCellValue(item, col) === true"
+                    :data-grid-row-index="index"
+                    :data-grid-col-index="fields.findIndex(field => field.field === col.field)"
+                    @focus="activeQuickCell = { identity: getRowIdentity(item), field: col.field }"
+                    @change="setQuickCellValue(item, col, $event.target.checked)"
+                    @keydown="handleQuickCellKeydown($event, index, fields.findIndex(field => field.field === col.field))"
+                  />
+                  <input
+                    v-else
+                    class="min-w-0 w-full border-0 border-b border-transparent bg-transparent px-0 py-0.5 text-xs focus:border-primary focus:outline-none"
+                    :type="['number','numeric','integer','decimal'].includes(String(props.config?.fields?.[col.field]?.control_type || '').toLowerCase()) ? 'number' : String(props.config?.fields?.[col.field]?.control_type || '').toLowerCase() === 'date' ? 'date' : 'text'"
+                    :value="getQuickCellValue(item, col)"
+                    :data-grid-row-index="index"
+                    :data-grid-col-index="fields.findIndex(field => field.field === col.field)"
+                    @focus="activeQuickCell = { identity: getRowIdentity(item), field: col.field }"
+                    @input="setQuickCellValue(item, col, $event.target.value)"
+                    @keydown="handleQuickCellKeydown($event, index, fields.findIndex(field => field.field === col.field))"
+                  />
+                  <span v-if="isQuickCellPending(item, col)" class="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" title="Unsaved change"></span>
+                </div>
+                <div v-else-if="isEditingCell(item, col)" class="flex min-w-0 items-center gap-1" @click.stop>
                   <select
                     v-if="isDDLB(props.config?.fields?.[col.field])"
                     class="min-w-0 w-full rounded border border-border bg-panel px-1.5 py-1 text-xs"
