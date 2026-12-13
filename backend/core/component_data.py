@@ -601,6 +601,50 @@ def _convert_value_for_column(
         )
 
 
+def _normalize_grid_bulk_changes(changes: Any) -> tuple[list[tuple[str, str, Any]], list[str]]:
+    """Validate and normalize a batch of Grid cell changes."""
+    if not isinstance(changes, list) or not changes:
+        raise HTTPException(status_code=422, detail="At least one cell change is required.")
+    if len(changes) > 1000:
+        raise HTTPException(status_code=422, detail="A maximum of 1000 cell changes is allowed per request.")
+
+    normalized = []
+    seen = set()
+    for change in changes:
+        if not isinstance(change, dict):
+            raise HTTPException(status_code=422, detail="Every cell change must be an object.")
+        identity = change.get("identity")
+        field_name = change.get("field")
+        if not isinstance(identity, str) or not identity.strip():
+            raise HTTPException(status_code=422, detail="Every cell change requires a record identity.")
+        if not isinstance(field_name, str) or not field_name.strip():
+            raise HTTPException(status_code=422, detail="Every cell change requires a field name.")
+        key = (identity, field_name)
+        if key in seen:
+            raise HTTPException(status_code=422, detail="Duplicate record/field changes are not allowed.")
+        seen.add(key)
+        normalized.append((identity, field_name, change.get("value")))
+
+    return normalized, sorted({field_name for _, field_name, _ in normalized})
+
+
+def _validate_grid_bulk_field_configs(field_names: list[str], field_configs: dict) -> None:
+    """Reject fields that are not explicitly editable in the Grid."""
+    for field_name in field_names:
+        config = field_configs.get(field_name)
+        if (
+            config is None
+            or config["grid_editable"] is not True
+            or config["is_readonly"] is True
+            or config["visible_in_grid"] is False
+            or config["aggregate_enabled"] is True
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail={"message": "Grid editing is not enabled for this field.", "field": field_name},
+            )
+
+
 # -------------------------------
 # Serialization Helpers
 # -------------------------------
@@ -2073,29 +2117,7 @@ def create_component_data_router(
             raise HTTPException(status_code=400, detail="A valid JSON payload is required.") from exc
 
         changes = payload.get("changes") if isinstance(payload, dict) else None
-        if not isinstance(changes, list) or not changes:
-            raise HTTPException(status_code=422, detail="At least one cell change is required.")
-        if len(changes) > 1000:
-            raise HTTPException(status_code=422, detail="A maximum of 1000 cell changes is allowed per request.")
-
-        normalized = []
-        seen = set()
-        for change in changes:
-            if not isinstance(change, dict):
-                raise HTTPException(status_code=422, detail="Every cell change must be an object.")
-            identity = change.get("identity")
-            field_name = change.get("field")
-            if not isinstance(identity, str) or not identity.strip():
-                raise HTTPException(status_code=422, detail="Every cell change requires a record identity.")
-            if not isinstance(field_name, str) or not field_name.strip():
-                raise HTTPException(status_code=422, detail="Every cell change requires a field name.")
-            key = (identity, field_name)
-            if key in seen:
-                raise HTTPException(status_code=422, detail="Duplicate record/field changes are not allowed.")
-            seen.add(key)
-            normalized.append((identity, field_name, change.get("value")))
-
-        field_names = sorted({field_name for _, field_name, _ in normalized})
+        normalized, field_names = _normalize_grid_bulk_changes(changes)
         config_result = await session.execute(
             sql_text("""
                 SELECT field_name, grid_editable, is_readonly, visible_in_grid, aggregate_enabled
@@ -2107,19 +2129,7 @@ def create_component_data_router(
             {"component_name": component_name, "field_names": field_names},
         )
         field_configs = {row["field_name"]: row for row in config_result.mappings().all()}
-        for field_name in field_names:
-            config = field_configs.get(field_name)
-            if (
-                config is None
-                or config["grid_editable"] is not True
-                or config["is_readonly"] is True
-                or config["visible_in_grid"] is False
-                or config["aggregate_enabled"] is True
-            ):
-                raise HTTPException(
-                    status_code=403,
-                    detail={"message": "Grid editing is not enabled for this field.", "field": field_name},
-                )
+        _validate_grid_bulk_field_configs(field_names, field_configs)
 
         base = await _load_base(session, component_name, "update")
         Model = await _build_model(
