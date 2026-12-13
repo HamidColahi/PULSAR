@@ -322,7 +322,7 @@ function startInlineEdit(item, col) {
 }
 
 function pendingKey(identity, field) {
-  return `${identity}::${field}`
+  return JSON.stringify([String(identity), String(field)])
 }
 
 function getQuickCellValue(item, col) {
