@@ -16,16 +16,16 @@ from core.component_data import (
 def test_bulk_update_normalizes_changes_and_unique_field_names():
     normalized, field_names = _normalize_grid_bulk_changes(
         [
-            {"identity": "1001", "field": "status", "value": "ACTIVE"},
-            {"identity": "1002", "field": "description", "value": "Ready"},
-            {"identity": "1002", "field": "status", "value": "ACTIVE"},
+            {"identity": "1001", "field": "status", "value": "ACTIVE", "original": "PENDING"},
+            {"identity": "1002", "field": "description", "value": "Ready", "original": "Waiting"},
+            {"identity": "1002", "field": "status", "value": "ACTIVE", "original": "PENDING"},
         ]
     )
 
     assert normalized == [
-        ("1001", "status", "ACTIVE"),
-        ("1002", "description", "Ready"),
-        ("1002", "status", "ACTIVE"),
+        ("1001", "status", "ACTIVE", "PENDING"),
+        ("1002", "description", "Ready", "Waiting"),
+        ("1002", "status", "ACTIVE", "PENDING"),
     ]
     assert field_names == ["description", "status"]
 
@@ -41,7 +41,7 @@ def test_bulk_update_normalizes_changes_and_unique_field_names():
         [{"identity": "1001", "field": "", "value": "ACTIVE"}],
         [
             {"identity": "1001", "field": "status", "value": "ACTIVE"},
-            {"identity": "1001", "field": "status", "value": "INACTIVE"},
+            {"identity": "1001", "field": "status", "value": "INACTIVE", "original": "PENDING"},
         ],
     ],
 )
@@ -54,7 +54,7 @@ def test_bulk_update_rejects_invalid_or_duplicate_changes(changes):
 
 def test_bulk_update_rejects_more_than_one_thousand_cell_changes():
     changes = [
-        {"identity": str(index), "field": "status", "value": "ACTIVE"}
+        {"identity": str(index), "field": "status", "value": "ACTIVE", "original": "PENDING"}
         for index in range(1001)
     ]
 
