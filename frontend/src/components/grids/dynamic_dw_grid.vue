@@ -360,6 +360,7 @@ function focusQuickCell(rowIndex, colIndex) {
 
 function handleQuickCellKeydown(event, rowIndex, colIndex) {
   if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+    if (event.target.tagName === 'SELECT') return
     if (event.target instanceof HTMLInputElement && event.target.type === 'checkbox') return
     event.preventDefault()
     const delta = event.key === 'ArrowUp' ? -1 : 1
