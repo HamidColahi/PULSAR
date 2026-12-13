@@ -1,7 +1,7 @@
 # ===============================================
 # File: backend/documentation/routes.py
 # Description: Permission-controlled Markdown documentation access
-# Modified: 2026-12-05 (Asia/Baku)
+# Modified: 2026-12-14 (Asia/Baku)
 # In collaboration with GPT4 Chat Assistant: Bahram
 # ===============================================
 
@@ -105,6 +105,7 @@ def _resolve_document_path(
         raise HTTPException(status_code=415, detail="This documentation file type is not supported.")
 
     return resolved
+
 
 def _sha256(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
@@ -246,6 +247,7 @@ async def read_documentation_tree(
         "root": "repository",
         "items": items,
     }
+
 
 @router.get("/file")
 async def read_documentation_file(
