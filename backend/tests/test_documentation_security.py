@@ -1,7 +1,7 @@
 # ===============================================
 # File: backend/tests/test_documentation_security.py
 # Description: Path and payload security tests for Documentation Manager
-# Modified: 2026-12-05 (Asia/Baku)
+# Modified: 2026-12-14 (Asia/Baku)
 # In collaboration with GPT4 Chat Assistant: Bahram
 # ===============================================
 
@@ -94,7 +94,9 @@ def test_documentation_tree_marks_markdown_editable(tmp_path, monkeypatch):
 
     assert result[0]["type"] == "directory"
     files = result[0]["children"]
-    assert next(item for item in files if item["name"] == "guide.md")["editable"] is True
+    guide = next(item for item in files if item["name"] == "guide.md")
+    assert guide["editable"] is True
+    assert guide["path"] == "docs/01-FOUNDATION/guide.md"
     assert next(item for item in files if item["name"] == "source.pdf")["editable"] is False
 
 
@@ -130,6 +132,7 @@ def test_documentation_path_rejects_symlinked_docs_root(tmp_path, monkeypatch):
         )
 
     assert error.value.status_code == 403
+
 
 def test_documentation_path_resolves_inside_product_campaign_root(tmp_path, monkeypatch):
     docs_root = tmp_path / "docs"
