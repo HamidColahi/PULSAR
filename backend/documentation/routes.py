@@ -177,7 +177,11 @@ async def _require_documentation_edit(
         )
 
 
-def _scan_documentation_directory(\n    directory: Path,\n    root_name: str,\n    relative_prefix: str = "",\n) -> list[dict[str, Any]]:
+def _scan_documentation_directory(
+    directory: Path,
+    root_name: str,
+    relative_prefix: str = "",
+) -> list[dict[str, Any]]:
     """Build a stable tree while excluding hidden entries and symbolic links."""
     nodes: list[dict[str, Any]] = []
 
@@ -185,7 +189,8 @@ def _scan_documentation_directory(\n    directory: Path,\n    root_name: str,\n 
         if entry.name.startswith(".") or entry.is_symlink():
             continue
 
-        relative_path = f"{relative_prefix}/{entry.name}".strip("/")\n        relative_path = f"{root_name}/{relative_path}"
+        relative_path = f"{relative_prefix}/{entry.name}".strip("/")
+        relative_path = f"{root_name}/{relative_path}"
 
         if entry.is_dir():
             nodes.append({
