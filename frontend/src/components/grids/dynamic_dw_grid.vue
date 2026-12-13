@@ -388,7 +388,7 @@ async function saveGridChanges() {
   try {
     await axios.post(
       `/dw/${encodeURIComponent(componentName.value)}/grid/bulk-update`,
-      { changes: changes.map(({ identity, field, value }) => ({ identity, field, value })) },
+      { changes: changes.map(({ identity, field, value, original }) => ({ identity, field, value, original })) },
       { params: { ...(props.scopeParams || {}), page_key: props.pageKey } }
     )
     for (const change of changes) {
