@@ -1992,13 +1992,13 @@ onBeforeUnmount(() => {
               <button
                 v-if="Object.keys(pendingGridChanges).length"
                 type="button"
-                class="pulsar-action h-7 min-h-7 px-2 text-[10px] text-primary"
+                class="pulsar-action h-8 min-h-8 rounded-md border border-primary/30 px-2 text-xs text-primary"
                 :disabled="bulkUpdating"
                 :title="quickEditLabels.save"
                 @click="saveGridChanges"
               >
                 <span>{{ Object.keys(pendingGridChanges).length }}</span>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-3.5 w-3.5" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[18px] w-[18px]" aria-hidden="true">
                   <path d="M5 3h12l4 4v14H3V3h2Z" />
                   <path d="M7 3v6h10V3M7 21v-8h10v8" />
                 </svg>
@@ -2006,7 +2006,7 @@ onBeforeUnmount(() => {
               <button
                 v-if="Object.keys(pendingGridChanges).length"
                 type="button"
-                class="pulsar-action h-7 w-7 min-h-7 p-0 text-muted"
+                class="pulsar-action h-8 w-8 min-h-8 shrink-0 rounded-md border border-transparent p-0 text-muted transition-colors hover:border-border hover:bg-hover hover:text-label"
                 :title="quickEditLabels.discard"
                 :aria-label="quickEditLabels.discard"
                 @click="discardGridChanges"
@@ -2014,12 +2014,12 @@ onBeforeUnmount(() => {
               <button
                 v-if="selectedIdentities.length && activeQuickCell"
                 type="button"
-                class="pulsar-action h-7 w-7 min-h-7 p-0 text-muted"
+                class="pulsar-action h-8 w-8 min-h-8 shrink-0 rounded-md border border-transparent p-0 text-muted transition-colors hover:border-border hover:bg-hover hover:text-label"
                 :title="quickEditLabels.apply"
                 :aria-label="quickEditLabels.apply"
                 @click="applyActiveValueToSelectedRows"
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[18px] w-[18px]" aria-hidden="true">
                   <path d="M5 12h14M13 6l6 6-6 6" />
                 </svg>
               </button>
