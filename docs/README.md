@@ -10,6 +10,11 @@
 
 - [Persian documentation index](./fa/README.md) — dedicated Persian documentation, translations, and coverage matrix.
 
+## Security and database governance
+
+- [Security and Authorization Model](./02-ARCHITECTURE/SECURITY-AND-AUTHORIZATION-MODEL.md) — authentication, page access, permission scope, and backend enforcement.
+- [Database Change Governance](./06-OPERATIONS/DATABASE-CHANGE-GOVERNANCE.md) — review, deployment, audit, and verification of SQL changes.
+
 ## Start here
 
 - [PULSAR Platform Overview](./01-FOUNDATION/PULSAR-PLATFORM-OVERVIEW.md) — what PULSAR is, its main capabilities, technology stack, and governance.
