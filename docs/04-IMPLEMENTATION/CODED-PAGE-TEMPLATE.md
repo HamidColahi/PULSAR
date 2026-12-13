@@ -7,7 +7,7 @@
 **Scope:** Architecture, invocation, authorization, implementation structure, and extension guidance for coded pages  
 **Governing standards:** PULSAR Golden Basics (GB-01–GB-24) and PULSAR Development Manifest  
 **Canonical language:** English  
-**Persian companion:** [صفحات کدنویسی‌شده در پالسار — معرفی و راهنمای توسعه](./CODED-PAGE-TEMPLATE-FA.md)
+**Persian companion:** [صفحات کدنویسی‌شده در پالسار — معرفی و راهنمای توسعه](./../fa/04-پیاده‌سازی/صفحات-کدنویسی‌شده.md)
 
 ## 1. Purpose
 

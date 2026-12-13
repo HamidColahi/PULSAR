@@ -8,7 +8,7 @@
 **Governing standards:** PULSAR Golden Basics (GB-01–GB-24) and PULSAR Development Manifest  
 **Canonical language:** English  
 **Related implementation:** [External Web Component Runtime](./EXTERNAL-WEB-COMPONENT-RUNTIME.md)  
-**Persian companion:** [کامپوننت‌های وب خارجی در پالسار](./EXTERNAL-WEB-COMPONENTS-FA.md)
+**Persian companion:** [کامپوننت‌های وب خارجی در پالسار](./../fa/04-پیاده‌سازی/کامپوننت‌های-وب-خارجی.md)
 
 ## 1. Purpose
 

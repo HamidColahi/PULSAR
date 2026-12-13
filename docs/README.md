@@ -2,12 +2,16 @@
 
 **Purpose:** Maintain implementation-oriented, evidence-based documentation for the PULSAR platform.
 
+## فارسی
+
+- [فهرست مستندات فارسی](./fa/README.md) — نقطه شروع اسناد فارسی و وضعیت پوشش ترجمه.
+
 ## Start here
 
 - [PULSAR Platform Overview](./01-FOUNDATION/PULSAR-PLATFORM-OVERVIEW.md) — what PULSAR is, its main capabilities, technology stack, and governance.
 - [PULSAR Platform Architecture](./02-ARCHITECTURE/PULSAR-PLATFORM-ARCHITECTURE.md) — frontend/backend/database boundaries and end-to-end runtime flows.
 - [Navigation Management (EN)](./02-ARCHITECTURE/NAVIGATION-MANAGEMENT-EN.md) — metadata-driven navigation groups, page assignments, and administration security.
-- [مدیریت ناوبری (FA)](./02-ARCHITECTURE/NAVIGATION-MANAGEMENT-FA.md) — راهنمای فارسی معماری و مدیریت گروه‌ها و صفحات منو.
+- [مدیریت ناوبری (FA)](./fa/02-معماری/مدیریت-ناوبری.md) — راهنمای فارسی معماری و مدیریت گروه‌ها و صفحات منو.
 - [Local Installation and Setup](./06-OPERATIONS/LOCAL-INSTALLATION-AND-SETUP.md) — prepare the development environment and run the application.
 - [Configuration and Dependencies](./06-OPERATIONS/CONFIGURATION-AND-DEPENDENCIES.md) — dependency ownership, environment variables, database URL, and CORS.
 - [Testing and Verification](./05-VERIFICATION/TESTING-AND-VERIFICATION.md) — automated test commands, smoke checks, and evidence reporting.
@@ -43,7 +47,7 @@
 ### Implementation
 
 - [Coded Pages — Introduction and Developer Guide](./04-IMPLEMENTATION/CODED-PAGE-TEMPLATE.md) — architecture and operational guide for dedicated frontend/backend pages integrated with PULSAR authentication, authorization, Dashboard, and Context Panel.
-- [صفحات کدنویسی‌شده — معرفی و راهنمای توسعه](./04-IMPLEMENTATION/CODED-PAGE-TEMPLATE-FA.md) — نسخه فارسی راهنمای Coded Pages.
+- [صفحات کدنویسی‌شده — معرفی و راهنمای توسعه](./fa/04-پیاده‌سازی/صفحات-کدنویسی‌شده.md) — نسخه فارسی راهنمای Coded Pages.
 
 - [Pali Avatar Portrait](04-IMPLEMENTATION/PALI-AVATAR-PORTRAIT.md) — Metadata-driven portrait asset and configuration for Pali Analyst.
 - [Metadata-Driven Navigation](./04-IMPLEMENTATION/METADATA-DRIVEN-NAVIGATION.md) — permission-filtered navigation groups, quick search, Favorites, Recent Pages, and animated PULSAR workspace hero.
@@ -73,6 +77,8 @@
 ## Documentation structure
 
 | Directory | Responsibility |
+|---|---|
+| `fa/` | Persian documentation, translations, glossary, and translation coverage. |
 |---|---|
 | `01-FOUNDATION/` | Platform overview, development manifest, and curated engineering principles. |
 | `02-ARCHITECTURE/` | Platform and subsystem architecture. |
