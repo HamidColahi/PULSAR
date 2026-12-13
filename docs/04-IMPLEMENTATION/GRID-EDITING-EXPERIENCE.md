@@ -29,8 +29,8 @@ The operation is limited to rows currently loaded in the Grid. It does not silen
 The Grid uses a two-step application shortcut chord rather than common browser shortcuts such as Ctrl/Cmd+S, Ctrl/Cmd+R, Ctrl/Cmd+A, F5, or F2.
 
 Prefix:
-- Windows/Linux: Ctrl + Alt + Shift + G
-- macOS: Command + Option + Shift + G
+- Windows/Linux: Ctrl + Alt + G
+- macOS: Command + Option + G
 
 After the prefix, press one command key within 1.5 seconds:
 
