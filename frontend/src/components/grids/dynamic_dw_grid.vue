@@ -158,7 +158,11 @@ const quickEditLabels = ref({
   apply: 'Apply to selected rows',
   help: 'Keyboard shortcuts',
   pending: 'Unsaved',
-  shortcutPrefix: 'Shortcut prefix: Ctrl/⌘ + Alt + Shift + G'
+  shortcutPrefix: 'Shortcut prefix: Ctrl/⌘ + Alt + Shift + G',
+  refresh: 'Refresh',
+  moveColumn: 'Move in column',
+  nextRow: 'Next row',
+  discardKey: 'Discard drafts'
 })
 const inlineSaving = ref(false)
 const inlineError = ref('')
@@ -1487,7 +1491,7 @@ async function loadTranslations() {
     none, asc, desc, forced, selectedTotalLabel, allTotalLabel,
     inlineSave, inlineEditText, inlineCancelText, bulkDelete, bulkConfirm,
     quickEdit, saveChanges, discardChanges, applySelected, shortcutsHelp,
-    pendingLabel, shortcutPrefix
+    pendingLabel, shortcutPrefix, refreshLabel, moveColumnLabel, nextRowLabel, discardKeyLabel
   ] = await Promise.all([
     translate('pulsar.grid.sortNone', lang.value, 'Default'),
     translate('pulsar.grid.sortAscending', lang.value, 'Default'),
@@ -1506,7 +1510,11 @@ async function loadTranslations() {
     translate('pulsar.grid.apply_selected', lang.value, 'Default'),
     translate('pulsar.grid.shortcuts_help', lang.value, 'Default'),
     translate('pulsar.grid.pending_changes', lang.value, 'Default'),
-    translate('pulsar.grid.shortcut_prefix', lang.value, 'Default')
+    translate('pulsar.grid.shortcut_prefix', lang.value, 'Default'),
+    translate('pulsar.grid.refresh', lang.value, 'Default'),
+    translate('pulsar.grid.move_in_column', lang.value, 'Default'),
+    translate('pulsar.grid.next_row', lang.value, 'Default'),
+    translate('pulsar.grid.discard_drafts', lang.value, 'Default')
   ])
   inlineSaveLabel.value = inlineSave || 'Save cell'
   inlineEditLabel.value = inlineEditText || 'Edit cell'
@@ -1520,7 +1528,11 @@ async function loadTranslations() {
     apply: applySelected && applySelected !== 'pulsar.grid.apply_selected' ? applySelected : 'Apply to selected rows',
     help: shortcutsHelp && shortcutsHelp !== 'pulsar.grid.shortcuts_help' ? shortcutsHelp : 'Keyboard shortcuts',
     pending: pendingLabel && pendingLabel !== 'pulsar.grid.pending_changes' ? pendingLabel : 'Unsaved',
-    shortcutPrefix: shortcutPrefix && shortcutPrefix !== 'pulsar.grid.shortcut_prefix' ? shortcutPrefix : 'Shortcut prefix: Ctrl/⌘ + Alt + Shift + G'
+    shortcutPrefix: shortcutPrefix && shortcutPrefix !== 'pulsar.grid.shortcut_prefix' ? shortcutPrefix : 'Shortcut prefix: Ctrl/⌘ + Alt + Shift + G',
+    refresh: refreshLabel && refreshLabel !== 'pulsar.grid.refresh' ? refreshLabel : 'Refresh',
+    moveColumn: moveColumnLabel && moveColumnLabel !== 'pulsar.grid.move_in_column' ? moveColumnLabel : 'Move in column',
+    nextRow: nextRowLabel && nextRowLabel !== 'pulsar.grid.next_row' ? nextRowLabel : 'Next row',
+    discardKey: discardKeyLabel && discardKeyLabel !== 'pulsar.grid.discard_drafts' ? discardKeyLabel : 'Discard drafts'
   }
 
   footerLabels.value = {
@@ -2029,8 +2041,8 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="pulsar-action h-7 w-7 min-h-7 p-0 text-muted"
-              title="Refresh Grid (Ctrl/⌘ + Alt + Shift + G, then R)"
-              aria-label="Refresh Grid"
+              :title="quickEditLabels.refresh + ' (Ctrl/⌘ + Alt + Shift + G, then R)'"
+              :aria-label="quickEditLabels.refresh"
               @click="refreshGrid"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true">
@@ -2085,11 +2097,11 @@ onBeforeUnmount(() => {
           <span>Q</span><span>{{ quickEditLabels.quick }}</span>
           <span>S</span><span>{{ quickEditLabels.save }}</span>
           <span>A</span><span>{{ quickEditLabels.apply }}</span>
-          <span>R</span><span>Refresh</span>
+          <span>R</span><span>{{ quickEditLabels.refresh }}</span>
           <span>H / ?</span><span>Help</span>
-          <span>↑ / ↓</span><span>Move in column</span>
-          <span>Enter</span><span>Next row</span>
-          <span>Esc</span><span>Discard drafts</span>
+          <span>↑ / ↓</span><span>{{ quickEditLabels.moveColumn }}</span>
+          <span>Enter</span><span>{{ quickEditLabels.nextRow }}</span>
+          <span>Esc</span><span>{{ quickEditLabels.discardKey }}</span>
         </div>
       </div>
 
