@@ -601,7 +601,7 @@ def _convert_value_for_column(
         )
 
 
-def _normalize_grid_bulk_changes(changes: Any) -> tuple[list[tuple[str, str, Any]], list[str]]:
+def _normalize_grid_bulk_changes(changes: Any) -> tuple[list[tuple[str, str, Any, Any]], list[str]]:
     """Validate and normalize a batch of Grid cell changes."""
     if not isinstance(changes, list) or not changes:
         raise HTTPException(status_code=422, detail="At least one cell change is required.")
@@ -619,13 +619,15 @@ def _normalize_grid_bulk_changes(changes: Any) -> tuple[list[tuple[str, str, Any
             raise HTTPException(status_code=422, detail="Every cell change requires a record identity.")
         if not isinstance(field_name, str) or not field_name.strip():
             raise HTTPException(status_code=422, detail="Every cell change requires a field name.")
+        if "original" not in change:
+            raise HTTPException(status_code=422, detail="Every cell change requires its original value for concurrency validation.")
         key = (identity, field_name)
         if key in seen:
             raise HTTPException(status_code=422, detail="Duplicate record/field changes are not allowed.")
         seen.add(key)
-        normalized.append((identity, field_name, change.get("value")))
+        normalized.append((identity, field_name, change.get("value"), change.get("original")))
 
-    return normalized, sorted({field_name for _, field_name, _ in normalized})
+    return normalized, sorted({field_name for _, field_name, _, _ in normalized})
 
 
 def _validate_grid_bulk_field_configs(field_names: list[str], field_configs: dict) -> None:
@@ -2138,7 +2140,7 @@ def create_component_data_router(
         columns = {column.name: column for column in Model.__table__.columns}
         primary_key_fields = set(analyze_primary_key(base["primary_key"]))
         converted = []
-        for identity, field_name, raw_value in normalized:
+        for identity, field_name, raw_value, raw_original in normalized:
             column = columns.get(field_name)
             if column is None or field_name in primary_key_fields:
                 raise HTTPException(status_code=403, detail="A requested field cannot be updated.")
@@ -2148,21 +2150,28 @@ def create_component_data_router(
                 raise HTTPException(status_code=403, detail="Generated fields cannot be edited in the Grid.")
             try:
                 value = _convert_value_for_column(column, raw_value)
+                original_value = _convert_value_for_column(column, raw_original)
             except (TypeError, ValueError) as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
-            converted.append((identity, field_name, value))
+            converted.append((identity, field_name, value, original_value))
 
         scope_dict, raw_sql = await _resolve_request_scope(
             request, base, component_name, session, Model
         )
         updated = 0
         try:
-            for identity, field_name, value in converted:
+            for identity, field_name, value, original_value in converted:
                 primary_key_filters = _build_primary_key_filters(
                     base["primary_key"], identity, Model
                 )
                 query = update(Model).values(**{field_name: value})
                 query = _apply_primary_key_filters(query, Model, primary_key_filters)
+                current_column = getattr(Model, field_name)
+                query = query.where(
+                    current_column.is_(None)
+                    if original_value is None
+                    else current_column == original_value
+                )
                 if scope_dict:
                     query = apply_scope_query(query, Model, scope_dict)
                 elif raw_sql:
@@ -2172,9 +2181,10 @@ def create_component_data_router(
                 ]))
                 if result.first() is None:
                     raise HTTPException(
-                        status_code=404,
+                        status_code=409,
                         detail={
-                            "message": "A selected record was not found in the current page scope.",
+                            "code": "GRID_CELL_CONFLICT",
+                            "message": "A selected cell changed after it was loaded, or the record is outside the current page scope.",
                             "identity": identity,
                             "field": field_name,
                         },
