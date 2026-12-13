@@ -84,8 +84,11 @@ def _resolve_document_path(
     if root_path is None or len(pure_path.parts) < 2:
         raise HTTPException(status_code=400, detail="Invalid documentation root.")
 
+    if root_path.is_symlink():
+        raise HTTPException(status_code=403, detail="Symbolic links are not allowed.")
+
     resolved_root = root_path.resolve()
-    if root_path.is_symlink() or not resolved_root.is_dir():
+    if not resolved_root.is_dir():
         raise HTTPException(status_code=503, detail="Documentation root is unavailable.")
 
     candidate = resolved_root.joinpath(*pure_path.parts[1:])
@@ -231,7 +234,12 @@ async def read_documentation_tree(
 
     items = []
     for root_name, root_path in DOCUMENTATION_ROOTS.items():
-        if root_path.is_symlink() or not root_path.resolve().is_dir():
+        if root_path.is_symlink():
+            raise HTTPException(
+                status_code=403,
+                detail="Symbolic links are not allowed.",
+            )
+        if not root_path.resolve().is_dir():
             raise HTTPException(
                 status_code=503,
                 detail=f"The repository {root_name} directory is unavailable.",
