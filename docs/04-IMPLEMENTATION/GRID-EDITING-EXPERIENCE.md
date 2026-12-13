@@ -56,11 +56,11 @@ Payload:
 
     {
       "changes": [
-        { "identity": "record-identity", "field": "status", "value": "ACTIVE" }
+        { "identity": "record-identity", "field": "status", "value": "ACTIVE", "original": "PENDING" }
       ]
     }
 
-The endpoint confirms Grid registration on the page, authenticated page UPDATE access, per-field Grid metadata, canonical primary-key identity, and current component where_clause scope. It converts values using reflected database column types and rejects primary-key, generated, binary, duplicate, or out-of-scope changes. All changes run in one transaction; any failed record rolls back the complete batch.
+The endpoint confirms Grid registration on the page, authenticated page UPDATE access, per-field Grid metadata, canonical primary-key identity, and current component where_clause scope. It converts values using reflected database column types and rejects primary-key, generated, binary, duplicate, or out-of-scope changes. The original value of every cell is included for optimistic concurrency validation, preventing silent overwrites when another user has changed that cell. All changes run in one transaction; any failed record or conflict rolls back the complete batch.
 
 A request is limited to 1,000 cell changes. No new permission code is introduced: existing page UPDATE access and field metadata remain authoritative.
 
