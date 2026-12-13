@@ -39,8 +39,9 @@ def test_bulk_update_normalizes_changes_and_unique_field_names():
         [{}],
         [{"identity": "", "field": "status", "value": "ACTIVE"}],
         [{"identity": "1001", "field": "", "value": "ACTIVE"}],
+        [{"identity": "1001", "field": "status", "value": "ACTIVE"}],
         [
-            {"identity": "1001", "field": "status", "value": "ACTIVE"},
+            {"identity": "1001", "field": "status", "value": "ACTIVE", "original": "PENDING"},
             {"identity": "1001", "field": "status", "value": "INACTIVE", "original": "PENDING"},
         ],
     ],
