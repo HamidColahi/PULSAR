@@ -146,10 +146,8 @@ const inlineEdit = ref({ identity: null, field: null, value: null, original: nul
 const quickEditMode = ref(false)
 const pendingGridChanges = ref({})
 const activeQuickCell = ref(null)
-const shortcutPrefixActive = ref(false)
 const shortcutHelpOpen = ref(false)
 const gridRoot = ref(null)
-let shortcutPrefixTimer = null
 const bulkUpdating = ref(false)
 const quickEditLabels = ref({
   quick: 'Quick edit',
@@ -371,7 +369,16 @@ function handleQuickCellKeydown(event, rowIndex, colIndex) {
     focusQuickCell(Math.min(sortedItems.value.length - 1, rowIndex + 1), colIndex)
   } else if (event.key === 'Escape') {
     event.preventDefault()
-    discardGridChanges()
+    const item = sortedItems.value[rowIndex]
+    const col = fields.value[colIndex]
+    if (item && col) {
+      const key = pendingKey(getRowIdentity(item), col.field)
+      if (pendingGridChanges.value[key]) {
+        const next = { ...pendingGridChanges.value }
+        delete next[key]
+        pendingGridChanges.value = next
+      }
+    }
   }
 }
 
@@ -427,33 +434,6 @@ function refreshGrid() {
     discardGridChanges()
   }
   onSearch()
-}
-
-function handleGridShortcut(event) {
-  if (props.reportMode || event.defaultPrevented) return
-  const key = String(event.key || '').toLowerCase()
-  const isPrefix = key === 'g' && event.altKey &&
-    (event.ctrlKey || event.metaKey) && !event.repeat
-  if (isPrefix) {
-    event.preventDefault()
-    event.stopPropagation()
-    shortcutPrefixActive.value = true
-    clearTimeout(shortcutPrefixTimer)
-    shortcutPrefixTimer = setTimeout(() => {
-      shortcutPrefixActive.value = false
-    }, 1500)
-    return
-  }
-  if (!shortcutPrefixActive.value) return
-  event.preventDefault()
-  event.stopPropagation()
-  shortcutPrefixActive.value = false
-  clearTimeout(shortcutPrefixTimer)
-  if (key === 's') saveGridChanges()
-  else if (key === 'a') applyActiveValueToSelectedRows()
-  else if (key === 'r') refreshGrid()
-  else if (key === 'q') quickEditMode.value = !quickEditMode.value
-  else if (key === 'h' || key === '?') shortcutHelpOpen.value = !shortcutHelpOpen.value
 }
 
 function updateInlineValue(value) {
@@ -1891,8 +1871,6 @@ defineExpose({
 })
 
 onBeforeUnmount(() => {
-  shortcutPrefixActive.value = false
-  clearTimeout(shortcutPrefixTimer)
   stopDomainOptionScopes()
   stopReportColumnResize()
   stopGridColumnResize()
@@ -1907,7 +1885,6 @@ onBeforeUnmount(() => {
   <div
     ref="gridRoot"
     tabindex="0"
-    @keydown.capture="handleGridShortcut"
     :class="{ dark: darkMode }"
     :dir="isRtl ? 'rtl' : 'ltr'"
     class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
@@ -1981,14 +1958,16 @@ onBeforeUnmount(() => {
             <template v-if="props.canInlineEdit">
               <button
                 type="button"
-                class="pulsar-action h-7 w-7 min-h-7 p-0 text-muted"
-                :class="quickEditMode ? 'text-primary' : ''"
+                class="pulsar-action h-8 w-8 min-h-8 shrink-0 rounded-md border p-0 transition-colors"
+                :class="quickEditMode
+                  ? 'border-primary bg-primary/15 text-primary ring-1 ring-primary/40 shadow-sm'
+                  : 'border-transparent text-muted hover:border-border hover:bg-hover hover:text-label'"
                 :title="quickEditLabels.quick"
                 :aria-label="quickEditLabels.quick"
                 :aria-pressed="quickEditMode"
                 @click="quickEditMode = !quickEditMode"
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[18px] w-[18px]" aria-hidden="true">
                   <path d="M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4" />
                 </svg>
               </button>
@@ -2029,24 +2008,24 @@ onBeforeUnmount(() => {
             </template>
             <button
               type="button"
-              class="pulsar-action h-7 w-7 min-h-7 p-0 text-muted"
+              class="pulsar-action h-8 w-8 min-h-8 shrink-0 rounded-md border border-transparent p-0 text-muted transition-colors hover:border-border hover:bg-hover hover:text-label"
               :title="quickEditLabels.help"
               :aria-label="quickEditLabels.help"
               @click="shortcutHelpOpen = !shortcutHelpOpen"
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[18px] w-[18px]" aria-hidden="true">
                 <circle cx="12" cy="12" r="9" />
                 <path d="M9.6 9a2.5 2.5 0 1 1 4.1 1.9c-1.1.9-1.7 1.3-1.7 2.6M12 17h.01" />
               </svg>
             </button>
             <button
               type="button"
-              class="pulsar-action h-7 w-7 min-h-7 p-0 text-muted"
-              :title="quickEditLabels.refresh + ' (Ctrl/⌘ + Alt + G, then R)'"
+              class="pulsar-action h-8 w-8 min-h-8 shrink-0 rounded-md border border-transparent p-0 text-muted transition-colors hover:border-border hover:bg-hover hover:text-label"
+              :title="quickEditLabels.refresh"
               :aria-label="quickEditLabels.refresh"
               @click="refreshGrid"
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[18px] w-[18px]" aria-hidden="true">
                 <path d="M20 7v5h-5M4 17v-5h5" />
                 <path d="M5.5 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.5-3" />
               </svg>
@@ -2093,17 +2072,15 @@ onBeforeUnmount(() => {
           <span class="text-xs font-semibold text-label">{{ quickEditLabels.help }}</span>
           <button type="button" class="text-muted" aria-label="Close shortcuts" @click="shortcutHelpOpen = false">×</button>
         </div>
-        <p class="mb-2 text-[10px] text-muted">{{ quickEditLabels.shortcutPrefix }}</p>
+        <p class="mb-2 text-[10px] text-muted">Shortcuts are active only while a Quick Edit cell is focused. Browser-reserved shortcuts are intentionally not overridden.</p>
         <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-[10px] text-label">
-          <span>Q</span><span>{{ quickEditLabels.quick }}</span>
-          <span>S</span><span>{{ quickEditLabels.save }}</span>
-          <span>A</span><span>{{ quickEditLabels.apply }}</span>
-          <span>R</span><span>{{ quickEditLabels.refresh }}</span>
-          <span>H / ?</span><span>Help</span>
           <span>↑ / ↓</span><span>{{ quickEditLabels.moveColumn }}</span>
+          <span>Tab</span><span>Next editable cell</span>
+          <span>Shift + Tab</span><span>Previous editable cell</span>
           <span>Enter</span><span>{{ quickEditLabels.nextRow }}</span>
-          <span>Esc</span><span>{{ quickEditLabels.discardKey }}</span>
+          <span>Esc</span><span>Cancel current cell edit</span>
         </div>
+        <p class="mt-2 text-[10px] text-muted">Save, apply to selected rows, discard all and refresh remain available through the toolbar icons.</p>
       </div>
 
       <div
