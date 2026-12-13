@@ -158,7 +158,7 @@ const quickEditLabels = ref({
   apply: 'Apply to selected rows',
   help: 'Keyboard shortcuts',
   pending: 'Unsaved',
-  shortcutPrefix: 'Shortcut prefix: Ctrl/⌘ + Alt + Shift + G',
+  shortcutPrefix: 'Shortcut prefix: Ctrl/⌘ + Alt + G',
   refresh: 'Refresh',
   moveColumn: 'Move in column',
   nextRow: 'Next row',
@@ -432,7 +432,7 @@ function refreshGrid() {
 function handleGridShortcut(event) {
   if (props.reportMode || event.defaultPrevented) return
   const key = String(event.key || '').toLowerCase()
-  const isPrefix = key === 'g' && event.altKey && event.shiftKey &&
+  const isPrefix = key === 'g' && event.altKey &&
     (event.ctrlKey || event.metaKey) && !event.repeat
   if (isPrefix) {
     event.preventDefault()
@@ -1529,7 +1529,7 @@ async function loadTranslations() {
     apply: applySelected && applySelected !== 'pulsar.grid.apply_selected' ? applySelected : 'Apply to selected rows',
     help: shortcutsHelp && shortcutsHelp !== 'pulsar.grid.shortcuts_help' ? shortcutsHelp : 'Keyboard shortcuts',
     pending: pendingLabel && pendingLabel !== 'pulsar.grid.pending_changes' ? pendingLabel : 'Unsaved',
-    shortcutPrefix: shortcutPrefix && shortcutPrefix !== 'pulsar.grid.shortcut_prefix' ? shortcutPrefix : 'Shortcut prefix: Ctrl/⌘ + Alt + Shift + G',
+    shortcutPrefix: shortcutPrefix && shortcutPrefix !== 'pulsar.grid.shortcut_prefix' ? shortcutPrefix : 'Shortcut prefix: Ctrl/⌘ + Alt + G',
     refresh: refreshLabel && refreshLabel !== 'pulsar.grid.refresh' ? refreshLabel : 'Refresh',
     moveColumn: moveColumnLabel && moveColumnLabel !== 'pulsar.grid.move_in_column' ? moveColumnLabel : 'Move in column',
     nextRow: nextRowLabel && nextRowLabel !== 'pulsar.grid.next_row' ? nextRowLabel : 'Next row',
@@ -2042,7 +2042,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="pulsar-action h-7 w-7 min-h-7 p-0 text-muted"
-              :title="quickEditLabels.refresh + ' (Ctrl/⌘ + Alt + Shift + G, then R)'"
+              :title="quickEditLabels.refresh + ' (Ctrl/⌘ + Alt + G, then R)'"
               :aria-label="quickEditLabels.refresh"
               @click="refreshGrid"
             >
