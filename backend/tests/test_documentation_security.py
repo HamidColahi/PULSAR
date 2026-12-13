@@ -43,7 +43,7 @@ def test_documentation_path_rejects_traversal(relative_path, tmp_path, monkeypat
 
     with pytest.raises(HTTPException) as error:
         routes._resolve_document_path(
-            f"docs/{relative_path}" if relative_path else relative_path,
+            relative_path if relative_path.startswith("/") else (f"docs/{relative_path}" if relative_path else relative_path),
             allowed_suffixes={".md"},
         )
 
