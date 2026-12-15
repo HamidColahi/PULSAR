@@ -51,6 +51,7 @@
 ### Methodology
 - [Colony Methodology Implementation Master Plan](./03-METHODOLOGY/COLONY-METHODOLOGY-IMPLEMENTATION-MASTER-PLAN.md)
 - [Colony Scoring Model](./03-METHODOLOGY/COLONY-SCORING-MODEL.md)
+- [Activity Diagram Standard for Colony](./03-METHODOLOGY/ACTIVITY-DIAGRAM-STANDARD.md) — UML 2.5.1 modelling contract and Colony Element elaboration/saturation rules.
 - Colony methodology and research material required for ongoing PULSAR work is maintained in this repository; historical provenance is recorded in the relevant documents.
 
 ### Implementation
