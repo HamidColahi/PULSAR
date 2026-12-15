@@ -27,7 +27,7 @@ Documents in numbered subject folders use a stable prefix derived from the folde
 - [03.006 Colony Scoring Model](./03-METHODOLOGY/03.006-COLONY-SCORING-MODEL.md)
 - [03.007 Activity Diagram Standard](./03-METHODOLOGY/03.007-ACTIVITY-DIAGRAM-STANDARD.md)
 - [03.008 Table 5 — Technical Analysis](./03-METHODOLOGY/03.008-TABLE-5-REAL-SAMPLE-TECHNICAL-ANALYSIS.md)
-- [03.009 Reference Library and Research Roadmap](./03-METHODOLOGY/03.009-COLONY-REFERENCE-LIBRARY-AND-RESEARCH-ROADMAP.md)
+- [03.999 Reference Library and Research Roadmap](./03-METHODOLOGY/03.999-COLONY-REFERENCE-LIBRARY-AND-RESEARCH-ROADMAP.md)
 
 ### 04 — Implementation
 - [04.001 Colony Development Workspace](./04-IMPLEMENTATION/04.001-COLONY-DEVELOPMENT-WORKSPACE.md)
