@@ -142,6 +142,8 @@ During this process, new Inquiries may generate additional Work Products or new 
 
 The Activity Diagram is continuously refined until no further Inquiry is generated.
 
+The normative UML modelling contract, required diagram content, Colony review criteria, and saturation acceptance conditions are defined in the [Activity Diagram Standard for Colony](./ACTIVITY-DIAGRAM-STANDARD.md). This standard supplements this master plan and does not change the authoritative Table_1 rules.
+
 This condition represents the saturation point of the Element's elaboration.
 
 At this point:
