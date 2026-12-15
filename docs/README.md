@@ -2,119 +2,80 @@
 
 **Purpose:** Maintain implementation-oriented, evidence-based documentation for the PULSAR platform.
 
-## فارسی
+## Reading order and document identifiers
 
-- [فهرست مستندات فارسی](./fa/README.md) — نقطه شروع اسناد فارسی و وضعیت پوشش ترجمه.
-
-## Persian documentation
-
-- [Persian documentation index](./fa/README.md) — dedicated Persian documentation, translations, and coverage matrix.
-
-## Security and database governance
-
-- [Security and Authorization Model](./02-ARCHITECTURE/SECURITY-AND-AUTHORIZATION-MODEL.md) — authentication, page access, permission scope, and backend enforcement.
-- [Database Change Governance](./06-OPERATIONS/DATABASE-CHANGE-GOVERNANCE.md) — review, deployment, audit, and verification of SQL changes.
-
-## Start here
-
-- [PULSAR Platform Overview](./01-FOUNDATION/PULSAR-PLATFORM-OVERVIEW.md) — what PULSAR is, its main capabilities, technology stack, and governance.
-- [PULSAR Platform Architecture](./02-ARCHITECTURE/PULSAR-PLATFORM-ARCHITECTURE.md) — frontend/backend/database boundaries and end-to-end runtime flows.
-- [Navigation Management (EN)](./02-ARCHITECTURE/NAVIGATION-MANAGEMENT-EN.md) — metadata-driven navigation groups, page assignments, and administration security.
-- [مدیریت ناوبری (FA)](./fa/02-معماری/مدیریت-ناوبری.md) — راهنمای فارسی معماری و مدیریت گروه‌ها و صفحات منو.
-- [Local Installation and Setup](./06-OPERATIONS/LOCAL-INSTALLATION-AND-SETUP.md) — prepare the development environment and run the application.
-- [Configuration and Dependencies](./06-OPERATIONS/CONFIGURATION-AND-DEPENDENCIES.md) — dependency ownership, environment variables, database URL, and CORS.
-- [Testing and Verification](./05-VERIFICATION/TESTING-AND-VERIFICATION.md) — automated test commands, smoke checks, and evidence reporting.
-- [Git Workflow](./GIT-WORKFLOW.md) — local-to-remote synchronization.
-
-## Documentation governance
-
-- PULSAR is the sole active and authoritative repository for all PULSAR source code, architecture, implementation, operational behavior, tests, engineering decisions, and maintained documentation.
-- The complete working documentation set, including Colony methodology material required by PULSAR, is maintained under this repository's `docs/` directory.
-- PULSAR-COLONY is archived and is not an active development or documentation-maintenance location. Do not create new updates there.
-- Historical source provenance may be recorded when useful, but it does not make the archived repository an active authority or a destination for future changes.
-- Migrate any remaining required Colony source documents into `PULSAR/docs/` before relying on them as maintained PULSAR references.
-- Markdown is the canonical editable format. PDF and DOCX are derived publication formats and must not become independently maintained sources.
-- A copied document must be adapted to PULSAR's scope; it must not silently redefine the source methodology.
-- Implementation status must be evidence-based. Proposed, partially implemented, and verified capabilities must be clearly distinguished.
-- Documentation changes are part of the corresponding engineering work, not an optional final activity.
+Documents in numbered subject folders use a stable prefix derived from the folder number: 01.001, 02.001, 03.001, and so on. The identifier is part of the filename. Root-level indexes and workflow entry points remain unnumbered. The product-campaign collection is separate from engineering documentation and is not included in this numbering scheme.
 
 ## Current documents
 
-### Foundation
-- [PULSAR Platform Overview](./01-FOUNDATION/PULSAR-PLATFORM-OVERVIEW.md)
-- [PULSAR Development Manifest](./01-FOUNDATION/PULSAR-DEVELOPMENT-MANIFEST.md) — engineering commitments and governance.
-- [Golden Basics for PULSAR](./01-FOUNDATION/GOLDEN-BASICS.md) — maintained PULSAR engineering principles GB-01 through GB-24.
+### 01 — Foundation
+- [01.001 PULSAR Platform Overview](./01-FOUNDATION/01.001-PULSAR-PLATFORM-OVERVIEW.md)
+- [01.002 PULSAR Development Manifest](./01-FOUNDATION/01.002-PULSAR-DEVELOPMENT-MANIFEST.md)
+- [01.003 Golden Basics](./01-FOUNDATION/01.003-GOLDEN-BASICS.md)
 
-### Architecture
-- [PULSAR Platform Architecture](./02-ARCHITECTURE/PULSAR-PLATFORM-ARCHITECTURE.md)
+### 02 — Architecture
+- [02.001 PULSAR Platform Architecture](./02-ARCHITECTURE/02.001-PULSAR-PLATFORM-ARCHITECTURE.md)
+- [02.002 Navigation Management](./02-ARCHITECTURE/02.002-NAVIGATION-MANAGEMENT-EN.md)
+- [02.003 Security and Authorization Model](./02-ARCHITECTURE/02.003-SECURITY-AND-AUTHORIZATION-MODEL.md)
 
-### Methodology
-- [Colony Methodology Implementation Master Plan](./03-METHODOLOGY/COLONY-METHODOLOGY-IMPLEMENTATION-MASTER-PLAN.md)
-- [Colony Scoring Model](./03-METHODOLOGY/COLONY-SCORING-MODEL.md)
-- [Activity Diagram Standard for Colony](./03-METHODOLOGY/ACTIVITY-DIAGRAM-STANDARD.md) — UML 2.5.1 modelling contract and Colony Element elaboration/saturation rules.
-- Colony methodology and research material required for ongoing PULSAR work is maintained in this repository; historical provenance is recorded in the relevant documents.
+### 03 — Methodology
+- [03.001 Original Colony Paper (DOCX)](./03-METHODOLOGY/03.001-Colony-A%20New%20Agile%20Hybrid%20Methodology%20for%20Software%20Development%20Inspired%20by%20Jellyfish%20Systems.docx)
+- [03.002 Original Colony Paper (PDF)](./03-METHODOLOGY/03.002-Colony-A%20New%20Agile%20Hybrid%20Methodology%20for%20Software%20Development%20Inspired%20by%20Jellyfish%20Systems.pdf)
+- [03.003 Colony Methodology Implementation Master Plan](./03-METHODOLOGY/03.003-COLONY-METHODOLOGY-IMPLEMENTATION-MASTER-PLAN.md)
+- [03.004 Colony Table 1 Guidance](./03-METHODOLOGY/03.004-colony-table-1-guidance.md)
+- [03.005 Remaining Table 1 Guidance](./03-METHODOLOGY/03.005-colony-table-1-guidance-remaining.md)
+- [03.006 Colony Scoring Model](./03-METHODOLOGY/03.006-COLONY-SCORING-MODEL.md)
+- [03.007 Activity Diagram Standard](./03-METHODOLOGY/03.007-ACTIVITY-DIAGRAM-STANDARD.md)
+- [03.008 Table 5 — Technical Analysis](./03-METHODOLOGY/03.008-TABLE-5-REAL-SAMPLE-TECHNICAL-ANALYSIS.md)
+- [03.009 Reference Library and Research Roadmap](./03-METHODOLOGY/03.009-COLONY-REFERENCE-LIBRARY-AND-RESEARCH-ROADMAP.md)
 
-### Implementation
+### 04 — Implementation
+- [04.001 Colony Development Workspace](./04-IMPLEMENTATION/04.001-COLONY-DEVELOPMENT-WORKSPACE.md)
+- [04.002 Colony Intelligent Development Guidance](./04-IMPLEMENTATION/04.002-COLONY-INTELLIGENT-DEVELOPMENT-GUIDANCE.md)
+- [04.003 Colony Table 1 State Matrix and Guidance Engine](./04-IMPLEMENTATION/04.003-COLONY-TABLE1-STATE-MATRIX-AND-GUIDANCE-ENGINE.md)
+- [04.004 Colony Scoring Lifecycle](./04-IMPLEMENTATION/04.004-COLONY-SCORING-LIFECYCLE.md)
+- [04.005 Administration Workspace](./04-IMPLEMENTATION/04.005-ADMINISTRATION-WORKSPACE.md)
+- [04.006 Permission Management](./04-IMPLEMENTATION/04.006-PERMISSION-MANAGEMENT.md)
+- [04.007 Profile Identity and Access Governance](./04-IMPLEMENTATION/04.007-PROFILE-IDENTITY-AND-ACCESS-GOVERNANCE.md)
+- [04.008 Profile Identity and Contact Management](./04-IMPLEMENTATION/04.008-PROFILE-IDENTITY-AND-CONTACT-MANAGEMENT.md)
+- [04.009 Metadata-Driven Navigation](./04-IMPLEMENTATION/04.009-METADATA-DRIVEN-NAVIGATION.md)
+- [04.010 Coded Page Template](./04-IMPLEMENTATION/04.010-CODED-PAGE-TEMPLATE.md)
+- [04.011 Documentation Manager](./04-IMPLEMENTATION/04.011-DOCUMENTATION-MANAGER.md)
+- [04.012 Function Onboarding Manager](./04-IMPLEMENTATION/04.012-FUNCTION-ONBOARDING-MANAGER.md)
+- [04.013 Function Output Configuration Sync](./04-IMPLEMENTATION/04.013-FUNCTION-OUTPUT-CONFIG-SYNC.md)
+- [04.014 Panel Function Parameter Binding Design](./04-IMPLEMENTATION/04.014-PANEL-FUNCTION-PARAMETER-BINDING-DESIGN.md)
+- [04.015 Panel Function User Guide](./04-IMPLEMENTATION/04.015-PANEL-FUNCTION-USER-GUIDE.md)
+- [04.016 External Web Component Runtime](./04-IMPLEMENTATION/04.016-EXTERNAL-WEB-COMPONENT-RUNTIME.md)
+- [04.017 External Web Components User Guide](./04-IMPLEMENTATION/04.017-EXTERNAL-WEB-COMPONENTS-USER-GUIDE.md)
+- [04.018 Form Context Auto-Binding](./04-IMPLEMENTATION/04.018-FORM-CONTEXT-AUTO-BINDING.md)
+- [04.019 Grid Editing Experience](./04-IMPLEMENTATION/04.019-GRID-EDITING-EXPERIENCE.md)
+- [04.020 Grid Inline Editing and Bulk Delete](./04-IMPLEMENTATION/04.020-GRID-INLINE-EDITING-AND-BULK-DELETE.md)
+- [04.021 Grid Auto Retrieve](./04-IMPLEMENTATION/04.021-GRID-AUTO-RETRIEVE.md)
+- [04.022 Grid Markdown Field Rendering](./04-IMPLEMENTATION/04.022-GRID-MARKDOWN-FIELD-RENDERING.md)
+- [04.023 Missing Translation Warnings](./04-IMPLEMENTATION/04.023-MISSING-TRANSLATION-WARNINGS.md)
+- [04.024 Renderer Access and Exports](./04-IMPLEMENTATION/04.024-RENDERER-ACCESS-AND-EXPORTS.md)
+- [04.025 Support and Feedback Inbox](./04-IMPLEMENTATION/04.025-SUPPORT-AND-FEEDBACK-INBOX.md)
+- [04.026 Cosmic Login Experience](./04-IMPLEMENTATION/04.026-COSMIC-LOGIN-EXPERIENCE.md)
+- [04.027 Pali Avatar Portrait](./04-IMPLEMENTATION/04.027-PALI-AVATAR-PORTRAIT.md)
 
-- [Coded Pages — Introduction and Developer Guide](./04-IMPLEMENTATION/CODED-PAGE-TEMPLATE.md) — architecture and operational guide for dedicated frontend/backend pages integrated with PULSAR authentication, authorization, Dashboard, and Context Panel.
-- [صفحات کدنویسی‌شده — معرفی و راهنمای توسعه](./fa/04-پیاده‌سازی/صفحات-کدنویسی‌شده.md) — نسخه فارسی راهنمای Coded Pages.
+### 05 — Verification
+- [05.001 Testing and Verification](./05-VERIFICATION/05.001-TESTING-AND-VERIFICATION.md)
 
-- [Pali Avatar Portrait](04-IMPLEMENTATION/PALI-AVATAR-PORTRAIT.md) — Metadata-driven portrait asset and configuration for Pali Analyst.
-- [Metadata-Driven Navigation](./04-IMPLEMENTATION/METADATA-DRIVEN-NAVIGATION.md) — permission-filtered navigation groups, quick search, Favorites, Recent Pages, and animated PULSAR workspace hero.
-- [Cosmic Login Experience](./04-IMPLEMENTATION/COSMIC-LOGIN-EXPERIENCE.md) — animated deep-space login backdrop, rotating galaxy, prominent pulsar, responsive layout, and reduced-motion support.
+### 06 — Operations
+- [06.001 Local Installation and Setup](./06-OPERATIONS/06.001-LOCAL-INSTALLATION-AND-SETUP.md)
+- [06.002 Configuration and Dependencies](./06-OPERATIONS/06.002-CONFIGURATION-AND-DEPENDENCIES.md)
+- [06.003 Database Change Governance](./06-OPERATIONS/06.003-DATABASE-CHANGE-GOVERNANCE.md)
 
-- [Colony Intelligent Development Guidance](./04-IMPLEMENTATION/COLONY-INTELLIGENT-DEVELOPMENT-GUIDANCE.md)
-- [Colony Table 1 State Matrix and Guidance Engine](./04-IMPLEMENTATION/COLONY-TABLE1-STATE-MATRIX-AND-GUIDANCE-ENGINE.md) — proposed full-rule evaluation, selectable development options, controlled PB/SB planning, and lifecycle evolution.
-- [Colony Scoring Lifecycle Integration](./04-IMPLEMENTATION/COLONY-SCORING-LIFECYCLE.md)
-- [Panel Function User Guide](./04-IMPLEMENTATION/PANEL-FUNCTION-USER-GUIDE.md)
-- [Panel Function Parameter Binding Design](./04-IMPLEMENTATION/PANEL-FUNCTION-PARAMETER-BINDING-DESIGN.md)
-- [Support and Feedback Inbox](./04-IMPLEMENTATION/SUPPORT-AND-FEEDBACK-INBOX.md) — asynchronous reports, formal support responses, image/screenshot attachments, permissions, lifecycle, unread badge, and page-specific status indicator.
-- [Grid Markdown Field Rendering](./04-IMPLEMENTATION/GRID-MARKDOWN-FIELD-RENDERING.md) — per-field TEXT/MARKDOWN presentation in the existing expanded Grid viewer, with sanitized Markdown preview.
-- [Grid Auto Retrieve and Server-Side Search](./04-IMPLEMENTATION/GRID-AUTO-RETRIEVE.md) — developer defaults, per-user overrides, manual refresh behavior, Report Generator execution gating, and metadata-authorized database filtering.
-- [PULSAR Documentation Manager](./04-IMPLEMENTATION/DOCUMENTATION-MANAGER.md) — in-app Markdown browsing, sanitized preview, permission-controlled editing, optimistic concurrency, and Git history comparison.
-- [Form Context Auto-Binding and Primary-Key Protection](./04-IMPLEMENTATION/FORM-CONTEXT-AUTO-BINDING.md) — automatic INSERT/UPDATE form initialization from parent and Grid context, immutable primary-key fields, and full-card editable/read-only visual distinction.
-- [Permission Management and Toolbar Authorization](./04-IMPLEMENTATION/PERMISSION-MANAGEMENT.md) — effective-grant visibility, scoped backend enforcement, authentication-state handling, and audit history.
-- [Missing Translation Runtime Warnings](./04-IMPLEMENTATION/MISSING-TRANSLATION-WARNINGS.md) — missing page/field translation detection, WARNING-level Runtime Error Log entries, and lookup caching.
-- [Renderer Access Management and Multi-Format Export](./04-IMPLEMENTATION/RENDERER-ACCESS-AND-EXPORTS.md) — page-scoped user grants, permission-filtered format menu, and full-result Grid/Report Generator exports to PDF, XLSX, CSV, Markdown, and DOCX.
+## Governance
 
-### Verification
-- [Testing and Verification](./05-VERIFICATION/TESTING-AND-VERIFICATION.md)
+- PULSAR is the sole active and authoritative repository for source code, architecture, implementation, operational behavior, tests, engineering decisions, and maintained documentation.
+- All maintained engineering documentation, including Colony material, lives under docs/.
+- PULSAR-COLONY is archived and is not an active maintenance location.
+- Markdown is the canonical editable format. Original PDF/DOCX research sources are preserved as historical source material.
+- Interpretive documents and research references do not override Colony Table 1.
+- Proposed, partially implemented, and verified capabilities must be distinguished explicitly.
+- Documentation changes are part of the corresponding engineering work.
 
-### Operations
-- [Local Installation and Setup](./06-OPERATIONS/LOCAL-INSTALLATION-AND-SETUP.md)
-- [Configuration and Dependencies](./06-OPERATIONS/CONFIGURATION-AND-DEPENDENCIES.md)
-
-## Documentation structure
-
-| Directory | Responsibility |
-|---|---|
-| `fa/` | Persian documentation, translations, glossary, and translation coverage. |
-|---|---|
-| `01-FOUNDATION/` | Platform overview, development manifest, and curated engineering principles. |
-| `02-ARCHITECTURE/` | Platform and subsystem architecture. |
-| `03-METHODOLOGY/` | Colony concepts and rules required by PULSAR implementation. |
-| `04-IMPLEMENTATION/` | Implemented behavior, workflows, APIs, and component generation. |
-| `05-VERIFICATION/` | Test strategy, evidence, and verification records. |
-| `06-OPERATIONS/` | Setup, configuration, deployment, and maintenance. |
-
-Directories and documents are created incrementally when there is a concrete need.
-
-## Source relationship
-
-PULSAR's maintained Golden Basics, Development Manifest, Colony methodology references, and implementation documentation belong in this repository under `docs/`. [PULSAR-COLONY](https://github.com/HamidColahi/PULSAR-COLONY) is a read-only historical archive only; it is not updated and is not the active source of truth for ongoing PULSAR work.
-
-## Change discipline
-
-For every material implementation change:
-
-1. Identify affected documentation.
-2. Update the smallest relevant document in the same work item.
-3. Record actual behavior and verification evidence.
-4. Keep unresolved assumptions and limitations explicit.
-5. Avoid duplicating information already maintained in an authoritative document.
-
-## Current scope and evidence boundary
-
-The presence of a document does not imply that every capability it describes is complete or production-ready. Each document must state its scope, status, and evidence boundary. Operational instructions must be checked against the current source and dependency manifests.
-
-- [Grid Editing Experience](./04-IMPLEMENTATION/GRID-EDITING-EXPERIENCE.md)
+## Entry points
+- [Git Workflow](./GIT-WORKFLOW.md)
+- [Persian documentation index](./fa/README.md)
