@@ -177,9 +177,49 @@ In collaboration with GPT4 Chat Assistant: Bahram
               </div>
 
               <div v-else class="min-h-0 flex-1 space-y-5 overflow-y-auto p-4" :dir="traceDirection">
+                <section class="trace-legend rounded-xl border border-border p-3">
+                  <h4 class="mb-2 text-xs font-bold text-label">Diagnostic Color Guide</h4>
+                  <div class="grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-3">
+                    <span class="trace-legend-item trace-tone-red"><i></i> Root-cause hypothesis</span>
+                    <span class="trace-legend-item trace-tone-orange"><i></i> High-priority finding</span>
+                    <span class="trace-legend-item trace-tone-purple"><i></i> Conflict / inconsistency</span>
+                    <span class="trace-legend-item trace-tone-blue"><i></i> Dependencies / evidence</span>
+                    <span class="trace-legend-item trace-tone-gray"><i></i> Missing evidence / limitation</span>
+                    <span class="trace-legend-item trace-tone-green"><i></i> Fix / verification</span>
+                  </div>
+                </section>
+
+                <section class="trace-diagnostic-summary rounded-xl border border-border p-4">
+                  <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h4 class="text-sm font-bold text-label">Diagnostic Summary · Highest-Priority Leads</h4>
+                    <span class="trace-meta">{{ paliDiagnosticItems.length ? 'Pali-assisted' : 'Static evidence' }}</span>
+                  </div>
+                  <p class="mb-3 text-[10px] leading-5 text-muted">
+                    Ranked investigation leads. A static match is not proof of a defect; Pali root-cause claims still require source review and verification.
+                  </p>
+                  <div v-if="diagnosticItems.length" class="space-y-2">
+                    <article
+                      v-for="(item, index) in diagnosticItems"
+                      :key="item.key"
+                      class="trace-diagnostic-item"
+                      :class="diagnosticToneClass(item.status)"
+                    >
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <strong class="text-xs text-label">{{ index + 1 }}. {{ item.title }}</strong>
+                        <span class="trace-meta">{{ diagnosticStatusLabel(item.status) }}</span>
+                      </div>
+                      <p v-if="item.location" dir="ltr" class="mt-1 break-all font-mono text-[10px] text-muted">{{ item.location }}</p>
+                      <p class="mt-1 text-[11px] leading-5 text-label line-clamp-2">{{ item.reason }}</p>
+                      <p v-if="item.evidence" class="mt-1 text-[10px] leading-4 text-muted line-clamp-2">{{ item.evidence }}</p>
+                    </article>
+                  </div>
+                  <p v-else class="rounded-lg trace-tone-gray p-3 text-xs leading-5 text-muted">
+                    No ranked candidates are available. Review the Trace topic, Seeds, and report limitations.
+                  </p>
+                </section>
                 <section
                   v-if="plainLanguageSummary?.text"
-                  class="rounded-xl border border-border bg-panel p-4"
+                  class="trace-tone-blue rounded-xl border border-border p-4"
                   :dir="traceDirection"
                   :lang="currentLanguage"
                   aria-label="Plain language summary"
@@ -206,7 +246,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                   <span v-if="result.summary.traversal_truncated" class="trace-meta trace-warning">Traversal truncated</span>
                 </div>
 
-                <div v-if="result.seeds?.length">
+                <div v-if="result.seeds?.length" class="trace-tone-orange rounded-xl p-3">
                   <h4 class="trace-section-title">Selected Seeds ({{ result.seeds.length }})</h4>
                   <div class="space-y-1">
                     <div v-for="seed in result.seeds" :key="seed.node_id" class="trace-list-item">
@@ -216,7 +256,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                   </div>
                 </div>
 
-                <div v-if="result.files?.length">
+                <div v-if="result.files?.length" class="trace-tone-blue rounded-xl p-3">
                   <h4 class="trace-section-title">Related Files ({{ result.files.length }})</h4>
                   <div class="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-border p-3">
                     <div v-for="file in result.files" :key="file" dir="ltr" class="break-all font-mono text-[11px] text-label">
@@ -225,7 +265,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                   </div>
                 </div>
 
-                <div v-if="result.edges?.length">
+                <div v-if="result.edges?.length" class="trace-tone-purple rounded-xl p-3">
                   <h4 class="trace-section-title">Relationships ({{ result.edges.length }})</h4>
                   <div class="space-y-2">
                     <div v-for="(edge, index) in result.edges" :key="`${edge.source}:${edge.relation}:${edge.target}:${index}`" class="rounded-lg border border-border p-3">
@@ -240,7 +280,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                   </div>
                 </div>
 
-                <div v-if="result.nodes?.length">
+                <div v-if="result.nodes?.length" class="trace-tone-blue rounded-xl p-3">
                   <h4 class="trace-section-title">Trace Nodes ({{ result.nodes.length }})</h4>
                   <div class="max-h-64 space-y-1 overflow-y-auto rounded-lg border border-border p-2">
                     <div v-for="node in result.nodes" :key="node.id" class="rounded-md px-2 py-1.5 hover:bg-panel">
@@ -255,7 +295,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                 </div>
 
                 <div v-if="result.limitations?.length">
-                  <details class="rounded-lg border border-border p-3">
+                  <details class="trace-tone-gray rounded-lg border border-border p-3">
                     <summary class="cursor-pointer text-xs font-semibold text-muted">Analysis limitations ({{ result.limitations.length }})</summary>
                     <ul class="mt-2 list-disc space-y-1 pl-4 text-[10px] leading-4 text-muted">
                       <li v-for="(item, index) in result.limitations" :key="index">{{ item }}</li>
@@ -351,6 +391,14 @@ In collaboration with GPT4 Chat Assistant: Bahram
                         </div>
                       </div>
                       <p :dir="tracerDirection" class="whitespace-pre-wrap break-words text-xs leading-6 text-label">{{ activeSection.analysis }}</p>
+                      <div v-if="activePaliDetails.fix" class="trace-tone-green mt-3 rounded-lg p-3">
+                        <h5 class="mb-1 text-[11px] font-bold text-label">Fix Recommendation</h5>
+                        <p class="whitespace-pre-wrap text-[11px] leading-5 text-label">{{ activePaliDetails.fix }}</p>
+                      </div>
+                      <div v-if="activePaliDetails.verification" class="trace-tone-green mt-2 rounded-lg p-3">
+                        <h5 class="mb-1 text-[11px] font-bold text-label">Verification Steps</h5>
+                        <p class="whitespace-pre-wrap text-[11px] leading-5 text-label">{{ activePaliDetails.verification }}</p>
+                      </div>
                     </div>
 
                     <div
@@ -563,6 +611,109 @@ const hasStructuredResult = computed(() => Boolean(
 const plainLanguageSummary = computed(() => {
   return result.value?.plain_language_summary || null
 })
+
+const diagnosticCandidates = computed(() => {
+  const nodes = Array.isArray(result.value?.nodes) ? result.value.nodes : []
+  const seeds = Array.isArray(result.value?.seeds) ? result.value.seeds : []
+
+  return seeds
+    .map(seed => {
+      const nodeId = String(seed.node_id || seed.id || '')
+      const node = nodes.find(item => item.id === nodeId)
+      const evidenceItems = Array.isArray(seed.evidence)
+        ? seed.evidence
+        : Array.isArray(seed.evidence_refs)
+          ? seed.evidence_refs
+          : []
+      const evidence = evidenceItems[0] || {}
+      const locationMatch = nodeId.match(/^(.+?):(\\d+):/)
+      const file = node?.file || seed.file || evidence.file || evidence.path || locationMatch?.[1] || ''
+      const line = node?.line || seed.line || evidence.line || locationMatch?.[2] || null
+      const matchedTerms = Array.isArray(seed.matched_terms)
+        ? seed.matched_terms.filter(Boolean).join(', ')
+        : ''
+      const matchType = String(seed.match_type || seed.match_reason || '')
+      const reason = matchType.toLowerCase().includes('exact')
+        ? `Selected because an exact identifier reference matched the trace topic. This is a strong investigation lead, not proof of a defect.`
+        : matchedTerms
+          ? `Matched trace terms: ${matchedTerms}. Inspect this symbol and its callers to verify whether the match is related to the reported failure.`
+          : `Selected by the Trace relevance score (${Number(seed.score) || 0}). Review its evidence and execution path before treating it as a cause.`
+
+      return {
+        key: nodeId || `${file}:${line}:${seed.score}`,
+        title: node?.name || seed.name || nodeId.split(':').slice(-1)[0] || 'Trace candidate',
+        location: file ? `${file}${line ? `:${line}` : ''}` : '',
+        score: Number(seed.score) || 0,
+        status: Number(seed.score) >= 30 ? 'HIGH_MATCH' : Number(seed.score) >= 20 ? 'MEDIUM_MATCH' : 'REVIEW',
+        reason,
+        evidence: evidence.description || evidence.excerpt || ''
+      }
+    })
+    .sort((left, right) => right.score - left.score)
+    .slice(0, 5)
+})
+
+const paliDiagnosticItems = computed(() => {
+  const sections = analysisSession.value?.sections || []
+  const priority = { ROOT_CAUSE: 0, CONFLICT: 1, FINDING: 2, QUESTION: 3, CONTINUE: 4 }
+
+  return sections
+    .filter(section => section.analysis && ['ROOT_CAUSE', 'CONFLICT', 'FINDING', 'QUESTION'].includes(section.pali_status))
+    .map(section => {
+      const target = extractNamedSection(section.analysis, 'LIKELY CAUSE', 300)
+      const reason = extractNamedSection(section.analysis, 'REASON', 500)
+        || extractCheckpointSummary(section.analysis)
+      const evidence = extractNamedSection(section.analysis, 'EVIDENCE', 500)
+      const location = extractNamedSection(section.analysis, 'LOCATION', 300)
+      return {
+        key: section.section_id,
+        title: target || section.title,
+        location,
+        reason: reason.slice(0, 500),
+        evidence,
+        status: section.pali_status,
+        priority: priority[section.pali_status] ?? 9
+      }
+    })
+    .sort((left, right) => left.priority - right.priority)
+    .slice(0, 5)
+})
+
+const diagnosticItems = computed(() => (
+  paliDiagnosticItems.value.length
+    ? paliDiagnosticItems.value
+    : diagnosticCandidates.value
+))
+
+const activePaliDetails = computed(() => ({
+  fix: activeSection.value?.analysis
+    ? extractNamedSection(activeSection.value.analysis, 'FIX RECOMMENDATION', 1800)
+    : '',
+  verification: activeSection.value?.analysis
+    ? extractNamedSection(activeSection.value.analysis, 'VERIFICATION STEPS', 1800)
+    : ''
+}))
+
+function diagnosticToneClass(status) {
+  if (status === 'ROOT_CAUSE') return 'trace-tone-red'
+  if (status === 'CONFLICT') return 'trace-tone-purple'
+  if (status === 'FINDING' || status === 'HIGH_MATCH') return 'trace-tone-orange'
+  if (status === 'QUESTION' || status === 'REVIEW') return 'trace-tone-gray'
+  return 'trace-tone-blue'
+}
+
+function diagnosticStatusLabel(status) {
+  const labels = {
+    ROOT_CAUSE: 'Possible root cause · verify',
+    CONFLICT: 'Conflict',
+    FINDING: 'Finding',
+    QUESTION: 'Needs evidence',
+    HIGH_MATCH: 'High match · not proven',
+    MEDIUM_MATCH: 'Medium match',
+    REVIEW: 'Review'
+  }
+  return labels[status] || 'Investigation lead'
+}
 
 const requestOptions = computed(() => ({
   topic: topic.value,
@@ -847,6 +998,10 @@ async function analyzeCurrentSection(force = false) {
         'Do not invent source evidence or conclusions that are absent from the supplied section.',
         'A ROOT_CAUSE status is allowed only when the current evidence is sufficient and directly supports it.',
         'At the end, output STATUS: FINDING, QUESTION, CONFLICT, ROOT_CAUSE, or CONTINUE.',
+        'Then output these labeled fields in this exact order: LIKELY CAUSE, LOCATION, REASON, EVIDENCE, FIX RECOMMENDATION, VERIFICATION STEPS.',
+        'Keep REASON to at most two concise lines. LOCATION must cite exact file and line only when present in the report. EVIDENCE must reference supplied node IDs, paths, lines, or edge evidence.',
+        'Do not invent a fix. If evidence is insufficient, say so explicitly in FIX RECOMMENDATION and VERIFICATION STEPS.',
+        'A ROOT_CAUSE status is not a verified fact unless direct evidence proves the defect; otherwise use FINDING or QUESTION.',
         'Then output RUNNING ANALYSIS STATE: with a cumulative, evidence-linked summary of verified findings, unresolved questions, conflicts, rejected hypotheses, and programmer decisions; maximum 5000 characters.',
         'Preserve important evidence from earlier sections in the running state without inventing or overstating conclusions.',
         'Finally output CHECKPOINT SUMMARY: with a concise summary of this section; maximum 600 characters.',
@@ -1141,6 +1296,69 @@ watch(() => props.modelValue, opened => {
 <style scoped>
 .trace-panel {
   color: var(--color-label);
+}
+
+.trace-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-label);
+}
+
+.trace-legend-item i {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 3px;
+  background: currentColor;
+}
+
+.trace-tone-red {
+  border-color: rgb(239 68 68 / 28%);
+  background: rgb(239 68 68 / 9%);
+}
+
+.trace-tone-orange {
+  border-color: rgb(249 115 22 / 28%);
+  background: rgb(249 115 22 / 9%);
+}
+
+.trace-tone-purple {
+  border-color: rgb(168 85 247 / 28%);
+  background: rgb(168 85 247 / 9%);
+}
+
+.trace-tone-blue {
+  border-color: rgb(59 130 246 / 28%);
+  background: rgb(59 130 246 / 8%);
+}
+
+.trace-tone-gray {
+  border-color: var(--color-border);
+  background: var(--color-panel);
+}
+
+.trace-tone-green {
+  border-color: rgb(34 197 94 / 28%);
+  background: rgb(34 197 94 / 9%);
+}
+
+.trace-legend-item.trace-tone-red { color: #ef4444; }
+.trace-legend-item.trace-tone-orange { color: #f97316; }
+.trace-legend-item.trace-tone-purple { color: #a855f7; }
+.trace-legend-item.trace-tone-blue { color: #3b82f6; }
+.trace-legend-item.trace-tone-gray { color: var(--color-muted); }
+.trace-legend-item.trace-tone-green { color: #22c55e; }
+
+.trace-diagnostic-summary {
+  border-color: rgb(59 130 246 / 30%);
+  background: var(--color-panel);
+}
+
+.trace-diagnostic-item {
+  border: 1px solid;
+  border-radius: 9px;
+  padding: 10px;
 }
 
 .trace-input {
