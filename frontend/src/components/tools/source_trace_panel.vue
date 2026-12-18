@@ -1,7 +1,7 @@
 
 <!--
 File: Pulsar/frontend/src/components/tools/source_trace_panel.vue
-Version: 2.3
+Version: 2.4
 Modified: 2026-12-18 Asia/Baku
 In collaboration with GPT4 Chat Assistant: Bahram
 -->
