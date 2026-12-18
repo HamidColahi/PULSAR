@@ -22,8 +22,8 @@ Static analysis discovers likely source relationships. It does not prove
 runtime execution. Dynamic dispatch, reflection, generated code, and database
 behavior may require runtime instrumentation or manual verification.
 
-Modified: 2026-11-20 00:11:01 (Asia/Baku)
-Version: 6.8
+Modified: 2026-12-18 (Asia/Baku)
+Version: 6.9
 
 In collaboration with GPT4 Chat Assistant: Bahram
 """
