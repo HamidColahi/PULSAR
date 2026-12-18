@@ -876,6 +876,7 @@ function sectionToneClass(section) {
     deferred_seeds: 'trace-tone-gray',
     nodes: 'trace-tone-blue',
     edges: 'trace-tone-purple',
+    trace_paths: 'trace-tone-purple',
     files: 'trace-tone-blue',
     overview: 'trace-tone-gray'
   }
@@ -1271,15 +1272,18 @@ async function analyzeCurrentSection(force = false) {
         'Separate verified findings, unresolved questions, conflicts, and hypotheses.',
         'Do not invent source evidence or conclusions that are absent from the supplied section.',
         'A ROOT_CAUSE status is allowed only when the current evidence is sufficient and directly supports it.',
-        'At the end, output STATUS: FINDING, QUESTION, CONFLICT, ROOT_CAUSE, or CONTINUE.',
-        'Then output these labeled fields in this exact order: LIKELY CAUSE, LOCATION, REASON, EVIDENCE, FIX RECOMMENDATION, VERIFICATION STEPS.',
-        'Keep REASON to at most two concise lines. LOCATION must cite exact file and line only when present in the report. EVIDENCE must reference supplied node IDs, paths, lines, or edge evidence.',
-        'Do not invent a fix. If evidence is insufficient, say so explicitly in FIX RECOMMENDATION and VERIFICATION STEPS.',
-        'A ROOT_CAUSE status is not a verified fact unless direct evidence proves the defect; otherwise use FINDING or QUESTION.',
-        'Then output RUNNING ANALYSIS STATE: with a cumulative, evidence-linked summary of verified findings, unresolved questions, conflicts, rejected hypotheses, and programmer decisions; maximum 5000 characters.',
-        'Preserve important evidence from earlier sections in the running state without inventing or overstating conclusions.',
-        'Finally output CHECKPOINT SUMMARY: with a concise summary of this section; maximum 600 characters.',
-        'Keep the response focused so the programmer can review this checkpoint before continuing.'
+        'Return exactly one valid JSON object. Do not wrap it in Markdown fences and do not add prose before or after the JSON.',
+        'Use this schema: {"status":"FINDING|QUESTION|CONFLICT|ROOT_CAUSE|CONTINUE","likely_cause":"string","location":{"file":"string|null","symbol":"string|null","line_start":"number|null","line_end":"number|null"},"reason":"string","evidence_refs":[{"node_id":"string|null","predecessor_node_id":"string|null","relation":"string|null","confidence":"string|null","graph":"string|null","claim":"string","verification":"DIRECT|CORROBORATING|INFERRED"}],"missing_evidence":["string"],"rejected_hypotheses":[{"hypothesis":"string","reason":"string","evidence_refs":["node id"]}],"fix_recommendation":"string","verification_steps":["string"],"running_analysis_state":"string","checkpoint_summary":"string"}.',
+        'Only cite node IDs, predecessor IDs, edge evidence, file paths, symbols, and line numbers actually present in the supplied report or prior checkpoint state. Never invent a file, line, node, edge, database record, runtime value, or query result.',
+        'Treat trace_paths as the authoritative record of how a node was reached. Distinguish the original edge direction from traversal direction. A reverse traversal is not proof of a call in the reverse direction.',
+        'A textual match or relevance score is only an investigation lead. It is not proof of a dependency or root cause.',
+        'Classify evidence as DIRECT only when the supplied source excerpt or explicit edge directly demonstrates the claim. Use CORROBORATING for supporting but indirect evidence and INFERRED for hypotheses.',
+        'Use ROOT_CAUSE only when direct evidence demonstrates the defect and its causal connection to the reported failure. Otherwise use FINDING, QUESTION, or CONFLICT.',
+        'If the current section does not contain enough evidence, use QUESTION, list the exact missing evidence, and state the next precise source or database inspection needed.',
+        'Do not invent a fix. Recommend a change only when the evidence identifies the defective behavior and the proposed change follows from it.',
+        'Keep reason concise. Location fields must be null when exact source locations are unavailable.',
+        'Running analysis state must cumulatively preserve verified findings, unresolved questions, conflicts, rejected hypotheses, and programmer decisions without overstating certainty; maximum 5000 characters.',
+        'Checkpoint summary must be concise and no longer than 600 characters.'
       ],
       session: {
         analysis_session_id: session.analysis_session_id,
