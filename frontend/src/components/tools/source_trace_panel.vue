@@ -148,9 +148,15 @@ In collaboration with GPT4 Chat Assistant: Bahram
                     {{ result ? `Analysis completed · ${result.version || 'Source Trace'}` : 'Results will appear here' }}
                   </p>
                 </div>
-                <button v-if="result" type="button" class="trace-copy-button" @click="copyResult">
-                  {{ copied ? 'Copied' : 'Copy JSON' }}
-                </button>
+                <div v-if="result" class="flex items-center gap-1">
+                  <button type="button" class="trace-icon-button" :title="traceDirection === 'rtl' ? 'Switch Trace Output to LTR' : 'Switch Trace Output to RTL'" :aria-label="traceDirection === 'rtl' ? 'Switch Trace Output to LTR' : 'Switch Trace Output to RTL'" @click="toggleTraceDirection">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4"><path d="M4 7h16M4 17h16M8 4 4 7l4 3M16 14l4 3-4 3" /></svg>
+                  </button>
+                  <button type="button" class="trace-icon-button" :title="copiedTarget === 'trace' ? 'Copied' : 'Copy Trace JSON'" :aria-label="copiedTarget === 'trace' ? 'Copied' : 'Copy Trace JSON'" @click="copyResult">
+                    <svg v-if="copiedTarget === 'trace'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="m5 12 4 4L19 6" /></svg>
+                    <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></svg>
+                  </button>
+                </div>
               </div>
 
               <div v-if="!result && !loading" class="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
@@ -170,18 +176,18 @@ In collaboration with GPT4 Chat Assistant: Bahram
                 Analyzing source files...
               </div>
 
-              <div v-else class="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
+              <div v-else class="min-h-0 flex-1 space-y-5 overflow-y-auto p-4" :dir="traceDirection">
                 <section
                   v-if="plainLanguageSummary?.text"
                   class="rounded-xl border border-border bg-panel p-4"
-                  dir="ltr"
-                  lang="en"
+                  :dir="traceDirection"
+                  :lang="currentLanguage"
                   aria-label="Plain language summary"
                 >
                   <h4 class="mb-3 text-sm font-semibold text-label">
                     {{ plainLanguageSummary.title || 'Plain Language Summary' }}
                   </h4>
-                  <p class="whitespace-pre-line text-left text-sm leading-7 text-label">
+                  <p class="whitespace-pre-line text-start text-sm leading-7 text-label">
                     {{ plainLanguageSummary.text }}
                   </p>
                 </section>
@@ -275,11 +281,16 @@ In collaboration with GPT4 Chat Assistant: Bahram
                     </span>
                   </p>
                 </div>
-                <span v-if="tracerBusy" class="trace-meta">Analyzing...</span>
-                <span v-else-if="tracerDefinition" class="trace-meta">Connected</span>
+                <div class="flex items-center gap-1">
+                  <button type="button" class="trace-icon-button" :title="tracerDirection === 'rtl' ? 'Switch Pali Tracer to LTR' : 'Switch Pali Tracer to RTL'" :aria-label="tracerDirection === 'rtl' ? 'Switch Pali Tracer to LTR' : 'Switch Pali Tracer to RTL'" @click="toggleTracerDirection">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4"><path d="M4 7h16M4 17h16M8 4 4 7l4 3M16 14l4 3-4 3" /></svg>
+                  </button>
+                  <span v-if="tracerBusy" class="trace-meta">Analyzing...</span>
+                  <span v-else-if="tracerDefinition" class="trace-meta">Connected</span>
+                </div>
               </div>
 
-              <div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+              <div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-3" :dir="tracerDirection">
                 <div
                   v-if="!analysisSession && !tracerBusy"
                   class="flex h-full items-center justify-center text-center text-xs text-muted"
@@ -322,7 +333,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                         </h4>
                         <span class="trace-meta">{{ activeSection.status }}</span>
                       </div>
-                      <pre class="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-panel p-3 text-[10px] leading-5 text-label">{{ JSON.stringify(activeSection.content, null, 2) }}</pre>
+                      <pre dir="ltr" class="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-panel p-3 text-[10px] leading-5 text-label">{{ JSON.stringify(activeSection.content, null, 2) }}</pre>
                     </div>
 
                     <div
@@ -331,9 +342,15 @@ In collaboration with GPT4 Chat Assistant: Bahram
                     >
                       <div class="mb-2 flex items-center justify-between gap-2">
                         <h4 class="text-xs font-semibold text-label">Pali's Analysis</h4>
-                        <span class="trace-meta">{{ activeSection.pali_status || 'CONTINUE' }}</span>
+                        <div class="flex items-center gap-1">
+                          <span class="trace-meta">{{ activeSection.pali_status || 'CONTINUE' }}</span>
+                          <button type="button" class="trace-icon-button" :title="copiedTarget === 'pali-analysis' ? 'Copied' : 'Copy Pali Analysis'" :aria-label="copiedTarget === 'pali-analysis' ? 'Copied' : 'Copy Pali Analysis'" @click="copyText(activeSection.analysis, 'pali-analysis')">
+                            <svg v-if="copiedTarget === 'pali-analysis'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="m5 12 4 4L19 6" /></svg>
+                            <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></svg>
+                          </button>
+                        </div>
                       </div>
-                      <p class="whitespace-pre-wrap break-words text-xs leading-6 text-label">{{ activeSection.analysis }}</p>
+                      <p :dir="tracerDirection" class="whitespace-pre-wrap break-words text-xs leading-6 text-label">{{ activeSection.analysis }}</p>
                     </div>
 
                     <div
@@ -454,6 +471,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
 
 <script setup>
 import { computed, inject, ref, watch } from 'vue'
+import { language } from '@/stores/uiStore.js'
 import { useAIAvatar } from '@/composables/useAIAvatar'
 import { useSourceTraceAnalysis } from '@/composables/useSourceTraceAnalysis'
 
@@ -484,7 +502,18 @@ const depth = ref(3)
 const loading = ref(false)
 const error = ref('')
 const result = ref(null)
-const copied = ref(false)
+const copiedTarget = ref('')
+const traceDirectionOverride = ref(null)
+const tracerDirectionOverride = ref(null)
+const currentLanguage = computed(() => language.value || 'en')
+const defaultTextDirection = computed(() => {
+  const languageCode = String(currentLanguage.value).split(/[-_]/)[0].toLowerCase()
+  return ['ar', 'fa', 'he', 'ur', 'ps', 'sd', 'ug', 'yi'].includes(languageCode)
+    ? 'rtl'
+    : 'ltr'
+})
+const traceDirection = computed(() => traceDirectionOverride.value || defaultTextDirection.value)
+const tracerDirection = computed(() => tracerDirectionOverride.value || defaultTextDirection.value)
 
 const tracerEnabled = ref(false)
 const tracerDefinition = ref(null)
@@ -568,6 +597,14 @@ const analysisProgress = computed(() => {
 
 function close() {
   emit('update:modelValue', false)
+}
+
+function toggleTraceDirection() {
+  traceDirectionOverride.value = traceDirection.value === 'rtl' ? 'ltr' : 'rtl'
+}
+
+function toggleTracerDirection() {
+  tracerDirectionOverride.value = tracerDirection.value === 'rtl' ? 'ltr' : 'rtl'
 }
 
 function getStoredSessionId() {
@@ -1037,7 +1074,7 @@ async function runTrace() {
   loading.value = true
   error.value = ''
   result.value = null
-  copied.value = false
+  copiedTarget.value = ''
   analysisSession.value = null
   tracerEnabled.value = false
   tracerError.value = ''
@@ -1063,26 +1100,39 @@ async function runTrace() {
   }
 }
 
-async function copyResult() {
-  if (!result.value) return
+async function copyText(value, target) {
+  if (value === null || value === undefined || value === '') return
 
   try {
     if (!navigator?.clipboard?.writeText) {
       throw new Error('Clipboard access is unavailable.')
     }
 
-    await navigator.clipboard.writeText(JSON.stringify(result.value, null, 2))
-    copied.value = true
+    await navigator.clipboard.writeText(String(value))
+    copiedTarget.value = target
     error.value = ''
+    tracerError.value = ''
   } catch (exception) {
-    error.value = exception?.message || 'Unable to copy the result.'
+    const message = exception?.message || 'Unable to copy the content.'
+    if (target === 'trace') {
+      error.value = message
+    } else {
+      tracerError.value = message
+    }
   }
+}
+
+async function copyResult() {
+  if (!result.value) return
+  await copyText(JSON.stringify(result.value, null, 2), 'trace')
 }
 
 watch(() => props.modelValue, opened => {
   if (opened) {
     error.value = ''
-    copied.value = false
+    copiedTarget.value = ''
+    traceDirectionOverride.value = null
+    tracerDirectionOverride.value = null
     loadSavedSession()
   }
 })
