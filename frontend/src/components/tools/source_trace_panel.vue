@@ -990,7 +990,7 @@ function toReadableRows(value, prefix = '', rows = []) {
   if (Array.isArray(value)) {
     value.forEach((item, index) => {
       if (rows.length >= 80) return
-      const label = prefix ? \`\${prefix} · \${index + 1}\` : \`Item \${index + 1}\`
+      const label = prefix ? prefix + ' · ' + (index + 1) : 'Item ' + (index + 1)
       if (item && typeof item === 'object') {
         toReadableRows(item, label, rows)
       } else {
@@ -1008,7 +1008,7 @@ function toReadableRows(value, prefix = '', rows = []) {
   if (value && typeof value === 'object') {
     Object.entries(value).forEach(([key, item]) => {
       if (rows.length >= 80) return
-      const label = prefix ? \`\${prefix} · \${humanizeFieldName(key)}\` : humanizeFieldName(key)
+      const label = prefix ? prefix + ' · ' + humanizeFieldName(key) : humanizeFieldName(key)
       if (item && typeof item === 'object') {
         toReadableRows(item, label, rows)
       } else {
@@ -1056,7 +1056,7 @@ function extractNamedSection(value, label, maximumLength) {
   }
 
   const pattern = new RegExp(
-    \`(?:^|\\\\n)\${label}\\\\s*:\\\\s*([\\\\s\\\\S]*?)(?=\\\\n[A-Z][A-Z _-]{2,}:|$)\`,
+    '(?:^|\\n)' + label + '\\s*:\\s*([\\s\\S]*?)(?=\\n[A-Z][A-Z _-]{2,}:|$)',
     'i'
   )
   const match = String(value).match(pattern)
