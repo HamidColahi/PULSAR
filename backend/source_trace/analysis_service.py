@@ -142,6 +142,7 @@ def build_analysis_sections(report: dict) -> list[dict]:
             "summary": report.get("summary", {}),
             "plain_language_summary": report.get("plain_language_summary", {}),
             "limitations": report.get("limitations", []),
+            "traversal": report.get("traversal", {}),
         },
     )
 
@@ -224,6 +225,23 @@ def build_analysis_sections(report: dict) -> list[dict]:
             add_section(
                 "edges",
                 f"Relationship Evidence · Part {index}",
+                {"items": chunk},
+            )
+
+    trace_paths = report.get("trace_paths") or {}
+    if isinstance(trace_paths, dict) and trace_paths:
+        path_items = [
+            {"node_id": node_id, **path_data}
+            for node_id, path_data in sorted(trace_paths.items())
+            if isinstance(path_data, dict)
+        ]
+        for index, chunk in enumerate(
+            _chunk_items(path_items, MAX_SECTION_CHARS),
+            1,
+        ):
+            add_section(
+                "trace_paths",
+                f"Evidence-Linked Traversal Paths · Part {index}",
                 {"items": chunk},
             )
 
