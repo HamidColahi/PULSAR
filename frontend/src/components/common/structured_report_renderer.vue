@@ -229,24 +229,24 @@ Last Modified: 2026-12-11 (Asia/Baku)
       </div>
 
       <div v-else-if="section.type === 'bilingual_text'" class="structured-report-bilingual">
-        <div v-if="resolvePath(data, section.path + '.en')" class="structured-report-language-block" dir="ltr">
-          <div class="structured-report-language-heading"><strong>English</strong><button type="button" class="structured-report-copy" aria-label="Copy English text" title="Copy English text" @click="copyText(resolvePath(data, section.path + '.en'))"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>
-          <p>{{ resolvePath(data, section.path + '.en') }}</p>
+        <div v-if="resolvePath(data, (section.path_en || (section.path + '.en')))" class="structured-report-language-block" dir="ltr">
+          <div class="structured-report-language-heading"><strong>English</strong><button type="button" class="structured-report-copy" aria-label="Copy English text" title="Copy English text" @click="copyText(resolvePath(data, (section.path_en || (section.path + '.en'))))"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>
+          <p>{{ resolvePath(data, (section.path_en || (section.path + '.en'))) }}</p>
         </div>
-        <div v-if="resolvePath(data, section.path + '.fa')" class="structured-report-language-block" dir="rtl">
-          <div class="structured-report-language-heading"><strong>فارسی</strong><button type="button" class="structured-report-copy" aria-label="کپی متن فارسی" title="کپی متن فارسی" @click="copyText(resolvePath(data, section.path + '.fa'))"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>
-          <p>{{ resolvePath(data, section.path + '.fa') }}</p>
+        <div v-if="resolvePath(data, (section.path_fa || (section.path + '.fa')))" class="structured-report-language-block" dir="rtl">
+          <div class="structured-report-language-heading"><strong>فارسی</strong><button type="button" class="structured-report-copy" aria-label="کپی متن فارسی" title="کپی متن فارسی" @click="copyText(resolvePath(data, (section.path_fa || (section.path + '.fa'))))"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>
+          <p>{{ resolvePath(data, (section.path_fa || (section.path + '.fa'))) }}</p>
         </div>
       </div>
 
       <div v-else-if="section.type === 'bilingual_markdown'" class="structured-report-bilingual">
-        <div v-if="resolvePath(data, section.path + '.guidance_md')" class="structured-report-language-block" dir="ltr">
-          <div class="structured-report-language-heading"><strong>English</strong><button type="button" class="structured-report-copy" aria-label="Copy English guidance" title="Copy English guidance" @click="copyText(resolvePath(data, section.path + '.guidance_md'))"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>
-          <div class="structured-report-markdown" dir="ltr" v-html="renderMarkdown(resolvePath(data, section.path + '.guidance_md'))"></div>
+        <div v-if="resolvePath(data, (section.path_en || (section.path + '.guidance_md')))" class="structured-report-language-block" dir="ltr">
+          <div class="structured-report-language-heading"><strong>English</strong><button type="button" class="structured-report-copy" aria-label="Copy English guidance" title="Copy English guidance" @click="copyText(resolvePath(data, (section.path_en || (section.path + '.guidance_md'))))"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>
+          <div class="structured-report-markdown" dir="ltr" v-html="renderMarkdown(resolvePath(data, (section.path_en || (section.path + '.guidance_md'))))"></div>
         </div>
-        <div v-if="resolvePath(data, section.path + '.guidance_md_fa')" class="structured-report-language-block" dir="rtl">
-          <div class="structured-report-language-heading"><strong>فارسی</strong><button type="button" class="structured-report-copy" aria-label="کپی راهنمای فارسی" title="کپی راهنمای فارسی" @click="copyText(resolvePath(data, section.path + '.guidance_md_fa'))"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>
-          <div class="structured-report-markdown" dir="rtl" v-html="renderMarkdown(resolvePath(data, section.path + '.guidance_md_fa'))"></div>
+        <div v-if="resolvePath(data, (section.path_fa || (section.path + '.guidance_md_fa')))" class="structured-report-language-block" dir="rtl">
+          <div class="structured-report-language-heading"><strong>فارسی</strong><button type="button" class="structured-report-copy" aria-label="کپی راهنمای فارسی" title="کپی راهنمای فارسی" @click="copyText(resolvePath(data, (section.path_fa || (section.path + '.guidance_md_fa'))))"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>
+          <div class="structured-report-markdown" dir="rtl" v-html="renderMarkdown(resolvePath(data, (section.path_fa || (section.path + '.guidance_md_fa'))))"></div>
         </div>
       </div>
 
