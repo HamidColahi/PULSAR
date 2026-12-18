@@ -1157,6 +1157,33 @@ function validatePaliAnalysis(value) {
     }
   }
 
+  for (const field of ['file', 'symbol']) {
+    if (payload.location[field] !== null && typeof payload.location[field] !== 'string') {
+      throw new Error(`Pali Tracer location field ${field} must be a string or null.`)
+    }
+  }
+  for (const field of ['line_start', 'line_end']) {
+    const line = payload.location[field]
+    if (line !== null && (!Number.isInteger(line) || line < 1)) {
+      throw new Error(`Pali Tracer location field ${field} must be a positive integer or null.`)
+    }
+  }
+
+  if (
+    !payload.missing_evidence.every(item => typeof item === 'string') ||
+    !payload.verification_steps.every(item => typeof item === 'string')
+  ) {
+    throw new Error('Pali Tracer evidence and verification lists must contain strings.')
+  }
+  if (!payload.rejected_hypotheses.every(item =>
+    item && typeof item === 'object' &&
+    typeof item.hypothesis === 'string' &&
+    typeof item.reason === 'string' &&
+    Array.isArray(item.evidence_refs)
+  )) {
+    throw new Error('Pali Tracer returned a malformed rejected-hypothesis entry.')
+  }
+
   const report = result.value || analysisSession.value?.report || {}
   const availableNodeIds = new Set(
     (Array.isArray(report.nodes) ? report.nodes : [])
@@ -1168,6 +1195,15 @@ function validatePaliAnalysis(value) {
   for (const reference of payload.evidence_refs) {
     if (!reference || typeof reference !== 'object' || Array.isArray(reference)) {
       throw new Error('Pali Tracer returned a malformed evidence reference.')
+    }
+
+    if (
+      typeof reference.claim !== 'string' ||
+      !['DIRECT', 'CORROBORATING', 'INFERRED'].includes(
+        String(reference.verification || '').toUpperCase()
+      )
+    ) {
+      throw new Error('Pali Tracer evidence references require a claim and verification level.')
     }
 
     const nodeId = reference.node_id || null
