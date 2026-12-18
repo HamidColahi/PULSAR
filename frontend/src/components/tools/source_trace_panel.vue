@@ -1,8 +1,8 @@
 
 <!--
 File: Pulsar/frontend/src/components/tools/source_trace_panel.vue
-Version: 2.2
-Modified: 2026-11-20 19:50 Asia/Baku
+Version: 2.3
+Modified: 2026-12-18 Asia/Baku
 In collaboration with GPT4 Chat Assistant: Bahram
 -->
 <template>
@@ -77,16 +77,30 @@ In collaboration with GPT4 Chat Assistant: Bahram
                 <label for="trace-topic" class="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">
                   Trace Topic
                 </label>
-                <input
-                  id="trace-topic"
-                  v-model.trim="topic"
-                  type="text"
-                  maxlength="160"
-                  autocomplete="off"
-                  placeholder="e.g. profile_id"
-                  class="trace-input"
-                  @keydown.enter.prevent="runTrace"
-                />
+                <div class="trace-clearable-field">
+                  <input
+                    id="trace-topic"
+                    v-model.trim="topic"
+                    type="text"
+                    maxlength="160"
+                    autocomplete="off"
+                    placeholder="e.g. profile_id"
+                    class="trace-input trace-clearable-input"
+                    @keydown.enter.prevent="runTrace"
+                  />
+                  <button
+                    v-if="topic"
+                    type="button"
+                    class="trace-clear-button"
+                    title="Clear Trace Topic"
+                    aria-label="Clear Trace Topic"
+                    @click="topic = ''"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5">
+                      <path d="m18 6-12 12M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
               </div>
 
               <fieldset>
@@ -495,16 +509,31 @@ In collaboration with GPT4 Chat Assistant: Bahram
                         <label for="tracer-review-note" class="mb-2 block text-[10px] font-semibold uppercase tracking-wider text-muted">
                           Programmer Review / Guidance
                         </label>
-                        <textarea
-                          id="tracer-review-note"
-                          v-model="reviewNote"
-                          rows="3"
-                          maxlength="4000"
-                          placeholder="Add a correction or instruction before continuing... (Ctrl+Enter to continue)"
-                          class="trace-input min-h-[76px] resize-y py-2"
-                          :disabled="tracerBusy"
-                          @keydown.ctrl.enter.prevent="continueAnalysis"
-                        />
+                        <div class="trace-clearable-field">
+                          <textarea
+                            id="tracer-review-note"
+                            v-model="reviewNote"
+                            rows="3"
+                            maxlength="4000"
+                            placeholder="Add a correction or instruction before continuing... (Ctrl+Enter to continue)"
+                            class="trace-input trace-clearable-textarea min-h-[76px] resize-y py-2"
+                            :disabled="tracerBusy"
+                            @keydown.ctrl.enter.prevent="continueAnalysis"
+                          />
+                          <button
+                            v-if="reviewNote"
+                            type="button"
+                            class="trace-clear-button trace-clear-button-textarea"
+                            title="Clear Programmer Review / Guidance"
+                            aria-label="Clear Programmer Review / Guidance"
+                            :disabled="tracerBusy"
+                            @click="reviewNote = ''"
+                          >
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5">
+                              <path d="m18 6-12 12M6 6l12 12" />
+                            </svg>
+                          </button>
+                        </div>
                       </div>
                       <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
                         <button
@@ -1629,6 +1658,51 @@ watch(() => props.modelValue, opened => {
 .trace-input:focus {
   border-color: var(--pulsar-level-accent);
   box-shadow: 0 0 0 3px var(--pulsar-level-accent-soft);
+}
+
+.trace-clearable-field {
+  position: relative;
+  min-width: 0;
+}
+
+.trace-clearable-input {
+  padding-right: 36px;
+}
+
+.trace-clearable-textarea {
+  padding-right: 36px;
+}
+
+.trace-clear-button {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(-50%);
+  border-radius: 6px;
+  color: var(--color-muted);
+  opacity: .75;
+  transition: color .15s ease, background .15s ease, opacity .15s ease;
+}
+
+.trace-clear-button:hover:not(:disabled) {
+  background: var(--color-panel);
+  color: var(--color-label);
+  opacity: 1;
+}
+
+.trace-clear-button:disabled {
+  cursor: not-allowed;
+  opacity: .35;
+}
+
+.trace-clear-button-textarea {
+  top: 10px;
+  transform: none;
 }
 
 .trace-option {
