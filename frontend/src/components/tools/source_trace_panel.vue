@@ -1075,6 +1075,15 @@ function extractNamedSection(value, label, maximumLength) {
 }
 
 function extractCheckpointSummary(value) {
+  const structured = parseStructuredValue(value)
+  if (structured) {
+    return extractNamedSection(value, 'CHECKPOINT SUMMARY', 600)
+      || extractNamedSection(value, 'SUMMARY', 600)
+      || extractNamedSection(value, 'REASON', 600)
+      || extractNamedSection(value, 'LIKELY CAUSE', 600)
+      || 'Structured Pali response; review the labeled fields below.'
+  }
+
   const text = String(value)
   const summary = extractNamedSection(
     text,
