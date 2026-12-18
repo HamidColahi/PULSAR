@@ -177,7 +177,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                   <button type="button" class="trace-icon-button" :title="traceDirection === 'rtl' ? 'Switch Trace Output to LTR' : 'Switch Trace Output to RTL'" :aria-label="traceDirection === 'rtl' ? 'Switch Trace Output to LTR' : 'Switch Trace Output to RTL'" @click="toggleTraceDirection">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4"><path d="M4 7h16M4 17h16M8 4 4 7l4 3M16 14l4 3-4 3" /></svg>
                   </button>
-                  <button type="button" class="trace-icon-button" :title="copiedTarget === 'trace' ? 'Copied' : 'Copy Trace JSON'" :aria-label="copiedTarget === 'trace' ? 'Copied' : 'Copy Trace JSON'" @click="copyResult">
+                  <button type="button" class="trace-icon-button" :title="copiedTarget === 'trace' ? 'Copied' : 'Copy Trace Output'" :aria-label="copiedTarget === 'trace' ? 'Copied' : 'Copy Trace Output'" @click="copyResult">
                     <svg v-if="copiedTarget === 'trace'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="m5 12 4 4L19 6" /></svg>
                     <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></svg>
                   </button>
@@ -201,7 +201,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                 Analyzing source files...
               </div>
 
-              <div v-else class="min-h-0 flex-1 space-y-5 overflow-y-auto p-4" :dir="traceDirection">
+              <div v-else ref="traceOutputDisplay" class="min-h-0 flex-1 space-y-5 overflow-y-auto p-4" :dir="traceDirection">
                 <section class="trace-legend rounded-xl border border-border p-3">
                   <h4 class="mb-2 text-xs font-bold text-label">Diagnostic Color Guide</h4>
                   <div class="grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-3">
@@ -448,7 +448,8 @@ In collaboration with GPT4 Chat Assistant: Bahram
                   <div
                     v-if="activeSection"
                     class="space-y-3"
-                  >
+                      ref="paliSectionDisplay"
+                    >
                     <div :class="['rounded-xl border p-3', sectionToneClass(activeSection)]">
                       <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                         <h4 class="text-xs font-semibold text-label">
@@ -456,7 +457,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                         </h4>
                         <div class="flex items-center gap-1">
                           <span class="trace-meta">{{ activeSection.status }}</span>
-                          <button type="button" class="trace-icon-button" :title="copiedTarget === 'pali-content' ? 'Copied' : 'Copy original section data'" :aria-label="copiedTarget === 'pali-content' ? 'Copied' : 'Copy original section data'" @click="copyStructuredContent(activeSection.content)">
+                          <button type="button" class="trace-icon-button" :title="copiedTarget === 'pali-content' ? 'Copied' : 'Copy original section data'" :aria-label="copiedTarget === 'pali-content' ? 'Copied' : 'Copy original section data'" @click="copyRenderedContent(paliSectionDisplay, 'pali-content')">
                             <svg v-if="copiedTarget === 'pali-content'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="m5 12 4 4L19 6" /></svg>
                             <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></svg>
                           </button>
@@ -476,13 +477,14 @@ In collaboration with GPT4 Chat Assistant: Bahram
 
                     <div
                       v-if="activeSection.analysis"
+                      ref="paliAnalysisDisplay"
                       :class="['rounded-xl border p-3', paliToneClass(activeSection.pali_status)]"
                     >
                       <div class="mb-2 flex items-center justify-between gap-2">
                         <h4 class="text-xs font-semibold text-label">Pali's Analysis</h4>
                         <div class="flex items-center gap-1">
                           <span class="trace-meta">{{ activeSection.pali_status || 'CONTINUE' }}</span>
-                          <button type="button" class="trace-icon-button" :title="copiedTarget === 'pali-analysis' ? 'Copied' : 'Copy Pali Analysis'" :aria-label="copiedTarget === 'pali-analysis' ? 'Copied' : 'Copy Pali Analysis'" @click="copyText(activeSection.analysis, 'pali-analysis')">
+                          <button type="button" class="trace-icon-button" :title="copiedTarget === 'pali-analysis' ? 'Copied' : 'Copy Pali Analysis'" :aria-label="copiedTarget === 'pali-analysis' ? 'Copied' : 'Copy Pali Analysis'" @click="copyRenderedContent(paliAnalysisDisplay, 'pali-analysis')">
                             <svg v-if="copiedTarget === 'pali-analysis'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="m5 12 4 4L19 6" /></svg>
                             <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></svg>
                           </button>
@@ -670,6 +672,9 @@ const loading = ref(false)
 const error = ref('')
 const result = ref(null)
 const copiedTarget = ref('')
+const traceOutputDisplay = ref(null)
+const paliSectionDisplay = ref(null)
+const paliAnalysisDisplay = ref(null)
 const traceDirectionOverride = ref(null)
 const tracerDirectionOverride = ref(null)
 const currentLanguage = computed(() => language.value || 'en')
@@ -1546,16 +1551,17 @@ async function copyText(value, target) {
   }
 }
 
-async function copyResult() {
-  if (!result.value) return
-  await copyText(JSON.stringify(result.value, null, 2), 'trace')
+async function copyRenderedContent(elementRef, target) {
+  const element = elementRef?.value
+  if (!element) return
+
+  // Copy the same human-readable text rendered in the corresponding UI section.
+  const renderedText = element.innerText || element.textContent || ''
+  await copyText(renderedText.trim(), target)
 }
 
-async function copyStructuredContent(value) {
-  const serialized = value && typeof value === 'object'
-    ? JSON.stringify(value, null, 2)
-    : String(value ?? '')
-  await copyText(serialized, 'pali-content')
+async function copyResult() {
+  await copyRenderedContent(traceOutputDisplay, 'trace')
 }
 
 watch(() => props.modelValue, opened => {
