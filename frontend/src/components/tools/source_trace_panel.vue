@@ -362,6 +362,47 @@ In collaboration with GPT4 Chat Assistant: Bahram
                     </p>
                   </div>
 
+                  <section class="trace-legend rounded-xl border border-border p-3">
+                    <h4 class="mb-2 text-xs font-bold text-label">Pali Diagnostic Color Guide</h4>
+                    <div class="grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-3">
+                      <span class="trace-legend-item trace-tone-red"><i></i> Possible root cause</span>
+                      <span class="trace-legend-item trace-tone-orange"><i></i> Finding</span>
+                      <span class="trace-legend-item trace-tone-purple"><i></i> Conflict</span>
+                      <span class="trace-legend-item trace-tone-blue"><i></i> Evidence / context</span>
+                      <span class="trace-legend-item trace-tone-gray"><i></i> Open question</span>
+                      <span class="trace-legend-item trace-tone-green"><i></i> Fix / verification</span>
+                    </div>
+                  </section>
+
+                  <section class="trace-diagnostic-summary rounded-xl border border-border p-3">
+                    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <h4 class="text-xs font-bold text-label">Pali Diagnostic Summary · Priority Findings</h4>
+                      <span class="trace-meta">{{ paliSectionItems.length }} analyzed checkpoints</span>
+                    </div>
+                    <p class="mb-3 text-[10px] leading-5 text-muted">
+                      Ranked hypotheses and findings from completed Pali checkpoints. A possible root cause must still be verified against source code.
+                    </p>
+                    <div v-if="paliSectionItems.length" class="space-y-2">
+                      <article
+                        v-for="(item, index) in paliSectionItems"
+                        :key="item.key"
+                        class="trace-diagnostic-item"
+                        :class="diagnosticToneClass(item.status)"
+                      >
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <strong class="text-xs text-label">{{ index + 1 }}. {{ item.title }}</strong>
+                          <span class="trace-meta">{{ diagnosticStatusLabel(item.status) }}</span>
+                        </div>
+                        <p v-if="item.location" dir="ltr" class="mt-1 break-all font-mono text-[10px] text-muted">{{ item.location }}</p>
+                        <p class="mt-1 text-[11px] leading-5 text-label line-clamp-2">{{ item.reason }}</p>
+                        <p v-if="item.evidence" class="mt-1 text-[10px] leading-4 text-muted line-clamp-2">{{ item.evidence }}</p>
+                      </article>
+                    </div>
+                    <p v-else class="trace-tone-gray rounded-lg p-3 text-[11px] leading-5 text-muted">
+                      Pali has not produced any findings yet. The summary will populate as checkpoints are analyzed.
+                    </p>
+                  </section>
+
                   <div
                     v-if="activeSection"
                     class="space-y-3"
@@ -373,7 +414,16 @@ In collaboration with GPT4 Chat Assistant: Bahram
                         </h4>
                         <span class="trace-meta">{{ activeSection.status }}</span>
                       </div>
-                      <pre dir="ltr" class="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-panel p-3 text-[10px] leading-5 text-label">{{ JSON.stringify(activeSection.content, null, 2) }}</pre>
+                      <div v-if="activeContentRows.length" class="max-h-64 space-y-2 overflow-auto rounded-lg bg-panel p-3">
+                        <div v-for="(row, index) in activeContentRows" :key="index" class="trace-readable-row">
+                          <span class="trace-readable-label">{{ row.label }}</span>
+                          <span :dir="row.direction || 'auto'" :class="{ 'font-mono': row.code }" class="trace-readable-value">{{ row.value }}</span>
+                        </div>
+                      </div>
+                      <p v-else-if="typeof activeSection.content === 'string'" class="whitespace-pre-wrap break-words rounded-lg bg-panel p-3 text-xs leading-6 text-label">
+                        {{ activeSection.content }}
+                      </p>
+                      <p v-else class="rounded-lg bg-panel p-3 text-xs text-muted">No displayable content in this checkpoint.</p>
                     </div>
 
                     <div
@@ -390,7 +440,13 @@ In collaboration with GPT4 Chat Assistant: Bahram
                           </button>
                         </div>
                       </div>
-                      <p :dir="tracerDirection" class="whitespace-pre-wrap break-words text-xs leading-6 text-label">{{ activeSection.analysis }}</p>
+                      <div v-if="activePaliRows.length" class="space-y-2">
+                        <div v-for="(row, index) in activePaliRows" :key="index" class="trace-readable-row">
+                          <span class="trace-readable-label">{{ row.label }}</span>
+                          <span :dir="row.direction || tracerDirection" :class="{ 'font-mono': row.code }" class="trace-readable-value">{{ row.value }}</span>
+                        </div>
+                      </div>
+                      <p v-else :dir="tracerDirection" class="whitespace-pre-wrap break-words text-xs leading-6 text-label">{{ activeSection.analysis }}</p>
                       <div v-if="activePaliDetails.fix" class="trace-tone-green mt-3 rounded-lg p-3">
                         <h5 class="mb-1 text-[11px] font-bold text-label">Fix Recommendation</h5>
                         <p class="whitespace-pre-wrap text-[11px] leading-5 text-label">{{ activePaliDetails.fix }}</p>
@@ -686,6 +742,35 @@ const diagnosticItems = computed(() => {
   return [...paliItems, ...staticItems].slice(0, 5)
 })
 
+const paliSectionItems = computed(() => {
+  const sections = analysisSession.value?.sections || []
+  const priority = { ROOT_CAUSE: 0, CONFLICT: 1, FINDING: 2, QUESTION: 3, CONTINUE: 4 }
+
+  return sections
+    .filter(section => section.analysis)
+    .map(section => ({
+      key: section.section_id,
+      title: extractNamedSection(section.analysis, 'LIKELY CAUSE', 300) || section.title,
+      location: extractNamedSection(section.analysis, 'LOCATION', 300),
+      reason: extractNamedSection(section.analysis, 'REASON', 500) || extractCheckpointSummary(section.analysis),
+      evidence: extractNamedSection(section.analysis, 'EVIDENCE', 500),
+      status: section.pali_status || 'CONTINUE',
+      priority: priority[section.pali_status] ?? 9
+    }))
+    .sort((left, right) => left.priority - right.priority)
+    .slice(0, 8)
+})
+
+const activeContentRows = computed(() => {
+  const value = parseStructuredValue(activeSection.value?.content)
+  return value === null ? [] : toReadableRows(value)
+})
+
+const activePaliRows = computed(() => {
+  const value = parseStructuredValue(activeSection.value?.analysis)
+  return value === null ? [] : toReadableRows(value)
+})
+
 const activePaliDetails = computed(() => ({
   fix: activeSection.value?.analysis
     ? extractNamedSection(activeSection.value.analysis, 'FIX RECOMMENDATION', 1800)
@@ -875,17 +960,103 @@ function normalizeTracerResponse(response) {
   return JSON.stringify(value, null, 2)
 }
 
+function parseStructuredValue(value) {
+  if (value && typeof value === 'object') return value
+  if (typeof value !== 'string') return null
+
+  const source = value.trim()
+  if (!source || (!source.startsWith('{') && !source.startsWith('['))) return null
+
+  try {
+    const parsed = JSON.parse(source)
+    return parsed && typeof parsed === 'object' ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function humanizeFieldName(value) {
+  return String(value)
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_.-]+/g, ' ')
+    .replace(/\\s+/g, ' ')
+    .trim()
+    .replace(/^\\w/, character => character.toUpperCase())
+}
+
+function toReadableRows(value, prefix = '', rows = []) {
+  if (rows.length >= 80) return rows
+
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => {
+      if (rows.length >= 80) return
+      const label = prefix ? `${prefix} · ${index + 1}` : `Item ${index + 1}`
+      if (item && typeof item === 'object') {
+        toReadableRows(item, label, rows)
+      } else {
+        rows.push({
+          label,
+          value: item === null || item === undefined ? '—' : String(item),
+          code: typeof item === 'number' || typeof item === 'boolean',
+          direction: typeof item === 'string' && /[\\w/.:_-]/.test(item) ? 'ltr' : 'auto'
+        })
+      }
+    })
+    return rows
+  }
+
+  if (value && typeof value === 'object') {
+    Object.entries(value).forEach(([key, item]) => {
+      if (rows.length >= 80) return
+      const label = prefix ? `${prefix} · ${humanizeFieldName(key)}` : humanizeFieldName(key)
+      if (item && typeof item === 'object') {
+        toReadableRows(item, label, rows)
+      } else {
+        rows.push({
+          label,
+          value: item === null || item === undefined ? '—' : String(item),
+          code: typeof item === 'number' || typeof item === 'boolean',
+          direction: typeof item === 'string' && /[\\w/.:_-]/.test(item) ? 'ltr' : 'auto'
+        })
+      }
+    })
+    return rows
+  }
+
+  rows.push({ label: prefix || 'Value', value: value === null || value === undefined ? '—' : String(value), code: false, direction: 'auto' })
+  return rows
+}
+
 function parsePaliStatus(value) {
+  const structured = parseStructuredValue(value)
+  const structuredStatus = structured?.status || structured?.pali_status
+  if (structuredStatus) return String(structuredStatus).toUpperCase()
+
   const match = String(value).match(
-    /STATUS\s*:\s*(FINDING|QUESTION|CONFLICT|ROOT_CAUSE|CONTINUE)/i
+    /STATUS\\s*:\\s*(FINDING|QUESTION|CONFLICT|ROOT_CAUSE|CONTINUE)/i
   )
 
   return match ? match[1].toUpperCase() : 'CONTINUE'
 }
 
 function extractNamedSection(value, label, maximumLength) {
+  const structured = parseStructuredValue(value)
+  if (structured) {
+    const expected = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
+    const entry = Object.entries(structured).find(([key]) =>
+      key.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') === expected
+    )
+    if (entry) {
+      const fieldValue = entry[1]
+      const text = fieldValue && typeof fieldValue === 'object'
+        ? JSON.stringify(fieldValue, null, 2)
+        : String(fieldValue ?? '')
+      return text.trim().slice(0, maximumLength)
+    }
+  }
+
   const pattern = new RegExp(
-    `(?:^|\\n)${label}\\s*:\\s*([\\s\\S]*?)(?=\\n[A-Z][A-Z _-]{2,}:|$)`,
+    `(?:^|\\\\n)${label}\\\\s*:\\\\s*([\\\\s\\\\S]*?)(?=\\\\n[A-Z][A-Z _-]{2,}:|$)`,
     'i'
   )
   const match = String(value).match(pattern)
@@ -1381,6 +1552,39 @@ watch(() => props.modelValue, opened => {
   border: 1px solid;
   border-radius: 9px;
   padding: 10px;
+}
+
+.trace-readable-row {
+  display: grid;
+  grid-template-columns: minmax(105px, 0.34fr) minmax(0, 1fr);
+  gap: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--color-app);
+}
+
+.trace-readable-label {
+  color: var(--color-muted);
+  font-size: 10px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.trace-readable-value {
+  min-width: 0;
+  color: var(--color-label);
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 520px) {
+  .trace-readable-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
 }
 
 .trace-input {
