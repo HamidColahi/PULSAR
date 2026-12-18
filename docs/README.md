@@ -67,6 +67,7 @@ Documents in numbered subject folders use a stable prefix derived from the folde
 - [06.001 Local Installation and Setup](./06-OPERATIONS/06.001-LOCAL-INSTALLATION-AND-SETUP.md)
 - [06.002 Configuration and Dependencies](./06-OPERATIONS/06.002-CONFIGURATION-AND-DEPENDENCIES.md)
 - [06.003 Database Change Governance](./06-OPERATIONS/06.003-DATABASE-CHANGE-GOVERNANCE.md)
+- [06.004 Pali Tracer Configuration and SQL Runbook](./06-OPERATIONS/06.004-PALI-TRACER-CONFIGURATION.md)
 
 ## Governance
 
