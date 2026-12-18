@@ -788,6 +788,7 @@ const paliDiagnosticItems = computed(() => {
       const reason = extractNamedSection(section.analysis, 'REASON', 500)
         || extractCheckpointSummary(section.analysis)
       const evidence = extractNamedSection(section.analysis, 'EVIDENCE', 500)
+        || extractNamedSection(section.analysis, 'EVIDENCE REFS', 800)
       const location = extractNamedSection(section.analysis, 'LOCATION', 300)
       return {
         key: section.section_id,
@@ -821,7 +822,8 @@ const paliSectionItems = computed(() => {
       title: extractNamedSection(section.analysis, 'LIKELY CAUSE', 300) || section.title,
       location: extractNamedSection(section.analysis, 'LOCATION', 300),
       reason: extractNamedSection(section.analysis, 'REASON', 500) || extractCheckpointSummary(section.analysis),
-      evidence: extractNamedSection(section.analysis, 'EVIDENCE', 500),
+      evidence: extractNamedSection(section.analysis, 'EVIDENCE', 500)
+        || extractNamedSection(section.analysis, 'EVIDENCE REFS', 800),
       status: section.pali_status || 'CONTINUE',
       priority: priority[section.pali_status] ?? 9
     }))
@@ -1112,6 +1114,119 @@ function parsePaliStatus(value) {
   return match ? match[1].toUpperCase() : 'CONTINUE'
 }
 
+function validatePaliAnalysis(value) {
+  const payload = parseStructuredValue(value)
+
+  if (!payload || Array.isArray(payload)) {
+    throw new Error('Pali Tracer must return one valid JSON object.')
+  }
+
+  const allowedStatuses = new Set([
+    'FINDING',
+    'QUESTION',
+    'CONFLICT',
+    'ROOT_CAUSE',
+    'CONTINUE'
+  ])
+  const status = String(payload.status || '').toUpperCase()
+
+  if (!allowedStatuses.has(status)) {
+    throw new Error('Pali Tracer returned an unsupported diagnostic status.')
+  }
+
+  const requiredStrings = [
+    'likely_cause',
+    'reason',
+    'fix_recommendation',
+    'running_analysis_state',
+    'checkpoint_summary'
+  ]
+  for (const field of requiredStrings) {
+    if (typeof payload[field] !== 'string') {
+      throw new Error(`Pali Tracer response is missing the required string field: ${field}.`)
+    }
+  }
+
+  if (!payload.location || typeof payload.location !== 'object' || Array.isArray(payload.location)) {
+    throw new Error('Pali Tracer response contains an invalid location object.')
+  }
+
+  for (const field of ['evidence_refs', 'missing_evidence', 'rejected_hypotheses', 'verification_steps']) {
+    if (!Array.isArray(payload[field])) {
+      throw new Error(`Pali Tracer response field ${field} must be an array.`)
+    }
+  }
+
+  const report = result.value || analysisSession.value?.report || {}
+  const availableNodeIds = new Set(
+    (Array.isArray(report.nodes) ? report.nodes : [])
+      .map(node => node?.id)
+      .filter(Boolean)
+  )
+  const availableEdges = Array.isArray(report.edges) ? report.edges : []
+
+  for (const reference of payload.evidence_refs) {
+    if (!reference || typeof reference !== 'object' || Array.isArray(reference)) {
+      throw new Error('Pali Tracer returned a malformed evidence reference.')
+    }
+
+    const nodeId = reference.node_id || null
+    const predecessorId = reference.predecessor_node_id || null
+
+    if (!nodeId && !predecessorId) {
+      throw new Error('Each evidence reference must identify a supplied trace node.')
+    }
+    if (nodeId && !availableNodeIds.has(nodeId)) {
+      throw new Error(`Pali Tracer cited a node that is absent from the Trace report: ${nodeId}`)
+    }
+    if (predecessorId && !availableNodeIds.has(predecessorId)) {
+      throw new Error(`Pali Tracer cited a predecessor node that is absent from the Trace report: ${predecessorId}`)
+    }
+
+    if (nodeId && predecessorId && reference.relation) {
+      const matchingEdge = availableEdges.some(edge =>
+        edge.relation === reference.relation &&
+        (
+          (edge.source === nodeId && edge.target === predecessorId) ||
+          (edge.source === predecessorId && edge.target === nodeId)
+        ) &&
+        (!reference.confidence || edge.confidence === reference.confidence)
+      )
+
+      if (!matchingEdge) {
+        throw new Error('Pali Tracer cited a relationship that is not present in the Trace report.')
+      }
+    }
+
+    if (
+      reference.verification &&
+      !['DIRECT', 'CORROBORATING', 'INFERRED'].includes(
+        String(reference.verification).toUpperCase()
+      )
+    ) {
+      throw new Error('Pali Tracer returned an unsupported evidence verification level.')
+    }
+  }
+
+  if (
+    ['FINDING', 'CONFLICT', 'ROOT_CAUSE'].includes(status) &&
+    payload.evidence_refs.length === 0
+  ) {
+    throw new Error(`Pali Tracer cannot report ${status} without trace evidence.`)
+  }
+
+  if (
+    status === 'ROOT_CAUSE' &&
+    !payload.evidence_refs.some(
+      reference => String(reference.verification || '').toUpperCase() === 'DIRECT'
+    )
+  ) {
+    throw new Error('ROOT_CAUSE requires at least one directly verified evidence reference.')
+  }
+
+  return payload
+}
+
 function extractNamedSection(value, label, maximumLength) {
   const structured = parseStructuredValue(value)
   if (structured) {
@@ -1309,6 +1424,7 @@ async function analyzeCurrentSection(force = false) {
     })
 
     const analysis = normalizeTracerResponse(response)
+    validatePaliAnalysis(analysis)
     const paliStatus = parsePaliStatus(analysis)
     const conversationId = response?.conversation_id
       || session.conversation_id
