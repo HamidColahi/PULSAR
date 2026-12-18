@@ -9,6 +9,7 @@ from general.functions.function_executor import (
     _read_binding_path,
     _resolve_panel_binding,
     _declared_panel_binding,
+    _inject_component_runtime_context,
     _validate_panel_binding_contract,
 )
 
@@ -75,6 +76,42 @@ def test_parent_record_binding_supports_component_and_field_path():
     )
     assert found is True
     assert value == 91
+
+
+class _FakeMappings:
+    def first(self):
+        return {"schm_name": "pulsar"}
+
+
+class _FakeResult:
+    def mappings(self):
+        return _FakeMappings()
+
+
+class _FakeSession:
+    async def execute(self, statement, params):
+        assert "pulsar.components_base" in str(statement)
+        assert params == {"component_name": "dw_data_model_grid"}
+        return _FakeResult()
+
+
+@pytest.mark.asyncio
+async def test_component_schema_is_injected_from_server_metadata():
+    request = PanelFunctionRequest(
+        function_name="sync_column_comments_to_dictionary",
+        cartable_key="page_t_data_model_grid",
+        context={
+            "source_component": "dw_data_model_grid",
+            "schema_name": "client_supplied_schema",
+            "context_id": "context-1",
+        },
+    )
+
+    await _inject_component_runtime_context(_FakeSession(), request)
+
+    assert request.context["schema_name"] == "pulsar"
+    assert request.context["context_id"] == "context-1"
+    assert request.context["source_component"] == "dw_data_model_grid"
 
 
 def test_runtime_context_binding_reads_schema_name():
