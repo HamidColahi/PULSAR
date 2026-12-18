@@ -361,6 +361,65 @@ async def _load_panel_parameter_bindings(
     return bindings
 
 
+async def _inject_component_runtime_context(
+    session: AsyncSession,
+    request: PanelFunctionRequest,
+) -> None:
+    """
+    Add trusted component metadata to the runtime context.
+
+    The active Grid component is supplied by ContextPanel as source_component.
+    Its schema is resolved server-side from components_base; a client-provided
+    schema_name is never trusted.
+    """
+    runtime_context = dict(request.context or {})
+    runtime_context.pop("schema_name", None)
+
+    source_component = runtime_context.get("source_component")
+    if isinstance(source_component, str) and source_component.strip():
+        result = await session.execute(
+            text("""
+                SELECT schm_name
+                FROM pulsar.components_base
+                WHERE component_name = :component_name
+            """),
+            {"component_name": source_component.strip()},
+        )
+        row = result.mappings().first()
+        if row is not None and row["schm_name"]:
+            runtime_context["schema_name"] = row["schm_name"]
+
+    request.context = runtime_context
+
+
+def _validate_panel_binding_contract(
+    bindings: dict[str, dict[str, Any]],
+    declared_names: set[str],
+) -> None:
+    """Reject bindings that do not map one-to-one to declared Function parameters."""
+    unknown_names = sorted(set(bindings) - declared_names)
+    if not unknown_names:
+        return
+
+    if any("," in name for name in unknown_names):
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "A Panel binding must map to exactly one Function parameter. "
+                "Comma-separated parameter names are not supported. Create one "
+                "binding row per parameter, with its own source_type and source_path."
+            ),
+        )
+
+    raise HTTPException(
+        status_code=409,
+        detail=(
+            "Panel bindings contain parameters absent from the Function contract: "
+            + ", ".join(unknown_names)
+        ),
+    )
+
+
 def _returns_rows(return_type: str | None) -> bool:
     normalized_type = (return_type or "").strip().lower()
 
@@ -692,8 +751,7 @@ async def get_panel_function_metadata(
         item.get("name") for item in (definition["parameter_definition"] or [])
         if isinstance(item, dict)
     }
-    if set(bindings) - declared_names:
-        raise HTTPException(status_code=500, detail="Panel bindings contain parameters absent from the Function contract.")
+    _validate_panel_binding_contract(bindings, declared_names)
     parameters = []
     for parameter in definition["parameter_definition"] or []:
         if not isinstance(parameter, dict):
@@ -849,11 +907,9 @@ async def execute_panel_function(
             item.get("name") for item in parameter_definition
             if isinstance(item, dict)
         }
-        if set(bindings) - declared_names:
-            raise HTTPException(
-                status_code=500,
-                detail="Panel bindings contain parameters absent from the Function contract.",
-            )
+        _validate_panel_binding_contract(bindings, declared_names)
+        await _inject_component_runtime_context(session, request)
+
         call_arguments: list[str] = []
         bind_values: dict[str, Any] = {}
         parameter_names: set[str] = set()
