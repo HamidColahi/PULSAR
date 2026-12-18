@@ -2102,6 +2102,7 @@ class TopicTracer:
                 predecessor_id,
                 _relation,
                 _confidence,
+                _graph,
                 direction,
                 _evidence,
                 edge,
