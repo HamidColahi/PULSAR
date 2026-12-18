@@ -158,9 +158,20 @@ In collaboration with GPT4 Chat Assistant: Bahram
               <div class="flex items-center justify-between border-b border-border px-4 py-3">
                 <div>
                   <h3 class="text-sm font-semibold text-label">Trace Output</h3>
-                  <p class="text-[11px] text-muted">
-                    {{ result ? `Analysis completed · ${result.version || 'Source Trace'}` : 'Results will appear here' }}
-                  </p>
+                  <div class="mt-1 flex items-center gap-2">
+                    <span
+                      class="trace-status-indicator"
+                      :class="loading ? 'trace-status-running' : result ? 'trace-status-ready' : 'trace-status-idle'"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      <i></i>
+                      {{ loading ? 'Analyzing...' : result ? 'Analysis ready' : 'Waiting for analysis' }}
+                    </span>
+                    <span v-if="result && !loading" class="text-[11px] text-muted">
+                      {{ result.version || 'Source Trace' }}
+                    </span>
+                  </div>
                 </div>
                 <div v-if="result" class="flex items-center gap-1">
                   <button type="button" class="trace-icon-button" :title="traceDirection === 'rtl' ? 'Switch Trace Output to LTR' : 'Switch Trace Output to RTL'" :aria-label="traceDirection === 'rtl' ? 'Switch Trace Output to LTR' : 'Switch Trace Output to RTL'" @click="toggleTraceDirection">
@@ -339,7 +350,24 @@ In collaboration with GPT4 Chat Assistant: Bahram
                   <button type="button" class="trace-icon-button" :title="tracerDirection === 'rtl' ? 'Switch Pali Tracer to LTR' : 'Switch Pali Tracer to RTL'" :aria-label="tracerDirection === 'rtl' ? 'Switch Pali Tracer to LTR' : 'Switch Pali Tracer to RTL'" @click="toggleTracerDirection">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4"><path d="M4 7h16M4 17h16M8 4 4 7l4 3M16 14l4 3-4 3" /></svg>
                   </button>
-                  <span v-if="tracerBusy" class="trace-meta">Analyzing...</span>
+                  <span
+                    v-if="tracerBusy"
+                    class="trace-status-indicator trace-status-running"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <i></i>
+                    Analyzing...
+                  </span>
+                  <span
+                    v-else-if="analysisSession && (activeSection?.analysis || analysisSession.status === 'COMPLETED')"
+                    class="trace-status-indicator trace-status-ready"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <i></i>
+                    Analysis ready
+                  </span>
                   <span v-else-if="tracerDefinition" class="trace-meta">Connected</span>
                 </div>
               </div>
@@ -1544,6 +1572,45 @@ watch(() => props.modelValue, opened => {
 <style scoped>
 .trace-panel {
   color: var(--color-label);
+}
+
+.trace-status-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid;
+  border-radius: 9999px;
+  padding: 4px 9px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  transition: color .2s ease, border-color .2s ease, background-color .2s ease;
+}
+
+.trace-status-indicator i {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.trace-status-running {
+  border-color: rgb(239 68 68 / 40%);
+  background: rgb(239 68 68 / 12%);
+  color: #ef4444;
+}
+
+.trace-status-ready {
+  border-color: rgb(34 197 94 / 40%);
+  background: rgb(34 197 94 / 12%);
+  color: #22c55e;
+}
+
+.trace-status-idle {
+  border-color: var(--color-border);
+  background: var(--color-panel);
+  color: var(--color-muted);
 }
 
 .trace-legend-item {
