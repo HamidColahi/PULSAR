@@ -2288,7 +2288,7 @@ class TopicTracer:
                 "files_in_trace": len(files),
                 "node_kinds": dict(sorted(kind_counts.items())),
                 "nodes_by_depth": dict(sorted(depth_counts.items())),
-                "max_nodes_reached": len(selected) >= max_nodes,
+                "max_nodes_reached": truncated,
                 "traversal_truncated": truncated,
                 "truncated_node_candidates": truncated_node_candidates,
             },
