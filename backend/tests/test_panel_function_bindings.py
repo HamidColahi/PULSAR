@@ -9,6 +9,7 @@ from general.functions.function_executor import (
     _read_binding_path,
     _resolve_panel_binding,
     _declared_panel_binding,
+    _validate_panel_binding_contract,
 )
 
 
@@ -74,6 +75,49 @@ def test_parent_record_binding_supports_component_and_field_path():
     )
     assert found is True
     assert value == 91
+
+
+def test_runtime_context_binding_reads_schema_name():
+    request = PanelFunctionRequest(
+        function_name="sync_column_comments_to_dictionary",
+        cartable_key="page_t_data_model_grid",
+        context={"schema_name": "pulsar"},
+    )
+    found, value = _resolve_panel_binding(
+        {
+            "source_type": "RUNTIME_CONTEXT",
+            "source_path": "schema_name",
+        },
+        "p_schema_name",
+        request,
+        SimpleNamespace(id="user-1", email="user@example.com", profile_id=7),
+    )
+    assert found is True
+    assert value == "pulsar"
+
+
+def test_binding_contract_rejects_comma_separated_parameter_names():
+    with pytest.raises(HTTPException) as exc:
+        _validate_panel_binding_contract(
+            {"p_schema_name, c_model_name": {
+                "source_type": "SELECTED_RECORD",
+                "source_path": "c_model_name",
+            }},
+            {"p_schema_name", "c_model_name"},
+        )
+    assert exc.value.status_code == 409
+    assert "one Function parameter" in exc.value.detail
+    assert "one binding row per parameter" in exc.value.detail
+
+
+def test_binding_contract_accepts_multiple_independent_parameters():
+    _validate_panel_binding_contract(
+        {
+            "p_schema_name": {"source_type": "RUNTIME_CONTEXT", "source_path": "schema_name"},
+            "c_model_name": {"source_type": "SELECTED_RECORD", "source_path": "c_model_name"},
+        },
+        {"p_schema_name", "c_model_name"},
+    )
 
 
 def test_profile_binding_reads_only_declared_profile_fields():
