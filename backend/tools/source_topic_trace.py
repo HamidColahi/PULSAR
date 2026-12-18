@@ -2082,6 +2082,7 @@ class TopicTracer:
                         current_id,
                         edge.relation,
                         edge.confidence,
+                        edge.graph,
                         direction,
                         edge.evidence,
                         edge,
