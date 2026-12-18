@@ -228,6 +228,50 @@ Last Modified: 2026-12-11 (Asia/Baku)
         </dl>
       </div>
 
+      <div v-else-if="section.type === 'bilingual_text'" class="structured-report-bilingual">
+        <div v-if="resolvePath(data, section.path + '.en')" class="structured-report-language-block" dir="ltr">
+          <div class="structured-report-language-heading"><strong>English</strong><button type="button" class="structured-report-copy" aria-label="Copy English text" title="Copy English text" @click="copyText(resolvePath(data, section.path + '.en'))"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>
+          <p>{{ resolvePath(data, section.path + '.en') }}</p>
+        </div>
+        <div v-if="resolvePath(data, section.path + '.fa')" class="structured-report-language-block" dir="rtl">
+          <div class="structured-report-language-heading"><strong>فارسی</strong><button type="button" class="structured-report-copy" aria-label="کپی متن فارسی" title="کپی متن فارسی" @click="copyText(resolvePath(data, section.path + '.fa'))"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>
+          <p>{{ resolvePath(data, section.path + '.fa') }}</p>
+        </div>
+      </div>
+
+      <div v-else-if="section.type === 'bilingual_markdown'" class="structured-report-bilingual">
+        <div v-if="resolvePath(data, section.path + '.guidance_md')" class="structured-report-language-block" dir="ltr">
+          <div class="structured-report-language-heading"><strong>English</strong><button type="button" class="structured-report-copy" aria-label="Copy English guidance" title="Copy English guidance" @click="copyText(resolvePath(data, section.path + '.guidance_md'))"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>
+          <div class="structured-report-markdown" dir="ltr" v-html="renderMarkdown(resolvePath(data, section.path + '.guidance_md'))"></div>
+        </div>
+        <div v-if="resolvePath(data, section.path + '.guidance_md_fa')" class="structured-report-language-block" dir="rtl">
+          <div class="structured-report-language-heading"><strong>فارسی</strong><button type="button" class="structured-report-copy" aria-label="کپی راهنمای فارسی" title="کپی راهنمای فارسی" @click="copyText(resolvePath(data, section.path + '.guidance_md_fa'))"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>
+          <div class="structured-report-markdown" dir="rtl" v-html="renderMarkdown(resolvePath(data, section.path + '.guidance_md_fa'))"></div>
+        </div>
+      </div>
+
+      <div v-else-if="section.type === 'bilingual_field_table'" class="structured-report-bilingual-tables">
+        <div class="structured-report-table-wrap" dir="ltr">
+          <h4>Fields to complete or update · English</h4>
+          <table class="structured-report-table"><thead><tr><th>Field</th><th>Required</th><th>Instructions</th></tr></thead>
+            <tbody><tr v-for="item in editableGuidanceRows(section.path)" :key="item.field">
+              <td dir="ltr">{{ item.label_en || item.field }}</td><td dir="ltr">{{ item.required ? 'Required' : 'Optional' }}</td>
+              <td dir="ltr"><div class="structured-report-copy-cell"><span>{{ item.instructions_en }}</span><button type="button" class="structured-report-copy" :aria-label="'Copy ' + (item.label_en || item.field)" title="Copy instructions" @click="copyText(item.instructions_en)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div></td>
+            </tr></tbody>
+          </table>
+        </div>
+        <div class="structured-report-table-wrap" dir="rtl">
+          <h4>فیلدهای قابل تکمیل یا بروزرسانی · فارسی</h4>
+          <table class="structured-report-table"><thead><tr><th>فیلد</th><th>ضروری بودن</th><th>راهنمای تکمیل</th></tr></thead>
+            <tbody><tr v-for="item in editableGuidanceRows(section.path)" :key="item.field">
+              <td dir="rtl">{{ item.label_fa || item.field }}</td><td dir="rtl">{{ item.required ? 'ضروری' : 'اختیاری' }}</td>
+              <td dir="rtl"><div class="structured-report-copy-cell"><span>{{ item.instructions_fa }}</span><button type="button" class="structured-report-copy" :aria-label="'کپی راهنمای ' + (item.label_fa || item.field)" title="کپی راهنما" @click="copyText(item.instructions_fa)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div></td>
+            </tr></tbody>
+          </table>
+        </div>
+        <p class="structured-report-system-note">System-managed fields are not editable and are excluded from these tables. / فیلدهای تحت مدیریت سیستم قابل ویرایش نیستند و از این جدول‌ها حذف شده‌اند.</p>
+      </div>
+
       <p v-else-if="section.type === 'text'" class="structured-report-text">
         {{ formatValue(resolvePath(data, section.path)) }}
       </p>
@@ -488,6 +532,30 @@ function asArray(value) {
   return Array.isArray(value) ? value : []
 }
 
+function editableGuidanceRows(path) {
+  return asArray(resolvePath(props.data, path)).filter(item => (
+    item && item.system_managed !== true &&
+    (item.instructions_en || item.instructions_fa)
+  ))
+}
+
+async function copyText(value) {
+  if (value === null || value === undefined || value === '') return
+  try {
+    await navigator.clipboard.writeText(String(value))
+  } catch (error) {
+    const element = document.createElement('textarea')
+    element.value = String(value)
+    element.setAttribute('readonly', '')
+    element.style.position = 'fixed'
+    element.style.opacity = '0'
+    document.body.appendChild(element)
+    element.select()
+    document.execCommand('copy')
+    element.remove()
+  }
+}
+
 function isComplex(value) {
   return value !== null && typeof value === 'object'
 }
@@ -745,6 +813,19 @@ function badgeClass(value) {
   line-height: 1.7;
   white-space: pre-wrap;
 }
+.structured-report-bilingual,
+.structured-report-bilingual-tables { display: grid; gap: 1rem; min-width: 0; }
+.structured-report-language-block { min-width: 0; padding: 0.8rem 0.9rem; border: 1px solid var(--border-color, #dbe1ea); border-radius: 0.6rem; text-align: start; }
+.structured-report-language-heading,
+.structured-report-copy-cell { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; }
+.structured-report-language-block p { margin: 0.5rem 0 0; line-height: 1.8; white-space: pre-wrap; }
+.structured-report-language-block .structured-report-markdown { margin-top: 0.5rem; }
+.structured-report-copy { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 1.35rem; height: 1.35rem; padding: 0.15rem; border: 0; border-radius: 0.25rem; background: transparent; color: var(--text-secondary, #6b7280); cursor: pointer; }
+.structured-report-copy:hover { background: var(--surface-secondary, #f3f4f6); color: var(--primary-color, #2563eb); }
+.structured-report-copy svg { width: 0.95rem; height: 0.95rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.structured-report-bilingual-tables h4 { margin: 0 0 0.5rem; font-size: 0.875rem; font-weight: 700; }
+.structured-report-copy-cell span { flex: 1; min-width: 0; line-height: 1.7; }
+.structured-report-system-note { margin: 0; color: var(--text-secondary, #6b7280); font-size: 0.75rem; line-height: 1.7; }
 .structured-report-markdown {
   min-width: 0;
   line-height: 1.7;
