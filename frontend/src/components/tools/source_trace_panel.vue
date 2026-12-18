@@ -979,9 +979,9 @@ function humanizeFieldName(value) {
   return String(value)
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/[_.-]+/g, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim()
-    .replace(/^\\w/, character => character.toUpperCase())
+    .replace(/^\w/, character => character.toUpperCase())
 }
 
 function toReadableRows(value, prefix = '', rows = []) {
@@ -990,7 +990,7 @@ function toReadableRows(value, prefix = '', rows = []) {
   if (Array.isArray(value)) {
     value.forEach((item, index) => {
       if (rows.length >= 80) return
-      const label = prefix ? `${prefix} · ${index + 1}` : `Item ${index + 1}`
+      const label = prefix ? \`\${prefix} · \${index + 1}\` : \`Item \${index + 1}\`
       if (item && typeof item === 'object') {
         toReadableRows(item, label, rows)
       } else {
@@ -998,7 +998,7 @@ function toReadableRows(value, prefix = '', rows = []) {
           label,
           value: item === null || item === undefined ? '—' : String(item),
           code: typeof item === 'number' || typeof item === 'boolean',
-          direction: typeof item === 'string' && /[\\w/.:_-]/.test(item) ? 'ltr' : 'auto'
+          direction: typeof item === 'string' && /[\w/.:_-]/.test(item) ? 'ltr' : 'auto'
         })
       }
     })
@@ -1008,7 +1008,7 @@ function toReadableRows(value, prefix = '', rows = []) {
   if (value && typeof value === 'object') {
     Object.entries(value).forEach(([key, item]) => {
       if (rows.length >= 80) return
-      const label = prefix ? `${prefix} · ${humanizeFieldName(key)}` : humanizeFieldName(key)
+      const label = prefix ? \`\${prefix} · \${humanizeFieldName(key)}\` : humanizeFieldName(key)
       if (item && typeof item === 'object') {
         toReadableRows(item, label, rows)
       } else {
@@ -1016,7 +1016,7 @@ function toReadableRows(value, prefix = '', rows = []) {
           label,
           value: item === null || item === undefined ? '—' : String(item),
           code: typeof item === 'number' || typeof item === 'boolean',
-          direction: typeof item === 'string' && /[\\w/.:_-]/.test(item) ? 'ltr' : 'auto'
+          direction: typeof item === 'string' && /[\w/.:_-]/.test(item) ? 'ltr' : 'auto'
         })
       }
     })
@@ -1033,7 +1033,7 @@ function parsePaliStatus(value) {
   if (structuredStatus) return String(structuredStatus).toUpperCase()
 
   const match = String(value).match(
-    /STATUS\\s*:\\s*(FINDING|QUESTION|CONFLICT|ROOT_CAUSE|CONTINUE)/i
+    /STATUS\s*:\s*(FINDING|QUESTION|CONFLICT|ROOT_CAUSE|CONTINUE)/i
   )
 
   return match ? match[1].toUpperCase() : 'CONTINUE'
@@ -1056,7 +1056,7 @@ function extractNamedSection(value, label, maximumLength) {
   }
 
   const pattern = new RegExp(
-    `(?:^|\\\\n)${label}\\\\s*:\\\\s*([\\\\s\\\\S]*?)(?=\\\\n[A-Z][A-Z _-]{2,}:|$)`,
+    \`(?:^|\\\\n)\${label}\\\\s*:\\\\s*([\\\\s\\\\S]*?)(?=\\\\n[A-Z][A-Z _-]{2,}:|$)\`,
     'i'
   )
   const match = String(value).match(pattern)
