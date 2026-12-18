@@ -35,6 +35,7 @@ import ast
 import builtins
 import json
 import re
+import heapq
 
 from collections import defaultdict, deque
 from dataclasses import asdict, dataclass, field
@@ -1967,6 +1968,171 @@ class TopicTracer:
 
         return candidates[:seed_limit], matched_count
 
+    @staticmethod
+    def _edge_traversal_priority(edge: SourceEdge) -> int:
+        """Prefer concrete execution and integration links over broad references."""
+        relation_weights = {
+            "calls": 50,
+            "api": 45,
+            "imports": 35,
+            "sql": 30,
+            "references": 10,
+        }
+        confidence_weights = {
+            "exact_method_and_path": 12,
+            "same_file_symbol": 12,
+            "imported_symbol": 10,
+            "imported_symbol_reference": 8,
+            "resolved_ast_model_column": 8,
+            "resolved_ast_model_symbol": 8,
+            "exact_object_name": 6,
+        }
+        return (
+            relation_weights.get(edge.relation, 0)
+            + confidence_weights.get(edge.confidence, 0)
+            + (5 if edge.graph == "semantic" else 0)
+        )
+
+    def _traverse_graph(
+        self,
+        seed_ids: set[str],
+        selected_scope: set[str],
+        selected_relations: set[str],
+        depth: int,
+        max_nodes: int,
+    ) -> tuple[set[str], dict[str, int], dict[str, dict], bool, int]:
+        """
+        Traverse deterministically, retaining the exact edge used to reach
+        each node. Direction is preserved in evidence even though dependencies
+        and dependents are both eligible for discovery.
+        """
+        adjacency: dict[str, list[tuple[int, str, SourceEdge, str]]] = defaultdict(list)
+
+        ordered_edges = sorted(
+            self.edges,
+            key=lambda edge: (
+                edge.source,
+                edge.relation,
+                edge.target,
+                edge.confidence,
+                edge.evidence,
+            ),
+        )
+
+        for edge in ordered_edges:
+            if edge.relation not in selected_relations:
+                continue
+
+            source = self.nodes.get(edge.source)
+            target = self.nodes.get(edge.target)
+            if (
+                not source
+                or not target
+                or source.kind == "identifier_reference"
+                or target.kind == "identifier_reference"
+            ):
+                continue
+
+            priority = self._edge_traversal_priority(edge)
+            adjacency[edge.source].append(
+                (priority, edge.target, edge, "FORWARD")
+            )
+            adjacency[edge.target].append(
+                (priority, edge.source, edge, "REVERSE")
+            )
+
+        selected = set(seed_ids)
+        node_depth = {seed_id: 0 for seed_id in seed_ids}
+        trace_paths: dict[str, dict] = {
+            seed_id: {
+                "seed": True,
+                "depth": 0,
+                "predecessor_node_id": None,
+                "edge": None,
+                "traversal_direction": None,
+            }
+            for seed_id in seed_ids
+        }
+
+        # Heap ordering is shortest path first, then strongest relationship,
+        # followed by stable identifiers for reproducible reports.
+        frontier: list[tuple] = []
+
+        def enqueue(current_id: str, current_depth: int) -> None:
+            if current_depth >= depth:
+                return
+
+            for priority, neighbor_id, edge, direction in adjacency.get(
+                current_id, []
+            ):
+                neighbor = self.nodes.get(neighbor_id)
+                if (
+                    neighbor_id in selected
+                    or not neighbor
+                    or not self._scope_matches(neighbor.file, selected_scope)
+                ):
+                    continue
+
+                heapq.heappush(
+                    frontier,
+                    (
+                        current_depth + 1,
+                        -priority,
+                        neighbor_id,
+                        current_id,
+                        edge.relation,
+                        edge.confidence,
+                        direction,
+                        edge.evidence,
+                        edge,
+                    ),
+                )
+
+        for seed_id in sorted(seed_ids):
+            enqueue(seed_id, 0)
+
+        omitted_candidates: set[str] = set()
+
+        while frontier:
+            (
+                candidate_depth,
+                _negative_priority,
+                neighbor_id,
+                predecessor_id,
+                _relation,
+                _confidence,
+                direction,
+                _evidence,
+                edge,
+            ) = heapq.heappop(frontier)
+
+            if neighbor_id in selected:
+                continue
+
+            if len(selected) >= max_nodes:
+                omitted_candidates.add(neighbor_id)
+                continue
+
+            selected.add(neighbor_id)
+            node_depth[neighbor_id] = candidate_depth
+            trace_paths[neighbor_id] = {
+                "seed": False,
+                "depth": candidate_depth,
+                "predecessor_node_id": predecessor_id,
+                "edge": asdict(edge),
+                "traversal_direction": direction,
+            }
+            enqueue(neighbor_id, candidate_depth)
+
+        truncated_node_candidates = len(omitted_candidates)
+        return (
+            selected,
+            node_depth,
+            trace_paths,
+            truncated_node_candidates > 0,
+            truncated_node_candidates,
+        )
+
     def trace(
         self,
         topic: str,
@@ -2015,63 +2181,19 @@ class TopicTracer:
 
         seed_ids = {item["node_id"] for item in seed_items}
 
-        # Identifier references remain indexed as evidence, but are not
-        # traversed as ordinary graph nodes. This prevents lexical noise
-        # from consuming the trace node budget.
-        adjacency = defaultdict(set)
-        for edge in self.edges:
-            if edge.relation not in selected_relations:
-                continue
-
-            source = self.nodes.get(edge.source)
-            target = self.nodes.get(edge.target)
-            if (
-                not source
-                or not target
-                or source.kind == "identifier_reference"
-                or target.kind == "identifier_reference"
-            ):
-                continue
-
-            # Preserve the original directed edge in the graph, while
-            # allowing traversal from both dependencies and dependents.
-            adjacency[edge.source].add(edge.target)
-            adjacency[edge.target].add(edge.source)
-
-        for source in adjacency:
-            adjacency[source] = sorted(adjacency[source])
-
-        selected = set(seed_ids)
-        node_depth = {seed_id: 0 for seed_id in seed_ids}
-        queue = deque((seed_id, 0) for seed_id in sorted(seed_ids))
-        truncated = False
-
-        while queue:
-            current, current_depth = queue.popleft()
-
-            if current_depth >= depth:
-                continue
-
-            for neighbor in adjacency.get(current, []):
-                if neighbor in selected:
-                    continue
-
-                target_node = self.nodes.get(neighbor)
-                if not target_node:
-                    continue
-                if not self._scope_matches(target_node.file, selected_scope):
-                    continue
-
-                if len(selected) >= max_nodes:
-                    truncated = True
-                    break
-
-                selected.add(neighbor)
-                node_depth[neighbor] = current_depth + 1
-                queue.append((neighbor, current_depth + 1))
-
-            if truncated:
-                break
+        (
+            selected,
+            node_depth,
+            trace_paths,
+            truncated,
+            truncated_node_candidates,
+        ) = self._traverse_graph(
+            seed_ids=seed_ids,
+            selected_scope=selected_scope,
+            selected_relations=selected_relations,
+            depth=depth,
+            max_nodes=max_nodes,
+        )
 
         result_nodes = []
         for node_id in selected:
@@ -2093,6 +2215,7 @@ class TopicTracer:
                 edge.source in selected
                 and edge.target in selected
                 and edge.relation in selected_relations
+                and self.nodes[edge.source].kind != "identifier_reference"
                 and self.nodes[edge.target].kind != "identifier_reference"
             )
         ]
@@ -2130,7 +2253,7 @@ class TopicTracer:
                 trace_categories[tag].append(node["id"])
 
         result = {
-            "version": "6.8",
+            "version": "6.9",
             "topic": topic,
             "repository": str(self.root),
             "options": {
@@ -2138,7 +2261,7 @@ class TopicTracer:
                 "relations": sorted(selected_relations),
                 "depth": depth,
                 "max_nodes": max_nodes,
-                "traversal_mode": "bidirectional",
+                "traversal_mode": "evidence_prioritized_bidirectional",
                 "graph_types": ["structural", "semantic"],
             },
             "summary": {
@@ -2165,6 +2288,7 @@ class TopicTracer:
                 "nodes_by_depth": dict(sorted(depth_counts.items())),
                 "max_nodes_reached": len(selected) >= max_nodes,
                 "traversal_truncated": truncated,
+                "truncated_node_candidates": truncated_node_candidates,
             },
             "seeds": [
                 {
@@ -2178,6 +2302,17 @@ class TopicTracer:
                 for item in seed_items
             ],
             "match_reasons": match_reasons,
+            "trace_paths": trace_paths,
+            "traversal": {
+                "strategy": "shortest_path_then_relationship_evidence",
+                "direction": "bidirectional_with_original_edge_direction",
+                "selected_node_count": len(selected),
+                "seed_count": len(seed_ids),
+                "depth_limit": depth,
+                "node_limit": max_nodes,
+                "truncated_node_candidates": truncated_node_candidates,
+                "truncated": truncated,
+            },
             "matched_candidates": [
                 {
                     "node_id": item["node_id"],
