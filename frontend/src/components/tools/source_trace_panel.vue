@@ -210,7 +210,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                   <h4 class="trace-section-title">Selected Seeds ({{ result.seeds.length }})</h4>
                   <div class="space-y-1">
                     <div v-for="seed in result.seeds" :key="seed.node_id" class="trace-list-item">
-                      <span class="font-mono">{{ seed.node_id }}</span>
+                      <span dir="ltr" class="font-mono">{{ seed.node_id }}</span>
                       <span class="trace-meta">Score {{ seed.score }}</span>
                     </div>
                   </div>
@@ -219,7 +219,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                 <div v-if="result.files?.length">
                   <h4 class="trace-section-title">Related Files ({{ result.files.length }})</h4>
                   <div class="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-border p-3">
-                    <div v-for="file in result.files" :key="file" class="break-all font-mono text-[11px] text-label">
+                    <div v-for="file in result.files" :key="file" dir="ltr" class="break-all font-mono text-[11px] text-label">
                       {{ file }}
                     </div>
                   </div>
@@ -234,7 +234,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                         <span class="trace-meta">{{ edge.confidence }}</span>
                         <span class="trace-meta">{{ edge.graph }}</span>
                       </div>
-                      <p class="mt-2 break-all font-mono text-[10px] text-muted">{{ edge.source }} → {{ edge.target }}</p>
+                      <p dir="ltr" class="mt-2 break-all font-mono text-[10px] text-muted">{{ edge.source }} → {{ edge.target }}</p>
                       <p v-if="edge.evidence" class="mt-1 break-words text-[10px] leading-4 text-muted">{{ edge.evidence }}</p>
                     </div>
                   </div>
@@ -249,7 +249,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                         <span class="trace-meta">Depth {{ node.depth }}</span>
                         <span class="text-muted">{{ node.name }}</span>
                       </div>
-                      <p class="mt-1 break-all font-mono text-[10px] text-muted">{{ node.file }}:{{ node.line }}</p>
+                      <p dir="ltr" class="mt-1 break-all font-mono text-[10px] text-muted">{{ node.file }}:{{ node.line }}</p>
                     </div>
                   </div>
                 </div>
@@ -263,7 +263,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                   </details>
                 </div>
 
-                <pre v-if="!hasStructuredResult" class="overflow-x-auto whitespace-pre-wrap text-xs text-label">{{ JSON.stringify(result, null, 2) }}</pre>
+                <pre v-if="!hasStructuredResult" dir="ltr" class="overflow-x-auto whitespace-pre-wrap text-xs text-label">{{ JSON.stringify(result, null, 2) }}</pre>
               </div>
             </section>
 
