@@ -232,37 +232,37 @@ STRUCTURED RESPONSE CONTRACT
 For each checkpoint, return exactly one JSON object with these fields:
 {
   "status": "FINDING | QUESTION | CONFLICT | ROOT_CAUSE | CONTINUE",
-  "likely_cause": "string",
+  "likely_cause": "",
   "location": {
-    "file": "string or null",
-    "symbol": "string or null",
-    "line_start": "number or null",
-    "line_end": "number or null"
+    "file": null,
+    "symbol": null,
+    "line_start": null,
+    "line_end": null
   },
-  "reason": "string",
+  "reason": "",
   "evidence_refs": [
     {
-      "node_id": "string or null",
-      "predecessor_node_id": "string or null",
-      "relation": "string or null",
-      "confidence": "string or null",
-      "graph": "string or null",
-      "claim": "string",
+      "node_id": null,
+      "predecessor_node_id": null,
+      "relation": null,
+      "confidence": null,
+      "graph": null,
+      "claim": "",
       "verification": "DIRECT | CORROBORATING | INFERRED"
     }
   ],
-  "missing_evidence": ["string"],
+  "missing_evidence": [],
   "rejected_hypotheses": [
     {
       "hypothesis": "string",
-      "reason": "string",
+      "reason": "",
       "evidence_refs": ["node id"]
     }
   ],
-  "fix_recommendation": "string",
-  "verification_steps": ["string"],
-  "running_analysis_state": "string",
-  "checkpoint_summary": "string"
+  "fix_recommendation": "",
+  "verification_steps": [],
+  "running_analysis_state": "",
+  "checkpoint_summary": ""
 }
 
 Do not wrap the JSON in Markdown fences or add prose outside it. Use null when exact location information is unavailable. Every evidence reference must identify supplied trace nodes; when a relationship is claimed, cite the supplied predecessor and relationship.$PALI_PROMPT$;
