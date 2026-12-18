@@ -457,7 +457,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                         </h4>
                         <div class="flex items-center gap-1">
                           <span class="trace-meta">{{ activeSection.status }}</span>
-                          <button type="button" class="trace-icon-button" :title="copiedTarget === 'pali-content' ? 'Copied' : 'Copy original section data'" :aria-label="copiedTarget === 'pali-content' ? 'Copied' : 'Copy original section data'" @click="copyRenderedContent(paliSectionDisplay, 'pali-content')">
+                          <button type="button" class="trace-icon-button" :title="copiedTarget === 'pali-content' ? 'Copied' : 'Copy section output'" :aria-label="copiedTarget === 'pali-content' ? 'Copied' : 'Copy original section data'" @click="copyRenderedContent(paliSectionDisplay, 'pali-content')">
                             <svg v-if="copiedTarget === 'pali-content'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="m5 12 4 4L19 6" /></svg>
                             <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></svg>
                           </button>
@@ -1552,7 +1552,7 @@ async function copyText(value, target) {
 }
 
 async function copyRenderedContent(elementRef, target) {
-  const element = elementRef?.value
+  const element = elementRef?.value || elementRef
   if (!element) return
 
   // Copy the same human-readable text rendered in the corresponding UI section.
