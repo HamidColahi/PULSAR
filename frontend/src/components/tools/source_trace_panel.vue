@@ -412,7 +412,13 @@ In collaboration with GPT4 Chat Assistant: Bahram
                         <h4 class="text-xs font-semibold text-label">
                           {{ activeSection.title }}
                         </h4>
-                        <span class="trace-meta">{{ activeSection.status }}</span>
+                        <div class="flex items-center gap-1">
+                          <span class="trace-meta">{{ activeSection.status }}</span>
+                          <button type="button" class="trace-icon-button" :title="copiedTarget === 'pali-content' ? 'Copied' : 'Copy original section data'" :aria-label="copiedTarget === 'pali-content' ? 'Copied' : 'Copy original section data'" @click="copyStructuredContent(activeSection.content)">
+                            <svg v-if="copiedTarget === 'pali-content'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="m5 12 4 4L19 6" /></svg>
+                            <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></svg>
+                          </button>
+                        </div>
                       </div>
                       <div v-if="activeContentRows.length" class="max-h-64 space-y-2 overflow-auto rounded-lg bg-panel p-3">
                         <div v-for="(row, index) in activeContentRows" :key="index" class="trace-readable-row">
@@ -1029,8 +1035,12 @@ function toReadableRows(value, prefix = '', rows = []) {
 
 function parsePaliStatus(value) {
   const structured = parseStructuredValue(value)
-  const structuredStatus = structured?.status || structured?.pali_status
-  if (structuredStatus) return String(structuredStatus).toUpperCase()
+  if (structured) {
+    const statusEntry = Object.entries(structured).find(([key]) =>
+      ['status', 'pali_status'].includes(key.toLowerCase().replace(/[^a-z0-9]+/g, '_'))
+    )
+    if (statusEntry?.[1]) return String(statusEntry[1]).toUpperCase()
+  }
 
   const match = String(value).match(
     /STATUS\s*:\s*(FINDING|QUESTION|CONFLICT|ROOT_CAUSE|CONTINUE)/i
@@ -1473,6 +1483,13 @@ async function copyText(value, target) {
 async function copyResult() {
   if (!result.value) return
   await copyText(JSON.stringify(result.value, null, 2), 'trace')
+}
+
+async function copyStructuredContent(value) {
+  const serialized = value && typeof value === 'object'
+    ? JSON.stringify(value, null, 2)
+    : String(value ?? '')
+  await copyText(serialized, 'pali-content')
 }
 
 watch(() => props.modelValue, opened => {
