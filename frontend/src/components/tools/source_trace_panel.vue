@@ -232,14 +232,14 @@ In collaboration with GPT4 Chat Assistant: Bahram
                   </p>
                 </section>
 
-                <div v-if="result.summary" class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <div v-if="result.summary" class="trace-tone-blue grid grid-cols-2 gap-2 rounded-xl p-3 sm:grid-cols-3">
                   <div v-for="item in summaryItems" :key="item.key" class="trace-stat">
                     <span>{{ item.label }}</span>
                     <strong>{{ result.summary[item.key] ?? 0 }}</strong>
                   </div>
                 </div>
 
-                <div v-if="result.summary?.graph_edges" class="flex flex-wrap gap-2 text-[11px]">
+                <div v-if="result.summary?.graph_edges" class="trace-tone-blue flex flex-wrap gap-2 rounded-xl p-3 text-[11px]">
                   <span class="trace-meta">Structural: {{ result.summary.graph_edges.structural ?? 0 }}</span>
                   <span class="trace-meta">Semantic: {{ result.summary.graph_edges.semantic ?? 0 }}</span>
                   <span class="trace-meta">Seeds: {{ result.summary.selected_seeds ?? result.seeds?.length ?? 0 }}</span>
@@ -366,7 +366,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                     v-if="activeSection"
                     class="space-y-3"
                   >
-                    <div class="rounded-xl border border-border p-3">
+                    <div :class="['rounded-xl border p-3', sectionToneClass(activeSection)]">
                       <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                         <h4 class="text-xs font-semibold text-label">
                           {{ activeSection.title }}
@@ -378,7 +378,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
 
                     <div
                       v-if="activeSection.analysis"
-                      class="rounded-xl border border-border p-3"
+                      :class="['rounded-xl border p-3', paliToneClass(activeSection.pali_status)]"
                     >
                       <div class="mb-2 flex items-center justify-between gap-2">
                         <h4 class="text-xs font-semibold text-label">Pali's Analysis</h4>
@@ -403,7 +403,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
 
                     <div
                       v-if="activeSection.pali_status === 'ROOT_CAUSE'"
-                      class="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-label"
+                      class="trace-tone-red rounded-xl border p-3 text-xs leading-5 text-label"
                     >
                       Pali has marked this checkpoint as a possible root cause. Review the cited evidence before deciding whether to stop or inspect more sections.
                     </div>
@@ -713,6 +713,27 @@ function diagnosticStatusLabel(status) {
     REVIEW: 'Review'
   }
   return labels[status] || 'Investigation lead'
+}
+
+function sectionToneClass(section) {
+  const tones = {
+    seeds: 'trace-tone-orange',
+    matched_candidates: 'trace-tone-orange',
+    deferred_seeds: 'trace-tone-gray',
+    nodes: 'trace-tone-blue',
+    edges: 'trace-tone-purple',
+    files: 'trace-tone-blue',
+    overview: 'trace-tone-gray'
+  }
+  return tones[section?.section_type] || 'trace-tone-gray'
+}
+
+function paliToneClass(status) {
+  if (status === 'ROOT_CAUSE') return 'trace-tone-red'
+  if (status === 'CONFLICT') return 'trace-tone-purple'
+  if (status === 'FINDING') return 'trace-tone-orange'
+  if (status === 'QUESTION') return 'trace-tone-gray'
+  return 'trace-tone-blue'
 }
 
 const requestOptions = computed(() => ({
