@@ -658,7 +658,7 @@ const paliDiagnosticItems = computed(() => {
   const priority = { ROOT_CAUSE: 0, CONFLICT: 1, FINDING: 2, QUESTION: 3, CONTINUE: 4 }
 
   return sections
-    .filter(section => section.analysis && ['ROOT_CAUSE', 'CONFLICT', 'FINDING', 'QUESTION'].includes(section.pali_status))
+    .filter(section => section.analysis && ['ROOT_CAUSE', 'CONFLICT', 'FINDING'].includes(section.pali_status))
     .map(section => {
       const target = extractNamedSection(section.analysis, 'LIKELY CAUSE', 300)
       const reason = extractNamedSection(section.analysis, 'REASON', 500)
@@ -679,11 +679,12 @@ const paliDiagnosticItems = computed(() => {
     .slice(0, 5)
 })
 
-const diagnosticItems = computed(() => (
-  paliDiagnosticItems.value.length
-    ? paliDiagnosticItems.value
-    : diagnosticCandidates.value
-))
+const diagnosticItems = computed(() => {
+  const paliItems = paliDiagnosticItems.value
+  const paliLocations = new Set(paliItems.map(item => item.location).filter(Boolean))
+  const staticItems = diagnosticCandidates.value.filter(item => !paliLocations.has(item.location))
+  return [...paliItems, ...staticItems].slice(0, 5)
+})
 
 const activePaliDetails = computed(() => ({
   fix: activeSection.value?.analysis
