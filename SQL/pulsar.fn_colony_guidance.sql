@@ -1773,6 +1773,10 @@ BEGIN
     RETURN v_legacy_result || jsonb_build_object(
         'decision_engine', v_decision_engine,
         'decision_engine_version', '1.1',
+        'guidance_overview', jsonb_build_object(
+            'en', 'Table 1 is a matrix of methodology rules, not a sequential workflow. Story groups are semantic clusters for explanation only; their order and the display order of rules do not prescribe execution. Rule activation is determined by the current project evidence, applicable Events, lifecycle state, and concrete Work Item/Owner instances. Analysis may move across Stories, revisit earlier branches, and activate the same rule repeatedly for distinct instances. INSERT rules may offer creation of new PB/SB items after validation and developer selection; UPDATE rules guide work on existing items and are not creation options.',
+            'fa', 'Table 1 ماتریسی از قواعد متدولوژی است، نه یک گردش‌کار ترتیبی. Storyها خوشه‌های معنایی برای توضیح هستند و ترتیب Storyها یا ترتیب نمایشی Ruleها، ترتیب اجرا را تعیین نمی‌کند. فعال‌سازی Rule بر اساس شواهد جاری پروژه، Eventهای مرتبط، وضعیت چرخه عمر و نمونه واقعی Work Item و Owner انجام می‌شود. تحلیل می‌تواند میان Storyهای مختلف حرکت کند، به شاخه‌های قبلی بازگردد و یک Rule را برای نمونه‌های مستقل چندبار فعال کند. Ruleهای INSERT پس از اعتبارسنجی و انتخاب توسعه‌دهنده می‌توانند پیشنهاد ایجاد رکورد جدید PB/SB بدهند؛ Ruleهای UPDATE راهنمای انجام کار روی رکوردهای موجود هستند و گزینه ایجاد رکورد جدید محسوب نمی‌شوند.'
+        ),
         'colony_item_guidance', v_colony_item_guidance,
         'colony_item_guidance_count', jsonb_array_length(v_colony_item_guidance)
     );
