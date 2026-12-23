@@ -143,6 +143,12 @@ WHERE schema_name = 'pulsar'
 -- 9. Table 1 story metadata completeness and source-order coverage.
 SELECT
     (SELECT COUNT(*) FROM pulsar.t_colony_table1_story WHERE is_active IS TRUE) AS active_story_count,
+    (
+        SELECT COUNT(*)
+        FROM pulsar.t_colony_table1_story
+        WHERE details_en IS NULL OR btrim(details_en) = ''
+           OR details_fa IS NULL OR btrim(details_fa) = ''
+    ) AS stories_missing_bilingual_details,
     (SELECT COUNT(*) FROM pulsar.t_colony_table1_story_rule) AS story_rule_mapping_count,
     (SELECT COUNT(DISTINCT row_no) FROM pulsar.t_colony_table1_story_rule) AS distinct_mapped_rule_count,
     (
