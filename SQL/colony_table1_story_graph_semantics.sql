@@ -45,6 +45,25 @@ SET summary_en = btrim(regexp_replace(
     );
 
 
+-- Colony Item Guidance also projects rule-level guidance_md fields from Table 1.
+-- Remove the same global disclaimer there; otherwise it is repeated for every rule.
+UPDATE pulsar.table_1
+SET guidance_md = NULLIF(btrim(regexp_replace(
+        COALESCE(guidance_md, ''),
+        'Narrative grouping only; not an execution order\\. Rules may be activated across Stories, revisited, and instantiated repeatedly according to current project evidence and Events\\.\\s*',
+        '',
+        'g'
+    )), ''),
+    guidance_md_fa = NULLIF(btrim(regexp_replace(
+        COALESCE(guidance_md_fa, ''),
+        'این گروه‌بندی صرفاً روایی است و ترتیب اجرا نیست\\. قواعد می‌توانند بر اساس شواهد و رخدادهای جاری، در Storyهای مختلف فعال شوند، به Storyهای قبلی بازگردند و برای نمونه‌های کاری مستقل تکرار شوند\\.\\s*',
+        '',
+        'g'
+    )), '')
+WHERE COALESCE(guidance_md, '') LIKE '%Narrative grouping only; not an execution order.%'
+   OR COALESCE(guidance_md_fa, '') LIKE '%این گروه‌بندی صرفاً روایی است و ترتیب اجرا نیست.%';
+
+
 COMMENT ON FUNCTION pulsar.fn_colony_table1_state_matrix(bigint, bigint, jsonb)
 IS 'Deterministic partial evaluator of Table 1 rules against current project PB/SB evidence. It is not a complete event-dispatch or instance-aware graph runtime; Owner resolution currently requires a unique active record for the Owner rule.';
 
@@ -53,16 +72,16 @@ IS 'Creates a developer-selected PB/SB item from a Table 1 INSERT rule using the
 
 COMMIT;
 
--- Read-only verification.
+-- Read-only verification: neither Story metadata nor rule-level guidance repeats
+-- the global semantic contract already shown in Guidance Overview.
 SELECT
-    story_code,
-    story_order AS presentation_order_only,
-    left(summary_en, 180) AS summary_en,
-    left(summary_fa, 180) AS summary_fa,
-    summary_en NOT LIKE 'Narrative grouping only; not an execution order.%'
-        AND summary_fa NOT LIKE 'این گروه‌بندی صرفاً روایی است و ترتیب اجرا نیست.%'
-        AND details_en NOT LIKE 'NARRATIVE_ONLY:%'
-        AND details_fa NOT LIKE 'روایت_صرفاً_توضیحی:%'
-        AS story_content_has_no_repeated_global_disclaimer
-FROM pulsar.t_colony_table1_story
-ORDER BY story_order;
+    (SELECT count(*)
+     FROM pulsar.t_colony_table1_story
+     WHERE summary_en LIKE 'Narrative grouping only; not an execution order.%'
+        OR summary_fa LIKE 'این گروه‌بندی صرفاً روایی است و ترتیب اجرا نیست.%'
+        OR details_en LIKE 'NARRATIVE_ONLY:%'
+        OR details_fa LIKE 'روایت_صرفاً_توضیحی:%') AS stories_with_repeated_disclaimer,
+    (SELECT count(*)
+     FROM pulsar.table_1
+     WHERE COALESCE(guidance_md, '') LIKE '%Narrative grouping only; not an execution order.%'
+        OR COALESCE(guidance_md_fa, '') LIKE '%این گروه‌بندی صرفاً روایی است و ترتیب اجرا نیست.%') AS rules_with_repeated_disclaimer;
