@@ -26,7 +26,7 @@ Last Modified: 2026-12-11 (Asia/Baku)
       v-for="(section, index) in visibleSections"
       :key="section.id || section.key || index"
       class="structured-report-section"
-      :class="`section-${section.type || 'fields'}`"
+      :class="[`section-${section.type || 'fields'}`, `section-key-${section.key || 'default'}`]"
     >
       <button
         v-if="section.title"
@@ -267,11 +267,11 @@ Last Modified: 2026-12-11 (Asia/Baku)
           <div class="structured-report-story-summary">
             <div v-if="story.summary_en" class="structured-report-language-block" dir="ltr">
               <strong>Summary · English</strong>
-              <div class="structured-report-markdown" dir="ltr" v-html="renderMarkdown(story.summary_en)"></div>
+              <div class="structured-report-markdown" dir="ltr" v-html="renderMarkdown(cleanNarrativeText(story.summary_en))"></div>
             </div>
             <div v-if="story.summary_fa" class="structured-report-language-block" dir="rtl">
               <strong>خلاصه · فارسی</strong>
-              <div class="structured-report-markdown" dir="rtl" v-html="renderMarkdown(story.summary_fa)"></div>
+              <div class="structured-report-markdown" dir="rtl" v-html="renderMarkdown(cleanNarrativeText(story.summary_fa))"></div>
             </div>
           </div>
           <details class="structured-report-story-details">
@@ -279,11 +279,11 @@ Last Modified: 2026-12-11 (Asia/Baku)
             <div class="structured-report-story-narrative">
               <div v-if="story.details_en" class="structured-report-language-block" dir="ltr">
                 <strong>Detailed narrative · English</strong>
-                <div class="structured-report-markdown" dir="ltr" v-html="renderMarkdown(story.details_en)"></div>
+                <div class="structured-report-markdown" dir="ltr" v-html="renderMarkdown(cleanNarrativeText(story.details_en))"></div>
               </div>
               <div v-if="story.details_fa" class="structured-report-language-block" dir="rtl">
                 <strong>شرح تفصیلی · فارسی</strong>
-                <div class="structured-report-markdown" dir="rtl" v-html="renderMarkdown(story.details_fa)"></div>
+                <div class="structured-report-markdown" dir="rtl" v-html="renderMarkdown(cleanNarrativeText(story.details_fa))"></div>
               </div>
             </div>
             <div
@@ -641,8 +641,17 @@ function markdownDirectionFor(value) {
   return markdownDirection.value
 }
 
+function cleanNarrativeText(value) {
+  if (typeof value !== 'string') return value ?? ''
+  return value
+    .replace(/Narrative grouping only; not an execution order\\. Rules may be activated across Stories, revisited, and instantiated repeatedly according to current project evidence and Events\\.?/gi, '')
+    .replace(/این گروه‌بندی صرفاً روایی است و ترتیب اجرا نیست\\. قواعد می‌توانند بر اساس شواهد و رخدادهای جاری، در Storyهای مختلف فعال شوند، به Storyهای قبلی بازگردند و برای نمونه‌های کاری مستقل تکرار شوند\\.?/g, '')
+    .replace(/\\n{3,}/g, '\\n\\n')
+    .trim()
+}
+
 function renderMarkdown(value) {
-  const source = resolveMarkdownContent(value)
+  const source = cleanNarrativeText(resolveMarkdownContent(value))
   if (!source) return ''
   const html = marked.parse(source, { async: false, gfm: true, breaks: true })
   return DOMPurify.sanitize(html)
@@ -717,8 +726,51 @@ function badgeClass(value) {
   cursor: pointer;
 }
 .structured-report-section-toggle {
+  min-height: 2.25rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.45rem;
   font-size: 0.94rem;
   font-weight: 700;
+}
+.section-key-guidance_overview .structured-report-section-toggle {
+  color: #0f766e;
+  background: #f0fdfa;
+}
+.section-key-guidance_semantics .structured-report-section-toggle {
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+.section-key-project_information .structured-report-section-toggle,
+.section-key-selected_product_backlog_item .structured-report-section-toggle {
+  color: #475569;
+  background: #f8fafc;
+}
+.section-key-development_decision_matrix .structured-report-section-toggle {
+  color: #a16207;
+  background: #fefce8;
+}
+.section-key-colony_item_guidance {
+  border-color: #c4b5fd;
+  background: linear-gradient(180deg, #faf5ff 0%, var(--surface-primary, #fff) 8rem);
+  box-shadow: 0 2px 10px rgb(109 40 217 / 8%);
+}
+.section-key-colony_item_guidance > .structured-report-section-toggle {
+  min-height: 2.7rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #c4b5fd;
+  border-radius: 0.55rem;
+  color: #6d28d9;
+  background: #f3e8ff;
+  font-size: 1.02rem;
+  font-weight: 800;
+}
+.section-key-developer_guidance .structured-report-section-toggle {
+  color: #166534;
+  background: #f0fdf4;
+}
+.section-key-warnings .structured-report-section-toggle {
+  color: #b45309;
+  background: #fffbeb;
 }
 .structured-report-section-content {
   min-width: 0;
