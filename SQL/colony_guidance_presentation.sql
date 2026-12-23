@@ -36,137 +36,277 @@ SET
             'presentation_definition',
             $presentation$
             {
-              "version": 1,
-              "translation_prefix": "pulsar.colony.guidance",
-              "title": "Colony Item Guidance",
-              "hide_header_title": true,
-              "show_unmapped": false,
-              "header": {
-                "title": "Colony Item Guidance",
-                "badges": [
-                  {"path": "status", "label": "Execution"},
-                  {"path": "mode", "label": "Mode"},
-                  {"path": "mapping_status", "label": "Mapping"},
-                  {"path": "decision_engine.status", "label": "Decision Engine"}
-                ]
-              },
-              "sections": [
-                {
-                  "key": "overview",
-                  "title": "Guidance Overview",
-                  "type": "fields",
-                  "fields": [
-                    {"path": "title", "label": "Guidance Title"},
-                    {"path": "mutation_performed", "label": "Mutation Performed", "display": "status"}
-                  ]
-                },
-                {
-                  "key": "project",
-                  "title": "Project Information",
-                  "type": "record",
-                  "path": "project",
-                  "fields": [
-                    {"path": "c_project_name", "label": "Project"},
-                    {"path": "c_project_code", "label": "Project Code"},
-                    {"path": "c_project_id", "label": "Project ID"},
-                    {"path": "c_project_status", "label": "Project Status", "display": "status"}
-                  ]
-                },
-                {
-                  "key": "selected_item",
-                  "title": "Selected Product Backlog Item",
-                  "type": "record",
-                  "path": "selected_item",
-                  "fields": [
-                    {"path": "c_pb_code", "label": "PB Code"},
-                    {"path": "c_pb_title", "label": "Title"},
-                    {"path": "c_pb_type", "label": "Type"},
-                    {"path": "c_pb_status", "label": "Status", "display": "status"},
-                    {"path": "c_pb_priority", "label": "Priority"},
-                    {"path": "c_pb_owner_id", "label": "Owner ID"},
-                    {"path": "c_pb_assignee_id", "label": "Assignee ID"},
-                    {"path": "c_pb_parent_id", "label": "Parent Item ID"},
-                    {"path": "c_pb_description", "label": "Description"}
-                  ]
-                },
-                {
-                  "key": "guidance",
-                  "title": "Developer Guidance",
-                  "type": "list",
-                  "path": "guidance"
-                },
-                {
-                  "key": "matched_rule",
-                  "title": "Current Work Item Rule",
-                  "type": "record",
-                  "path": "matched_rule",
-                  "fields": [
-                    {"path": "row_no", "label": "Table 1 Row"},
-                    {"path": "event", "label": "Event"},
-                    {"path": "backlog", "label": "Backlog"},
-                    {"path": "inquiry", "label": "Inquiry"},
-                    {"path": "pbi_sbi", "label": "Work Product"},
-                    {"path": "reaction", "label": "Reaction"},
-                    {"path": "action", "label": "Action"},
-                    {"path": "start_state", "label": "Start State"},
-                    {"path": "final_state", "label": "Final State"},
-                    {"path": "rp", "label": "RP"},
-                    {"path": "guidance_markdown", "label": "Guidance", "display": "markdown"}
-                  ]
-                },
-                {
-                  "key": "backlog_summary",
-                  "title": "Backlog Summary",
-                  "type": "record",
-                  "path": "backlog_summary",
-                  "fields": [
-                    {"path": "item_count", "label": "PB Item Count"},
-                    {"path": "primary_usecase_count", "label": "Primary Usecase Count"},
-                    {"path": "inception_record_exists", "label": "Inception Record Exists", "display": "status"}
-                  ]
-                },
-                {
-                  "key": "decision_engine_summary",
-                  "title": "Decision Engine Summary",
-                  "type": "record",
-                  "path": "decision_engine.summary",
-                  "fields": [
-                    {"path": "eligible_option_count", "label": "Available Development Options"}
-                  ]
-                },
-                {
-                  "key": "rule_evaluation_matrix",
-                  "title": "Rule Evaluation Matrix",
-                  "type": "table",
-                  "path": "decision_engine.rule_evaluation_matrix",
-                  "compact": true,
-                  "min_width": 1240,
-                  "columns": [
-                    {"path": "row_no", "label": "Rule"},
-                    {"path": "pbi_sbi", "label": "Work Product"},
-                    {"path": "backlog", "label": "Backlog"},
-                    {"path": "event", "label": "Trigger"},
-                    {"path": "action", "label": "Action"},
-                    {"path": "rp", "label": "RP"},
-                    {"path": "owner_record.title", "label": "Owner Work Item"},
-                    {"path": "owner_record.status", "label": "Owner Status"},
-                    {"path": "reason", "label": "Recommendation"}
-                  ]
-                },
-                {
-                  "key": "development_decision",
-                  "title": "Development Decision Matrix",
-                  "type": "decision_options",
-                  "path": "decision_engine.development_decision.options"
-                },
-                {
-                  "key": "warnings",
-                  "title": "Warnings",
-                  "type": "alerts",
-                  "path": "warnings"
-                }
-              ]
-            }
+  "version": 1,
+  "translation_prefix": "pulsar.colony.guidance",
+  "title": "Colony Item Guidance",
+  "hide_header_title": true,
+  "show_unmapped": false,
+  "header": {
+    "title": "Colony Item Guidance",
+    "badges": [
+      {
+        "path": "status",
+        "label": "Execution"
+      },
+      {
+        "path": "mode",
+        "label": "Mode"
+      },
+      {
+        "path": "mapping_status",
+        "label": "Mapping"
+      },
+      {
+        "path": "decision_engine.status",
+        "label": "Decision Engine"
+      }
+    ]
+  },
+  "sections": [
+    {
+      "key": "overview",
+      "title": "Guidance Overview",
+      "type": "fields",
+      "fields": [
+        {
+          "path": "title",
+          "label": "Guidance Title"
+        },
+        {
+          "path": "mutation_performed",
+          "label": "Mutation Performed",
+          "display": "status"
+        }
+      ]
+    },
+    {
+      "key": "project",
+      "title": "Project Information",
+      "type": "record",
+      "path": "project",
+      "fields": [
+        {
+          "path": "c_project_name",
+          "label": "Project"
+        },
+        {
+          "path": "c_project_code",
+          "label": "Project Code"
+        },
+        {
+          "path": "c_project_id",
+          "label": "Project ID"
+        },
+        {
+          "path": "c_project_status",
+          "label": "Project Status",
+          "display": "status"
+        }
+      ]
+    },
+    {
+      "key": "selected_item",
+      "title": "Selected Product Backlog Item",
+      "type": "record",
+      "path": "selected_item",
+      "fields": [
+        {
+          "path": "c_pb_code",
+          "label": "PB Code"
+        },
+        {
+          "path": "c_pb_title",
+          "label": "Title"
+        },
+        {
+          "path": "c_pb_type",
+          "label": "Type"
+        },
+        {
+          "path": "c_pb_status",
+          "label": "Status",
+          "display": "status"
+        },
+        {
+          "path": "c_pb_priority",
+          "label": "Priority"
+        },
+        {
+          "path": "c_pb_owner_id",
+          "label": "Owner ID"
+        },
+        {
+          "path": "c_pb_assignee_id",
+          "label": "Assignee ID"
+        },
+        {
+          "path": "c_pb_parent_id",
+          "label": "Parent Item ID"
+        },
+        {
+          "path": "c_pb_description",
+          "label": "Description"
+        }
+      ]
+    },
+    {
+      "key": "development_decision",
+      "title": "Development Decision Matrix",
+      "type": "decision_options",
+      "path": "decision_engine.development_decision.options"
+    },
+    {
+      "key": "colony_item_guidance",
+      "title": "Colony Item Guidance",
+      "type": "story_tree",
+      "path": "colony_item_guidance"
+    },
+    {
+      "key": "guidance",
+      "title": "Developer Guidance",
+      "type": "list",
+      "path": "guidance"
+    },
+    {
+      "key": "matched_rule",
+      "title": "Current Work Item Rule",
+      "type": "record",
+      "path": "matched_rule",
+      "fields": [
+        {
+          "path": "row_no",
+          "label": "Table 1 Row"
+        },
+        {
+          "path": "event",
+          "label": "Event"
+        },
+        {
+          "path": "backlog",
+          "label": "Backlog"
+        },
+        {
+          "path": "inquiry",
+          "label": "Inquiry"
+        },
+        {
+          "path": "pbi_sbi",
+          "label": "Work Product"
+        },
+        {
+          "path": "reaction",
+          "label": "Reaction"
+        },
+        {
+          "path": "action",
+          "label": "Action"
+        },
+        {
+          "path": "start_state",
+          "label": "Start State"
+        },
+        {
+          "path": "final_state",
+          "label": "Final State"
+        },
+        {
+          "path": "rp",
+          "label": "RP"
+        },
+        {
+          "path": "guidance_markdown",
+          "label": "Guidance",
+          "display": "markdown"
+        }
+      ]
+    },
+    {
+      "key": "backlog_summary",
+      "title": "Backlog Summary",
+      "type": "record",
+      "path": "backlog_summary",
+      "fields": [
+        {
+          "path": "item_count",
+          "label": "PB Item Count"
+        },
+        {
+          "path": "primary_usecase_count",
+          "label": "Primary Usecase Count"
+        },
+        {
+          "path": "inception_record_exists",
+          "label": "Inception Record Exists",
+          "display": "status"
+        }
+      ]
+    },
+    {
+      "key": "decision_engine_summary",
+      "title": "Decision Engine Summary",
+      "type": "record",
+      "path": "decision_engine.summary",
+      "fields": [
+        {
+          "path": "eligible_option_count",
+          "label": "Available Development Options"
+        }
+      ]
+    },
+    {
+      "key": "rule_evaluation_matrix",
+      "title": "Rule Evaluation Matrix",
+      "type": "table",
+      "path": "decision_engine.rule_evaluation_matrix",
+      "compact": true,
+      "min_width": 1240,
+      "columns": [
+        {
+          "path": "row_no",
+          "label": "Rule"
+        },
+        {
+          "path": "pbi_sbi",
+          "label": "Work Product"
+        },
+        {
+          "path": "backlog",
+          "label": "Backlog"
+        },
+        {
+          "path": "event",
+          "label": "Trigger"
+        },
+        {
+          "path": "action",
+          "label": "Action"
+        },
+        {
+          "path": "rp",
+          "label": "RP"
+        },
+        {
+          "path": "owner_record.title",
+          "label": "Owner Work Item"
+        },
+        {
+          "path": "owner_record.status",
+          "label": "Owner Status"
+        },
+        {
+          "path": "reason",
+          "label": "Recommendation"
+        }
+      ]
+    },
+    {
+      "key": "warnings",
+      "title": "Warnings",
+      "type": "alerts",
+      "path": "warnings"
+    }
+  ]
+}
             $presentation$::jsonb
         )
 WHERE schema_name = 'pulsar'
