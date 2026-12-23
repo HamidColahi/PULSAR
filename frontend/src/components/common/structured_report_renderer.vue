@@ -644,9 +644,9 @@ function markdownDirectionFor(value) {
 function cleanNarrativeText(value) {
   if (typeof value !== 'string') return value ?? ''
   return value
-    .replace(/Narrative grouping only; not an execution order\\. Rules may be activated across Stories, revisited, and instantiated repeatedly according to current project evidence and Events\\.?/gi, '')
-    .replace(/این گروه‌بندی صرفاً روایی است و ترتیب اجرا نیست\\. قواعد می‌توانند بر اساس شواهد و رخدادهای جاری، در Storyهای مختلف فعال شوند، به Storyهای قبلی بازگردند و برای نمونه‌های کاری مستقل تکرار شوند\\.?/g, '')
-    .replace(/\\n{3,}/g, '\\n\\n')
+    .replace(/Narrative grouping only; not an execution order\. Rules may be activated across Stories, revisited, and instantiated repeatedly according to current project evidence and Events\.?/gi, '')
+    .replace(/این گروه‌بندی صرفاً روایی است و ترتیب اجرا نیست\. قواعد می‌توانند بر اساس شواهد و رخدادهای جاری، در Storyهای مختلف فعال شوند، به Storyهای قبلی بازگردند و برای نمونه‌های کاری مستقل تکرار شوند\.?/g, '')
+    .replace(/\n{3,}/g, '\n\n')
     .trim()
 }
 
