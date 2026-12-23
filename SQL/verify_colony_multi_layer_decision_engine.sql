@@ -232,20 +232,20 @@ SELECT
     ) > 0 AS insert_only_server_validation;
 
 
--- 13. Story metadata must be explicitly narrative-only, never an execution sequence.
+-- 13. Story descriptions must not repeat the global narrative/runtime disclaimer.
 SELECT
     COUNT(*) AS story_count,
     COUNT(*) FILTER (
-        WHERE summary_en LIKE 'Narrative grouping only; not an execution order.%'
-          AND summary_fa LIKE 'این گروه‌بندی صرفاً روایی است و ترتیب اجرا نیست.%'
-          AND details_en LIKE 'NARRATIVE_ONLY:%'
-          AND details_fa LIKE 'روایت_صرفاً_توضیحی:%'
-    ) AS stories_with_narrative_only_contract,
-    COUNT(*) FILTER (
         WHERE summary_en NOT LIKE 'Narrative grouping only; not an execution order.%'
-           OR summary_fa NOT LIKE 'این گروه‌بندی صرفاً روایی است و ترتیب اجرا نیست.%'
-           OR details_en NOT LIKE 'NARRATIVE_ONLY:%'
-           OR details_fa NOT LIKE 'روایت_صرفاً_توضیحی:%'
-    ) AS stories_missing_narrative_only_contract
+          AND summary_fa NOT LIKE 'این گروه‌بندی صرفاً روایی است و ترتیب اجرا نیست.%'
+          AND details_en NOT LIKE 'NARRATIVE_ONLY:%'
+          AND details_fa NOT LIKE 'روایت_صرفاً_توضیحی:%'
+    ) AS stories_without_repeated_global_disclaimer,
+    COUNT(*) FILTER (
+        WHERE summary_en LIKE 'Narrative grouping only; not an execution order.%'
+           OR summary_fa LIKE 'این گروه‌بندی صرفاً روایی است و ترتیب اجرا نیست.%'
+           OR details_en LIKE 'NARRATIVE_ONLY:%'
+           OR details_fa LIKE 'روایت_صرفاً_توضیحی:%'
+    ) AS stories_with_repeated_global_disclaimer
 FROM pulsar.t_colony_table1_story
 WHERE is_active IS TRUE;
