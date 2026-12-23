@@ -1735,6 +1735,8 @@ BEGIN
                 'title_fa', story.title_fa,
                 'summary_en', story.summary_en,
                 'summary_fa', story.summary_fa,
+                'details_en', story.details_en,
+                'details_fa', story.details_fa,
                 'source_page', story.source_page,
                 'rules', COALESCE((
                     SELECT jsonb_agg(
