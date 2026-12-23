@@ -19,6 +19,12 @@ CREATE TABLE IF NOT EXISTS pulsar.t_colony_table1_story (
     is_active boolean NOT NULL DEFAULT true
 );
 
+ALTER TABLE pulsar.t_colony_table1_story
+    ADD COLUMN IF NOT EXISTS details_en text;
+
+ALTER TABLE pulsar.t_colony_table1_story
+    ADD COLUMN IF NOT EXISTS details_fa text;
+
 CREATE TABLE IF NOT EXISTS pulsar.t_colony_table1_story_rule (
     story_code text NOT NULL
         REFERENCES pulsar.t_colony_table1_story(story_code)
@@ -130,6 +136,128 @@ ON CONFLICT (story_code) DO UPDATE SET
     summary_fa = EXCLUDED.summary_fa,
     source_page = EXCLUDED.source_page,
     is_active = true;
+
+UPDATE pulsar.t_colony_table1_story AS story
+SET
+    details_en = detail.details_en,
+    details_fa = detail.details_fa
+FROM (
+    VALUES
+    ('INCEPTION',
+$en$1. **Row 1 — Product Backlog (Create):** Establish the project-level backlog when it is absent. This is the dedicated Inception bootstrap, not a selectable Table 1 INSERT option.
+2. **Row 2 — Primary Use Case (INSERT):** Record each approved high-value Primary Use Case in PB.
+3. **Row 3 — Use Case Definition (UPDATE):** Complete the definition of the existing Use Case and bring it to Ready.$en$,
+$fa$۱. **سطر ۱ — Product Backlog (Create):** در صورت نبودن، ساختار اولیه بک‌لاگ پروژه را از مسیر اختصاصی Inception ایجاد کن؛ این سطر گزینه INSERT در ماتریس تصمیم نیست.
+۲. **سطر ۲ — Primary Use Case (INSERT):** هر Primary Use Case ارزشمند و تأییدشده را در PB ثبت کن.
+۳. **سطر ۳ — Use Case Definition (UPDATE):** تعریف Use Case موجود را تکمیل و آن را به وضعیت Ready برسان.$fa$),
+    ('ELABORATION_SETUP',
+$en$1. **Row 4 — Use Case Elaboration (UPDATE):** Move the existing Use Case from Ready into Elaboration.
+2. **Row 5 — Sprint Backlog (INSERT):** Create the Sprint Backlog only when it does not already exist.
+3. **Row 6 — Activity Diagram (INSERT):** Create the Activity Diagram that will drive the next inquiry cycle.$en$,
+$fa$۱. **سطر ۴ — Use Case Elaboration (UPDATE):** Use Case موجود را از Ready وارد مرحله Elaboration کن.
+۲. **سطر ۵ — Sprint Backlog (INSERT):** فقط در صورت نبودن، Sprint Backlog را ایجاد کن.
+۳. **سطر ۶ — Activity Diagram (INSERT):** Activity Diagram را ایجاد کن تا چرخه استخراج Inquiryهای بعدی را هدایت کند.$fa$),
+    ('OBJECT_ACTION',
+$en$1. **Row 7 — Object Action (INSERT):** Create the first Object Action inquiry in SB. It becomes the analytical parent from which the Use Case's required information, required objects, produced objects, and outputs are discovered.$en$,
+$fa$۱. **سطر ۷ — Object Action (INSERT):** نخستین Inquiry از نوع Object Action را در SB ایجاد کن. این آیتم والد تحلیلی است که از طریق آن Required Information، Required Object، Produced Object و Output شناسایی می‌شوند.$fa$),
+    ('REQUIRED_INFORMATION_ACTOR',
+$en$1. **Row 8 — Required Information (INSERT):** Record the information the Use Case must receive.
+2. **Row 9 — Actor (Requirements) (INSERT):** Identify the person, external system, or participating agent that supplies that information.
+3. **Row 10 — Actor Introduction (UPDATE):** Introduce and design the existing Actor work item.
+4. **Row 11 — Input Report (UPDATE):** Complete the existing Required Information item with its input design. The two Update steps do not create new records.$en$,
+$fa$۱. **سطر ۸ — Required Information (INSERT):** اطلاعاتی را که Use Case باید دریافت کند ثبت کن.
+۲. **سطر ۹ — Actor (Requirements) (INSERT):** شخص، سیستم خارجی یا عامل مشارکت‌کننده‌ای را که اطلاعات را تأمین می‌کند مشخص کن.
+۳. **سطر ۱۰ — Actor Introduction (UPDATE):** آیتم کاری Actor موجود را معرفی و طراحی کن.
+۴. **سطر ۱۱ — Input Report (UPDATE):** آیتم Required Information موجود را با طراحی ورودی تکمیل کن. دو مرحله Update رکورد جدید ایجاد نمی‌کنند.$fa$),
+    ('REQUIRED_OBJECT_CLASS',
+$en$1. **Row 12 — Required Object (INSERT):** Record the data object consumed by the Use Case.
+2. **Row 13 — Class (Required Object) (INSERT):** Create the PB inquiry for the Class that represents the Required Object.
+3. **Row 14 — Use Case Request (INSERT):** If the Class exposes a missing capability, request a separate Use Case in PB.
+4. **Row 15 — Class Design (UPDATE):** Design the existing Class work item.
+5. **Row 16 — Class Diagram (UPDATE):** Complete the existing Required Object with its Class Diagram.$en$,
+$fa$۱. **سطر ۱۲ — Required Object (INSERT):** Object داده‌ای را که Use Case مصرف می‌کند ثبت کن.
+۲. **سطر ۱۳ — Class (Required Object) (INSERT):** Inquiry مربوط به Class نماینده Required Object را در PB ایجاد کن.
+۳. **سطر ۱۴ — Use Case Request (INSERT):** اگر Class قابلیت مفقودی را آشکار کرد، Use Case مستقلی را در PB درخواست کن.
+۴. **سطر ۱۵ — Class Design (UPDATE):** Class موجود را طراحی کن.
+۵. **سطر ۱۶ — Class Diagram (UPDATE):** Required Object موجود را با Class Diagram تکمیل کن.$fa$),
+    ('PRODUCED_OBJECT_CLASS',
+$en$1. **Row 17 — Produced Object (INSERT):** Record the data object produced by the Use Case.
+2. **Row 18 — Class (Produced Object) (INSERT):** Create the PB inquiry for its representing Class.
+3. **Row 19 — Use Case Invitation (INSERT):** Invite a related Use Case to consume or use the produced object.
+4. **Row 20 — Class Diagram (UPDATE):** Complete the existing Class design.
+5. **Row 21 — Object Action Diagram (UPDATE):** Complete the existing Produced Object with the producing action diagram.$en$,
+$fa$۱. **سطر ۱۷ — Produced Object (INSERT):** Object داده‌ای را که Use Case تولید می‌کند ثبت کن.
+۲. **سطر ۱۸ — Class (Produced Object) (INSERT):** Inquiry مربوط به Class نماینده آن را در PB ایجاد کن.
+۳. **سطر ۱۹ — Use Case Invitation (INSERT):** Use Case مرتبطی را برای مصرف یا استفاده از Object تولیدشده دعوت کن.
+۴. **سطر ۲۰ — Class Diagram (UPDATE):** طراحی Class موجود را تکمیل کن.
+۵. **سطر ۲۱ — Object Action Diagram (UPDATE):** Produced Object موجود را با نمودار عمل تولیدکننده تکمیل کن.$fa$),
+    ('OUTPUT_ACTOR',
+$en$1. **Row 22 — Output (INSERT):** Record the result produced by the Use Case.
+2. **Row 23 — Actor (Products) (INSERT):** Identify the Actor associated with the output.
+3. **Row 24 — Actor Introduction (UPDATE):** Design the existing output-side Actor.
+4. **Row 25 — Output Report (UPDATE):** Complete the existing Output definition.
+5. **Row 26 — Object Action Diagram (UPDATE):** Complete the existing Object Action design.$en$,
+$fa$۱. **سطر ۲۲ — Output (INSERT):** نتیجه‌ای را که Use Case تولید می‌کند ثبت کن.
+۲. **سطر ۲۳ — Actor (Products) (INSERT):** Actor مرتبط با خروجی را مشخص کن.
+۳. **سطر ۲۴ — Actor Introduction (UPDATE):** Actor موجود در سمت خروجی را طراحی کن.
+۴. **سطر ۲۵ — Output Report (UPDATE):** تعریف Output موجود را تکمیل کن.
+۵. **سطر ۲۶ — Object Action Diagram (UPDATE):** طراحی Object Action موجود را تکمیل کن.$fa$),
+    ('INCLUDE_EXTEND',
+$en$1. **Row 27 — Include (INSERT):** Add the mandatory Use Case relationship to the Activity Diagram.
+2. **Row 28 — Included Use Case (INSERT):** Request the referenced Use Case in PB.
+3. **Row 29 — Extend (INSERT):** Add the optional extension relationship.
+4. **Row 30 — Extending Use Case (INSERT):** Request the related Use Case in PB. Include is mandatory; Extend is optional.$en$,
+$fa$۱. **سطر ۲۷ — Include (INSERT):** رابطه اجباری Use Case را به Activity Diagram اضافه کن.
+۲. **سطر ۲۸ — Included Use Case (INSERT):** Use Case مرجع را از طریق Request در PB درخواست کن.
+۳. **سطر ۲۹ — Extend (INSERT):** رابطه توسعه اختیاری را اضافه کن.
+۴. **سطر ۳۰ — Extending Use Case (INSERT):** Use Case مرتبط را از طریق Request در PB درخواست کن. Include اجباری و Extend اختیاری است.$fa$),
+    ('DECISION_POINT',
+$en$1. **Row 31 — Decision Point (INSERT):** Add a Decision Point to the Activity Diagram.
+2. **Row 32 — Decision Matrix (UPDATE):** Design the decision matrix for the existing Decision Point.$en$,
+$fa$۱. **سطر ۳۱ — Decision Point (INSERT):** یک Decision Point به Activity Diagram اضافه کن.
+۲. **سطر ۳۲ — Decision Matrix (UPDATE):** ماتریس تصمیم مربوط به Decision Point موجود را طراحی کن.$fa$),
+    ('CONDITION_TABLE_COMPLETION',
+$en$1. **Row 33 — Condition Table (INSERT):** Create the Condition Table for the Activity Diagram.
+2. **Row 34 — Condition Table Report (UPDATE):** Complete the existing Condition Table design.
+3. **Row 35 — No Inquiry (UPDATE):** When no further inquiry can be derived, mark the existing Activity Diagram Completed. This closes Elaboration, not implementation or testing.$en$,
+$fa$۱. **سطر ۳۳ — Condition Table (INSERT):** Condition Table مربوط به Activity Diagram را ایجاد کن.
+۲. **سطر ۳۴ — Condition Table Report (UPDATE):** طراحی Condition Table موجود را تکمیل کن.
+۳. **سطر ۳۵ — No Inquiry (UPDATE):** وقتی Inquiry جدیدی استخراج نشد، Activity Diagram موجود را Completed کن. این وضعیت پایان Elaboration است، نه پایان پیاده‌سازی یا آزمون.$fa$),
+    ('CONSTRUCTION',
+$en$1. **Row 36 — Construction (UPDATE):** Move the existing Use Case from Elaboration completion into Construction readiness.
+2. **Row 37 — Code Generation (UPDATE):** Generate and review implementation code and record the Implementation Report.
+3. **Row 38 — Interaction Objects Test (UPDATE):** Record interaction-object test evidence.
+4. **Row 39 — Integration Test (UPDATE):** Record integration test evidence.
+5. **Row 40 — Acknowledgment Test (UPDATE):** Record acknowledgment test evidence.
+6. **Row 41 — User Guide (UPDATE):** Prepare and record the User Guide before demonstration. Every rule in this story updates the existing Use Case; none creates a new PB/SB record.$en$,
+$fa$۱. **سطر ۳۶ — Construction (UPDATE):** Use Case موجود را از پایان Elaboration به آمادگی Construction منتقل کن.
+۲. **سطر ۳۷ — Code Generation (UPDATE):** کد پیاده‌سازی را تولید و بازبینی و Implementation Report را ثبت کن.
+۳. **سطر ۳۸ — Interaction Objects Test (UPDATE):** شواهد آزمون Interaction Objects را ثبت کن.
+۴. **سطر ۳۹ — Integration Test (UPDATE):** شواهد آزمون Integration را ثبت کن.
+۵. **سطر ۴۰ — Acknowledgment Test (UPDATE):** شواهد آزمون Acknowledgment را ثبت کن.
+۶. **سطر ۴۱ — User Guide (UPDATE):** پیش از Demo، User Guide را آماده و ثبت کن. همه قواعد این داستان Use Case موجود را به‌روزرسانی می‌کنند و رکورد PB/SB جدید نمی‌سازند.$fa$),
+    ('TRANSITION',
+$en$1. **Row 42 — Present Demo (UPDATE):** Record the demonstration outcome.
+2. **Row 43 — Beta Testing (UPDATE):** Record beta-testing results.
+3. **Row 44 — Interface Testing (UPDATE):** Record interface-testing results.
+4. **Row 45 — Parallel Operation Test (UPDATE):** Record parallel-operation test results.
+5. **Row 46 — Data Conversion (UPDATE):** Record the data-conversion outcome.
+6. **Row 47 — User Training (UPDATE):** Record user-training results and the declared transition state. All steps update the existing Use Case.$en$,
+$fa$۱. **سطر ۴۲ — Present Demo (UPDATE):** نتیجه Demo را ثبت کن.
+۲. **سطر ۴۳ — Beta Testing (UPDATE):** نتایج آزمون Beta را ثبت کن.
+۳. **سطر ۴۴ — Interface Testing (UPDATE):** نتایج آزمون Interface را ثبت کن.
+۴. **سطر ۴۵ — Parallel Operation Test (UPDATE):** نتایج آزمون Parallel Operation را ثبت کن.
+۵. **سطر ۴۶ — Data Conversion (UPDATE):** نتیجه تبدیل داده را ثبت کن.
+۶. **سطر ۴۷ — User Training (UPDATE):** نتایج آموزش کاربران و وضعیت انتقال تعریف‌شده را ثبت کن. همه مراحل Use Case موجود را به‌روزرسانی می‌کنند.$fa$),
+    ('MAINTENANCE',
+$en$1. **Row 48 — Periodic Maintenance (UPDATE):** Perform and record the periodic maintenance path.
+2. **Row 49 — Sprint Review (UPDATE):** Review the operational Use Case through the regular sprint-review path.
+3. **Row 50 — Emergency Maintenance (UPDATE):** Handle and record the emergency-maintenance path. These activities keep the delivered system evolving after its initial release.$en$,
+$fa$۱. **سطر ۴۸ — Periodic Maintenance (UPDATE):** مسیر نگهداری دوره‌ای را اجرا و ثبت کن.
+۲. **سطر ۴۹ — Sprint Review (UPDATE):** Use Case عملیاتی را از مسیر بازبینی منظم Sprint بررسی کن.
+۳. **سطر ۵۰ — Emergency Maintenance (UPDATE):** مسیر نگهداری اضطراری را رسیدگی و ثبت کن. این فعالیت‌ها تکامل سیستم را پس از تحویل اولیه ادامه می‌دهند.$fa$)
+) AS detail(story_code, details_en, details_fa)
+WHERE story.story_code = detail.story_code;
 
 INSERT INTO pulsar.t_colony_table1_story_rule (story_code, row_no, rule_order)
 VALUES
