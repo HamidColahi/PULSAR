@@ -250,6 +250,62 @@ Last Modified: 2026-12-11 (Asia/Baku)
         </div>
       </div>
 
+      <div v-else-if="section.type === 'story_tree'" class="structured-report-story-tree">
+        <article
+          v-for="story in asArray(resolvePath(data, section.path))"
+          :key="story.story_code"
+          class="structured-report-story"
+        >
+          <header class="structured-report-story-heading">
+            <span class="structured-report-story-order">{{ story.story_order }}</span>
+            <div>
+              <h4 dir="ltr">{{ story.title_en }}</h4>
+              <p dir="rtl">{{ story.title_fa }}</p>
+            </div>
+            <span class="structured-report-story-count">{{ asArray(story.rules).length }} rules</span>
+          </header>
+          <div class="structured-report-story-summary">
+            <div v-if="story.summary_en" class="structured-report-language-block" dir="ltr">
+              <strong>Summary · English</strong>
+              <div class="structured-report-markdown" dir="ltr" v-html="renderMarkdown(story.summary_en)"></div>
+            </div>
+            <div v-if="story.summary_fa" class="structured-report-language-block" dir="rtl">
+              <strong>خلاصه · فارسی</strong>
+              <div class="structured-report-markdown" dir="rtl" v-html="renderMarkdown(story.summary_fa)"></div>
+            </div>
+          </div>
+          <details class="structured-report-story-details">
+            <summary>Detailed story · جزئیات داستان</summary>
+            <div
+              v-for="rule in asArray(story.rules)"
+              :key="rule.row_no"
+              class="structured-report-story-rule"
+            >
+              <h5>
+                Table 1 · Row {{ rule.row_no }} — {{ rule.pbi_sbi || rule.inquiry }}
+                <span class="structured-report-story-action">{{ rule.action }}</span>
+              </h5>
+              <dl class="structured-report-story-rule-meta">
+                <div><dt>Event</dt><dd>{{ rule.event }}</dd></div>
+                <div><dt>Reaction</dt><dd>{{ rule.reaction }}</dd></div>
+                <div><dt>Inquiry</dt><dd>{{ rule.inquiry }}</dd></div>
+                <div><dt>Backlog</dt><dd>{{ rule.backlog }}</dd></div>
+                <div><dt>Start → Final</dt><dd>{{ rule.start_state }} → {{ rule.final_state }}</dd></div>
+                <div><dt>RP</dt><dd>{{ rule.rp || '—' }}</dd></div>
+              </dl>
+              <div v-if="rule.guidance_md" class="structured-report-markdown structured-report-story-guidance" dir="ltr">
+                <strong>English</strong>
+                <div v-html="renderMarkdown(rule.guidance_md)"></div>
+              </div>
+              <div v-if="rule.guidance_md_fa" class="structured-report-markdown structured-report-story-guidance" dir="rtl">
+                <strong>فارسی</strong>
+                <div v-html="renderMarkdown(rule.guidance_md_fa)"></div>
+              </div>
+            </div>
+          </details>
+        </article>
+      </div>
+
       <div v-else-if="section.type === 'bilingual_field_table'" class="structured-report-bilingual-tables">
         <div class="structured-report-table-wrap" dir="ltr">
           <h4>Fields to complete or update · English</h4>
@@ -864,6 +920,112 @@ function badgeClass(value) {
 .structured-report-markdown :deep(td) {
   padding: 0.35rem 0.5rem;
   border: 1px solid var(--border-color, #dbe1ea);
+}
+.structured-report-story-tree {
+  display: grid;
+  gap: 0.85rem;
+}
+.structured-report-story {
+  min-width: 0;
+  padding: 0.85rem;
+  border: 1px solid var(--border-color, #dbe1ea);
+  border-radius: 0.65rem;
+}
+.structured-report-story-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+.structured-report-story-order {
+  display: inline-flex;
+  flex: 0 0 1.65rem;
+  width: 1.65rem;
+  height: 1.65rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 50%;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.structured-report-story-heading h4,
+.structured-report-story-heading p {
+  margin: 0;
+  line-height: 1.6;
+}
+.structured-report-story-heading h4 { font-size: 0.9rem; }
+.structured-report-story-heading p {
+  color: var(--text-secondary, #6b7280);
+  font-size: 0.82rem;
+}
+.structured-report-story-count {
+  margin-inline-start: auto;
+  color: var(--text-secondary, #6b7280);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+.structured-report-story-summary {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 0.7rem;
+}
+.structured-report-story-details {
+  margin-top: 0.7rem;
+  border-top: 1px solid var(--border-color, #e5e7eb);
+  padding-top: 0.6rem;
+}
+.structured-report-story-details > summary {
+  color: var(--primary-color, #2563eb);
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.structured-report-story-rule {
+  min-width: 0;
+  margin-top: 0.7rem;
+  padding: 0.7rem;
+  border-inline-start: 3px solid var(--border-color, #cbd5e1);
+  background: var(--surface-secondary, #f9fafb);
+}
+.structured-report-story-rule h5 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0 0 0.5rem;
+  font-size: 0.82rem;
+}
+.structured-report-story-action {
+  color: var(--text-secondary, #6b7280);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.structured-report-story-rule-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.35rem 0.8rem;
+  margin: 0 0 0.5rem;
+}
+.structured-report-story-rule-meta div { min-width: 0; }
+.structured-report-story-rule-meta dt {
+  color: var(--text-secondary, #6b7280);
+  font-size: 0.68rem;
+  font-weight: 650;
+}
+.structured-report-story-rule-meta dd {
+  margin: 0;
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+}
+.structured-report-story-guidance {
+  margin-top: 0.55rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--border-color, #d1d5db);
+}
+.structured-report-story-guidance > strong {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.72rem;
 }
 .structured-report-decision-options {
   display: grid;
