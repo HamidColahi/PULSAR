@@ -38,13 +38,17 @@ SET summary_en =
         CASE
             WHEN details_en LIKE 'NARRATIVE_ONLY:%'
                 THEN details_en
-            ELSE 'NARRATIVE_ONLY: The following rule descriptions are an explanatory narrative, not a prescribed execution sequence. Runtime activation is determined independently by the applicable Table 1 rule, Event, concrete Owner Instance, and lifecycle evidence. The same Story or Rule may be revisited or instantiated more than once.\n\n' || details_en
+            ELSE 'NARRATIVE_ONLY: The following rule descriptions are an explanatory narrative, not a prescribed execution sequence. Runtime activation is determined independently by the applicable Table 1 rule, Event, concrete Owner Instance, and lifecycle evidence. The same Story or Rule may be revisited or instantiated more than once.
+
+' || details_en
         END,
     details_fa =
         CASE
             WHEN details_fa LIKE 'روایت_صرفاً_توضیحی:%'
                 THEN details_fa
-            ELSE 'روایت_صرفاً_توضیحی: توضیحات زیر برای فهم ارتباط معنایی قواعد هستند و توالی اجباری اجرا را تعیین نمی‌کنند. فعال‌سازی در زمان اجرا مستقل از ترتیب Story و بر اساس Rule معتبر Table 1، رخداد، نمونه واقعی Owner و شواهد وضعیت چرخه عمر انجام می‌شود. یک Story یا Rule می‌تواند دوباره و برای چند نمونه کاری مستقل فعال شود.\n\n' || details_fa
+            ELSE 'روایت_صرفاً_توضیحی: توضیحات زیر برای فهم ارتباط معنایی قواعد هستند و توالی اجباری اجرا را تعیین نمی‌کنند. فعال‌سازی در زمان اجرا مستقل از ترتیب Story و بر اساس Rule معتبر Table 1، رخداد، نمونه واقعی Owner و شواهد وضعیت چرخه عمر انجام می‌شود. یک Story یا Rule می‌تواند دوباره و برای چند نمونه کاری مستقل فعال شود.
+
+' || details_fa
         END;
 
 COMMENT ON FUNCTION pulsar.fn_colony_table1_state_matrix(bigint, bigint, jsonb)
