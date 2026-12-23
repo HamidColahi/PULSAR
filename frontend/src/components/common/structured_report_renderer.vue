@@ -578,7 +578,7 @@ function hasValue(value, section) {
   if (section.type === 'fields' || section.type === 'record') {
     return Array.isArray(section.fields) && section.fields.length > 0
   }
-  if (section.type === 'table' || section.type === 'list' || section.type === 'alerts' || section.type === 'actions' || section.type === 'decision_options') {
+  if (section.type === 'table' || section.type === 'list' || section.type === 'alerts' || section.type === 'actions' || section.type === 'decision_options' || section.type === 'story_tree') {
     return Array.isArray(value) && value.length > 0
   }
   return value !== null && value !== undefined && value !== ''
