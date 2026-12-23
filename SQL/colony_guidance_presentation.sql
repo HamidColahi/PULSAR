@@ -80,6 +80,13 @@ SET
       ]
     },
     {
+      "key": "guidance_semantics",
+      "title": "Global Guidance Contract",
+      "type": "bilingual_text",
+      "path_en": "guidance_overview.en",
+      "path_fa": "guidance_overview.fa"
+    },
+    {
       "key": "project",
       "title": "Project Information",
       "type": "record",
