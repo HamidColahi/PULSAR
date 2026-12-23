@@ -59,7 +59,10 @@ SELECT
     story_order AS presentation_order_only,
     left(summary_en, 180) AS summary_en,
     left(summary_fa, 180) AS summary_fa,
-    details_en LIKE 'NARRATIVE_ONLY:%' AS has_english_runtime_disclaimer,
-    details_fa LIKE 'روایت_صرفاً_توضیحی:%' AS has_persian_runtime_disclaimer
+    summary_en NOT LIKE 'Narrative grouping only; not an execution order.%'
+        AND summary_fa NOT LIKE 'این گروه‌بندی صرفاً روایی است و ترتیب اجرا نیست.%'
+        AND details_en NOT LIKE 'NARRATIVE_ONLY:%'
+        AND details_fa NOT LIKE 'روایت_صرفاً_توضیحی:%'
+        AS story_content_has_no_repeated_global_disclaimer
 FROM pulsar.t_colony_table1_story
 ORDER BY story_order;
