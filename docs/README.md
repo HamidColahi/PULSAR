@@ -15,6 +15,7 @@ Documents in numbered subject folders use a stable prefix derived from the folde
 
 ### 02 — Architecture
 - [02.004 PULSAR Naming Convention](./02-ARCHITECTURE/02.004-PULSAR-NAMING-CONVENTION.md)
+- [02.005 PULSAR Naming Convention — Technical and Scientific Rationale](./02-ARCHITECTURE/02.005-PULSAR-NAMING-CONVENTION-TECHNICAL-RATIONALE.md)
 - [02.001 PULSAR Platform Architecture](./02-ARCHITECTURE/02.001-PULSAR-PLATFORM-ARCHITECTURE.md)
 - [02.002 Navigation Management](./02-ARCHITECTURE/02.002-NAVIGATION-MANAGEMENT-EN.md)
 - [02.003 Security and Authorization Model](./02-ARCHITECTURE/02.003-SECURITY-AND-AUTHORIZATION-MODEL.md)
