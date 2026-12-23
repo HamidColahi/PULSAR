@@ -367,6 +367,8 @@ FROM (
         ('pulsar.colony.guidance.section.compatibility_matrix', 'fa', 'ماتریس سازگاری گزینه‌ها'),
         ('pulsar.colony.guidance.section.development_decision', 'en', 'Development Decision Matrix'),
         ('pulsar.colony.guidance.section.development_decision', 'fa', 'ماتریس تصمیم توسعه'),
+        ('pulsar.colony.guidance.section.colony_item_guidance', 'en', 'Colony Item Guidance'),
+        ('pulsar.colony.guidance.section.colony_item_guidance', 'fa', 'راهنمای داستان‌های آیتم Colony'),
         ('pulsar.colony.guidance.section.decision_engine_warnings', 'en', 'Decision Engine Warnings'),
         ('pulsar.colony.guidance.section.decision_engine_warnings', 'fa', 'هشدارهای موتور تصمیم‌گیری'),
         ('pulsar.colony.guidance.field.owner_row_no', 'en', 'Owner Row'),
