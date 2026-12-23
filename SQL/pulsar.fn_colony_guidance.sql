@@ -281,7 +281,7 @@ BEGIN
             v_guidance := jsonb_build_array(
                 'The project has no Product Backlog records.',
                 'Colony Table 1 row 1 defines the initial Product Backlog creation.',
-                'Run fn_colony_inception to create the initial PB record.',
+                'Use the dedicated Inception workflow to initialize the project root; it is not a Table 1 INSERT decision option.',
                 'This evaluation is read-only. Selected PB/SB planning options are created only after explicit developer approval and server-side validation.'
             );
 
@@ -1612,8 +1612,8 @@ BEGIN
     END IF;
 
     v_warnings := v_warnings || jsonb_build_array(
-        'Only rules whose declared Start State matches a verified active Owner work item, and that have no matching PB/SB planning item, are offered for developer selection.',
-        'The Table 1 Action describes the work to be performed; selecting a recommendation creates the corresponding PB/SB planning record.'
+        'Only Table 1 rules with Action = INSERT, whose declared Start State matches a verified active Owner work item and that have no matching PB/SB planning item, are offered for developer selection.',
+        'Only an INSERT rule may create a selectable PB/SB planning-record option. UPDATE rules describe work on an existing item and are never offered as new-record creation options.'
     );
 
     RETURN jsonb_build_object(
