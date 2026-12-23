@@ -971,6 +971,11 @@ function badgeClass(value) {
   gap: 0.55rem;
   margin-top: 0.7rem;
 }
+.structured-report-story-narrative {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 0.7rem;
+}
 .structured-report-story-details {
   margin-top: 0.7rem;
   border-top: 1px solid var(--border-color, #e5e7eb);
