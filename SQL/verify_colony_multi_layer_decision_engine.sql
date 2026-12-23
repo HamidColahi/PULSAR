@@ -138,3 +138,89 @@ SELECT
 FROM pulsar.t_function_definition
 WHERE schema_name = 'pulsar'
   AND function_name = 'fn_colony_create_table1_backlog_item';
+
+
+-- 9. Table 1 story metadata completeness and source-order coverage.
+SELECT
+    (SELECT COUNT(*) FROM pulsar.t_colony_table1_story WHERE is_active IS TRUE) AS active_story_count,
+    (SELECT COUNT(*) FROM pulsar.t_colony_table1_story_rule) AS story_rule_mapping_count,
+    (SELECT COUNT(DISTINCT row_no) FROM pulsar.t_colony_table1_story_rule) AS distinct_mapped_rule_count,
+    (
+        SELECT COUNT(*)
+        FROM pulsar.table_1 AS rule
+        LEFT JOIN pulsar.t_colony_table1_story_rule AS mapping
+            ON mapping.row_no = rule.row_no
+        WHERE mapping.row_no IS NULL
+    ) AS unmapped_table1_rule_count;
+
+-- 10. Story tree is returned by fn_colony_guidance.
+WITH selected_project AS (
+    SELECT c_project_id
+    FROM pulsar.t_cln_project
+    ORDER BY c_project_id
+    LIMIT 1
+)
+SELECT
+    guidance.result->>'colony_item_guidance_count' AS story_count,
+    jsonb_array_length(
+        COALESCE(guidance.result->'colony_item_guidance', '[]'::jsonb)
+    ) AS returned_story_count,
+    (
+        SELECT COUNT(*)
+        FROM jsonb_array_elements(
+            COALESCE(guidance.result->'colony_item_guidance', '[]'::jsonb)
+        ) AS story
+        CROSS JOIN LATERAL jsonb_array_elements(
+            COALESCE(story->'rules', '[]'::jsonb)
+        ) AS rule
+    ) AS returned_rule_detail_count
+FROM selected_project AS project
+CROSS JOIN LATERAL (
+    SELECT pulsar.fn_colony_guidance(project.c_project_id, NULL::bigint) AS result
+) AS guidance;
+
+-- 11. No non-INSERT Table 1 rule may appear in the creation decision options.
+WITH selected_project AS (
+    SELECT c_project_id
+    FROM pulsar.t_cln_project
+    ORDER BY c_project_id
+    LIMIT 1
+),
+guidance AS (
+    SELECT pulsar.fn_colony_guidance(c_project_id, NULL::bigint) AS result
+    FROM selected_project
+),
+options AS (
+    SELECT option_item
+    FROM guidance
+    CROSS JOIN LATERAL jsonb_array_elements(
+        COALESCE(
+            result->'decision_engine'->'development_decision'->'options',
+            '[]'::jsonb
+        )
+    ) AS option_item
+)
+SELECT
+    COUNT(*) AS decision_option_count,
+    COUNT(*) FILTER (
+        WHERE upper(btrim(COALESCE(rule.action, ''))) <> 'INSERT'
+           OR rule.row_no IS NULL
+    ) AS invalid_non_insert_option_count
+FROM options
+LEFT JOIN pulsar.table_1 AS rule
+    ON rule.row_no = NULLIF(options.option_item->>'rule_row_no', '')::integer;
+
+-- 12. Server-side creation handler must independently enforce Action = INSERT.
+SELECT
+    position(
+        'upper(btrim(COALESCE(v_rule.action, '')))' IN
+        pg_get_functiondef(
+            'pulsar.fn_colony_create_table1_backlog_item(bigint,integer,bigint)'::regprocedure
+        )
+    ) > 0
+    AND position(
+        '<> ''INSERT''' IN
+        pg_get_functiondef(
+            'pulsar.fn_colony_create_table1_backlog_item(bigint,integer,bigint)'::regprocedure
+        )
+    ) > 0 AS insert_only_server_validation;
