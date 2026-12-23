@@ -276,6 +276,16 @@ Last Modified: 2026-12-11 (Asia/Baku)
           </div>
           <details class="structured-report-story-details">
             <summary>Detailed story · جزئیات داستان</summary>
+            <div class="structured-report-story-narrative">
+              <div v-if="story.details_en" class="structured-report-language-block" dir="ltr">
+                <strong>Detailed sequence · English</strong>
+                <div class="structured-report-markdown" dir="ltr" v-html="renderMarkdown(story.details_en)"></div>
+              </div>
+              <div v-if="story.details_fa" class="structured-report-language-block" dir="rtl">
+                <strong>شرح تفصیلی · فارسی</strong>
+                <div class="structured-report-markdown" dir="rtl" v-html="renderMarkdown(story.details_fa)"></div>
+              </div>
+            </div>
             <div
               v-for="rule in asArray(story.rules)"
               :key="rule.row_no"
@@ -293,14 +303,6 @@ Last Modified: 2026-12-11 (Asia/Baku)
                 <div><dt>Start → Final</dt><dd>{{ rule.start_state }} → {{ rule.final_state }}</dd></div>
                 <div><dt>RP</dt><dd>{{ rule.rp || '—' }}</dd></div>
               </dl>
-              <div v-if="rule.guidance_md" class="structured-report-markdown structured-report-story-guidance" dir="ltr">
-                <strong>English</strong>
-                <div v-html="renderMarkdown(rule.guidance_md)"></div>
-              </div>
-              <div v-if="rule.guidance_md_fa" class="structured-report-markdown structured-report-story-guidance" dir="rtl">
-                <strong>فارسی</strong>
-                <div v-html="renderMarkdown(rule.guidance_md_fa)"></div>
-              </div>
             </div>
           </details>
         </article>
