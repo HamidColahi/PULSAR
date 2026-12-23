@@ -494,7 +494,7 @@ const translationKeys = computed(() => {
 
   for (const section of props.definition.sections || []) {
     if (section.key) keys.push(`${prefix}.section.${section.key}`)
-    if (section.type === 'decision_options') {
+    if (section.type === 'decision_options' || section.type === 'story_tree') {
       keys.push(
         `${prefix}.selection_notice`,
         `${prefix}.selected_options`,
