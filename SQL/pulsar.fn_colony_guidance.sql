@@ -698,7 +698,7 @@ BEGIN
     END IF;
 
     v_backlog := upper(btrim(COALESCE(v_rule.backlog, '')));
-    IF NULLIF(btrim(COALESCE(v_rule.action, '')), '') IS NULL
+    IF upper(btrim(COALESCE(v_rule.action, ''))) <> 'INSERT'
        OR v_backlog NOT IN ('PB', 'SB')
        OR v_rule.owner_row_no IS NULL
        OR NULLIF(btrim(COALESCE(v_rule.pbi_sbi, '')), '') IS NULL
@@ -1397,7 +1397,8 @@ BEGIN
                 ELSE '[]'::jsonb
             END
         ) AS action_item
-        WHERE NULLIF(action_item->>'rule_row_no', '')::integer = v_rule.row_no
+        WHERE v_rule_action = 'INSERT'
+          AND NULLIF(action_item->>'rule_row_no', '')::integer = v_rule.row_no
           AND action_item->>'action_code' IN (
               'RUN_COLONY_INCEPTION',
               'CREATE_PRIMARY_USECASE'
@@ -1405,7 +1406,7 @@ BEGIN
         LIMIT 1;
 
         IF v_candidate IS NULL
-           AND v_rule_action <> ''
+           AND v_rule_action = 'INSERT'
            AND v_backlog IN ('PB', 'SB')
            AND v_owner_row_no IS NOT NULL
            AND v_dependency_status = 'OWNER_RECORD_PRESENT'
@@ -1429,7 +1430,7 @@ BEGIN
             v_reason := 'The verified Owner work item matches this rule’s Start State, and no matching PB/SB planning item exists. The developer may create a work item to perform the declared Table 1 action.';
         END IF;
 
-        IF v_candidate IS NOT NULL THEN
+        IF v_candidate IS NOT NULL AND v_rule_action = 'INSERT' THEN
             v_status := 'ELIGIBLE';
             IF v_candidate->>'action_code' NOT LIKE 'CREATE_TABLE1_ROW_%' THEN
                 v_reason := 'The existing authoritative guidance path has explicitly offered this Table 1 rule for the current project context.';
@@ -1682,15 +1683,40 @@ RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
 PARALLEL UNSAFE
-AS $$
+AS $
 DECLARE
     v_legacy_result jsonb;
     v_decision_engine jsonb;
+    v_colony_item_guidance jsonb := '[]'::jsonb;
+    v_insert_recommendations jsonb := '[]'::jsonb;
 BEGIN
     v_legacy_result := pulsar.fn_colony_guidance_legacy(
         p_c_project_id,
         p_c_pb_id
     );
+
+    -- A record-creation recommendation is valid only for a Table 1 INSERT rule.
+    SELECT COALESCE(jsonb_agg(action_item ORDER BY action_item->>'rule_row_no'), '[]'::jsonb)
+    INTO v_insert_recommendations
+    FROM jsonb_array_elements(
+        CASE
+            WHEN jsonb_typeof(v_legacy_result->'recommended_actions') = 'array'
+            THEN v_legacy_result->'recommended_actions'
+            ELSE '[]'::jsonb
+        END
+    ) AS action_item
+    INNER JOIN pulsar.table_1 AS rule
+        ON rule.row_no = NULLIF(action_item->>'rule_row_no', '')::integer
+    WHERE upper(btrim(COALESCE(rule.action, ''))) = 'INSERT';
+
+    IF v_legacy_result ? 'recommended_actions' THEN
+        v_legacy_result := jsonb_set(
+            v_legacy_result,
+            '{recommended_actions}',
+            v_insert_recommendations,
+            true
+        );
+    END IF;
 
     v_decision_engine := pulsar.fn_colony_table1_state_matrix(
         p_c_project_id,
@@ -1698,12 +1724,58 @@ BEGIN
         v_legacy_result
     );
 
+    -- Story boundaries are explicit metadata derived from the blank separator
+    -- rows in the canonical Table 1 source, never inferred from row numbers in UI.
+    SELECT COALESCE(
+        jsonb_agg(
+            jsonb_build_object(
+                'story_code', story.story_code,
+                'story_order', story.story_order,
+                'title_en', story.title_en,
+                'title_fa', story.title_fa,
+                'summary_en', story.summary_en,
+                'summary_fa', story.summary_fa,
+                'source_page', story.source_page,
+                'rules', COALESCE((
+                    SELECT jsonb_agg(
+                        jsonb_build_object(
+                            'row_no', rule.row_no,
+                            'event', rule.event,
+                            'reaction', rule.reaction,
+                            'inquiry', rule.inquiry,
+                            'action', rule.action,
+                            'start_state', rule.start_state,
+                            'final_state', rule.final_state,
+                            'backlog', rule.backlog,
+                            'rp', rule.rp,
+                            'pbi_sbi', rule.pbi_sbi,
+                            'guidance_md', rule.guidance_md,
+                            'guidance_md_fa', rule.guidance_md_fa
+                        )
+                        ORDER BY story_rule.rule_order
+                    )
+                    FROM pulsar.t_colony_table1_story_rule AS story_rule
+                    INNER JOIN pulsar.table_1 AS rule
+                        ON rule.row_no = story_rule.row_no
+                    WHERE story_rule.story_code = story.story_code
+                ), '[]'::jsonb)
+            )
+            ORDER BY story.story_order
+        ),
+        '[]'::jsonb
+    )
+    INTO v_colony_item_guidance
+    FROM pulsar.t_colony_table1_story AS story
+    WHERE story.is_active IS TRUE;
+
     RETURN v_legacy_result || jsonb_build_object(
         'decision_engine', v_decision_engine,
-        'decision_engine_version', '1.0'
+        'decision_engine_version', '1.1',
+        'colony_item_guidance', v_colony_item_guidance,
+        'colony_item_guidance_count', jsonb_array_length(v_colony_item_guidance)
     );
 END;
-$$;
+$;
 
 ALTER FUNCTION pulsar.fn_colony_guidance(bigint, bigint)
     OWNER TO postgres;
