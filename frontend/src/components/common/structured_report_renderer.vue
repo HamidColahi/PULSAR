@@ -278,7 +278,7 @@ Last Modified: 2026-12-11 (Asia/Baku)
             <summary>Detailed story · جزئیات داستان</summary>
             <div class="structured-report-story-narrative">
               <div v-if="story.details_en" class="structured-report-language-block" dir="ltr">
-                <strong>Detailed sequence · English</strong>
+                <strong>Detailed narrative · English</strong>
                 <div class="structured-report-markdown" dir="ltr" v-html="renderMarkdown(story.details_en)"></div>
               </div>
               <div v-if="story.details_fa" class="structured-report-language-block" dir="rtl">
