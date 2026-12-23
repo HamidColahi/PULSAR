@@ -47,6 +47,12 @@ SET summary_en =
             ELSE 'روایت_صرفاً_توضیحی: توضیحات زیر برای فهم ارتباط معنایی قواعد هستند و توالی اجباری اجرا را تعیین نمی‌کنند. فعال‌سازی در زمان اجرا مستقل از ترتیب Story و بر اساس Rule معتبر Table 1، رخداد، نمونه واقعی Owner و شواهد وضعیت چرخه عمر انجام می‌شود. یک Story یا Rule می‌تواند دوباره و برای چند نمونه کاری مستقل فعال شود.\n\n' || details_fa
         END;
 
+COMMENT ON FUNCTION pulsar.fn_colony_table1_state_matrix(bigint, bigint, jsonb)
+IS 'Deterministic partial evaluator of Table 1 rules against current project PB/SB evidence. It is not a complete event-dispatch or instance-aware graph runtime; Owner resolution currently requires a unique active record for the Owner rule.';
+
+COMMENT ON FUNCTION pulsar.fn_colony_create_table1_backlog_item(bigint, integer, bigint)
+IS 'Creates a developer-selected PB/SB item from a Table 1 INSERT rule using the current unique-Owner resolution contract. It does not yet accept an explicit Owner Instance or Event Occurrence identity; duplicate detection is not yet fully instance-scoped.';
+
 COMMIT;
 
 -- Read-only verification.
