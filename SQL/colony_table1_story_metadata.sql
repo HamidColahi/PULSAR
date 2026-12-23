@@ -280,6 +280,7 @@ DO $$
 DECLARE
     v_missing integer;
     v_unmapped integer;
+    v_missing_story_details integer;
 BEGIN
     SELECT COUNT(*) INTO v_missing
     FROM pulsar.table_1 t
@@ -291,10 +292,15 @@ BEGIN
     LEFT JOIN pulsar.table_1 t ON t.row_no = sr.row_no
     WHERE t.row_no IS NULL;
 
-    IF v_missing > 0 OR v_unmapped > 0 THEN
+    SELECT COUNT(*) INTO v_missing_story_details
+    FROM pulsar.t_colony_table1_story
+    WHERE details_en IS NULL OR btrim(details_en) = ''
+       OR details_fa IS NULL OR btrim(details_fa) = '';
+
+    IF v_missing > 0 OR v_unmapped > 0 OR v_missing_story_details > 0 THEN
         RAISE EXCEPTION
-            'Colony story mapping is incomplete: % Table 1 rows unmapped, % invalid story mappings.',
-            v_missing, v_unmapped;
+            'Colony story metadata is incomplete: % Table 1 rows unmapped, % invalid story mappings, % stories missing bilingual details.',
+            v_missing, v_unmapped, v_missing_story_details;
     END IF;
 END;
 $$;
