@@ -109,8 +109,8 @@ class ColonyActivityDesignerService:
                     WHERE c_project_id = :project_id
                       AND c_pb_is_active IS TRUE
                       AND (
-                          c_pb_colony_inquiry ILIKE 'Actor%%'
-                          OR c_pb_colony_inquiry ILIKE 'Class%%'
+                          c_pb_colony_inquiry ILIKE 'Actor%'
+                          OR c_pb_colony_inquiry ILIKE 'Class%'
                       )
                     ORDER BY c_pb_ordering NULLS LAST, c_pb_id
                     """
