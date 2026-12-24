@@ -582,25 +582,78 @@ async function handleColonyOptionSelection(actionCodes) {
   const creationResults = Array.isArray(creationResponse?.results)
     ? creationResponse.results
     : []
-  const createdRecords = creationResults
-    .filter(item => item?.status === 'CREATED')
+  const backlogResults = creationResults
+    .filter(item =>
+      ['CREATED', 'ALREADY_EXISTS'].includes(String(item?.status || '').toUpperCase()) &&
+      ['PB', 'SB'].includes(String(
+        item?.refresh_target?.backlog_type || item?.result?.backlog || ''
+      ).toUpperCase())
+    )
     .map(item => {
       const result = item.result || {}
-      const recordCode = result.record_code || result.c_pb_code || result.c_sb_code
-      const backlog = result.backlog || (String(recordCode || '').startsWith('SB-') ? 'SB' : 'PB')
-      return recordCode ? `${backlog}: ${recordCode}` : backlog
+      const target = item.refresh_target || {}
+      const backlog = String(target.backlog_type || result.backlog).toUpperCase()
+      const recordId = target.record_id ?? result.record_id
+      const recordCode = target.record_code || result.record_code || result.c_pb_code || result.c_sb_code
+      const parentPbId = target.parent_pb_id ?? result.parent_pb_id
+      const status = String(item.status).toUpperCase()
+      const recordLabel = recordCode || `${backlog} #${recordId ?? '?'}`
+      const parentLabel = backlog === 'SB' && parentPbId
+        ? ` (parent PB #${parentPbId})`
+        : ''
+      return {
+        backlog,
+        status,
+        label: `${backlog} grid: ${recordLabel} (ID ${recordId ?? 'N/A'})${parentLabel}`
+      }
     })
-  if (createdRecords.length > 0) {
-    const message = await translate('pulsar.colony.guidance.creation_success', language.value)
-    const fallback = 'Created {count} PB/SB record(s): {records}. Open the corresponding backlog page to complete the work details.'
-    colonySelectionSuccess.value = (message && !message.startsWith('pulsar.colony.guidance.creation_success') ? message : fallback)
-      .replace('{count}', String(createdRecords.length))
-      .replace('{records}', createdRecords.join(', '))
+
+  const newlyCreated = backlogResults.filter(item => item.status === 'CREATED')
+  const targetBacklogs = [...new Set(backlogResults.map(item => item.backlog))]
+  const currentPageKey = String(props.pageTitleKey || '').toLowerCase()
+  const currentPageBacklog = currentPageKey.includes('sprint_backlog')
+    ? 'SB'
+    : currentPageKey.includes('product_backlog')
+      ? 'PB'
+      : null
+  let currentGridRefreshed = false
+
+  if (
+    newlyCreated.some(item => item.backlog === currentPageBacklog) &&
+    currentPageBacklog
+  ) {
+    await refreshGridAfterMutation()
+    currentGridRefreshed = autoRetrieve.value
+  }
+
+  if (backlogResults.length > 0) {
+    const records = backlogResults.map(item =>
+      `${item.label}${item.status === 'ALREADY_EXISTS' ? ' [already existed]' : ''}`
+    )
+    if (newlyCreated.length > 0) {
+      const message = await translate('pulsar.colony.guidance.creation_success', language.value)
+      const fallback = 'Created {count} PB/SB record(s): {records}.'
+      colonySelectionSuccess.value = (message && !message.startsWith('pulsar.colony.guidance.creation_success') ? message : fallback)
+        .replace('{count}', String(newlyCreated.length))
+        .replace('{records}', records.join('; '))
+    } else {
+      colonySelectionSuccess.value = 'No new records were created. Existing records: ' + records.join('; ')
+    }
+
+    if (targetBacklogs.length > 0) {
+      const destinations = targetBacklogs.join(' and ')
+      const refreshNote = currentGridRefreshed
+        ? ` Current ${currentPageBacklog} grid refreshed.`
+        : currentPageBacklog && targetBacklogs.includes(currentPageBacklog)
+          ? ` Current ${currentPageBacklog} grid requires manual refresh because Auto Retrieve is disabled.`
+          : ` Open the ${destinations} backlog grid(s) to continue.`
+      colonySelectionSuccess.value += refreshNote
+    }
   } else {
     const message = await translate('pulsar.colony.guidance.creation_no_new_records', language.value)
     colonySelectionSuccess.value = message && !message.startsWith('pulsar.colony.guidance.creation_no_new_records')
       ? message
-      : 'All selected PB/SB records already existed; no new record was created.'
+      : 'The selected operations completed without creating a new PB/SB backlog record.'
   }
 
   if (source) {
