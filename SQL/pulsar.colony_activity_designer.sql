@@ -42,6 +42,9 @@ BEGIN
   ALTER TABLE pulsar.t_cln_sprint_backlog ADD CONSTRAINT fk_t_sprint_backlog_inc_ext_usecase
    FOREIGN KEY(c_sb_inc_ext_usecase_id) REFERENCES pulsar.t_cln_usecase(c_usecase_id);
  END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='uq_t_sprint_backlog_pb_jump_code') THEN
+  ALTER TABLE pulsar.t_cln_sprint_backlog ADD CONSTRAINT uq_t_sprint_backlog_pb_jump_code UNIQUE(c_pb_id,c_sb_jump_code);
+ END IF;
  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_t_sprint_backlog_true_jump') THEN
   ALTER TABLE pulsar.t_cln_sprint_backlog ADD CONSTRAINT fk_t_sprint_backlog_true_jump
    FOREIGN KEY(c_pb_id,c_sb_true_jump_code)
@@ -112,8 +115,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_t_sprint_backlog_activity_root
 CREATE UNIQUE INDEX IF NOT EXISTS uq_t_sprint_backlog_activity_order
  ON pulsar.t_cln_sprint_backlog(c_pb_id,c_sb_ordering)
  WHERE c_sb_element_type IN('INITIAL','FINAL','DATA_FLOW','USECASE_REFERENCE','DECISION_POINT','JUMP_CODE');
-CREATE UNIQUE INDEX IF NOT EXISTS uq_t_sprint_backlog_activity_jump_code
- ON pulsar.t_cln_sprint_backlog(c_pb_id,c_sb_jump_code) WHERE c_sb_jump_code IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_t_sprint_backlog_activity_initial
  ON pulsar.t_cln_sprint_backlog(c_pb_id) WHERE c_sb_element_type='INITIAL';
 CREATE UNIQUE INDEX IF NOT EXISTS uq_t_sprint_backlog_activity_final
