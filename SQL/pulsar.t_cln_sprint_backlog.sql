@@ -209,3 +209,20 @@ COMMENT ON COLUMN pulsar.t_cln_sprint_backlog.c_sb_score
 
 COMMENT ON COLUMN pulsar.t_cln_sprint_backlog.c_sb_score_definition_id
     IS 'Score definition version applied to this backlog record';
+
+-- Colony Activity Designer payload. Constraints and indexes are installed by
+-- SQL/pulsar.colony_activity_designer.sql.
+ALTER TABLE IF EXISTS pulsar.t_cln_sprint_backlog
+    ADD COLUMN IF NOT EXISTS c_sb_element_type character varying(30),
+    ADD COLUMN IF NOT EXISTS c_sb_data_direction character varying(10),
+    ADD COLUMN IF NOT EXISTS c_sb_object_action_code text,
+    ADD COLUMN IF NOT EXISTS c_sb_source_destination_type character varying(10),
+    ADD COLUMN IF NOT EXISTS c_sb_actor_code text,
+    ADD COLUMN IF NOT EXISTS c_sb_class_code text,
+    ADD COLUMN IF NOT EXISTS c_sb_inc_ext character varying(10),
+    ADD COLUMN IF NOT EXISTS c_sb_inc_ext_usecase_id uuid,
+    ADD COLUMN IF NOT EXISTS c_sb_condition_type character varying(20),
+    ADD COLUMN IF NOT EXISTS c_sb_condition text,
+    ADD COLUMN IF NOT EXISTS c_sb_true_jump_code character varying(100),
+    ADD COLUMN IF NOT EXISTS c_sb_jump_code character varying(100),
+    ADD COLUMN IF NOT EXISTS c_sb_jump_target_id bigint;
