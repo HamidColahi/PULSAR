@@ -845,12 +845,45 @@ BEGIN
             v_y := (v_position->>'y')::integer + 22;
             v_position := v_positions->(v_from_node->>'target');
 
-            IF v_position IS NOT NULL THEN
-                v_target_y := (v_position->>'y')::integer + 35;
-                v_svg := v_svg || format(
-                    '<path d="M960 %s C885 %s 880 %s 790 %s" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#colony-arrow)"/>',
-                    v_y, v_y, v_target_y, v_target_y
-                );
+            SELECT value
+            INTO v_to_node
+            FROM jsonb_array_elements(v_nodes)
+            WHERE value->>'id' = v_from_node->>'target'
+            LIMIT 1;
+
+            IF v_position IS NOT NULL AND v_to_node IS NOT NULL THEN
+                CASE v_to_node->>'type'
+                    WHEN 'JUMP_CONNECTOR' THEN
+                        v_target_y := (v_position->>'y')::integer + 22;
+                        v_svg := v_svg || format(
+                            '<path d="M1032 %s C1110 %s 1110 %s 1032 %s" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#colony-arrow)"/>',
+                            v_y, v_y, v_target_y, v_target_y
+                        );
+                    WHEN 'INITIAL' THEN
+                        v_target_y := (v_position->>'y')::integer + 18;
+                        v_svg := v_svg || format(
+                            '<path d="M960 %s C850 %s 800 %s 628 %s" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#colony-arrow)"/>',
+                            v_y, v_y, v_target_y, v_target_y
+                        );
+                    WHEN 'FINAL' THEN
+                        v_target_y := (v_position->>'y')::integer + 18;
+                        v_svg := v_svg || format(
+                            '<path d="M960 %s C850 %s 800 %s 628 %s" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#colony-arrow)"/>',
+                            v_y, v_y, v_target_y, v_target_y
+                        );
+                    WHEN 'DECISION_POINT' THEN
+                        v_target_y := (v_position->>'y')::integer + 45;
+                        v_svg := v_svg || format(
+                            '<path d="M960 %s C850 %s 820 %s 710 %s" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#colony-arrow)"/>',
+                            v_y, v_y, v_target_y, v_target_y
+                        );
+                    ELSE
+                        v_target_y := (v_position->>'y')::integer + 35;
+                        v_svg := v_svg || format(
+                            '<path d="M960 %s C885 %s 880 %s 790 %s" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#colony-arrow)"/>',
+                            v_y, v_y, v_target_y, v_target_y
+                        );
+                END CASE;
             END IF;
         END IF;
     END LOOP;
