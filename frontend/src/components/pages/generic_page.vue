@@ -617,13 +617,19 @@ async function handleColonyOptionSelection(actionCodes) {
       ? 'PB'
       : null
   let currentGridRefreshed = false
+  let currentGridRefreshFailed = false
 
   if (
     newlyCreated.some(item => item.backlog === currentPageBacklog) &&
     currentPageBacklog
   ) {
-    await refreshGridAfterMutation()
-    currentGridRefreshed = autoRetrieve.value
+    try {
+      await refreshGridAfterMutation()
+      currentGridRefreshed = autoRetrieve.value
+    } catch (refreshError) {
+      currentGridRefreshFailed = true
+      console.warn('generic_page: Colony destination Grid refresh failed', refreshError)
+    }
   }
 
   if (backlogResults.length > 0) {
@@ -644,9 +650,11 @@ async function handleColonyOptionSelection(actionCodes) {
       const destinations = targetBacklogs.join(' and ')
       const refreshNote = currentGridRefreshed
         ? ` Current ${currentPageBacklog} grid refreshed.`
-        : currentPageBacklog && targetBacklogs.includes(currentPageBacklog)
-          ? ` Current ${currentPageBacklog} grid requires manual refresh because Auto Retrieve is disabled.`
-          : ` Open the ${destinations} backlog grid(s) to continue.`
+        : currentGridRefreshFailed
+          ? ` Automatic refresh of the current ${currentPageBacklog} grid failed; please refresh it manually.`
+          : currentPageBacklog && targetBacklogs.includes(currentPageBacklog)
+            ? ` Current ${currentPageBacklog} grid requires manual refresh because Auto Retrieve is disabled.`
+            : ` Open the ${destinations} backlog grid(s) to continue.`
       colonySelectionSuccess.value += refreshNote
     }
   } else {
