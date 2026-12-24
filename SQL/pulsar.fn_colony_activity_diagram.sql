@@ -400,11 +400,11 @@ BEGIN
     LOOP
         IF v_row->>'element_type' = 'DATA_FLOW' THEN
             v_endpoint_node_id := 'ENDPOINT:' || (v_row->>'id');
-            v_label := CASE
+            v_label := left(CASE
                 WHEN v_row->>'endpoint_type' = 'ACTOR'
                     THEN 'Actor: ' || COALESCE(v_row->>'actor_code', '')
                 ELSE 'Class: ' || COALESCE(v_row->>'class_code', '')
-            END;
+            END, 38);
 
             v_nodes := v_nodes || jsonb_build_array(
                 jsonb_build_object(
@@ -1052,7 +1052,7 @@ BEGIN
                     '<rect x="430" y="%s" width="360" height="70" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/><text x="610" y="%s" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#1e3a8a">%s</text>',
                     v_y,
                     v_y + 39,
-                    left(v_xml_label, 62)
+                    v_xml_label
                 );
 
             WHEN 'JUMP_CONNECTOR' THEN
