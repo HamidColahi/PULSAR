@@ -195,6 +195,7 @@
       v-if="colonyActivityDesignerOpen"
       :record="colonyActivityDesignerRecord"
       :page-key="props.pageTitleKey"
+      @saved="handleActivityDesignerSaved"
       @close="closeColonyActivityDesigner"
     />
 
@@ -450,6 +451,10 @@ function openColonyActivityDesigner(record) {
 function closeColonyActivityDesigner() {
   colonyActivityDesignerOpen.value = false
   colonyActivityDesignerRecord.value = null
+}
+
+async function handleActivityDesignerSaved() {
+  await handleRefresh()
 }
 
 const props = defineProps({
