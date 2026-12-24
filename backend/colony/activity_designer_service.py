@@ -358,7 +358,10 @@ class ColonyActivityDesignerService:
             {"pb_id": pb_id},
         )
         existing = {int(row["c_sb_id"]): dict(row) for row in existing_result.mappings().all()}
-        submitted_ids = {item["id"] for item in elements if item["id"] is not None}
+        submitted_id_list = [item["id"] for item in elements if item["id"] is not None]
+        submitted_ids = set(submitted_id_list)
+        if len(submitted_id_list) != len(submitted_ids):
+            raise ColonyActivityDesignerError("A Sprint Backlog element cannot appear more than once in a diagram snapshot.", 422)
         unknown_ids = submitted_ids - set(existing)
         if unknown_ids:
             raise ColonyActivityDesignerError(
