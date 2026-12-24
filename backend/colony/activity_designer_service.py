@@ -307,6 +307,19 @@ class ColonyActivityDesignerService:
         raw_elements: list[dict[str, Any]],
     ) -> dict[str, Any]:
         await self._load_root(pb_id, diagram_sb_id)
+        await self.session.execute(
+            text(
+                """
+                SELECT c_sb_id
+                FROM pulsar.t_cln_sprint_backlog
+                WHERE c_sb_id = :diagram_sb_id
+                  AND c_pb_id = :pb_id
+                  AND c_sb_element_type = 'DIAGRAM'
+                FOR UPDATE
+                """
+            ),
+            {"pb_id": pb_id, "diagram_sb_id": diagram_sb_id},
+        )
         if len(raw_elements) > 250:
             raise ColonyActivityDesignerError("A diagram cannot contain more than 250 elements.", 422)
 
