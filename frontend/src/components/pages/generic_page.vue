@@ -194,6 +194,7 @@
     <ColonyActivityDesigner
       v-if="colonyActivityDesignerOpen"
       :record="colonyActivityDesignerRecord"
+      :page-key="pageTitleKey"
       @close="closeColonyActivityDesigner"
     />
 
