@@ -266,7 +266,7 @@ async def save_colony_activity_diagram(
             raise HTTPException(status_code=403, detail="Delete access is required to remove diagram elements.")
 
         result = await service.save_diagram(
-            pb_id, diagram_sb_id, payload.elements
+            pb_id, diagram_sb_id, payload.elements, str(current_user.id)
         )
         await session.commit()
         return result
