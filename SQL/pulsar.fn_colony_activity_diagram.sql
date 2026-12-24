@@ -1091,7 +1091,7 @@ BEGIN
             v_xml_label := replace(v_xml_label, '''', '&apos;');
 
             v_svg := v_svg || format(
-                '<circle cx="1380" cy="%s" r="22" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2"/><text x="1010" y="%s" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#5b21b6">%s</text>',
+                '<circle cx="1380" cy="%s" r="22" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2"/><text x="1380" y="%s" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#5b21b6">%s</text>',
                 v_y + 22,
                 v_y + 26,
                 left(v_xml_label, 12)
