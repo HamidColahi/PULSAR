@@ -23,7 +23,7 @@ ALTER TABLE pulsar.t_cln_sprint_backlog
 COMMENT ON COLUMN pulsar.t_cln_sprint_backlog.c_sb_element_type IS
  'DIAGRAM root or INITIAL, FINAL, DATA_FLOW, USECASE_REFERENCE, DECISION_POINT, JUMP_CODE; NULL for ordinary SB items.';
 COMMENT ON COLUMN pulsar.t_cln_sprint_backlog.c_sb_ordering IS
- 'Positive, developer-defined unique execution order within c_pb_id; NULL for DIAGRAM root.';
+ 'Positive ordering value for SB records. For the DIAGRAM root the value is technical and does not participate in element execution ordering.';
 COMMENT ON COLUMN pulsar.t_cln_sprint_backlog.c_sb_inc_ext IS
  'Local INCLUDE/EXTEND reference kind; distinct from Colony Reaction Invitation/Request.';
 COMMENT ON COLUMN pulsar.t_cln_sprint_backlog.c_sb_inc_ext_usecase_id IS
@@ -32,6 +32,10 @@ COMMENT ON COLUMN pulsar.t_cln_sprint_backlog.c_sb_true_jump_code IS
  'Decision TRUE target JUMP_CODE in the same c_pb_id; FALSE continues to the next c_sb_ordering.';
 COMMENT ON COLUMN pulsar.t_cln_sprint_backlog.c_sb_jump_target_id IS
  'Target SB element in the same c_pb_id; any element, including an earlier element or FINAL.';
+
+-- Rebuild this check when the migration is re-applied so earlier root semantics are corrected.
+ALTER TABLE pulsar.t_cln_sprint_backlog
+ DROP CONSTRAINT IF EXISTS ck_t_sprint_backlog_activity_payload;
 
 DO $ddl$
 BEGIN
@@ -65,7 +69,7 @@ BEGIN
  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ck_t_sprint_backlog_activity_payload') THEN
   ALTER TABLE pulsar.t_cln_sprint_backlog ADD CONSTRAINT ck_t_sprint_backlog_activity_payload CHECK(
    c_sb_element_type IS NULL
-   OR (c_sb_element_type='DIAGRAM' AND c_sb_ordering IS NULL
+   OR (c_sb_element_type='DIAGRAM' AND c_sb_ordering>0
        AND c_sb_data_direction IS NULL AND c_sb_object_action_code IS NULL
        AND c_sb_source_destination_type IS NULL AND c_sb_actor_code IS NULL
        AND c_sb_class_code IS NULL AND c_sb_inc_ext IS NULL AND c_sb_inc_ext_usecase_id IS NULL
@@ -141,7 +145,8 @@ BEGIN
     AND NEW.c_sb_colony_event='Sprint Backlog'
     AND NEW.c_sb_colony_reaction='Create' THEN
   NEW.c_sb_element_type:='DIAGRAM';
-  NEW.c_sb_ordering:=NULL;
+  -- Keep the mandatory SB ordering value; the root is excluded from element-order indexes.
+  NEW.c_sb_ordering:=COALESCE(NEW.c_sb_ordering,nextval('pulsar.seq_pb_ordering'::regclass));
  END IF;
  RETURN NEW;
 END;
@@ -155,7 +160,8 @@ CREATE TRIGGER trg_colony_tag_activity_diagram_root
  EXECUTE FUNCTION pulsar.fn_colony_tag_activity_diagram_root();
 
 UPDATE pulsar.t_cln_sprint_backlog
- SET c_sb_element_type='DIAGRAM',c_sb_ordering=NULL
+ SET c_sb_element_type='DIAGRAM',
+     c_sb_ordering=COALESCE(c_sb_ordering,nextval('pulsar.seq_pb_ordering'::regclass))
  WHERE c_sb_colony_backlog='SB' AND c_sb_colony_inquiry='Activity Diagram'
    AND c_sb_colony_event='Sprint Backlog' AND c_sb_colony_reaction='Create'
    AND c_sb_element_type IS DISTINCT FROM 'DIAGRAM';
