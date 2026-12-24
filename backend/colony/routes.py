@@ -9,6 +9,7 @@
 # ===============================================
 
 import logging
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -22,6 +23,10 @@ from general.permissions.service import (
 )
 from general.user.schemas.user import UserProfileResponse
 from colony.api_registry import API_REGISTRY, validate_api_registry
+from colony.activity_designer_service import (
+    ColonyActivityDesignerError,
+    ColonyActivityDesignerService,
+)
 from colony.development_guidance_service import (
     ColonyDevelopmentGuidanceError,
     ColonyDevelopmentGuidanceService,
@@ -37,6 +42,11 @@ class ColonyOptionSelection(BaseModel):
     pb_id: int | None = Field(default=None, ge=1)
     sb_id: int | None = Field(default=None, ge=1)
     context_type: str = Field(default="PROJECT", max_length=20)
+    page_key: str = Field(min_length=1, max_length=128)
+
+
+class ColonyActivityDiagramSave(BaseModel):
+    elements: list[dict[str, Any]] = Field(default_factory=list, max_length=250)
     page_key: str = Field(min_length=1, max_length=128)
 
 
@@ -185,6 +195,96 @@ async def select_project_development_option(
         raise HTTPException(
             status_code=500,
             detail="The selected Colony action could not be completed.",
+        ) from exc
+
+
+
+async def _require_activity_designer_access(
+    session: AsyncSession,
+    current_user: UserProfileResponse,
+    page_key: str,
+) -> dict:
+    if not current_user.is_active:
+        raise HTTPException(status_code=403, detail="Your account is inactive.")
+    page_key = _validate_colony_page_key(page_key)
+    return await require_page_view_access(
+        session=session,
+        user_id=str(current_user.id),
+        page_key=page_key,
+    )
+
+
+@router.get(API_REGISTRY["COLONY_ACTIVITY_DIAGRAM_READ"].path)
+async def get_colony_activity_diagram(
+    pb_id: int = Query(ge=1),
+    diagram_sb_id: int = Query(ge=1),
+    page_key: str = Query(min_length=1, max_length=128),
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_async_session),
+):
+    """Read the Activity Diagram and its elements from the owning PB's SB rows."""
+    await _require_activity_designer_access(session, current_user, page_key)
+    service = ColonyActivityDesignerService(session)
+    try:
+        return await service.load_diagram(pb_id, diagram_sb_id)
+    except ColonyActivityDesignerError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+
+@router.put(API_REGISTRY["COLONY_ACTIVITY_DIAGRAM_SAVE"].path)
+async def save_colony_activity_diagram(
+    pb_id: int,
+    diagram_sb_id: int,
+    payload: ColonyActivityDiagramSave,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_async_session),
+):
+    """Atomically save the complete diagram snapshot into Sprint Backlog records."""
+    access = await _require_activity_designer_access(
+        session, current_user, payload.page_key
+    )
+    service = ColonyActivityDesignerService(session)
+    try:
+        current = await service.load_diagram(pb_id, diagram_sb_id)
+        current_ids = {
+            int(item["c_sb_id"]) for item in current["elements"]
+        }
+        submitted_ids = {
+            int(item["c_sb_id"])
+            for item in payload.elements
+            if item.get("c_sb_id") is not None
+        }
+        needs_insert = any(item.get("c_sb_id") is None for item in payload.elements)
+        needs_update = bool(submitted_ids)
+        needs_delete = bool(current_ids - submitted_ids)
+
+        if needs_insert and not access.get("c_page_insert"):
+            raise HTTPException(status_code=403, detail="Insert access is required to add diagram elements.")
+        if needs_update and not access.get("c_page_update"):
+            raise HTTPException(status_code=403, detail="Update access is required to edit diagram elements.")
+        if needs_delete and not access.get("c_page_delete"):
+            raise HTTPException(status_code=403, detail="Delete access is required to remove diagram elements.")
+
+        result = await service.save_diagram(
+            pb_id, diagram_sb_id, payload.elements
+        )
+        await session.commit()
+        return result
+    except HTTPException:
+        await session.rollback()
+        raise
+    except ColonyActivityDesignerError as exc:
+        await session.rollback()
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    except Exception as exc:
+        await session.rollback()
+        logger.exception(
+            "Activity Diagram save failed. pb_id=%s diagram_sb_id=%s user_id=%s",
+            pb_id, diagram_sb_id, current_user.id,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="The Activity Diagram could not be saved. No changes were committed.",
         ) from exc
 
 
