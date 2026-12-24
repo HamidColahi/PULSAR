@@ -992,13 +992,12 @@ BEGIN
         v_node_id := v_node->>'id';
         v_position := v_positions->v_node_id;
         v_y := (v_position->>'y')::integer;
-        v_label := COALESCE(v_node->>'label', '');
+        v_label := left(COALESCE(v_node->>'label', ''), 66);
         v_xml_label := replace(v_label, '&', '&amp;');
         v_xml_label := replace(v_xml_label, '<', '&lt;');
         v_xml_label := replace(v_xml_label, '>', '&gt;');
         v_xml_label := replace(v_xml_label, '"', '&quot;');
         v_xml_label := replace(v_xml_label, '''', '&apos;');
-        v_xml_label := left(v_xml_label, 66);
 
         CASE v_node->>'type'
             WHEN 'INITIAL' THEN
@@ -1015,6 +1014,12 @@ BEGIN
                 );
 
             WHEN 'DECISION_POINT' THEN
+                v_label := left(COALESCE(v_node->>'label', ''), 48);
+                v_xml_label := replace(v_label, '&', '&amp;');
+                v_xml_label := replace(v_xml_label, '<', '&lt;');
+                v_xml_label := replace(v_xml_label, '>', '&gt;');
+                v_xml_label := replace(v_xml_label, '"', '&quot;');
+                v_xml_label := replace(v_xml_label, '''', '&apos;');
                 v_svg := v_svg || format(
                     '<polygon points="610,%s 710,%s 610,%s 510,%s" fill="#fff7ed" stroke="#c2410c" stroke-width="2"/>',
                     v_y,
@@ -1025,11 +1030,11 @@ BEGIN
                 v_svg := v_svg || format(
                     '<text x="610" y="%s" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#9a3412">%s</text>',
                     v_y + 50,
-                    left(v_xml_label, 48)
+                    v_xml_label
                 );
 
             WHEN 'USECASE_REFERENCE' THEN
-                v_label := COALESCE(v_node->>'reference_type', 'USECASE') || ': ' || v_label;
+                v_label := left(COALESCE(v_node->>'reference_type', 'USECASE') || ': ' || COALESCE(v_node->>'label', ''), 62);
                 v_xml_label := replace(v_label, '&', '&amp;');
                 v_xml_label := replace(v_xml_label, '<', '&lt;');
                 v_xml_label := replace(v_xml_label, '>', '&gt;');
@@ -1039,7 +1044,7 @@ BEGIN
                     '<rect x="430" y="%s" width="360" height="70" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2"/><text x="610" y="%s" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#5b21b6">%s</text>',
                     v_y,
                     v_y + 39,
-                    left(v_xml_label, 62)
+                    v_xml_label
                 );
 
             WHEN 'ACTION' THEN
@@ -1098,7 +1103,7 @@ BEGIN
                 v_y,
                 v_x + 125,
                 v_y + 18,
-                left(v_xml_label, 38)
+                v_xml_label
             );
         END IF;
     END LOOP;
@@ -1115,7 +1120,7 @@ BEGIN
 
         IF v_position IS NOT NULL THEN
             v_y := (v_position->>'y')::integer;
-            v_label := COALESCE(v_node->>'label', '');
+            v_label := left(COALESCE(v_node->>'label', ''), 12);
             v_xml_label := replace(v_label, '&', '&amp;');
             v_xml_label := replace(v_xml_label, '<', '&lt;');
             v_xml_label := replace(v_xml_label, '>', '&gt;');
@@ -1126,7 +1131,7 @@ BEGIN
                 '<circle cx="1380" cy="%s" r="22" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2"/><text x="1380" y="%s" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#5b21b6">%s</text>',
                 v_y + 22,
                 v_y + 26,
-                left(v_xml_label, 12)
+                v_xml_label
             );
         END IF;
     END LOOP;
