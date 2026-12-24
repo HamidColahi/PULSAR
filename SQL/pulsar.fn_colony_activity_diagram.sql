@@ -322,6 +322,10 @@ BEGIN
                 'label', d.c_object_action_code,
                 'order', MIN(d.c_order),
                 'data_flow_count', COUNT(*),
+                'source_record_ids', jsonb_agg(
+                    d.c_activity_diagram_id
+                    ORDER BY d.c_order
+                ),
                 'object_action_code', d.c_object_action_code
             ),
             MIN(d.c_order),
