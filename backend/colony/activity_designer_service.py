@@ -490,7 +490,6 @@ class ColonyActivityDesignerService:
                         "title": item["title"],
                         "description": item["description"],
                         "ordering": item["ordering"],
-                        "element_type": item["element_type"],
                         "data_direction": item["data_direction"],
                         "object_action_code": item["object_action_code"],
                         "source_destination_type": item["source_destination_type"],
