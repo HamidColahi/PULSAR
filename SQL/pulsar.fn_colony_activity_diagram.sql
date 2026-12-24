@@ -1006,6 +1006,12 @@ BEGIN
                     v_y + 39,
                     left(v_xml_label, 62)
                 );
+
+            WHEN 'JUMP_CONNECTOR' THEN
+                NULL;
+
+            ELSE
+                NULL;
         END CASE;
 
         IF v_node->>'type' IN ('INITIAL', 'FINAL') THEN
