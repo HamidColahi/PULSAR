@@ -765,7 +765,8 @@ BEGIN
     LOOP
         v_jump_index := v_jump_index + 1;
         v_node_id := v_node->>'id';
-        v_y := 80 + ((v_jump_index - 1) * 105);
+        v_position := v_positions->v_node_id;
+        v_y := (v_position->>'y')::integer;
 
         v_positions := jsonb_set(
             v_positions,
