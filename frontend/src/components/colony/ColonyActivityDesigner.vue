@@ -381,17 +381,20 @@ function moveSelected(direction) {
 }
 
 function removeSelected() {
-  if (!selectedElement.value) return
-  const removedId = selectedClientId.value
+  const removed = selectedElement.value
+  if (!removed) return
+  const removedClientId = removed.client_id
+  const removedRecordId = removed.c_sb_id
   elements.value = sortedElements.value
-    .filter(item => item.client_id !== removedId)
-    .map((row, index) => ({ ...row, c_sb_ordering: index + 1 }))
-    .map(row => row.c_sb_jump_target_id === elements.value.find(item => item.client_id === removedId)?.c_sb_id
-      ? { ...row, c_sb_jump_target_id: null, jump_target_client_id: '' }
-      : row)
-  selectedClientId.value = sortedElements.value[0]?.client_id === removedId
-    ? elements.value[0]?.client_id || null
-    : elements.value.find(item => item.client_id !== removedId)?.client_id || null
+    .filter(item => item.client_id !== removedClientId)
+    .map((row, index) => ({
+      ...row,
+      c_sb_ordering: index + 1,
+      ...(row.jump_target_client_id === removedClientId || (removedRecordId && row.c_sb_jump_target_id === removedRecordId)
+        ? { c_sb_jump_target_id: null, jump_target_client_id: '' }
+        : {})
+    }))
+  selectedClientId.value = elements.value[0]?.client_id || null
   dirty.value = true
 }
 
