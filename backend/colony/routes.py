@@ -250,7 +250,7 @@ async def save_colony_activity_diagram(
             int(item["c_sb_id"]) for item in current["elements"]
         }
         submitted_ids = {
-            int(item["c_sb_id"])
+            item["c_sb_id"]
             for item in payload.elements
             if item.get("c_sb_id") is not None
         }
