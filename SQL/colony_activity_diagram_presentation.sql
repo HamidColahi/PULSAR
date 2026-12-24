@@ -273,6 +273,80 @@ BEGIN
         is_active = EXCLUDED.is_active,
         updated_at = CURRENT_TIMESTAMP;
 
+    INSERT INTO pulsar.translation_dictionary
+        (item_code, language_code, translated_text)
+    SELECT
+        source.item_code,
+        source.language_code,
+        source.translated_text
+    FROM (
+        VALUES
+            ('pulsar.colony.activity_diagram.header', 'en', 'Colony Activity Diagram'),
+            ('pulsar.colony.activity_diagram.header', 'fa', 'نمودار فعالیت Colony'),
+            ('pulsar.colony.activity_diagram.badge.status', 'en', 'Report'),
+            ('pulsar.colony.activity_diagram.badge.status', 'fa', 'گزارش'),
+            ('pulsar.colony.activity_diagram.badge.diagnostics.status', 'en', 'Validation'),
+            ('pulsar.colony.activity_diagram.badge.diagnostics.status', 'fa', 'اعتبارسنجی'),
+            ('pulsar.colony.activity_diagram.section.usecase', 'en', 'Use Case Context'),
+            ('pulsar.colony.activity_diagram.section.usecase', 'fa', 'اطلاعات Use Case'),
+            ('pulsar.colony.activity_diagram.section.diagram', 'en', 'Activity Diagram'),
+            ('pulsar.colony.activity_diagram.section.diagram', 'fa', 'نمودار فعالیت'),
+            ('pulsar.colony.activity_diagram.section.elements', 'en', 'Diagram Elements'),
+            ('pulsar.colony.activity_diagram.section.elements', 'fa', 'عناصر نمودار'),
+            ('pulsar.colony.activity_diagram.section.connections', 'en', 'Diagram Connections'),
+            ('pulsar.colony.activity_diagram.section.connections', 'fa', 'ارتباطات نمودار'),
+            ('pulsar.colony.activity_diagram.section.validation', 'en', 'Diagram Validation'),
+            ('pulsar.colony.activity_diagram.section.validation', 'fa', 'اعتبارسنجی نمودار'),
+            ('pulsar.colony.activity_diagram.section.errors', 'en', 'Validation Errors'),
+            ('pulsar.colony.activity_diagram.section.errors', 'fa', 'خطاهای اعتبارسنجی'),
+            ('pulsar.colony.activity_diagram.section.warnings', 'en', 'Validation Warnings'),
+            ('pulsar.colony.activity_diagram.section.warnings', 'fa', 'هشدارهای اعتبارسنجی'),
+            ('pulsar.colony.activity_diagram.field.c_project_name', 'en', 'Project'),
+            ('pulsar.colony.activity_diagram.field.c_project_name', 'fa', 'پروژه'),
+            ('pulsar.colony.activity_diagram.field.c_pb_code', 'en', 'Product Backlog'),
+            ('pulsar.colony.activity_diagram.field.c_pb_code', 'fa', 'کد Product Backlog'),
+            ('pulsar.colony.activity_diagram.field.c_sb_code', 'en', 'Sprint Backlog'),
+            ('pulsar.colony.activity_diagram.field.c_sb_code', 'fa', 'کد Sprint Backlog'),
+            ('pulsar.colony.activity_diagram.field.c_title', 'en', 'Use Case'),
+            ('pulsar.colony.activity_diagram.field.c_title', 'fa', 'عنوان Use Case'),
+            ('pulsar.colony.activity_diagram.field.c_component_name', 'en', 'Component'),
+            ('pulsar.colony.activity_diagram.field.c_component_name', 'fa', 'کامپوننت'),
+            ('pulsar.colony.activity_diagram.field.c_status', 'en', 'Use Case Status'),
+            ('pulsar.colony.activity_diagram.field.c_status', 'fa', 'وضعیت Use Case'),
+            ('pulsar.colony.activity_diagram.field.svg_markup', 'en', 'Colony Activity Diagram'),
+            ('pulsar.colony.activity_diagram.field.svg_markup', 'fa', 'نمودار فعالیت Colony'),
+            ('pulsar.colony.activity_diagram.field.type', 'en', 'Element Type'),
+            ('pulsar.colony.activity_diagram.field.type', 'fa', 'نوع عنصر'),
+            ('pulsar.colony.activity_diagram.field.label', 'en', 'Label'),
+            ('pulsar.colony.activity_diagram.field.label', 'fa', 'عنوان'),
+            ('pulsar.colony.activity_diagram.field.order', 'en', 'Order'),
+            ('pulsar.colony.activity_diagram.field.order', 'fa', 'ترتیب'),
+            ('pulsar.colony.activity_diagram.field.data_flow_count', 'en', 'Data Flows'),
+            ('pulsar.colony.activity_diagram.field.data_flow_count', 'fa', 'جریان‌های داده'),
+            ('pulsar.colony.activity_diagram.field.id', 'en', 'Node ID'),
+            ('pulsar.colony.activity_diagram.field.id', 'fa', 'شناسه گره'),
+            ('pulsar.colony.activity_diagram.field.source', 'en', 'Source'),
+            ('pulsar.colony.activity_diagram.field.source', 'fa', 'مبدأ'),
+            ('pulsar.colony.activity_diagram.field.target', 'en', 'Target'),
+            ('pulsar.colony.activity_diagram.field.target', 'fa', 'مقصد'),
+            ('pulsar.colony.activity_diagram.field.status', 'en', 'Validation Status'),
+            ('pulsar.colony.activity_diagram.field.status', 'fa', 'وضعیت اعتبارسنجی'),
+            ('pulsar.colony.activity_diagram.field.initial_count', 'en', 'Initial Nodes'),
+            ('pulsar.colony.activity_diagram.field.initial_count', 'fa', 'تعداد گره‌های آغاز'),
+            ('pulsar.colony.activity_diagram.field.final_count', 'en', 'Final Nodes'),
+            ('pulsar.colony.activity_diagram.field.final_count', 'fa', 'تعداد گره‌های پایان'),
+            ('pulsar.colony.activity_diagram.field.error_count', 'en', 'Errors'),
+            ('pulsar.colony.activity_diagram.field.error_count', 'fa', 'تعداد خطاها'),
+            ('pulsar.colony.activity_diagram.field.warning_count', 'en', 'Warnings'),
+            ('pulsar.colony.activity_diagram.field.warning_count', 'fa', 'تعداد هشدارها')
+    ) AS source(item_code, language_code, translated_text)
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM pulsar.translation_dictionary AS existing
+        WHERE existing.item_code = source.item_code
+          AND existing.language_code = source.language_code
+    );
+
 END;
 $setup$;
 
