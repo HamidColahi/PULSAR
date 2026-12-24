@@ -146,16 +146,28 @@
                     <select v-model="selectedElement.c_sb_data_direction" class="designer-input"><option value="INBOUND">INBOUND</option><option value="OUTBOUND">OUTBOUND</option></select>
                   </label>
                   <label class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Object Action Code</span>
-                    <input v-model="selectedElement.c_sb_object_action_code" class="designer-input" placeholder="Object Action code" />
+                    <select v-model="selectedElement.c_sb_object_action_code" class="designer-input">
+                      <option value="">Select existing Object Action</option>
+                      <option v-for="option in references.object_actions" :key="option.code" :value="option.code">{{ option.code }} · {{ option.title }}</option>
+                      <option v-if="selectedElement.c_sb_object_action_code && !references.object_actions.some(option => option.code === selectedElement.c_sb_object_action_code)" :value="selectedElement.c_sb_object_action_code">{{ selectedElement.c_sb_object_action_code }} · Existing reference</option>
+                    </select>
                   </label>
                   <label class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Source / Destination Type</span>
                     <select v-model="selectedElement.c_sb_source_destination_type" class="designer-input"><option value="ACTOR">ACTOR</option><option value="CLASS">CLASS</option></select>
                   </label>
                   <label v-if="selectedElement.c_sb_source_destination_type === 'ACTOR'" class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Actor Code</span>
-                    <input v-model="selectedElement.c_sb_actor_code" class="designer-input" placeholder="Existing Actor code from PB" />
+                    <select v-model="selectedElement.c_sb_actor_code" class="designer-input">
+                      <option value="">Select Actor from Product Backlog</option>
+                      <option v-for="option in references.actors" :key="option.code" :value="option.code">{{ option.code }} · {{ option.title }}</option>
+                      <option v-if="selectedElement.c_sb_actor_code && !references.actors.some(option => option.code === selectedElement.c_sb_actor_code)" :value="selectedElement.c_sb_actor_code">{{ selectedElement.c_sb_actor_code }} · Existing reference</option>
+                    </select>
                   </label>
                   <label v-else class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Class Code</span>
-                    <input v-model="selectedElement.c_sb_class_code" class="designer-input" placeholder="Existing Class code from PB" />
+                    <select v-model="selectedElement.c_sb_class_code" class="designer-input">
+                      <option value="">Select Class from Product Backlog</option>
+                      <option v-for="option in references.classes" :key="option.code" :value="option.code">{{ option.code }} · {{ option.title }}</option>
+                      <option v-if="selectedElement.c_sb_class_code && !references.classes.some(option => option.code === selectedElement.c_sb_class_code)" :value="selectedElement.c_sb_class_code">{{ selectedElement.c_sb_class_code }} · Existing reference</option>
+                    </select>
                   </label>
                   <p class="text-[10px] leading-5 text-muted">Select an existing Actor or Class defined through Product Backlog. This field stores its code; it does not create a PB object.</p>
                 </template>
@@ -165,7 +177,11 @@
                     <select v-model="selectedElement.c_sb_inc_ext" class="designer-input"><option value="INCLUDE">INCLUDE</option><option value="EXTEND">EXTEND</option></select>
                   </label>
                   <label class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Existing Use Case UUID</span>
-                    <input v-model="selectedElement.c_sb_inc_ext_usecase_id" class="designer-input" placeholder="UUID from t_cln_usecase" />
+                    <select v-model="selectedElement.c_sb_inc_ext_usecase_id" class="designer-input">
+                      <option value="">Select existing Use Case</option>
+                      <option v-for="option in references.usecases" :key="option.id" :value="option.id">{{ option.code }} · {{ option.title }}</option>
+                      <option v-if="selectedElement.c_sb_inc_ext_usecase_id && !references.usecases.some(option => option.id === selectedElement.c_sb_inc_ext_usecase_id)" :value="selectedElement.c_sb_inc_ext_usecase_id">{{ selectedElement.c_sb_inc_ext_usecase_id }} · Existing reference</option>
+                    </select>
                   </label>
                   <p class="text-[10px] leading-5 text-muted">This is an explicit Include/Extend reference. It is separate from Table 1 Invitation/Request reactions, which create Use Case records in PB.</p>
                 </template>
@@ -248,6 +264,7 @@ const tools = [
 ]
 
 const elements = ref([])
+const references = ref({ actors: [], classes: [], object_actions: [], usecases: [] })
 const selectedClientId = ref(null)
 const loading = ref(false)
 const saving = ref(false)
@@ -312,6 +329,8 @@ async function loadDiagram() {
       `/colony/activity-diagrams/${encodeURIComponent(props.record.c_pb_id)}/${encodeURIComponent(props.record.c_sb_id)}`,
       { params: { page_key: props.pageKey } }
     )
+    references.value = response.data?.reference_options || { actors: [], classes: [], object_actions: [], usecases: [] }
+    references.value = response.data?.reference_options || references.value
     const rows = (response.data?.elements || []).map(normalizeElement)
     const ids = new Set(rows.map(item => item.client_id))
     for (const item of rows) {
