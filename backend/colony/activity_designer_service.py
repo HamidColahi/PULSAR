@@ -188,6 +188,7 @@ class ColonyActivityDesignerService:
         if finals != 1:
             errors.append("The diagram must contain exactly one FINAL element.")
 
+        element_ids = {item.get("c_sb_id") for item in elements if item.get("c_sb_id") is not None}
         jump_codes = {
             str(item.get("c_sb_jump_code")).strip()
             for item in elements
@@ -202,7 +203,8 @@ class ColonyActivityDesignerService:
                         f"Decision point {item.get('c_sb_code')} must reference an existing true-branch JUMP_CODE."
                     )
             if item.get("c_sb_element_type") == "JUMP_CODE":
-                if not item.get("c_sb_jump_target_id"):
+                target_id = item.get("c_sb_jump_target_id")
+                if target_id not in element_ids:
                     errors.append(
                         f"Jump {item.get('c_sb_jump_code')} must target an element in this diagram."
                     )
