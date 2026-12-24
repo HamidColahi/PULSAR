@@ -172,6 +172,7 @@
               :can-bulk-delete="canBulkDelete && props.c_page_delete && !reportGeneratorEnabled"
               :scope-params="gridScopeParams"
               @row-selected="handleRowSelected"
+              @open-activity-designer="openColonyActivityDesigner"
               @bulk-deleted="handleBulkDeleted"
               @auto-retrieve-ready="handleAutoRetrieveReady"
               @update:auto-retrieve="handleAutoRetrieveChange"
@@ -189,6 +190,12 @@
         </div>
       </template>
     </div>
+
+    <ColonyActivityDesigner
+      v-if="colonyActivityDesignerOpen"
+      :record="colonyActivityDesignerRecord"
+      @close="closeColonyActivityDesigner"
+    />
 
     <FunctionOnboardingDialog
       :open="functionOnboardingOpen"
@@ -384,6 +391,7 @@ import ContextPanel from '@/components/panels/context_panel.vue'
 import FunctionResultViewer from '@/components/common/function_result_viewer.vue'
 import ReportGenerator from '@/components/reporting/ReportGenerator.vue'
 import FunctionOnboardingDialog from '@/components/functions/FunctionOnboardingDialog.vue'
+import ColonyActivityDesigner from '@/components/colony/ColonyActivityDesigner.vue'
 
 import {
   useTranslation
@@ -422,6 +430,24 @@ import {
 } from '@/composables/usePanelFunction.js'
 
 const showPanelFunctionDialog = ref(false)
+const colonyActivityDesignerOpen = ref(false)
+const colonyActivityDesignerRecord = ref(null)
+
+function openColonyActivityDesigner(record) {
+  if (
+    String(record?.c_sb_element_type || '').toUpperCase() !== 'DIAGRAM' ||
+    !Number.isInteger(Number(record?.c_pb_id)) ||
+    Number(record.c_pb_id) < 1
+  ) return
+
+  colonyActivityDesignerRecord.value = { ...record }
+  colonyActivityDesignerOpen.value = true
+}
+
+function closeColonyActivityDesigner() {
+  colonyActivityDesignerOpen.value = false
+  colonyActivityDesignerRecord.value = null
+}
 
 const props = defineProps({
   c_page_view: { type: Boolean, default: true },
