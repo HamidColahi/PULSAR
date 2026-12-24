@@ -465,7 +465,8 @@ BEGIN
             v_from_node := v_execution_nodes->v_index;
             v_to_node := v_execution_nodes->(v_index + 1);
 
-            IF v_from_node->>'type' <> 'JUMP_CONNECTOR' THEN
+            IF v_from_node->>'type' NOT IN ('JUMP_CONNECTOR', 'FINAL')
+               AND v_to_node->>'type' <> 'INITIAL' THEN
                 v_edge_type := CASE
                     WHEN v_from_node->>'type' = 'DECISION_POINT'
                         THEN 'DECISION_FALSE'
@@ -845,7 +846,8 @@ BEGIN
             v_from_node := v_execution_nodes->v_index;
             v_to_node := v_execution_nodes->(v_index + 1);
 
-            IF v_from_node->>'type' = 'JUMP_CONNECTOR' THEN
+            IF v_from_node->>'type' IN ('JUMP_CONNECTOR', 'FINAL')
+               OR v_to_node->>'type' = 'INITIAL' THEN
                 CONTINUE;
             END IF;
 
