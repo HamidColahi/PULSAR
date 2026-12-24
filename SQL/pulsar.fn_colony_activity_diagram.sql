@@ -700,7 +700,7 @@ BEGIN
         v_positions := jsonb_set(
             v_positions,
             ARRAY[v_node_id],
-            jsonb_build_object('x', 960, 'y', v_y, 'width', 100),
+            jsonb_build_object('x', 1330, 'y', v_y, 'width', 100),
             true
         );
     END LOOP;
@@ -762,13 +762,13 @@ BEGIN
     );
 
     v_svg := format(
-        '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="%s" viewBox="0 0 1280 %s" role="img" aria-label="Colony Activity Diagram" style="width:100%%;height:auto;max-height:900px">',
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="%s" viewBox="0 0 1500 %s" role="img" aria-label="Colony Activity Diagram" style="width:100%%;height:auto;max-height:900px">',
         v_svg_height,
         v_svg_height
     );
     v_svg := v_svg || '<title>Colony Activity Diagram</title><desc>Sequential Use Case behaviour with decisions, jumps, Include/Extend calls, and directional Object Flows.</desc>';
     v_svg := v_svg || '<defs><marker id="colony-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#64748b"/></marker></defs>';
-    v_svg := v_svg || '<rect x="0" y="0" width="1280" height="' || v_svg_height::text || '" rx="12" fill="#ffffff"/>';
+    v_svg := v_svg || '<rect x="0" y="0" width="1500" height="' || v_svg_height::text || '" rx="12" fill="#ffffff"/>';
 
     /* Draw ordinary sequential and FALSE edges behind the nodes. */
     IF v_execution_count > 1 THEN
@@ -807,7 +807,7 @@ BEGIN
                 END;
 
                 v_svg := v_svg || format(
-                    '<path d="M%s %s C850 %s 900 %s 988 %s" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#colony-arrow)"/>',
+                    '<path d="M%s %s C1000 %s 1200 %s 1358 %s" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#colony-arrow)"/>',
                     v_source_x,
                     CASE
                         WHEN v_from_node->>'type' = 'DECISION_POINT' THEN v_y + 45
@@ -853,7 +853,7 @@ BEGIN
             v_target_y := (v_position->>'y')::integer + 22;
 
             v_svg := v_svg || format(
-                '<path d="M710 %s C800 %s 850 %s 988 %s" fill="none" stroke="#d97706" stroke-width="2" marker-end="url(#colony-arrow)"/>',
+                '<path d="M710 %s C1000 %s 1200 %s 1358 %s" fill="none" stroke="#d97706" stroke-width="2" marker-end="url(#colony-arrow)"/>',
                 v_y, v_y, v_target_y, v_target_y
             );
             v_svg := v_svg || format(
@@ -890,13 +890,13 @@ BEGIN
                     WHEN 'JUMP_CONNECTOR' THEN
                         v_target_y := (v_position->>'y')::integer + 22;
                         v_svg := v_svg || format(
-                            '<path d="M1032 %s C1110 %s 1110 %s 1032 %s" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#colony-arrow)"/>',
+                            '<path d="M1402 %s C1460 %s 1460 %s 1358 %s" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#colony-arrow)"/>',
                             v_y, v_y, v_target_y, v_target_y
                         );
                     WHEN 'INITIAL' THEN
                         v_target_y := (v_position->>'y')::integer + 18;
                         v_svg := v_svg || format(
-                            '<path d="M988 %s C850 %s 800 %s 628 %s" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#colony-arrow)"/>',
+                            '<path d="M1358 %s C1150 %s 1000 %s 628 %s" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#colony-arrow)"/>',
                             v_y, v_y, v_target_y, v_target_y
                         );
                     WHEN 'FINAL' THEN
@@ -908,13 +908,13 @@ BEGIN
                     WHEN 'DECISION_POINT' THEN
                         v_target_y := (v_position->>'y')::integer + 45;
                         v_svg := v_svg || format(
-                            '<path d="M988 %s C850 %s 820 %s 710 %s" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#colony-arrow)"/>',
+                            '<path d="M1358 %s C1150 %s 1050 %s 710 %s" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#colony-arrow)"/>',
                             v_y, v_y, v_target_y, v_target_y
                         );
                     ELSE
                         v_target_y := (v_position->>'y')::integer + 35;
                         v_svg := v_svg || format(
-                            '<path d="M988 %s C885 %s 880 %s 790 %s" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#colony-arrow)"/>',
+                            '<path d="M1358 %s C1150 %s 1000 %s 790 %s" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#colony-arrow)"/>',
                             v_y, v_y, v_target_y, v_target_y
                         );
                 END CASE;
@@ -1091,7 +1091,7 @@ BEGIN
             v_xml_label := replace(v_xml_label, '''', '&apos;');
 
             v_svg := v_svg || format(
-                '<circle cx="1010" cy="%s" r="22" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2"/><text x="1010" y="%s" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#5b21b6">%s</text>',
+                '<circle cx="1380" cy="%s" r="22" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2"/><text x="1010" y="%s" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#5b21b6">%s</text>',
                 v_y + 22,
                 v_y + 26,
                 left(v_xml_label, 12)
@@ -1099,7 +1099,7 @@ BEGIN
         END IF;
     END LOOP;
 
-    v_svg := v_svg || '<g font-family="Arial,sans-serif" font-size="11" fill="#475569"><text x="35" y="28">INBOUND Object Flow</text><text x="925" y="28">OUTBOUND / Jump</text></g>';
+    v_svg := v_svg || '<g font-family="Arial,sans-serif" font-size="11" fill="#475569"><text x="35" y="28">INBOUND Object Flow</text><text x="925" y="28">OUTBOUND Object Flow</text><text x="1320" y="28">Jump Codes</text></g>';
     v_svg := v_svg || '</svg>';
 
     v_error_count := jsonb_array_length(v_errors);
@@ -1123,7 +1123,7 @@ BEGIN
             'nodes', v_nodes,
             'edges', v_edges,
             'layout', jsonb_build_object(
-                'width', 1280,
+                'width', 1500,
                 'height', v_svg_height,
                 'orientation', 'TOP_TO_BOTTOM',
                 'positions', v_positions
