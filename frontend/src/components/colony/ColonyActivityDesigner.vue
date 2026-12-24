@@ -32,7 +32,7 @@
                 Colony Activity Designer
               </h2>
               <p class="truncate text-[11px] text-muted">
-                {{ record?.c_sb_title || 'Activity Diagram' }}
+                {{ props.record?.c_sb_title || 'Activity Diagram' }}
               </p>
             </div>
           </div>
@@ -50,9 +50,9 @@
         </header>
 
         <div class="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 border-b border-border bg-panel px-4 py-2 text-[11px] text-muted">
-          <span><strong class="font-semibold text-label">Product Backlog:</strong> {{ record?.c_pb_id }}</span>
-          <span><strong class="font-semibold text-label">Diagram SB ID:</strong> {{ record?.c_sb_id }}</span>
-          <span><strong class="font-semibold text-label">Code:</strong> {{ record?.c_sb_code }}</span>
+          <span><strong class="font-semibold text-label">Product Backlog:</strong> {{ props.record?.c_pb_id }}</span>
+          <span><strong class="font-semibold text-label">Diagram SB ID:</strong> {{ props.record?.c_sb_id }}</span>
+          <span><strong class="font-semibold text-label">Code:</strong> {{ props.record?.c_sb_code }}</span>
         </div>
 
         <main class="flex min-h-0 flex-1 flex-col bg-slate-50/70 p-3 dark:bg-slate-950/30">
@@ -72,7 +72,7 @@
                 The graphical canvas and SB-backed element editing will be implemented in the next step.
               </p>
               <p class="mt-3 text-[11px] text-muted">
-                Source of truth: pulsar.t_cln_sprint_backlog · Scope: c_pb_id = {{ record?.c_pb_id }}
+                Source of truth: pulsar.t_cln_sprint_backlog · Scope: c_pb_id = {{ props.record?.c_pb_id }}
               </p>
             </div>
           </div>
