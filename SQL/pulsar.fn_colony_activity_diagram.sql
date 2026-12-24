@@ -355,6 +355,38 @@ BEGIN
     ) AS q;
 
     v_execution_count := jsonb_array_length(v_execution_nodes);
+
+    IF EXISTS (
+        SELECT 1
+        FROM (
+            SELECT
+                d.c_object_action_code,
+                MIN(d.c_order) AS first_order,
+                MAX(d.c_order) AS last_order
+            FROM pulsar.t_cln_activiy_diagram AS d
+            WHERE d.c_usecase_id = p_c_usecase_id
+              AND d.c_element_type = 'DATA_FLOW'
+            GROUP BY d.c_object_action_code
+            HAVING COUNT(*) > 1
+        ) AS grouped_action
+        INNER JOIN pulsar.t_cln_activiy_diagram AS intervening
+            ON intervening.c_usecase_id = p_c_usecase_id
+           AND intervening.c_order > grouped_action.first_order
+           AND intervening.c_order < grouped_action.last_order
+           AND (
+                intervening.c_element_type <> 'DATA_FLOW'
+                OR intervening.c_object_action_code
+                    IS DISTINCT FROM grouped_action.c_object_action_code
+           )
+    ) THEN
+        v_warnings := v_warnings || jsonb_build_array(
+            jsonb_build_object(
+                'code', 'OBJECT_ACTION_FLOWS_NOT_CONTIGUOUS',
+                'message', 'Rows for the same Object Action are separated by another Activity Diagram element. The report groups them into one Action node at the first c_order; review the intended execution ordering.'
+            )
+        );
+    END IF;
+
     v_nodes := v_execution_nodes;
 
     /*
