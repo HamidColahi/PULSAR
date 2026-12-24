@@ -76,7 +76,11 @@ BEGIN
         return_type = EXCLUDED.return_type,
         state = 'ACTIVE',
         is_active = TRUE,
-        version = pulsar.t_function_definition.version + 1,
+        version = CASE
+            WHEN pulsar.t_function_definition.source_code IS DISTINCT FROM EXCLUDED.source_code
+                THEN pulsar.t_function_definition.version + 1
+            ELSE pulsar.t_function_definition.version
+        END,
         updated_by = CURRENT_USER,
         updated_at = CURRENT_TIMESTAMP;
 
