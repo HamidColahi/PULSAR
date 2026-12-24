@@ -40,6 +40,20 @@ _ENDPOINTS = (
         handler_name="select_project_development_option",
         description="Revalidate and atomically execute one or more explicitly selected, compatibility-validated Colony guidance actions.",
     ),
+    APIEndpointDefinition(
+        api_code="COLONY_ACTIVITY_DIAGRAM_READ",
+        http_method="GET",
+        path="/colony/activity-diagrams/{pb_id}/{diagram_sb_id}",
+        handler_name="get_colony_activity_diagram",
+        description="Read an Activity Diagram from Sprint Backlog rows scoped by its Product Backlog identifier.",
+    ),
+    APIEndpointDefinition(
+        api_code="COLONY_ACTIVITY_DIAGRAM_SAVE",
+        http_method="PUT",
+        path="/colony/activity-diagrams/{pb_id}/{diagram_sb_id}",
+        handler_name="save_colony_activity_diagram",
+        description="Atomically save Activity Diagram elements as Sprint Backlog records.",
+    ),
 )
 
 
