@@ -237,6 +237,10 @@ class ColonyActivityDesignerService:
             raise ColonyActivityDesignerError("Diagram execution ordering values must be unique.", 422)
         if sorted(orderings) != list(range(1, len(elements) + 1)):
             raise ColonyActivityDesignerError("Execution ordering must be continuous, starting at 1.", 422)
+        if sum(item["element_type"] == "INITIAL" for item in elements) > 1:
+            raise ColonyActivityDesignerError("An Activity Diagram can contain only one INITIAL element.", 422)
+        if sum(item["element_type"] == "FINAL" for item in elements) > 1:
+            raise ColonyActivityDesignerError("An Activity Diagram can contain only one FINAL element.", 422)
 
         existing_result = await self.session.execute(
             text(
@@ -344,7 +348,6 @@ class ColonyActivityDesignerService:
                         "description": item["description"],
                         "pb_id": pb_id,
                         "ordering": item["ordering"],
-                        "element_type": item["element_type"],
                         "data_direction": item["data_direction"],
                         "object_action_code": item["object_action_code"],
                         "source_destination_type": item["source_destination_type"],
