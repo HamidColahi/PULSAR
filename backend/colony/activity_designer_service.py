@@ -1,0 +1,477 @@
+"""
+File: backend/colony/activity_designer_service.py
+Description: SB-backed Colony Activity Diagram read, save, and validation service.
+Author: MHKolahi@gmail.com
+In collaboration with GPT4 Chat Assistant: Bahram
+"""
+
+from __future__ import annotations
+
+from typing import Any
+from uuid import UUID, uuid4
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+
+ELEMENT_TYPES = {
+    "INITIAL",
+    "FINAL",
+    "DATA_FLOW",
+    "USECASE_REFERENCE",
+    "DECISION_POINT",
+    "JUMP_CODE",
+}
+
+
+class ColonyActivityDesignerError(Exception):
+    def __init__(self, message: str, status_code: int = 400):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
+class ColonyActivityDesignerService:
+    """Persist diagram elements as ordinary Sprint Backlog records."""
+
+    def __init__(self, session: AsyncSession):
+        self.session = session
+
+    async def _load_root(self, pb_id: int, diagram_sb_id: int) -> dict[str, Any]:
+        result = await self.session.execute(
+            text(
+                """
+                SELECT c_sb_id, c_pb_id, c_sb_code, c_sb_title, c_sb_description,
+                       c_sb_ordering, c_sb_status, c_sb_is_active
+                FROM pulsar.t_cln_sprint_backlog
+                WHERE c_sb_id = :diagram_sb_id
+                  AND c_pb_id = :pb_id
+                  AND c_sb_element_type = 'DIAGRAM'
+                  AND c_sb_is_active IS TRUE
+                """
+            ),
+            {"pb_id": pb_id, "diagram_sb_id": diagram_sb_id},
+        )
+        root = result.mappings().first()
+        if root is None:
+            raise ColonyActivityDesignerError(
+                "The Activity Diagram root was not found in this Product Backlog.",
+                404,
+            )
+        return dict(root)
+
+    async def load_diagram(self, pb_id: int, diagram_sb_id: int) -> dict[str, Any]:
+        root = await self._load_root(pb_id, diagram_sb_id)
+        result = await self.session.execute(
+            text(
+                """
+                SELECT
+                    c_sb_id, c_sb_code, c_sb_title, c_sb_description,
+                    c_sb_type, c_sb_ordering, c_sb_status,
+                    c_sb_element_type, c_sb_data_direction,
+                    c_sb_object_action_code, c_sb_source_destination_type,
+                    c_sb_actor_code, c_sb_class_code, c_sb_inc_ext,
+                    c_sb_inc_ext_usecase_id, c_sb_condition_type,
+                    c_sb_condition, c_sb_true_jump_code, c_sb_jump_code,
+                    c_sb_jump_target_id
+                FROM pulsar.t_cln_sprint_backlog
+                WHERE c_pb_id = :pb_id
+                  AND c_sb_is_active IS TRUE
+                  AND c_sb_element_type IN (
+                      'INITIAL', 'FINAL', 'DATA_FLOW',
+                      'USECASE_REFERENCE', 'DECISION_POINT', 'JUMP_CODE'
+                  )
+                ORDER BY c_sb_ordering, c_sb_id
+                """
+            ),
+            {"pb_id": pb_id},
+        )
+        elements = [dict(row) for row in result.mappings().all()]
+        return {
+            "diagram": root,
+            "elements": elements,
+            "validation": self._validate_elements(elements),
+        }
+
+    @staticmethod
+    def _validate_elements(elements: list[dict[str, Any]]) -> dict[str, Any]:
+        errors: list[str] = []
+        initials = sum(item.get("c_sb_element_type") == "INITIAL" for item in elements)
+        finals = sum(item.get("c_sb_element_type") == "FINAL" for item in elements)
+        if initials != 1:
+            errors.append("The diagram must contain exactly one INITIAL element.")
+        if finals != 1:
+            errors.append("The diagram must contain exactly one FINAL element.")
+
+        jump_codes = {
+            str(item.get("c_sb_jump_code")).strip()
+            for item in elements
+            if item.get("c_sb_element_type") == "JUMP_CODE"
+            and item.get("c_sb_jump_code")
+        }
+        for item in elements:
+            if item.get("c_sb_element_type") == "DECISION_POINT":
+                code = str(item.get("c_sb_true_jump_code") or "").strip()
+                if not code or code not in jump_codes:
+                    errors.append(
+                        f"Decision point {item.get('c_sb_code')} must reference an existing true-branch JUMP_CODE."
+                    )
+            if item.get("c_sb_element_type") == "JUMP_CODE":
+                if not item.get("c_sb_jump_target_id"):
+                    errors.append(
+                        f"Jump {item.get('c_sb_jump_code')} must target an element in this diagram."
+                    )
+        return {
+            "is_valid": not errors,
+            "errors": errors,
+            "initial_count": initials,
+            "final_count": finals,
+            "element_count": len(elements),
+        }
+
+    @staticmethod
+    def _normalize_element(raw: dict[str, Any], index: int) -> dict[str, Any]:
+        if not isinstance(raw, dict):
+            raise ColonyActivityDesignerError("Every diagram element must be an object.", 422)
+
+        element_type = str(raw.get("c_sb_element_type") or "").strip().upper()
+        if element_type not in ELEMENT_TYPES:
+            raise ColonyActivityDesignerError(
+                f"Unsupported Activity Diagram element type: {element_type or '(empty)'}.",
+                422,
+            )
+
+        title = str(raw.get("c_sb_title") or element_type.replace("_", " ").title()).strip()
+        if not title or len(title) > 500:
+            raise ColonyActivityDesignerError("Element title is required and must not exceed 500 characters.", 422)
+
+        ordering = raw.get("c_sb_ordering", index + 1)
+        if type(ordering) is not int or ordering < 1:
+            raise ColonyActivityDesignerError("Element ordering must be a positive integer.", 422)
+
+        item = {
+            "id": raw.get("c_sb_id"),
+            "client_id": str(raw.get("client_id") or f"element-{index + 1}"),
+            "title": title,
+            "description": raw.get("c_sb_description"),
+            "element_type": element_type,
+            "ordering": ordering,
+            "data_direction": raw.get("c_sb_data_direction"),
+            "object_action_code": raw.get("c_sb_object_action_code"),
+            "source_destination_type": raw.get("c_sb_source_destination_type"),
+            "actor_code": raw.get("c_sb_actor_code"),
+            "class_code": raw.get("c_sb_class_code"),
+            "inc_ext": raw.get("c_sb_inc_ext"),
+            "inc_ext_usecase_id": raw.get("c_sb_inc_ext_usecase_id"),
+            "condition_type": raw.get("c_sb_condition_type"),
+            "condition": raw.get("c_sb_condition"),
+            "true_jump_code": raw.get("c_sb_true_jump_code"),
+            "jump_code": raw.get("c_sb_jump_code"),
+            "jump_target_id": raw.get("c_sb_jump_target_id"),
+            "jump_target_client_id": raw.get("jump_target_client_id"),
+        }
+
+        if item["id"] is not None and (type(item["id"]) is not int or item["id"] < 1):
+            raise ColonyActivityDesignerError("Invalid Sprint Backlog element identifier.", 422)
+
+        if element_type == "DATA_FLOW":
+            item["data_direction"] = str(item["data_direction"] or "").upper()
+            item["source_destination_type"] = str(item["source_destination_type"] or "").upper()
+            if item["data_direction"] not in {"INBOUND", "OUTBOUND"}:
+                raise ColonyActivityDesignerError("Data Flow direction must be INBOUND or OUTBOUND.", 422)
+            if not str(item["object_action_code"] or "").strip():
+                raise ColonyActivityDesignerError("Data Flow requires an Object Action code.", 422)
+            if item["source_destination_type"] == "ACTOR":
+                if not str(item["actor_code"] or "").strip():
+                    raise ColonyActivityDesignerError("Actor code is required for an ACTOR data endpoint.", 422)
+                item["class_code"] = None
+            elif item["source_destination_type"] == "CLASS":
+                if not str(item["class_code"] or "").strip():
+                    raise ColonyActivityDesignerError("Class code is required for a CLASS data endpoint.", 422)
+                item["actor_code"] = None
+            else:
+                raise ColonyActivityDesignerError("Data endpoint type must be ACTOR or CLASS.", 422)
+
+        elif element_type == "USECASE_REFERENCE":
+            item["inc_ext"] = str(item["inc_ext"] or "").upper()
+            if item["inc_ext"] not in {"INCLUDE", "EXTEND"} or not item["inc_ext_usecase_id"]:
+                raise ColonyActivityDesignerError("Use Case Reference requires INCLUDE/EXTEND and an existing Use Case ID.", 422)
+            try:
+                item["inc_ext_usecase_id"] = str(UUID(str(item["inc_ext_usecase_id"])))
+            except (ValueError, TypeError):
+                raise ColonyActivityDesignerError("The referenced Use Case ID must be a valid UUID.", 422)
+
+        elif element_type == "DECISION_POINT":
+            item["condition_type"] = str(item["condition_type"] or "").upper()
+            if item["condition_type"] not in {"SQL", "EXPRESSION"} or not str(item["condition"] or "").strip():
+                raise ColonyActivityDesignerError("Decision Point requires SQL/EXPRESSION and a condition.", 422)
+            if not str(item["true_jump_code"] or "").strip():
+                raise ColonyActivityDesignerError("Decision Point requires a true-branch jump code.", 422)
+
+        elif element_type == "JUMP_CODE":
+            item["jump_code"] = str(item["jump_code"] or "").strip()
+            if not item["jump_code"] or len(item["jump_code"]) > 100:
+                raise ColonyActivityDesignerError("Jump Code is required and must not exceed 100 characters.", 422)
+
+        return item
+
+    async def save_diagram(
+        self,
+        pb_id: int,
+        diagram_sb_id: int,
+        raw_elements: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        await self._load_root(pb_id, diagram_sb_id)
+        if len(raw_elements) > 250:
+            raise ColonyActivityDesignerError("A diagram cannot contain more than 250 elements.", 422)
+
+        elements = [
+            self._normalize_element(item, index)
+            for index, item in enumerate(raw_elements)
+        ]
+        client_ids = [item["client_id"] for item in elements]
+        if len(client_ids) != len(set(client_ids)):
+            raise ColonyActivityDesignerError("Diagram element client identifiers must be unique.", 422)
+        orderings = [item["ordering"] for item in elements]
+        if len(orderings) != len(set(orderings)):
+            raise ColonyActivityDesignerError("Diagram execution ordering values must be unique.", 422)
+        if sorted(orderings) != list(range(1, len(elements) + 1)):
+            raise ColonyActivityDesignerError("Execution ordering must be continuous, starting at 1.", 422)
+
+        existing_result = await self.session.execute(
+            text(
+                """
+                SELECT c_sb_id, c_sb_code
+                FROM pulsar.t_cln_sprint_backlog
+                WHERE c_pb_id = :pb_id
+                  AND c_sb_is_active IS TRUE
+                  AND c_sb_element_type IN (
+                      'INITIAL', 'FINAL', 'DATA_FLOW',
+                      'USECASE_REFERENCE', 'DECISION_POINT', 'JUMP_CODE'
+                  )
+                FOR UPDATE
+                """
+            ),
+            {"pb_id": pb_id},
+        )
+        existing = {int(row["c_sb_id"]): dict(row) for row in existing_result.mappings().all()}
+        submitted_ids = {item["id"] for item in elements if item["id"] is not None}
+        unknown_ids = submitted_ids - set(existing)
+        if unknown_ids:
+            raise ColonyActivityDesignerError(
+                "One or more submitted elements do not belong to this Activity Diagram.",
+                409,
+            )
+
+        jump_codes = [
+            item["jump_code"] for item in elements
+            if item["element_type"] == "JUMP_CODE"
+        ]
+        if len(jump_codes) != len(set(jump_codes)):
+            raise ColonyActivityDesignerError("Jump Codes must be unique within the Product Backlog.", 422)
+
+        by_client = {item["client_id"]: item for item in elements}
+        for item in elements:
+            if item["element_type"] == "DECISION_POINT" and item["true_jump_code"] not in jump_codes:
+                raise ColonyActivityDesignerError(
+                    "Every Decision Point true branch must reference a JUMP_CODE in this diagram.",
+                    422,
+                )
+            if item["element_type"] == "JUMP_CODE":
+                target_client = item["jump_target_client_id"]
+                target_id = item["jump_target_id"]
+                if target_client:
+                    target = by_client.get(str(target_client))
+                    if target is None:
+                        raise ColonyActivityDesignerError("A Jump target does not exist in this diagram.", 422)
+                    if target["element_type"] == "JUMP_CODE" and target["client_id"] == item["client_id"]:
+                        raise ColonyActivityDesignerError("A Jump Code cannot target itself.", 422)
+                elif target_id is None or target_id not in submitted_ids:
+                    raise ColonyActivityDesignerError("Every Jump Code must target an element in this diagram.", 422)
+
+        # Temporarily move existing execution positions to avoid unique-index collisions during reordering.
+        if existing:
+            offset = max(len(existing), len(elements), 1) + 100000
+            for index, record_id in enumerate(existing):
+                await self.session.execute(
+                    text(
+                        """
+                        UPDATE pulsar.t_cln_sprint_backlog
+                        SET c_sb_ordering = :ordering,
+                            c_sb_true_jump_code = NULL,
+                            c_sb_jump_target_id = NULL
+                        WHERE c_sb_id = :record_id AND c_pb_id = :pb_id
+                        """
+                    ),
+                    {"ordering": offset + index, "record_id": record_id, "pb_id": pb_id},
+                )
+
+        id_by_client: dict[str, int] = {}
+        code_by_client: dict[str, str] = {}
+
+        for item in elements:
+            record_id = item["id"]
+            if record_id is None:
+                record_code = f"AD-{pb_id}-{uuid4().hex[:12].upper()}"
+                result = await self.session.execute(
+                    text(
+                        """
+                        INSERT INTO pulsar.t_cln_sprint_backlog (
+                            c_sb_code, c_sb_title, c_sb_description, c_pb_id,
+                            c_sb_type, c_sb_source, c_sb_ordering,
+                            c_sb_is_active, c_sb_element_type,
+                            c_sb_data_direction, c_sb_object_action_code,
+                            c_sb_source_destination_type, c_sb_actor_code,
+                            c_sb_class_code, c_sb_inc_ext, c_sb_inc_ext_usecase_id,
+                            c_sb_condition_type, c_sb_condition, c_sb_jump_code
+                        )
+                        VALUES (
+                            :code, :title, :description, :pb_id,
+                            'ACTIVITY_DIAGRAM_ELEMENT', 'COLONY_ACTIVITY_DESIGNER', :ordering,
+                            TRUE, :element_type,
+                            :data_direction, :object_action_code,
+                            :source_destination_type, :actor_code,
+                            :class_code, :inc_ext, CAST(:inc_ext_usecase_id AS uuid),
+                            :condition_type, :condition, :jump_code
+                        )
+                        RETURNING c_sb_id
+                        """
+                    ),
+                    {
+                        "code": record_code,
+                        "title": item["title"],
+                        "description": item["description"],
+                        "pb_id": pb_id,
+                        "ordering": item["ordering"],
+                        "element_type": item["element_type"],
+                        "data_direction": item["data_direction"],
+                        "object_action_code": item["object_action_code"],
+                        "source_destination_type": item["source_destination_type"],
+                        "actor_code": item["actor_code"],
+                        "class_code": item["class_code"],
+                        "inc_ext": item["inc_ext"],
+                        "inc_ext_usecase_id": item["inc_ext_usecase_id"],
+                        "condition_type": item["condition_type"],
+                        "condition": item["condition"],
+                        "jump_code": item["jump_code"],
+                    },
+                )
+                record_id = int(result.scalar_one())
+            else:
+                record_code = existing[record_id]["c_sb_code"]
+                await self.session.execute(
+                    text(
+                        """
+                        UPDATE pulsar.t_cln_sprint_backlog
+                        SET c_sb_title = :title,
+                            c_sb_description = :description,
+                            c_sb_type = 'ACTIVITY_DIAGRAM_ELEMENT',
+                            c_sb_ordering = :ordering,
+                            c_sb_is_active = TRUE,
+                            c_sb_element_type = :element_type,
+                            c_sb_data_direction = :data_direction,
+                            c_sb_object_action_code = :object_action_code,
+                            c_sb_source_destination_type = :source_destination_type,
+                            c_sb_actor_code = :actor_code,
+                            c_sb_class_code = :class_code,
+                            c_sb_inc_ext = :inc_ext,
+                            c_sb_inc_ext_usecase_id = CAST(:inc_ext_usecase_id AS uuid),
+                            c_sb_condition_type = :condition_type,
+                            c_sb_condition = :condition,
+                            c_sb_true_jump_code = NULL,
+                            c_sb_jump_code = :jump_code,
+                            c_sb_jump_target_id = NULL,
+                            c_sb_updated_at = CURRENT_TIMESTAMP
+                        WHERE c_sb_id = :record_id AND c_pb_id = :pb_id
+                        """
+                    ),
+                    {
+                        "title": item["title"],
+                        "description": item["description"],
+                        "ordering": item["ordering"],
+                        "element_type": item["element_type"],
+                        "data_direction": item["data_direction"],
+                        "object_action_code": item["object_action_code"],
+                        "source_destination_type": item["source_destination_type"],
+                        "actor_code": item["actor_code"],
+                        "class_code": item["class_code"],
+                        "inc_ext": item["inc_ext"],
+                        "inc_ext_usecase_id": item["inc_ext_usecase_id"],
+                        "condition_type": item["condition_type"],
+                        "condition": item["condition"],
+                        "jump_code": item["jump_code"],
+                        "record_id": record_id,
+                        "pb_id": pb_id,
+                    },
+                )
+
+            id_by_client[item["client_id"]] = record_id
+            code_by_client[item["client_id"]] = record_code
+
+        # Resolve jump links only after every node has a stable SB identity.
+        for item in elements:
+            if item["element_type"] == "DECISION_POINT":
+                await self.session.execute(
+                    text(
+                        """
+                        UPDATE pulsar.t_cln_sprint_backlog
+                        SET c_sb_true_jump_code = :true_jump_code
+                        WHERE c_sb_id = :record_id AND c_pb_id = :pb_id
+                        """
+                    ),
+                    {
+                        "true_jump_code": item["true_jump_code"],
+                        "record_id": id_by_client[item["client_id"]],
+                        "pb_id": pb_id,
+                    },
+                )
+            elif item["element_type"] == "JUMP_CODE":
+                target_id = item["jump_target_id"]
+                if item["jump_target_client_id"]:
+                    target_id = id_by_client[str(item["jump_target_client_id"])]
+                await self.session.execute(
+                    text(
+                        """
+                        UPDATE pulsar.t_cln_sprint_backlog
+                        SET c_sb_jump_target_id = :target_id
+                        WHERE c_sb_id = :record_id AND c_pb_id = :pb_id
+                        """
+                    ),
+                    {
+                        "target_id": target_id,
+                        "record_id": id_by_client[item["client_id"]],
+                        "pb_id": pb_id,
+                    },
+                )
+
+        # Soft-remove elements omitted from the submitted diagram snapshot.
+        removed_ids = set(existing) - submitted_ids
+        for record_id in removed_ids:
+            await self.session.execute(
+                text(
+                    """
+                    UPDATE pulsar.t_cln_sprint_backlog
+                    SET c_sb_element_type = NULL,
+                        c_sb_data_direction = NULL,
+                        c_sb_object_action_code = NULL,
+                        c_sb_source_destination_type = NULL,
+                        c_sb_actor_code = NULL,
+                        c_sb_class_code = NULL,
+                        c_sb_inc_ext = NULL,
+                        c_sb_inc_ext_usecase_id = NULL,
+                        c_sb_condition_type = NULL,
+                        c_sb_condition = NULL,
+                        c_sb_true_jump_code = NULL,
+                        c_sb_jump_code = NULL,
+                        c_sb_jump_target_id = NULL,
+                        c_sb_is_active = FALSE,
+                        c_sb_updated_at = CURRENT_TIMESTAMP
+                    WHERE c_sb_id = :record_id AND c_pb_id = :pb_id
+                    """
+                ),
+                {"record_id": record_id, "pb_id": pb_id},
+            )
+
+        await self.session.flush()
+        saved = await self.load_diagram(pb_id, diagram_sb_id)
+        return saved
