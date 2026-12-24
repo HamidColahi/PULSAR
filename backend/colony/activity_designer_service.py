@@ -87,9 +87,94 @@ class ColonyActivityDesignerService:
             {"pb_id": pb_id},
         )
         elements = [dict(row) for row in result.mappings().all()]
+
+        project_result = await self.session.execute(
+            text(
+                """
+                SELECT c_project_id
+                FROM pulsar.t_cln_product_backlog
+                WHERE c_pb_id = :pb_id AND c_pb_is_active IS TRUE
+                """
+            ),
+            {"pb_id": pb_id},
+        )
+        project_id = project_result.scalar_one_or_none()
+        reference_options = {"actors": [], "classes": [], "object_actions": [], "usecases": []}
+        if project_id is not None:
+            pb_options = await self.session.execute(
+                text(
+                    """
+                    SELECT c_pb_code, c_pb_title, c_pb_colony_inquiry
+                    FROM pulsar.t_cln_product_backlog
+                    WHERE c_project_id = :project_id
+                      AND c_pb_is_active IS TRUE
+                      AND (
+                          c_pb_colony_inquiry ILIKE 'Actor%%'
+                          OR c_pb_colony_inquiry ILIKE 'Class%%'
+                      )
+                    ORDER BY c_pb_ordering NULLS LAST, c_pb_id
+                    """
+                ),
+                {"project_id": project_id},
+            )
+            for option in pb_options.mappings().all():
+                inquiry = str(option["c_pb_colony_inquiry"] or "").strip().lower()
+                target = "actors" if inquiry.startswith("actor") else "classes"
+                reference_options[target].append({
+                    "code": option["c_pb_code"],
+                    "title": option["c_pb_title"],
+                    "inquiry": option["c_pb_colony_inquiry"],
+                })
+
+            object_options = await self.session.execute(
+                text(
+                    """
+                    SELECT c_sb_code, c_sb_title
+                    FROM pulsar.t_cln_sprint_backlog
+                    WHERE c_pb_id = :pb_id
+                      AND c_sb_is_active IS TRUE
+                      AND c_sb_colony_inquiry = 'Object Action'
+                    ORDER BY c_sb_ordering NULLS LAST, c_sb_id
+                    """
+                ),
+                {"pb_id": pb_id},
+            )
+            reference_options["object_actions"] = [
+                {"code": row["c_sb_code"], "title": row["c_sb_title"]}
+                for row in object_options.mappings().all()
+            ]
+
+            usecase_options = await self.session.execute(
+                text(
+                    """
+                    SELECT usecase_row.c_usecase_id, usecase_row.c_title,
+                           backlog_row.c_sb_code
+                    FROM pulsar.t_cln_usecase AS usecase_row
+                    INNER JOIN pulsar.t_cln_sprint_backlog AS backlog_row
+                        ON backlog_row.c_sb_id = usecase_row.c_sb_id
+                    INNER JOIN pulsar.t_cln_product_backlog AS product_row
+                        ON product_row.c_pb_id = backlog_row.c_pb_id
+                    WHERE product_row.c_project_id = :project_id
+                      AND backlog_row.c_sb_is_active IS TRUE
+                      AND usecase_row.c_status <> 'CANCELLED'
+                    ORDER BY usecase_row.c_title, usecase_row.c_usecase_id
+                    """
+                ),
+                {"project_id": project_id},
+            )
+            reference_options["usecases"] = [
+                {
+                    "id": str(row["c_usecase_id"]),
+                    "title": row["c_title"],
+                    "code": row["c_sb_code"],
+                }
+                for row in usecase_options.mappings().all()
+            ]
+
         return {
             "diagram": root,
             "elements": elements,
+            "reference_options": reference_options,
             "validation": self._validate_elements(elements),
         }
 
