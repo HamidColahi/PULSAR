@@ -270,6 +270,7 @@ class ColonyActivityDesignerService:
             if item["source_destination_type"] == "ACTOR":
                 if not str(item["actor_code"] or "").strip():
                     raise ColonyActivityDesignerError("Actor code is required for an ACTOR data endpoint.", 422)
+                item["actor_code"] = str(item["actor_code"]).strip()
                 item["class_code"] = None
             elif item["source_destination_type"] == "CLASS":
                 if not str(item["class_code"] or "").strip():
