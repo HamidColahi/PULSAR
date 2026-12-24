@@ -438,7 +438,9 @@ function openColonyActivityDesigner(record) {
   if (
     String(record?.c_sb_element_type || '').toUpperCase() !== 'DIAGRAM' ||
     !Number.isInteger(Number(record?.c_pb_id)) ||
-    Number(record.c_pb_id) < 1
+    Number(record.c_pb_id) < 1 ||
+    !Number.isInteger(Number(record?.c_sb_id)) ||
+    Number(record.c_sb_id) < 1
   ) return
 
   colonyActivityDesignerRecord.value = { ...record }
