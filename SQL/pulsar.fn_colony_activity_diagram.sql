@@ -358,9 +358,9 @@ BEGIN
     v_nodes := v_execution_nodes;
 
     /*
-     * Add Jump Code connector nodes and one external Actor/Class node for
-     * every persisted Object Flow. Repeated endpoint codes remain traceable
-     * to their individual source rows.
+     * Add one external Actor/Class node for every persisted Object Flow.
+     * Repeated endpoint codes remain traceable to their individual source rows.
+     * Jump Code connector nodes are already part of the ordered node sequence.
      */
     FOR v_row IN
         SELECT value
@@ -640,9 +640,9 @@ BEGIN
     END IF;
 
     /*
-     * A Decision Point must have an ordinary FALSE successor.
-     * The successor is taken from the executable sequence, not from technical
-     * Jump Code connector rows.
+     * A Decision Point must have a FALSE successor.
+     * The successor is the next persisted element in c_order, including a
+     * Jump Code row when that row is next in the declared sequence.
      */
     FOR v_index IN 0..GREATEST(v_execution_count - 1, 0)
     LOOP
