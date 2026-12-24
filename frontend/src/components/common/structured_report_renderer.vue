@@ -128,8 +128,15 @@ Last Modified: 2026-12-11 (Asia/Baku)
         v-else-if="section.type === 'decision_options'"
         class="structured-report-decision-options"
       >
-        <p class="structured-report-text">
-          {{ translateLabel('selection_notice', 'Select the next PB/SB work items you want the team to create.') }}
+        <template v-if="asArray(resolvePath(data, section.path)).length > 0">
+          <p class="structured-report-text">
+            {{ translateLabel('selection_notice', 'Select the next PB/SB work items you want the team to create.') }}
+          </p>
+        </template>
+        <p v-else class="structured-report-decision-empty" :dir="String(currentLanguage || '').toLowerCase().startsWith('fa') ? 'rtl' : 'ltr'">
+          {{ String(currentLanguage || '').toLowerCase().startsWith('fa')
+            ? 'در زمینه این رکورد، گزینه قابل انتخابی برای ایجاد آیتم جدید PB/SB توسط موتور تصمیم‌گیری گزارش نشده است.'
+            : 'The decision engine returned no currently selectable PB/SB creation options for this record context.' }}
         </p>
         <div
           v-for="item in asArray(resolvePath(data, section.path))"
@@ -266,11 +273,11 @@ Last Modified: 2026-12-11 (Asia/Baku)
           </header>
           <div class="structured-report-story-summary">
             <div v-if="story.summary_en" class="structured-report-language-block" dir="ltr">
-              <strong>Summary · English</strong>
+              <strong>Summary</strong>
               <div class="structured-report-markdown" dir="ltr" v-html="renderMarkdown(cleanNarrativeText(story.summary_en))"></div>
             </div>
             <div v-if="story.summary_fa" class="structured-report-language-block" dir="rtl">
-              <strong>خلاصه · فارسی</strong>
+              <strong>خلاصه</strong>
               <div class="structured-report-markdown" dir="rtl" v-html="renderMarkdown(cleanNarrativeText(story.summary_fa))"></div>
             </div>
           </div>
@@ -278,11 +285,11 @@ Last Modified: 2026-12-11 (Asia/Baku)
             <summary>Detailed story · جزئیات داستان</summary>
             <div class="structured-report-story-narrative">
               <div v-if="story.details_en" class="structured-report-language-block" dir="ltr">
-                <strong>Detailed narrative · English</strong>
+                <strong>Detailed narrative</strong>
                 <div class="structured-report-markdown" dir="ltr" v-html="renderMarkdown(cleanNarrativeText(story.details_en))"></div>
               </div>
               <div v-if="story.details_fa" class="structured-report-language-block" dir="rtl">
-                <strong>شرح تفصیلی · فارسی</strong>
+                <strong>شرح تفصیلی</strong>
                 <div class="structured-report-markdown" dir="rtl" v-html="renderMarkdown(cleanNarrativeText(story.details_fa))"></div>
               </div>
             </div>
@@ -580,7 +587,12 @@ function hasValue(value, section) {
   if (section.type === 'fields' || section.type === 'record') {
     return Array.isArray(section.fields) && section.fields.length > 0
   }
-  if (section.type === 'table' || section.type === 'list' || section.type === 'alerts' || section.type === 'actions' || section.type === 'decision_options' || section.type === 'story_tree') {
+  if (section.type === 'decision_options') {
+    // Keep the decision section visible even when the evaluator returns no
+    // currently selectable options, so the empty result is explicit to users.
+    return true
+  }
+  if (section.type === 'table' || section.type === 'list' || section.type === 'alerts' || section.type === 'actions' || section.type === 'story_tree') {
     return Array.isArray(value) && value.length > 0
   }
   return value !== null && value !== undefined && value !== ''
@@ -745,9 +757,23 @@ function badgeClass(value) {
   color: #475569;
   background: #f8fafc;
 }
-.section-key-development_decision_matrix .structured-report-section-toggle {
-  color: #a16207;
-  background: #fefce8;
+.section-key-development_decision .structured-report-section-toggle {
+  min-height: 2.65rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid #f59e0b;
+  border-radius: 0.55rem;
+  color: #92400e;
+  background: linear-gradient(90deg, #fef3c7 0%, #fffbeb 100%);
+  font-size: 1rem;
+  font-weight: 800;
+}
+.structured-report-decision-empty {
+  margin: 0.25rem 0;
+  padding: 0.85rem 1rem;
+  border: 1px dashed #d6a64a;
+  border-radius: 0.5rem;
+  color: #854d0e;
+  background: #fffbeb;
 }
 .section-key-colony_item_guidance {
   border-color: #c4b5fd;

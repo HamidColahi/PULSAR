@@ -31,9 +31,6 @@ Documents in numbered subject folders use a stable prefix derived from the folde
 - [03.008 Table 5 — Technical Analysis](./03-METHODOLOGY/03.008-TABLE-5-REAL-SAMPLE-TECHNICAL-ANALYSIS.md)
 - [03.009 Activity Diagram Persistence and Data Model Design](./03-METHODOLOGY/03.009-ACTIVITY-DIAGRAM-PERSISTENCE-DESIGN.md)
 - [03.010 Colony Object Action, Object, Class, and Actor Model](./03-METHODOLOGY/03.010-COLONY-OBJECT-ACTION-OBJECT-CLASS-ACTOR-MODEL.md)
-- [03.012 Colony Actor Model](./03-METHODOLOGY/03.012-COLONY-ACTOR-MODEL.md)
-- [03.013 Colony Use Case Model](./03-METHODOLOGY/03.013-COLONY-USE-CASE-MODEL.md)
-- [03.014 Colony Class Model](./03-METHODOLOGY/03.014-COLONY-CLASS-MODEL.md)
 - [03.999 Reference Library and Research Roadmap](./03-METHODOLOGY/03.999-COLONY-REFERENCE-LIBRARY-AND-RESEARCH-ROADMAP.md)
 
 ### 04 — Implementation
