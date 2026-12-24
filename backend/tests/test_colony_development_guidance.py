@@ -391,6 +391,12 @@ async def test_selected_table1_insert_option_creates_pb_or_sb_record():
         "pb_id": 91,
     }
     assert payload["results"][0]["status"] == "CREATED"
+    assert payload["results"][0]["refresh_target"] == {
+        "backlog_type": "SB",
+        "record_id": 321,
+        "record_code": "SB-12-T1-5",
+        "parent_pb_id": None,
+    }
     assert payload["mutation_performed"] is True
     session.commit.assert_awaited_once()
 
