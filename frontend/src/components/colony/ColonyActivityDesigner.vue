@@ -88,9 +88,13 @@
                   <template v-for="(item, index) in sortedElements" :key="item.client_id">
                     <button
                       type="button"
+                      draggable="true"
                       class="group relative flex min-h-[112px] w-[190px] flex-col items-start justify-between rounded-xl border bg-panel p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
                       :class="selectedClientId === item.client_id ? 'border-primary ring-2 ring-primary/20' : 'border-border'"
                       @click="selectElement(item)"
+                      @dragstart="startDrag(item)"
+                      @dragover.prevent
+                      @drop.prevent="dropOn(item)"
                     >
                       <div class="flex w-full items-center justify-between gap-2">
                         <span class="rounded-md px-2 py-1 text-[9px] font-bold tracking-wide" :class="typeClass(item.c_sb_element_type)">{{ item.c_sb_element_type.replaceAll('_', ' ') }}</span>
@@ -266,6 +270,7 @@ const tools = [
 const elements = ref([])
 const references = ref({ actors: [], classes: [], object_actions: [], usecases: [] })
 const selectedClientId = ref(null)
+const draggedClientId = ref(null)
 const loading = ref(false)
 const saving = ref(false)
 const dirty = ref(false)
@@ -389,6 +394,26 @@ function addElement(type) {
 
 function selectElement(item) {
   selectedClientId.value = item.client_id
+}
+
+function startDrag(item) {
+  draggedClientId.value = item.client_id
+}
+
+function dropOn(target) {
+  const fromIndex = sortedElements.value.findIndex(item => item.client_id === draggedClientId.value)
+  const toIndex = sortedElements.value.findIndex(item => item.client_id === target.client_id)
+  if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) {
+    draggedClientId.value = null
+    return
+  }
+  const rows = [...sortedElements.value]
+  const [moved] = rows.splice(fromIndex, 1)
+  rows.splice(toIndex, 0, moved)
+  elements.value = rows.map((row, index) => ({ ...row, c_sb_ordering: index + 1 }))
+  selectedClientId.value = moved.client_id
+  draggedClientId.value = null
+  dirty.value = true
 }
 
 function moveSelected(direction) {
