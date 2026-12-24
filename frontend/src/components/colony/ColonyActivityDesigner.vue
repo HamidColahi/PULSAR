@@ -92,9 +92,10 @@
                       class="group relative flex min-h-[112px] w-[190px] flex-col items-start justify-between rounded-xl border bg-panel p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
                       :class="selectedClientId === item.client_id ? 'border-primary ring-2 ring-primary/20' : 'border-border'"
                       @click="selectElement(item)"
-                      @dragstart="startDrag(item)"
+                      @dragstart="startDrag(item, $event)"
                       @dragover.prevent
                       @drop.prevent="dropOn(item)"
+                      @dragend="draggedClientId = null"
                     >
                       <div class="flex w-full items-center justify-between gap-2">
                         <span class="rounded-md px-2 py-1 text-[9px] font-bold tracking-wide" :class="typeClass(item.c_sb_element_type)">{{ item.c_sb_element_type.replaceAll('_', ' ') }}</span>
@@ -396,8 +397,10 @@ function selectElement(item) {
   selectedClientId.value = item.client_id
 }
 
-function startDrag(item) {
+function startDrag(item, event) {
   draggedClientId.value = item.client_id
+  event?.dataTransfer?.setData('text/plain', item.client_id)
+  if (event?.dataTransfer) event.dataTransfer.effectAllowed = 'move'
 }
 
 function dropOn(target) {
