@@ -61,6 +61,7 @@ DECLARE
     v_jump_index integer := 0;
     v_flow_index integer := 0;
     v_flow_count integer := 0;
+    v_max_flow_count integer := 0;
     v_x integer;
     v_y integer;
     v_target_y integer;
@@ -744,9 +745,19 @@ BEGIN
         END IF;
     END LOOP;
 
+    SELECT COALESCE(MAX(flow_count), 0)::integer
+    INTO v_max_flow_count
+    FROM (
+        SELECT COUNT(*) AS flow_count
+        FROM pulsar.t_cln_activiy_diagram AS d
+        WHERE d.c_usecase_id = p_c_usecase_id
+          AND d.c_element_type = 'DATA_FLOW'
+        GROUP BY d.c_object_action_code
+    ) AS action_flow_counts;
+
     v_svg_height := GREATEST(
         220,
-        150 + (v_execution_count * 145),
+        150 + (v_execution_count * 145) + (v_max_flow_count * 34),
         150 + (v_jump_index * 105)
     );
 
