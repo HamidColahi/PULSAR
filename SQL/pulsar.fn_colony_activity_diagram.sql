@@ -235,6 +235,42 @@ BEGIN
         );
     END IF;
 
+    IF v_initial_count = 1 AND EXISTS (
+        SELECT 1
+        FROM pulsar.t_cln_activiy_diagram AS initial_node
+        WHERE initial_node.c_usecase_id = p_c_usecase_id
+          AND initial_node.c_element_type = 'INITIAL'
+          AND initial_node.c_order > (
+              SELECT MIN(d.c_order)
+              FROM pulsar.t_cln_activiy_diagram AS d
+              WHERE d.c_usecase_id = p_c_usecase_id
+          )
+    ) THEN
+        v_errors := v_errors || jsonb_build_array(
+            jsonb_build_object(
+                'code', 'INITIAL_NODE_NOT_FIRST',
+                'message', 'The unique INITIAL element must be the first element in c_order.'
+            )
+        );
+    END IF;
+
+    IF v_final_count = 1 AND EXISTS (
+        SELECT 1
+        FROM pulsar.t_cln_activiy_diagram AS final_node
+        INNER JOIN pulsar.t_cln_activiy_diagram AS later_node
+            ON later_node.c_usecase_id = final_node.c_usecase_id
+           AND later_node.c_order > final_node.c_order
+        WHERE final_node.c_usecase_id = p_c_usecase_id
+          AND final_node.c_element_type = 'FINAL'
+    ) THEN
+        v_errors := v_errors || jsonb_build_array(
+            jsonb_build_object(
+                'code', 'FINAL_NODE_NOT_LAST',
+                'message', 'The unique FINAL element must be the last element in c_order.'
+            )
+        );
+    END IF;
+
     /*
      * Build the executable visual sequence.
      *
