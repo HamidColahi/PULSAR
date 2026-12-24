@@ -330,7 +330,6 @@ async function loadDiagram() {
       { params: { page_key: props.pageKey } }
     )
     references.value = response.data?.reference_options || { actors: [], classes: [], object_actions: [], usecases: [] }
-    references.value = response.data?.reference_options || references.value
     const rows = (response.data?.elements || []).map(normalizeElement)
     const ids = new Set(rows.map(item => item.client_id))
     for (const item of rows) {
@@ -459,6 +458,7 @@ async function saveDiagram() {
       `/colony/activity-diagrams/${encodeURIComponent(props.record.c_pb_id)}/${encodeURIComponent(props.record.c_sb_id)}`,
       payload
     )
+    references.value = response.data?.reference_options || references.value
     const rows = (response.data?.elements || []).map(normalizeElement)
     const ids = new Set(rows.map(item => item.client_id))
     for (const item of rows) {
