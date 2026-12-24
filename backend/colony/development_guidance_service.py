@@ -322,10 +322,21 @@ class ColonyDevelopmentGuidanceService:
                         "A selected Colony operation did not return a recognized successful result.",
                         409,
                     )
+                backlog_type = str(payload.get("backlog") or "").strip().upper()
+                refresh_target = None
+                if backlog_type in {"PB", "SB"}:
+                    refresh_target = {
+                        "backlog_type": backlog_type,
+                        "record_id": payload.get("record_id"),
+                        "record_code": payload.get("record_code"),
+                        "parent_pb_id": payload.get("parent_pb_id"),
+                    }
+
                 results.append({
                     "action_code": code,
                     "status": status,
                     "result": payload,
+                    "refresh_target": refresh_target,
                     "mutation_performed": status == "CREATED",
                 })
 
