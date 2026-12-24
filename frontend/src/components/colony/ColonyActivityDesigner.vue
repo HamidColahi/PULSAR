@@ -252,7 +252,7 @@ const props = defineProps({
   record: { type: Object, required: true },
   pageKey: { type: String, required: true }
 })
-const emit = defineEmits(['close'])
+const emit = defineEmits(['close', 'saved'])
 
 const tools = [
   { type: 'INITIAL', label: 'Initial' },
@@ -474,6 +474,7 @@ async function saveDiagram() {
     selectedClientId.value = rows.find(item => item.client_id === selectedClientId.value)?.client_id || rows[0]?.client_id || null
     dirty.value = false
     success.value = 'Activity Diagram saved to Sprint Backlog.'
+    emit('saved')
   } catch (err) {
     error.value = err?.response?.data?.detail || err?.message || 'Activity Diagram could not be saved.'
   } finally {
