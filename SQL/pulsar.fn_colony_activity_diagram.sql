@@ -238,9 +238,9 @@ BEGIN
      *
      * DATA_FLOW rows are grouped by Object Action code into one Action node.
      * Each persisted DATA_FLOW row remains a separate Object Flow edge.
-     * JUMP_CODE rows are rendered as off-sequence connectors, not as ordinary
-     * actions. This prevents a technical jump declaration from becoming an
-     * unintended FALSE/ordinary sequential step.
+     * JUMP_CODE rows remain in c_order as control-transfer nodes. They can be
+     * reached by ordinary sequence or a Decision TRUE branch, then transfer
+     * control to their declared target instead of continuing to the next row.
      */
     SELECT COALESCE(
         jsonb_agg(q.node ORDER BY q.sort_order, q.node_id),
@@ -300,6 +300,23 @@ BEGIN
 
         SELECT
             jsonb_build_object(
+                'id', 'JUMP:' || d.c_jump_code,
+                'type', 'JUMP_CONNECTOR',
+                'label', d.c_jump_code,
+                'order', d.c_order,
+                'source_id', d.c_activity_diagram_id,
+                'target_id', d.c_jump_target_id
+            ),
+            d.c_order,
+            'JUMP:' || d.c_jump_code
+        FROM pulsar.t_cln_activiy_diagram AS d
+        WHERE d.c_usecase_id = p_c_usecase_id
+          AND d.c_element_type = 'JUMP_CODE'
+
+        UNION ALL
+
+        SELECT
+            jsonb_build_object(
                 'id', 'DECISION:' || d.c_activity_diagram_id::text,
                 'type', 'DECISION_POINT',
                 'label', d.c_condition,
@@ -347,17 +364,7 @@ BEGIN
         SELECT value
         FROM jsonb_array_elements(v_rows)
     LOOP
-        IF v_row->>'element_type' = 'JUMP_CODE' THEN
-            v_nodes := v_nodes || jsonb_build_array(
-                jsonb_build_object(
-                    'id', 'JUMP:' || (v_row->>'jump_code'),
-                    'type', 'JUMP_CONNECTOR',
-                    'label', v_row->>'jump_code',
-                    'order', (v_row->>'order')::integer,
-                    'target_id', v_row->>'jump_target_id'
-                )
-            );
-        ELSIF v_row->>'element_type' = 'DATA_FLOW' THEN
+        IF v_row->>'element_type' = 'DATA_FLOW' THEN
             v_endpoint_node_id := 'ENDPOINT:' || (v_row->>'id');
             v_label := CASE
                 WHEN v_row->>'endpoint_type' = 'ACTOR'
@@ -388,26 +395,28 @@ BEGIN
             v_from_node := v_execution_nodes->v_index;
             v_to_node := v_execution_nodes->(v_index + 1);
 
-            v_edge_type := CASE
-                WHEN v_from_node->>'type' = 'DECISION_POINT'
-                    THEN 'DECISION_FALSE'
-                ELSE 'SEQUENCE'
-            END;
+            IF v_from_node->>'type' <> 'JUMP_CONNECTOR' THEN
+                v_edge_type := CASE
+                    WHEN v_from_node->>'type' = 'DECISION_POINT'
+                        THEN 'DECISION_FALSE'
+                    ELSE 'SEQUENCE'
+                END;
 
-            v_edge_label := CASE
-                WHEN v_edge_type = 'DECISION_FALSE' THEN 'FALSE'
-                ELSE NULL
-            END;
+                v_edge_label := CASE
+                    WHEN v_edge_type = 'DECISION_FALSE' THEN 'FALSE'
+                    ELSE NULL
+                END;
 
-            v_edges := v_edges || jsonb_build_array(
-                jsonb_build_object(
-                    'id', 'EDGE:SEQUENCE:' || v_index::text,
-                    'type', v_edge_type,
-                    'source', v_from_node->>'id',
-                    'target', v_to_node->>'id',
-                    'label', v_edge_label
-                )
-            );
+                v_edges := v_edges || jsonb_build_array(
+                    jsonb_build_object(
+                        'id', 'EDGE:SEQUENCE:' || v_index::text,
+                        'type', v_edge_type,
+                        'source', v_from_node->>'id',
+                        'target', v_to_node->>'id',
+                        'label', v_edge_label
+                    )
+                );
+            END IF;
         END LOOP;
     END IF;
 
@@ -755,6 +764,11 @@ BEGIN
         LOOP
             v_from_node := v_execution_nodes->v_index;
             v_to_node := v_execution_nodes->(v_index + 1);
+
+            IF v_from_node->>'type' = 'JUMP_CONNECTOR' THEN
+                CONTINUE;
+            END IF;
+
             v_position := v_positions->(v_from_node->>'id');
             v_y := (v_position->>'y')::integer;
             v_position := v_positions->(v_to_node->>'id');
