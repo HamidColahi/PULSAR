@@ -86,26 +86,43 @@
               <div v-else class="min-h-0 flex-1 overflow-auto p-5">
                 <div class="flex min-w-max items-center gap-2 pb-5">
                   <template v-for="(item, index) in sortedElements" :key="item.client_id">
-                    <button
-                      type="button"
+                    <div
+                      role="button"
+                      tabindex="0"
                       draggable="true"
-                      class="group relative flex min-h-[112px] w-[190px] flex-col items-start justify-between rounded-xl border bg-panel p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                      class="group relative flex min-h-[112px] w-[190px] cursor-pointer flex-col items-start justify-between rounded-xl border bg-panel p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
                       :class="selectedClientId === item.client_id ? 'border-primary ring-2 ring-primary/20' : 'border-border'"
                       @click="selectElement(item)"
+                      @keydown.enter.prevent="selectElement(item)"
+                      @keydown.space.prevent="selectElement(item)"
                       @dragstart="startDrag(item, $event)"
                       @dragover.prevent
                       @drop.prevent="dropOn(item)"
                       @dragend="draggedClientId = null"
                     >
-                      <div class="flex w-full items-center justify-between gap-2">
+                      <div class="flex w-full items-center justify-between gap-2 pr-1">
                         <span class="rounded-md px-2 py-1 text-[9px] font-bold tracking-wide" :class="typeClass(item.c_sb_element_type)">{{ item.c_sb_element_type.replaceAll('_', ' ') }}</span>
-                        <span class="text-[10px] tabular-nums text-muted">#{{ index + 1 }}</span>
+                        <div class="flex items-center gap-1">
+                          <span class="text-[10px] tabular-nums text-muted">#{{ index + 1 }}</span>
+                          <button
+                            type="button"
+                            class="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted opacity-70 transition hover:bg-red-50 hover:text-red-600 focus:opacity-100 group-hover:opacity-100 dark:hover:bg-red-950/30"
+                            :aria-label="`Delete ${item.c_sb_title || item.c_sb_element_type}`"
+                            :title="`Delete ${item.c_sb_title || item.c_sb_element_type}`"
+                            @click.stop="removeElement(item)"
+                            @keydown.stop
+                          >
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-3.5 w-3.5" aria-hidden="true">
+                              <path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" />
+                            </svg>
+                          </button>
+                        </div>
                       </div>
                       <span class="mt-3 line-clamp-2 w-full text-xs font-semibold text-label">{{ item.c_sb_title }}</span>
                       <span class="mt-2 line-clamp-2 w-full text-[10px] text-muted">{{ elementSummary(item) }}</span>
                       <span v-if="item.c_sb_element_type === 'DECISION_POINT'" class="mt-2 rounded bg-amber-50 px-2 py-1 text-[9px] text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">TRUE → {{ item.c_sb_true_jump_code || 'Not linked' }} · FALSE → Next</span>
                       <span v-else-if="item.c_sb_element_type === 'JUMP_CODE'" class="mt-2 rounded bg-violet-50 px-2 py-1 text-[9px] text-violet-800 dark:bg-violet-950/30 dark:text-violet-300">Jump → {{ jumpTargetLabel(item) }}</span>
-                    </button>
+                    </div>
                     <div v-if="index < sortedElements.length - 1" class="flex w-9 shrink-0 items-center justify-center text-muted" aria-hidden="true">
                       <svg viewBox="0 0 36 18" class="h-5 w-9" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 9h27m-6-6 6 6-6 6" /></svg>
                     </div>
@@ -430,22 +447,49 @@ function moveSelected(direction) {
   dirty.value = true
 }
 
-function removeSelected() {
-  const removed = selectedElement.value
-  if (!removed) return
-  const removedClientId = removed.client_id
-  const removedRecordId = removed.c_sb_id
+function removeElement(item) {
+  if (!item) return
+  const removedClientId = item.client_id
+  const removedRecordId = item.c_sb_id
+  const removedJumpCode = item.c_sb_element_type === 'JUMP_CODE'
+    ? String(item.c_sb_jump_code || '').trim()
+    : ''
+
   elements.value = sortedElements.value
-    .filter(item => item.client_id !== removedClientId)
-    .map((row, index) => ({
-      ...row,
-      c_sb_ordering: index + 1,
-      ...(row.jump_target_client_id === removedClientId || (removedRecordId && row.c_sb_jump_target_id === removedRecordId)
-        ? { c_sb_jump_target_id: null, jump_target_client_id: '' }
-        : {})
-    }))
-  selectedClientId.value = elements.value[0]?.client_id || null
+    .filter(row => row.client_id !== removedClientId)
+    .map((row, index) => {
+      const updated = {
+        ...row,
+        c_sb_ordering: index + 1
+      }
+
+      if (
+        row.jump_target_client_id === removedClientId ||
+        (removedRecordId && row.c_sb_jump_target_id === removedRecordId)
+      ) {
+        updated.c_sb_jump_target_id = null
+        updated.jump_target_client_id = ''
+      }
+
+      if (
+        removedJumpCode &&
+        row.c_sb_element_type === 'DECISION_POINT' &&
+        String(row.c_sb_true_jump_code || '').trim() === removedJumpCode
+      ) {
+        updated.c_sb_true_jump_code = ''
+      }
+
+      return updated
+    })
+
+  selectedClientId.value = elements.value.some(row => row.client_id === selectedClientId.value)
+    ? selectedClientId.value
+    : (elements.value[0]?.client_id || null)
   dirty.value = true
+}
+
+function removeSelected() {
+  removeElement(selectedElement.value)
 }
 
 function elementSummary(item) {
