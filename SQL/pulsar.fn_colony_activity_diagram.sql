@@ -66,6 +66,7 @@ DECLARE
     v_target_y integer;
     v_source_bottom integer;
     v_target_top integer;
+    v_source_x integer;
     v_svg_height integer;
     v_svg text := '';
     v_has_reference_cycle boolean := false;
@@ -783,14 +784,36 @@ BEGIN
             v_target_top := v_target_y + CASE
                 WHEN v_to_node->>'type' IN ('INITIAL', 'FINAL') THEN 18
                 WHEN v_to_node->>'type' = 'DECISION_POINT' THEN 0
+                WHEN v_to_node->>'type' = 'JUMP_CONNECTOR' THEN 22
                 ELSE 0
             END;
 
-            v_svg := v_svg || format(
-                '<path d="M610 %s L610 %s" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#colony-arrow)"/>',
-                v_source_bottom,
-                v_target_top
-            );
+            IF v_to_node->>'type' = 'JUMP_CONNECTOR' THEN
+                v_source_x := CASE
+                    WHEN v_from_node->>'type' = 'DECISION_POINT' THEN 710
+                    WHEN v_from_node->>'type' IN ('INITIAL', 'FINAL') THEN 628
+                    ELSE 790
+                END;
+
+                v_svg := v_svg || format(
+                    '<path d="M%s %s C850 %s 900 %s 988 %s" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#colony-arrow)"/>',
+                    v_source_x,
+                    CASE
+                        WHEN v_from_node->>'type' = 'DECISION_POINT' THEN v_y + 45
+                        WHEN v_from_node->>'type' IN ('INITIAL', 'FINAL') THEN v_y + 18
+                        ELSE v_y + 35
+                    END,
+                    v_source_bottom,
+                    v_target_top,
+                    v_target_top
+                );
+            ELSE
+                v_svg := v_svg || format(
+                    '<path d="M610 %s L610 %s" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#colony-arrow)"/>',
+                    v_source_bottom,
+                    v_target_top
+                );
+            END IF;
 
             IF v_from_node->>'type' = 'DECISION_POINT' THEN
                 v_svg := v_svg || format(
