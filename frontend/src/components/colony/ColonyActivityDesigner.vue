@@ -49,7 +49,7 @@
           </div>
           <div class="flex items-center gap-2">
             <span v-if="dirty" class="text-[11px] font-medium text-amber-600">Unsaved changes</span>
-            <button type="button" class="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50" :disabled="loading || saving || !dirty" @click="saveDiagram">
+            <button type="button" class="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50" :disabled="loading || saving || !dirty || hasDuplicateTerminals" @click="saveDiagram">
               {{ saving ? 'Saving…' : 'Save Diagram' }}
             </button>
           </div>
@@ -277,6 +277,10 @@ const sortedElements = computed(() => [...elements.value].sort((a, b) => Number(
 const selectedIndex = computed(() => sortedElements.value.findIndex(item => item.client_id === selectedClientId.value))
 const selectedElement = computed(() => sortedElements.value.find(item => item.client_id === selectedClientId.value) || null)
 const jumpElements = computed(() => sortedElements.value.filter(item => item.c_sb_element_type === 'JUMP_CODE'))
+const hasDuplicateTerminals = computed(() => (
+  elements.value.filter(item => item.c_sb_element_type === 'INITIAL').length > 1 ||
+  elements.value.filter(item => item.c_sb_element_type === 'FINAL').length > 1
+))
 const validation = computed(() => {
   const errors = []
   const initialCount = elements.value.filter(item => item.c_sb_element_type === 'INITIAL').length
