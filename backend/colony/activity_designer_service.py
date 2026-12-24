@@ -288,8 +288,6 @@ class ColonyActivityDesignerService:
                     target = by_client.get(str(target_client))
                     if target is None:
                         raise ColonyActivityDesignerError("A Jump target does not exist in this diagram.", 422)
-                    if target["element_type"] == "JUMP_CODE" and target["client_id"] == item["client_id"]:
-                        raise ColonyActivityDesignerError("A Jump Code cannot target itself.", 422)
                 elif target_id is None or target_id not in submitted_ids:
                     raise ColonyActivityDesignerError("Every Jump Code must target an element in this diagram.", 422)
 
@@ -304,6 +302,7 @@ class ColonyActivityDesignerService:
                         SET c_sb_ordering = :ordering,
                             c_sb_element_type = NULL,
                             c_sb_true_jump_code = NULL,
+                            c_sb_jump_code = NULL,
                             c_sb_jump_target_id = NULL
                         WHERE c_sb_id = :record_id AND c_pb_id = :pb_id
                         """
