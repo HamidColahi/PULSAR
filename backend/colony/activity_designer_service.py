@@ -298,6 +298,7 @@ class ColonyActivityDesignerService:
                         """
                         UPDATE pulsar.t_cln_sprint_backlog
                         SET c_sb_ordering = :ordering,
+                            c_sb_element_type = NULL,
                             c_sb_true_jump_code = NULL,
                             c_sb_jump_target_id = NULL
                         WHERE c_sb_id = :record_id AND c_pb_id = :pb_id
@@ -328,7 +329,7 @@ class ColonyActivityDesignerService:
                         VALUES (
                             :code, :title, :description, :pb_id,
                             'ACTIVITY_DIAGRAM_ELEMENT', 'COLONY_ACTIVITY_DESIGNER', :ordering,
-                            TRUE, :element_type,
+                            TRUE, NULL,
                             :data_direction, :object_action_code,
                             :source_destination_type, :actor_code,
                             :class_code, :inc_ext, CAST(:inc_ext_usecase_id AS uuid),
@@ -368,7 +369,7 @@ class ColonyActivityDesignerService:
                             c_sb_type = 'ACTIVITY_DIAGRAM_ELEMENT',
                             c_sb_ordering = :ordering,
                             c_sb_is_active = TRUE,
-                            c_sb_element_type = :element_type,
+                            c_sb_element_type = NULL,
                             c_sb_data_direction = :data_direction,
                             c_sb_object_action_code = :object_action_code,
                             c_sb_source_destination_type = :source_destination_type,
@@ -408,41 +409,34 @@ class ColonyActivityDesignerService:
             id_by_client[item["client_id"]] = record_id
             code_by_client[item["client_id"]] = record_code
 
-        # Resolve jump links only after every node has a stable SB identity.
+        # Activate element types only after all SB identities and payloads exist.
+        # This keeps immediate CHECK constraints valid while resolving self-references.
         for item in elements:
+            target_id = item["jump_target_id"]
+            true_jump_code = None
             if item["element_type"] == "DECISION_POINT":
-                await self.session.execute(
-                    text(
-                        """
-                        UPDATE pulsar.t_cln_sprint_backlog
-                        SET c_sb_true_jump_code = :true_jump_code
-                        WHERE c_sb_id = :record_id AND c_pb_id = :pb_id
-                        """
-                    ),
-                    {
-                        "true_jump_code": item["true_jump_code"],
-                        "record_id": id_by_client[item["client_id"]],
-                        "pb_id": pb_id,
-                    },
-                )
-            elif item["element_type"] == "JUMP_CODE":
-                target_id = item["jump_target_id"]
-                if item["jump_target_client_id"]:
-                    target_id = id_by_client[str(item["jump_target_client_id"])]
-                await self.session.execute(
-                    text(
-                        """
-                        UPDATE pulsar.t_cln_sprint_backlog
-                        SET c_sb_jump_target_id = :target_id
-                        WHERE c_sb_id = :record_id AND c_pb_id = :pb_id
-                        """
-                    ),
-                    {
-                        "target_id": target_id,
-                        "record_id": id_by_client[item["client_id"]],
-                        "pb_id": pb_id,
-                    },
-                )
+                true_jump_code = item["true_jump_code"]
+            elif item["element_type"] == "JUMP_CODE" and item["jump_target_client_id"]:
+                target_id = id_by_client[str(item["jump_target_client_id"])]
+
+            await self.session.execute(
+                text(
+                    """
+                    UPDATE pulsar.t_cln_sprint_backlog
+                    SET c_sb_element_type = :element_type,
+                        c_sb_true_jump_code = :true_jump_code,
+                        c_sb_jump_target_id = :jump_target_id
+                    WHERE c_sb_id = :record_id AND c_pb_id = :pb_id
+                    """
+                ),
+                {
+                    "element_type": item["element_type"],
+                    "true_jump_code": true_jump_code,
+                    "jump_target_id": target_id,
+                    "record_id": id_by_client[item["client_id"]],
+                    "pb_id": pb_id,
+                },
+            )
 
         # Soft-remove elements omitted from the submitted diagram snapshot.
         removed_ids = set(existing) - submitted_ids
