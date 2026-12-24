@@ -44,12 +44,10 @@ DECLARE
     v_target_node_id text;
     v_action_node_id text;
     v_endpoint_node_id text;
-    v_jump_node_id text;
     v_edge_type text;
     v_edge_label text;
     v_label text;
     v_xml_label text;
-    v_condition text;
 
     v_initial_count integer := 0;
     v_final_count integer := 0;
@@ -59,7 +57,6 @@ DECLARE
     v_warning_count integer := 0;
     v_index integer;
     v_jump_index integer := 0;
-    v_flow_index integer := 0;
     v_flow_count integer := 0;
     v_max_flow_count integer := 0;
     v_x integer;
