@@ -260,8 +260,9 @@ class ColonyActivityDesignerService:
             raise ColonyActivityDesignerError("Invalid Sprint Backlog element identifier.", 422)
 
         if element_type == "DATA_FLOW":
-            item["data_direction"] = str(item["data_direction"] or "").upper()
-            item["source_destination_type"] = str(item["source_destination_type"] or "").upper()
+            item["data_direction"] = str(item["data_direction"] or "").strip().upper()
+            item["source_destination_type"] = str(item["source_destination_type"] or "").strip().upper()
+            item["object_action_code"] = str(item["object_action_code"] or "").strip()
             if item["data_direction"] not in {"INBOUND", "OUTBOUND"}:
                 raise ColonyActivityDesignerError("Data Flow direction must be INBOUND or OUTBOUND.", 422)
             if not str(item["object_action_code"] or "").strip():
@@ -273,12 +274,13 @@ class ColonyActivityDesignerService:
             elif item["source_destination_type"] == "CLASS":
                 if not str(item["class_code"] or "").strip():
                     raise ColonyActivityDesignerError("Class code is required for a CLASS data endpoint.", 422)
+                item["class_code"] = str(item["class_code"]).strip()
                 item["actor_code"] = None
             else:
                 raise ColonyActivityDesignerError("Data endpoint type must be ACTOR or CLASS.", 422)
 
         elif element_type == "USECASE_REFERENCE":
-            item["inc_ext"] = str(item["inc_ext"] or "").upper()
+            item["inc_ext"] = str(item["inc_ext"] or "").strip().upper()
             if item["inc_ext"] not in {"INCLUDE", "EXTEND"} or not item["inc_ext_usecase_id"]:
                 raise ColonyActivityDesignerError("Use Case Reference requires INCLUDE/EXTEND and an existing Use Case ID.", 422)
             try:
@@ -287,7 +289,8 @@ class ColonyActivityDesignerService:
                 raise ColonyActivityDesignerError("The referenced Use Case ID must be a valid UUID.", 422)
 
         elif element_type == "DECISION_POINT":
-            item["condition_type"] = str(item["condition_type"] or "").upper()
+            item["condition_type"] = str(item["condition_type"] or "").strip().upper()
+            item["true_jump_code"] = str(item["true_jump_code"] or "").strip()
             if item["condition_type"] not in {"SQL", "EXPRESSION"} or not str(item["condition"] or "").strip():
                 raise ColonyActivityDesignerError("Decision Point requires SQL/EXPRESSION and a condition.", 422)
             if not str(item["true_jump_code"] or "").strip():
