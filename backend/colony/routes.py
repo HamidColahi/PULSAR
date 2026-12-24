@@ -216,8 +216,8 @@ async def _require_activity_designer_access(
 
 @router.get(API_REGISTRY["COLONY_ACTIVITY_DIAGRAM_READ"].path)
 async def get_colony_activity_diagram(
-    pb_id: int = Query(ge=1),
-    diagram_sb_id: int = Query(ge=1),
+    pb_id: int,
+    diagram_sb_id: int,
     page_key: str = Query(min_length=1, max_length=128),
     current_user: UserProfileResponse = Depends(get_current_user),
     session: AsyncSession = Depends(get_async_session),
