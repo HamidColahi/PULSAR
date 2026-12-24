@@ -1,6 +1,6 @@
 <!--
- File: frontend/src/components/colony/ColonyActivityDesigner.vue
- Description: Entry shell for the SB-backed Colony Activity Designer
+ File: Pulsar/frontend/src/components/colony/ColonyActivityDesigner.vue
+ Description: Graphical editor for Activity Diagram elements stored in t_cln_sprint_backlog
  Author: MHKolahi@gmail.com
  In collaboration with GPT4 Chat Assistant: Bahram
 -->
@@ -9,10 +9,10 @@
     <div
       class="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-2 backdrop-blur-[2px] sm:p-4"
       role="presentation"
-      @click.self="emit('close')"
+      @click.self="requestClose"
     >
       <section
-        class="flex h-[min(94vh,900px)] w-full max-w-[1500px] flex-col overflow-hidden rounded-2xl border border-border bg-panel shadow-2xl"
+        class="flex h-[min(96vh,980px)] w-full max-w-[1700px] flex-col overflow-hidden rounded-2xl border border-border bg-panel shadow-2xl"
         role="dialog"
         aria-modal="true"
         aria-labelledby="colony-activity-designer-title"
@@ -28,64 +28,200 @@
               </svg>
             </div>
             <div class="min-w-0">
-              <h2 id="colony-activity-designer-title" class="truncate text-sm font-semibold text-label">
-                Colony Activity Designer
-              </h2>
-              <p class="truncate text-[11px] text-muted">
-                {{ props.record?.c_sb_title || 'Activity Diagram' }}
-              </p>
+              <h2 id="colony-activity-designer-title" class="truncate text-sm font-semibold text-label">Colony Activity Designer</h2>
+              <p class="truncate text-[11px] text-muted">{{ record.c_sb_title || 'Activity Diagram' }}</p>
             </div>
           </div>
-          <button
-            type="button"
-            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-hover hover:text-label"
-            aria-label="Close Colony Activity Designer"
-            title="Close"
-            @click="emit('close')"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true">
-              <path d="m6 6 12 12M18 6 6 18" />
-            </svg>
-          </button>
+          <div class="flex items-center gap-2">
+            <span class="hidden text-[11px] text-muted sm:inline">PB {{ record.c_pb_id }} · SB {{ record.c_sb_id }} · {{ record.c_sb_code }}</span>
+            <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-hover hover:text-label" aria-label="Close Designer" title="Close" @click="requestClose">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
         </header>
 
-        <div class="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 border-b border-border bg-panel px-4 py-2 text-[11px] text-muted">
-          <span><strong class="font-semibold text-label">Product Backlog:</strong> {{ props.record?.c_pb_id }}</span>
-          <span><strong class="font-semibold text-label">Diagram SB ID:</strong> {{ props.record?.c_sb_id }}</span>
-          <span><strong class="font-semibold text-label">Code:</strong> {{ props.record?.c_sb_code }}</span>
+        <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-[11px] font-semibold text-muted">ADD ELEMENT</span>
+            <button v-for="tool in tools" :key="tool.type" type="button" class="rounded-md border border-border px-2.5 py-1.5 text-[11px] font-medium text-label transition hover:border-primary hover:text-primary" @click="addElement(tool.type)">
+              {{ tool.label }}
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <span v-if="dirty" class="text-[11px] font-medium text-amber-600">Unsaved changes</span>
+            <button type="button" class="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50" :disabled="loading || saving || !dirty" @click="saveDiagram">
+              {{ saving ? 'Saving…' : 'Save Diagram' }}
+            </button>
+          </div>
         </div>
 
-        <main class="flex min-h-0 flex-1 flex-col bg-slate-50/70 p-3 dark:bg-slate-950/30">
-          <div class="flex min-h-0 flex-1 items-center justify-center rounded-xl border border-dashed border-border bg-panel">
-            <div class="mx-auto max-w-lg px-6 py-10 text-center">
-              <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-7 w-7" aria-hidden="true">
-                  <rect x="2.5" y="3" width="6" height="6" rx="1" />
-                  <rect x="15.5" y="15" width="6" height="6" rx="1" />
-                  <path d="M8.5 6h7v12h-7M15.5 18H8.5M5.5 9v6h10" />
-                  <path d="m13 4 2.5 2-2.5 2" />
-                </svg>
+        <div v-if="error" class="mx-3 mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300" role="alert">
+          {{ error }}
+        </div>
+        <div v-if="success" class="mx-3 mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-300" role="status">
+          {{ success }}
+        </div>
+
+        <main class="flex min-h-0 flex-1 flex-col bg-slate-50/70 dark:bg-slate-950/30">
+          <div class="flex min-h-0 flex-1 flex-col xl:flex-row">
+            <section class="flex min-h-[260px] min-w-0 flex-1 flex-col border-b border-border xl:border-b-0 xl:border-r" aria-label="Activity Diagram canvas">
+              <div class="flex shrink-0 items-center justify-between border-b border-border bg-panel px-3 py-2">
+                <div>
+                  <h3 class="text-xs font-semibold text-label">Activity Flow</h3>
+                  <p class="text-[10px] text-muted">Execution follows c_sb_ordering. Jump branches are shown on their source elements.</p>
+                </div>
+                <div class="text-[10px] text-muted">{{ elements.length }} elements</div>
               </div>
-              <h3 class="text-sm font-semibold text-label">Designer workspace</h3>
-              <p class="mt-2 text-xs leading-6 text-muted">
-                The Activity Designer entry point is connected to this Sprint Backlog record.
-                The graphical canvas and SB-backed element editing will be implemented in the next step.
-              </p>
-              <p class="mt-3 text-[11px] text-muted">
-                Source of truth: pulsar.t_cln_sprint_backlog · Scope: c_pb_id = {{ props.record?.c_pb_id }}
-              </p>
+
+              <div v-if="loading" class="flex flex-1 items-center justify-center text-sm text-muted">Loading Activity Diagram…</div>
+              <div v-else-if="elements.length === 0" class="flex flex-1 items-center justify-center p-8 text-center">
+                <div class="max-w-sm">
+                  <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="h-6 w-6"><circle cx="12" cy="12" r="8" /><path d="M12 7v10M7 12h10" /></svg>
+                  </div>
+                  <p class="text-sm font-semibold text-label">Start designing your Activity Diagram</p>
+                  <p class="mt-1 text-xs leading-5 text-muted">Add an Initial element, define the activities and branches, and finish with one Final element.</p>
+                </div>
+              </div>
+              <div v-else class="min-h-0 flex-1 overflow-auto p-5">
+                <div class="flex min-w-max items-center gap-2 pb-5">
+                  <template v-for="(item, index) in sortedElements" :key="item.client_id">
+                    <button
+                      type="button"
+                      class="group relative flex min-h-[112px] w-[190px] flex-col items-start justify-between rounded-xl border bg-panel p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                      :class="selectedClientId === item.client_id ? 'border-primary ring-2 ring-primary/20' : 'border-border'"
+                      @click="selectElement(item)"
+                    >
+                      <div class="flex w-full items-center justify-between gap-2">
+                        <span class="rounded-md px-2 py-1 text-[9px] font-bold tracking-wide" :class="typeClass(item.c_sb_element_type)">{{ item.c_sb_element_type.replaceAll('_', ' ') }}</span>
+                        <span class="text-[10px] tabular-nums text-muted">#{{ index + 1 }}</span>
+                      </div>
+                      <span class="mt-3 line-clamp-2 w-full text-xs font-semibold text-label">{{ item.c_sb_title }}</span>
+                      <span class="mt-2 line-clamp-2 w-full text-[10px] text-muted">{{ elementSummary(item) }}</span>
+                      <span v-if="item.c_sb_element_type === 'DECISION_POINT'" class="mt-2 rounded bg-amber-50 px-2 py-1 text-[9px] text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">TRUE → {{ item.c_sb_true_jump_code || 'Not linked' }} · FALSE → Next</span>
+                      <span v-else-if="item.c_sb_element_type === 'JUMP_CODE'" class="mt-2 rounded bg-violet-50 px-2 py-1 text-[9px] text-violet-800 dark:bg-violet-950/30 dark:text-violet-300">Jump → {{ jumpTargetLabel(item) }}</span>
+                    </button>
+                    <div v-if="index < sortedElements.length - 1" class="flex w-9 shrink-0 items-center justify-center text-muted" aria-hidden="true">
+                      <svg viewBox="0 0 36 18" class="h-5 w-9" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 9h27m-6-6 6 6-6 6" /></svg>
+                    </div>
+                  </template>
+                </div>
+                <div class="mt-2 rounded-lg border border-border bg-panel p-3">
+                  <div class="mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted">Diagram semantics</div>
+                  <div class="flex flex-wrap gap-x-5 gap-y-2 text-[10px] text-muted">
+                    <span><b class="text-label">Sequence:</b> c_sb_ordering</span>
+                    <span><b class="text-label">Decision TRUE:</b> c_sb_true_jump_code</span>
+                    <span><b class="text-label">Jump target:</b> c_sb_jump_target_id</span>
+                    <span><b class="text-label">Data:</b> Object Action + Actor/Class</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <aside class="flex w-full shrink-0 flex-col overflow-y-auto bg-panel xl:w-[390px]" aria-label="Element properties">
+              <div class="flex items-center justify-between border-b border-border px-4 py-3">
+                <div>
+                  <h3 class="text-xs font-semibold text-label">Element Properties</h3>
+                  <p class="mt-0.5 text-[10px] text-muted">{{ selectedElement ? selectedElement.c_sb_element_type.replaceAll('_', ' ') : 'Select an element on the canvas' }}</p>
+                </div>
+                <div v-if="selectedElement" class="flex items-center gap-1">
+                  <button type="button" class="rounded-md border border-border px-2 py-1 text-[10px] text-label hover:bg-hover disabled:opacity-40" :disabled="selectedIndex <= 0" title="Move earlier" @click="moveSelected(-1)">↑</button>
+                  <button type="button" class="rounded-md border border-border px-2 py-1 text-[10px] text-label hover:bg-hover disabled:opacity-40" :disabled="selectedIndex >= sortedElements.length - 1" title="Move later" @click="moveSelected(1)">↓</button>
+                  <button type="button" class="rounded-md border border-red-200 px-2 py-1 text-[10px] text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:hover:bg-red-950/20" @click="removeSelected">Delete</button>
+                </div>
+              </div>
+
+              <div v-if="selectedElement" class="space-y-3 p-4">
+                <label class="block space-y-1">
+                  <span class="text-[10px] font-semibold text-muted">Title</span>
+                  <input v-model="selectedElement.c_sb_title" class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label outline-none focus:border-primary" maxlength="500" />
+                </label>
+                <label class="block space-y-1">
+                  <span class="text-[10px] font-semibold text-muted">Description</span>
+                  <textarea v-model="selectedElement.c_sb_description" rows="2" class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label outline-none focus:border-primary" />
+                </label>
+
+                <template v-if="selectedElement.c_sb_element_type === 'DATA_FLOW'">
+                  <label class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Data Direction</span>
+                    <select v-model="selectedElement.c_sb_data_direction" class="designer-input"><option value="INBOUND">INBOUND</option><option value="OUTBOUND">OUTBOUND</option></select>
+                  </label>
+                  <label class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Object Action Code</span>
+                    <input v-model="selectedElement.c_sb_object_action_code" class="designer-input" placeholder="Object Action code" />
+                  </label>
+                  <label class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Source / Destination Type</span>
+                    <select v-model="selectedElement.c_sb_source_destination_type" class="designer-input"><option value="ACTOR">ACTOR</option><option value="CLASS">CLASS</option></select>
+                  </label>
+                  <label v-if="selectedElement.c_sb_source_destination_type === 'ACTOR'" class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Actor Code</span>
+                    <input v-model="selectedElement.c_sb_actor_code" class="designer-input" placeholder="Existing Actor code from PB" />
+                  </label>
+                  <label v-else class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Class Code</span>
+                    <input v-model="selectedElement.c_sb_class_code" class="designer-input" placeholder="Existing Class code from PB" />
+                  </label>
+                  <p class="text-[10px] leading-5 text-muted">Select an existing Actor or Class defined through Product Backlog. This field stores its code; it does not create a PB object.</p>
+                </template>
+
+                <template v-else-if="selectedElement.c_sb_element_type === 'USECASE_REFERENCE'">
+                  <label class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Reference Type</span>
+                    <select v-model="selectedElement.c_sb_inc_ext" class="designer-input"><option value="INCLUDE">INCLUDE</option><option value="EXTEND">EXTEND</option></select>
+                  </label>
+                  <label class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Existing Use Case UUID</span>
+                    <input v-model="selectedElement.c_sb_inc_ext_usecase_id" class="designer-input" placeholder="UUID from t_cln_usecase" />
+                  </label>
+                  <p class="text-[10px] leading-5 text-muted">This is an explicit Include/Extend reference. It is separate from Table 1 Invitation/Request reactions, which create Use Case records in PB.</p>
+                </template>
+
+                <template v-else-if="selectedElement.c_sb_element_type === 'DECISION_POINT'">
+                  <label class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Condition Type</span>
+                    <select v-model="selectedElement.c_sb_condition_type" class="designer-input"><option value="EXPRESSION">EXPRESSION</option><option value="SQL">SQL</option></select>
+                  </label>
+                  <label class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Condition</span>
+                    <textarea v-model="selectedElement.c_sb_condition" rows="3" class="designer-input" placeholder="Boolean expression or SQL condition" />
+                  </label>
+                  <label class="block space-y-1"><span class="text-[10px] font-semibold text-muted">TRUE Branch Jump Code</span>
+                    <select v-model="selectedElement.c_sb_true_jump_code" class="designer-input"><option value="">Select jump code</option><option v-for="jump in jumpElements" :key="jump.client_id" :value="jump.c_sb_jump_code">{{ jump.c_sb_jump_code }}</option></select>
+                  </label>
+                  <p class="text-[10px] leading-5 text-muted">TRUE follows the selected jump code. FALSE continues to the next c_sb_ordering.</p>
+                </template>
+
+                <template v-else-if="selectedElement.c_sb_element_type === 'JUMP_CODE'">
+                  <label class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Jump Code</span>
+                    <input v-model="selectedElement.c_sb_jump_code" class="designer-input" placeholder="e.g. JUMP-TRUE-01" maxlength="100" />
+                  </label>
+                  <label class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Jump Target</span>
+                    <select v-model="selectedElement.jump_target_client_id" class="designer-input"><option value="">Select target element</option><option v-for="target in sortedElements.filter(item => item.client_id !== selectedElement.client_id)" :key="target.client_id" :value="target.client_id">#{{ target.c_sb_ordering }} · {{ target.c_sb_title }}</option></select>
+                  </label>
+                  <p class="text-[10px] leading-5 text-muted">A jump may target any other element in this same Activity Diagram, including an earlier element or FINAL.</p>
+                </template>
+
+                <div v-else class="rounded-lg border border-border bg-slate-50 px-3 py-2 text-[10px] leading-5 text-muted dark:bg-slate-900/40">
+                  {{ selectedElement.c_sb_element_type === 'INITIAL' ? 'The unique entry point of this Activity Diagram.' : 'The unique terminal point of this Activity Diagram.' }}
+                </div>
+
+                <div class="border-t border-border pt-3 text-[10px] text-muted">
+                  <div>SB ID: {{ selectedElement.c_sb_id || 'New (not saved)' }}</div>
+                  <div>Execution order: {{ selectedIndex + 1 }}</div>
+                </div>
+              </div>
+              <div v-else class="flex flex-1 items-center justify-center px-6 py-10 text-center text-xs text-muted">
+                Select a node in the canvas or add a new element to edit its properties.
+              </div>
+            </aside>
+          </div>
+
+          <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-panel px-4 py-2">
+            <div class="flex flex-wrap items-center gap-3 text-[10px]">
+              <span :class="validation.is_valid ? 'text-emerald-600' : 'text-amber-600'" class="font-semibold">{{ validation.is_valid ? 'Diagram structure valid' : 'Diagram needs attention' }}</span>
+              <span class="text-muted">{{ validation.initial_count }}/1 Initial · {{ validation.final_count }}/1 Final · {{ validation.element_count }} elements</span>
             </div>
+            <span class="text-[10px] text-muted">Storage: t_cln_sprint_backlog · Scope: c_pb_id = {{ record.c_pb_id }}</span>
+          </div>
+          <div v-if="validation.errors.length" class="max-h-20 shrink-0 overflow-y-auto border-t border-amber-200 bg-amber-50 px-4 py-2 text-[10px] text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-300">
+            <div v-for="(message, index) in validation.errors" :key="index">{{ message }}</div>
           </div>
         </main>
 
-        <footer class="flex shrink-0 justify-end border-t border-border px-4 py-3">
-          <button
-            type="button"
-            class="rounded-lg border border-border px-4 py-2 text-xs font-semibold text-label transition hover:bg-hover"
-            @click="emit('close')"
-          >
-            Close
-          </button>
+        <footer class="flex shrink-0 justify-end border-t border-border px-4 py-2.5">
+          <button type="button" class="rounded-lg border border-border px-4 py-2 text-xs font-semibold text-label transition hover:bg-hover" @click="requestClose">Close</button>
         </footer>
       </section>
     </div>
@@ -93,12 +229,252 @@
 </template>
 
 <script setup>
+import { computed, onMounted, ref, watch } from 'vue'
+import axios from '@/utils/axiosInstance'
+
 const props = defineProps({
-  record: {
-    type: Object,
-    required: true
+  record: { type: Object, required: true },
+  pageKey: { type: String, required: true }
+})
+const emit = defineEmits(['close'])
+
+const tools = [
+  { type: 'INITIAL', label: 'Initial' },
+  { type: 'FINAL', label: 'Final' },
+  { type: 'DATA_FLOW', label: 'Data Flow' },
+  { type: 'USECASE_REFERENCE', label: 'Include / Extend' },
+  { type: 'DECISION_POINT', label: 'Decision' },
+  { type: 'JUMP_CODE', label: 'Jump' }
+]
+
+const elements = ref([])
+const selectedClientId = ref(null)
+const loading = ref(false)
+const saving = ref(false)
+const dirty = ref(false)
+const error = ref('')
+const success = ref('')
+let nextClientId = 1
+
+const sortedElements = computed(() => [...elements.value].sort((a, b) => Number(a.c_sb_ordering || 0) - Number(b.c_sb_ordering || 0)))
+const selectedIndex = computed(() => sortedElements.value.findIndex(item => item.client_id === selectedClientId.value))
+const selectedElement = computed(() => sortedElements.value.find(item => item.client_id === selectedClientId.value) || null)
+const jumpElements = computed(() => sortedElements.value.filter(item => item.c_sb_element_type === 'JUMP_CODE'))
+const validation = computed(() => {
+  const errors = []
+  const initialCount = elements.value.filter(item => item.c_sb_element_type === 'INITIAL').length
+  const finalCount = elements.value.filter(item => item.c_sb_element_type === 'FINAL').length
+  if (initialCount !== 1) errors.push('The diagram must contain exactly one Initial element.')
+  if (finalCount !== 1) errors.push('The diagram must contain exactly one Final element.')
+  const codes = jumpElements.value.map(item => String(item.c_sb_jump_code || '').trim()).filter(Boolean)
+  if (new Set(codes).size !== codes.length) errors.push('Jump Codes must be unique.')
+  for (const item of elements.value) {
+    if (item.c_sb_element_type === 'DECISION_POINT' && !codes.includes(String(item.c_sb_true_jump_code || '').trim())) {
+      errors.push(`Decision “${item.c_sb_title}” must reference an existing Jump Code.`)
+    }
+    if (item.c_sb_element_type === 'JUMP_CODE' && !item.jump_target_client_id && !item.c_sb_jump_target_id) {
+      errors.push(`Jump “${item.c_sb_jump_code || item.c_sb_title}” needs a target.`)
+    }
+    if (item.c_sb_element_type === 'DATA_FLOW') {
+      if (!String(item.c_sb_object_action_code || '').trim()) errors.push(`Data Flow “${item.c_sb_title}” needs an Object Action code.`)
+      if (item.c_sb_source_destination_type === 'ACTOR' && !String(item.c_sb_actor_code || '').trim()) errors.push(`Data Flow “${item.c_sb_title}” needs an Actor code.`)
+      if (item.c_sb_source_destination_type === 'CLASS' && !String(item.c_sb_class_code || '').trim()) errors.push(`Data Flow “${item.c_sb_title}” needs a Class code.`)
+    }
   }
+  return { is_valid: errors.length === 0, errors, initial_count: initialCount, final_count: finalCount, element_count: elements.value.length }
 })
 
-const emit = defineEmits(['close'])
+watch(elements, () => {
+  if (!loading.value && !saving.value) {
+    dirty.value = true
+    success.value = ''
+  }
+}, { deep: true })
+
+function createClientId() {
+  return `new-${nextClientId++}`
+}
+
+function normalizeElement(row) {
+  return {
+    ...row,
+    client_id: String(row.c_sb_id),
+    c_sb_description: row.c_sb_description || '',
+    jump_target_client_id: row.c_sb_jump_target_id ? String(row.c_sb_jump_target_id) : ''
+  }
+}
+
+async function loadDiagram() {
+  loading.value = true
+  error.value = ''
+  try {
+    const response = await axios.get(
+      `/colony/activity-diagrams/${encodeURIComponent(props.record.c_pb_id)}/${encodeURIComponent(props.record.c_sb_id)}`,
+      { params: { page_key: props.pageKey } }
+    )
+    const rows = (response.data?.elements || []).map(normalizeElement)
+    const ids = new Set(rows.map(item => item.client_id))
+    for (const item of rows) {
+      if (item.c_sb_jump_target_id && ids.has(String(item.c_sb_jump_target_id))) {
+        item.jump_target_client_id = String(item.c_sb_jump_target_id)
+      }
+    }
+    elements.value = rows
+    selectedClientId.value = rows[0]?.client_id || null
+    dirty.value = false
+  } catch (err) {
+    error.value = err?.response?.data?.detail || err?.message || 'Activity Diagram could not be loaded.'
+  } finally {
+    loading.value = false
+  }
+}
+
+function addElement(type) {
+  const defaults = {
+    INITIAL: { c_sb_title: 'Initial' },
+    FINAL: { c_sb_title: 'Final' },
+    DATA_FLOW: { c_sb_title: 'Data Flow', c_sb_data_direction: 'INBOUND', c_sb_object_action_code: '', c_sb_source_destination_type: 'ACTOR', c_sb_actor_code: '', c_sb_class_code: null },
+    USECASE_REFERENCE: { c_sb_title: 'Use Case Reference', c_sb_inc_ext: 'INCLUDE', c_sb_inc_ext_usecase_id: '' },
+    DECISION_POINT: { c_sb_title: 'Decision Point', c_sb_condition_type: 'EXPRESSION', c_sb_condition: '', c_sb_true_jump_code: '' },
+    JUMP_CODE: { c_sb_title: 'Jump', c_sb_jump_code: `JUMP-${nextClientId}`, c_sb_jump_target_id: null, jump_target_client_id: '' }
+  }
+  const item = {
+    c_sb_id: null,
+    client_id: createClientId(),
+    c_sb_type: 'ACTIVITY_DIAGRAM_ELEMENT',
+    c_sb_description: '',
+    c_sb_ordering: elements.value.length + 1,
+    c_sb_element_type: type,
+    c_sb_data_direction: null,
+    c_sb_object_action_code: null,
+    c_sb_source_destination_type: null,
+    c_sb_actor_code: null,
+    c_sb_class_code: null,
+    c_sb_inc_ext: null,
+    c_sb_inc_ext_usecase_id: null,
+    c_sb_condition_type: null,
+    c_sb_condition: null,
+    c_sb_true_jump_code: null,
+    c_sb_jump_code: null,
+    c_sb_jump_target_id: null,
+    jump_target_client_id: '',
+    ...defaults[type]
+  }
+  elements.value = [...elements.value, item].map((row, index) => ({ ...row, c_sb_ordering: index + 1 }))
+  selectedClientId.value = item.client_id
+  dirty.value = true
+}
+
+function selectElement(item) {
+  selectedClientId.value = item.client_id
+}
+
+function moveSelected(direction) {
+  const index = selectedIndex.value
+  const next = index + direction
+  if (index < 0 || next < 0 || next >= sortedElements.value.length) return
+  const rows = [...sortedElements.value]
+  const [item] = rows.splice(index, 1)
+  rows.splice(next, 0, item)
+  elements.value = rows.map((row, rowIndex) => ({ ...row, c_sb_ordering: rowIndex + 1 }))
+  dirty.value = true
+}
+
+function removeSelected() {
+  if (!selectedElement.value) return
+  const removedId = selectedClientId.value
+  elements.value = sortedElements.value
+    .filter(item => item.client_id !== removedId)
+    .map((row, index) => ({ ...row, c_sb_ordering: index + 1 }))
+    .map(row => row.c_sb_jump_target_id === elements.value.find(item => item.client_id === removedId)?.c_sb_id
+      ? { ...row, c_sb_jump_target_id: null, jump_target_client_id: '' }
+      : row)
+  selectedClientId.value = sortedElements.value[0]?.client_id === removedId
+    ? elements.value[0]?.client_id || null
+    : elements.value.find(item => item.client_id !== removedId)?.client_id || null
+  dirty.value = true
+}
+
+function elementSummary(item) {
+  if (item.c_sb_element_type === 'DATA_FLOW') return `${item.c_sb_data_direction || ''} · ${item.c_sb_object_action_code || 'Object Action'}`
+  if (item.c_sb_element_type === 'USECASE_REFERENCE') return `${item.c_sb_inc_ext || ''} · ${item.c_sb_inc_ext_usecase_id || 'Use Case not selected'}`
+  if (item.c_sb_element_type === 'DECISION_POINT') return item.c_sb_condition || 'Condition not defined'
+  if (item.c_sb_element_type === 'JUMP_CODE') return item.c_sb_jump_code || 'Jump Code not defined'
+  return item.c_sb_element_type === 'INITIAL' ? 'Diagram entry' : 'Diagram exit'
+}
+
+function jumpTargetLabel(item) {
+  const target = sortedElements.value.find(row => row.client_id === item.jump_target_client_id)
+  return target ? `#${target.c_sb_ordering} ${target.c_sb_title}` : 'Not selected'
+}
+
+function typeClass(type) {
+  return {
+    INITIAL: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300',
+    FINAL: 'bg-rose-50 text-rose-700 dark:bg-rose-950/30 dark:text-rose-300',
+    DATA_FLOW: 'bg-sky-50 text-sky-700 dark:bg-sky-950/30 dark:text-sky-300',
+    USECASE_REFERENCE: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/30 dark:text-indigo-300',
+    DECISION_POINT: 'bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-300',
+    JUMP_CODE: 'bg-violet-50 text-violet-700 dark:bg-violet-950/30 dark:text-violet-300'
+  }[type] || 'bg-slate-100 text-slate-700'
+}
+
+async function saveDiagram() {
+  if (!dirty.value || saving.value) return
+  error.value = ''
+  success.value = ''
+  saving.value = true
+  try {
+    const payload = {
+      page_key: props.pageKey,
+      elements: sortedElements.value.map((item, index) => ({
+        ...item,
+        c_sb_ordering: index + 1,
+        jump_target_client_id: item.jump_target_client_id || null
+      }))
+    }
+    const response = await axios.put(
+      `/colony/activity-diagrams/${encodeURIComponent(props.record.c_pb_id)}/${encodeURIComponent(props.record.c_sb_id)}`,
+      payload
+    )
+    const rows = (response.data?.elements || []).map(normalizeElement)
+    const ids = new Set(rows.map(item => item.client_id))
+    for (const item of rows) {
+      if (item.c_sb_jump_target_id && ids.has(String(item.c_sb_jump_target_id))) {
+        item.jump_target_client_id = String(item.c_sb_jump_target_id)
+      }
+    }
+    elements.value = rows
+    selectedClientId.value = rows.find(item => item.client_id === selectedClientId.value)?.client_id || rows[0]?.client_id || null
+    dirty.value = false
+    success.value = 'Activity Diagram saved to Sprint Backlog.'
+  } catch (err) {
+    error.value = err?.response?.data?.detail || err?.message || 'Activity Diagram could not be saved.'
+  } finally {
+    saving.value = false
+  }
+}
+
+function requestClose() {
+  if (dirty.value && !window.confirm('There are unsaved changes. Close without saving?')) return
+  emit('close')
+}
+
+onMounted(loadDiagram)
 </script>
+
+<style scoped>
+.designer-input {
+  width: 100%;
+  border: 1px solid var(--pulsar-level-border);
+  border-radius: 0.5rem;
+  background: var(--pulsar-level-surface);
+  color: var(--pulsar-level-text);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.75rem;
+  outline: none;
+}
+.designer-input:focus {
+  border-color: var(--pulsar-level-accent);
+}
+</style>
