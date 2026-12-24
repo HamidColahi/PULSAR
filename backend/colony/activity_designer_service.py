@@ -60,6 +60,23 @@ class ColonyActivityDesignerService:
             )
         return dict(root)
 
+    async def lock_diagram(self, pb_id: int, diagram_sb_id: int) -> None:
+        """Serialize reads used for save authorization and the following snapshot write."""
+        await self._load_root(pb_id, diagram_sb_id)
+        await self.session.execute(
+            text(
+                """
+                SELECT c_sb_id
+                FROM pulsar.t_cln_sprint_backlog
+                WHERE c_sb_id = :diagram_sb_id
+                  AND c_pb_id = :pb_id
+                  AND c_sb_element_type = 'DIAGRAM'
+                FOR UPDATE
+                """
+            ),
+            {"pb_id": pb_id, "diagram_sb_id": diagram_sb_id},
+        )
+
     async def load_diagram(self, pb_id: int, diagram_sb_id: int) -> dict[str, Any]:
         root = await self._load_root(pb_id, diagram_sb_id)
         result = await self.session.execute(
