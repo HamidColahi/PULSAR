@@ -293,7 +293,7 @@ const validation = computed(() => {
     if (item.c_sb_element_type === 'DECISION_POINT' && !codes.includes(String(item.c_sb_true_jump_code || '').trim())) {
       errors.push(`Decision “${item.c_sb_title}” must reference an existing Jump Code.`)
     }
-    if (item.c_sb_element_type === 'JUMP_CODE' && !item.jump_target_client_id && !item.c_sb_jump_target_id) {
+    if (item.c_sb_element_type === 'JUMP_CODE' && !item.jump_target_client_id) {
       errors.push(`Jump “${item.c_sb_jump_code || item.c_sb_title}” needs a target.`)
     }
     if (item.c_sb_element_type === 'DATA_FLOW') {
@@ -321,7 +321,7 @@ function normalizeElement(row) {
     ...row,
     client_id: String(row.c_sb_id),
     c_sb_description: row.c_sb_description || '',
-    jump_target_client_id: row.c_sb_jump_target_id ? String(row.c_sb_jump_target_id) : ''
+    jump_target_client_id: ''
   }
 }
 
@@ -455,6 +455,7 @@ async function saveDiagram() {
       elements: sortedElements.value.map((item, index) => ({
         ...item,
         c_sb_ordering: index + 1,
+        c_sb_jump_target_id: null,
         jump_target_client_id: item.jump_target_client_id || null
       }))
     }
