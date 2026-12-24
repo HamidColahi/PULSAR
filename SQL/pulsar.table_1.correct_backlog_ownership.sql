@@ -64,7 +64,7 @@ BEGIN
            owner_row_no = 23
      WHERE row_no = 24
        AND upper(btrim(backlog)) = 'SB'
-       AND upper(btrim(inquiry)) = 'OUTPUT'
+       AND upper(btrim(inquiry)) = 'ACTOR (PRODUCTS)'
        AND upper(btrim(event)) = 'ACTOR (PRODUCTS)'
        AND upper(btrim(reaction)) = 'DESIGN'
        AND upper(btrim(action)) = 'UPDATE';
