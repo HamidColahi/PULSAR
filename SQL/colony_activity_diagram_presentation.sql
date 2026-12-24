@@ -281,6 +281,8 @@ BEGIN
         source.translated_text
     FROM (
         VALUES
+            ('pulsar.colony.activity_diagram.title', 'en', 'Colony Activity Diagram'),
+            ('pulsar.colony.activity_diagram.title', 'fa', 'نمودار فعالیت Colony'),
             ('pulsar.colony.activity_diagram.header', 'en', 'Colony Activity Diagram'),
             ('pulsar.colony.activity_diagram.header', 'fa', 'نمودار فعالیت Colony'),
             ('pulsar.colony.activity_diagram.badge.status', 'en', 'Report'),
