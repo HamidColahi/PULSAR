@@ -245,6 +245,7 @@ async def save_colony_activity_diagram(
     )
     service = ColonyActivityDesignerService(session)
     try:
+        await service.lock_diagram(pb_id, diagram_sb_id)
         current = await service.load_diagram(pb_id, diagram_sb_id)
         current_ids = {
             int(item["c_sb_id"]) for item in current["elements"]
