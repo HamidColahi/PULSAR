@@ -306,7 +306,7 @@ watch(elements, () => {
     dirty.value = true
     success.value = ''
   }
-}, { deep: true })
+}, { deep: true, flush: 'sync' })
 
 function createClientId() {
   return `new-${nextClientId++}`
