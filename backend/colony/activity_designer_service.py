@@ -305,6 +305,7 @@ class ColonyActivityDesignerService:
         pb_id: int,
         diagram_sb_id: int,
         raw_elements: list[dict[str, Any]],
+        actor_user_id: str | None = None,
     ) -> dict[str, Any]:
         await self._load_root(pb_id, diagram_sb_id)
         await self.session.execute(
@@ -425,7 +426,8 @@ class ColonyActivityDesignerService:
                             c_sb_data_direction, c_sb_object_action_code,
                             c_sb_source_destination_type, c_sb_actor_code,
                             c_sb_class_code, c_sb_inc_ext, c_sb_inc_ext_usecase_id,
-                            c_sb_condition_type, c_sb_condition, c_sb_jump_code
+                            c_sb_condition_type, c_sb_condition, c_sb_jump_code,
+                            log_user, log_time
                         )
                         VALUES (
                             :code, :title, :description, :pb_id,
@@ -434,7 +436,8 @@ class ColonyActivityDesignerService:
                             :data_direction, :object_action_code,
                             :source_destination_type, :actor_code,
                             :class_code, :inc_ext, CAST(:inc_ext_usecase_id AS uuid),
-                            :condition_type, :condition, :jump_code
+                            :condition_type, :condition, :jump_code,
+                            CAST(:actor_user_id AS uuid), CURRENT_TIMESTAMP
                         )
                         RETURNING c_sb_id
                         """
@@ -455,6 +458,7 @@ class ColonyActivityDesignerService:
                         "condition_type": item["condition_type"],
                         "condition": item["condition"],
                         "jump_code": item["jump_code"],
+                        "actor_user_id": actor_user_id,
                     },
                 )
                 record_id = int(result.scalar_one())
@@ -482,7 +486,9 @@ class ColonyActivityDesignerService:
                             c_sb_true_jump_code = NULL,
                             c_sb_jump_code = :jump_code,
                             c_sb_jump_target_id = NULL,
-                            c_sb_updated_at = CURRENT_TIMESTAMP
+                            c_sb_updated_at = CURRENT_TIMESTAMP,
+                            log_user = CAST(:actor_user_id AS uuid),
+                            log_time = CURRENT_TIMESTAMP
                         WHERE c_sb_id = :record_id AND c_pb_id = :pb_id
                         """
                     ),
@@ -500,6 +506,7 @@ class ColonyActivityDesignerService:
                         "condition_type": item["condition_type"],
                         "condition": item["condition"],
                         "jump_code": item["jump_code"],
+                        "actor_user_id": actor_user_id,
                         "record_id": record_id,
                         "pb_id": pb_id,
                     },
@@ -558,11 +565,13 @@ class ColonyActivityDesignerService:
                         c_sb_jump_code = NULL,
                         c_sb_jump_target_id = NULL,
                         c_sb_is_active = FALSE,
-                        c_sb_updated_at = CURRENT_TIMESTAMP
+                        c_sb_updated_at = CURRENT_TIMESTAMP,
+                        log_user = CAST(:actor_user_id AS uuid),
+                        log_time = CURRENT_TIMESTAMP
                     WHERE c_sb_id = :record_id AND c_pb_id = :pb_id
                     """
                 ),
-                {"record_id": record_id, "pb_id": pb_id},
+                {"record_id": record_id, "pb_id": pb_id, "actor_user_id": actor_user_id},
             )
 
         await self.session.flush()
