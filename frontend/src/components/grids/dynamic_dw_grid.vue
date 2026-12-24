@@ -123,6 +123,7 @@ const props = defineProps({
 // --------------------------------------------------
 const emit = defineEmits([
   'row-selected',
+  'open-activity-designer',
   'selection-change',
   'report-columns-change',
   'filters-change',
@@ -2283,9 +2284,25 @@ onBeforeUnmount(() => {
             >
 
               <td
-                class="px-3 py-2.5 text-muted tabular-nums"
+                class="px-2 py-2.5 text-muted tabular-nums"
               >
-                {{ index + 1 }}
+                <div class="flex items-center justify-center gap-1">
+                  <span>{{ index + 1 }}</span>
+                  <button
+                    v-if="String(item?.c_sb_element_type || '').toUpperCase() === 'DIAGRAM'"
+                    type="button"
+                    class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-primary transition hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                    title="Open Colony Activity Designer"
+                    aria-label="Open Colony Activity Designer"
+                    @click.stop="emit('open-activity-designer', item)"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true">
+                      <rect x="3" y="3" width="7" height="7" rx="1" />
+                      <rect x="14" y="14" width="7" height="7" rx="1" />
+                      <path d="M14 3h7v7h-7zM10 6.5h4M17.5 10v4M7 10v7h7" />
+                    </svg>
+                  </button>
+                </div>
               </td>
 
               <td
