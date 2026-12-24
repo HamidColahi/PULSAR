@@ -88,7 +88,7 @@ BEGIN
      * Preserve the parsed parameter contract and attach an explicit binding.
      * Function execution provisions this binding per cartable when required.
      */
-    UPDATE pulsar.t_function_definition
+    UPDATE pulsar.t_function_definition AS fd
     SET
         parameter_definition = (
             SELECT jsonb_agg(
@@ -106,16 +106,16 @@ BEGIN
                 END
                 ORDER BY ordinal
             )
-            FROM jsonb_array_elements(parameter_definition)
+            FROM jsonb_array_elements(fd.parameter_definition)
                  WITH ORDINALITY AS parameters(item, ordinal)
         ),
         updated_by = CURRENT_USER,
         updated_at = CURRENT_TIMESTAMP
-    WHERE schema_name = 'pulsar'
-      AND function_name = 'fn_colony_activity_diagram'
+    WHERE fd.schema_name = 'pulsar'
+      AND fd.function_name = 'fn_colony_activity_diagram'
       AND EXISTS (
           SELECT 1
-          FROM jsonb_array_elements(parameter_definition) AS p(item)
+          FROM jsonb_array_elements(fd.parameter_definition) AS p(item)
           WHERE item->>'name' = 'p_c_usecase_id'
             AND item->>'type' = 'uuid'
       );
