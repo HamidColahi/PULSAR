@@ -399,7 +399,12 @@ async function loadDiagram() {
         item.jump_target_client_id = String(item.c_sb_jump_target_id)
       }
     }
-    elements.value = rows
+    elements.value = rows.map((row, index) => ({
+      ...row,
+      c_sb_ordering: baseOrdering.value + index,
+      c_sb_layout_x: Number(row.c_sb_layout_x ?? 0),
+      c_sb_layout_y: Number(row.c_sb_layout_y ?? (baseOrdering.value + index) * 120)
+    }))
     selectedClientId.value = rows[0]?.client_id || null
     dirty.value = false
   } catch (err) {
