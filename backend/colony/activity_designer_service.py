@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 from uuid import UUID, uuid4
+import json
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -90,7 +91,8 @@ class ColonyActivityDesignerService:
                     c_sb_actor_code, c_sb_class_code, c_sb_inc_ext,
                     c_sb_inc_ext_usecase_id, c_sb_condition_type,
                     c_sb_condition, c_sb_true_jump_code, c_sb_jump_code,
-                    c_sb_jump_target_id
+                    c_sb_jump_target_id, c_sb_layout_x, c_sb_layout_y,
+                    c_sb_flow_edges
                 FROM pulsar.t_cln_sprint_backlog
                 WHERE c_pb_id = :pb_id
                   AND c_sb_is_active IS TRUE
@@ -273,8 +275,17 @@ class ColonyActivityDesignerService:
             "jump_code": raw.get("c_sb_jump_code"),
             "jump_target_id": raw.get("c_sb_jump_target_id"),
             "jump_target_client_id": raw.get("jump_target_client_id"),
+            "layout_x": raw.get("c_sb_layout_x"),
+            "layout_y": raw.get("c_sb_layout_y"),
+            "flow_edges": raw.get("c_sb_flow_edges") or [],
         }
 
+        if item["layout_x"] is not None and (type(item["layout_x"]) is not int or not 0 <= item["layout_x"] <= 10000):
+            raise ColonyActivityDesignerError("Node X position must be between 0 and 10000.", 422)
+        if item["layout_y"] is not None and (type(item["layout_y"]) is not int or not 0 <= item["layout_y"] <= 10000):
+            raise ColonyActivityDesignerError("Node Y position must be between 0 and 10000.", 422)
+        if not isinstance(item["flow_edges"], list) or len(item["flow_edges"]) > 20:
+            raise ColonyActivityDesignerError("Each node may have at most 20 flow connections.", 422)
         if item["id"] is not None and (type(item["id"]) is not int or item["id"] < 1):
             raise ColonyActivityDesignerError("Invalid Sprint Backlog element identifier.", 422)
 
@@ -344,8 +355,17 @@ class ColonyActivityDesignerService:
         orderings = [item["ordering"] for item in elements]
         if len(orderings) != len(set(orderings)):
             raise ColonyActivityDesignerError("Diagram execution ordering values must be unique.", 422)
-        if sorted(orderings) != list(range(1, len(elements) + 1)):
-            raise ColonyActivityDesignerError("Execution ordering must be continuous, starting at 1.", 422)
+        root_result = await self.session.execute(
+            text("SELECT c_sb_ordering FROM pulsar.t_cln_sprint_backlog WHERE c_sb_id=:diagram_sb_id AND c_pb_id=:pb_id AND c_sb_element_type='DIAGRAM'"),
+            {"pb_id": pb_id, "diagram_sb_id": diagram_sb_id},
+        )
+        root_ordering = int(root_result.scalar_one())
+        first_element_ordering = root_ordering + 1
+        if sorted(orderings) != list(range(first_element_ordering, first_element_ordering + len(elements))):
+            raise ColonyActivityDesignerError(
+                f"Element ordering must start at DIAGRAM ordering + 1 ({first_element_ordering}) and remain continuous.",
+                422,
+            )
         if sum(item["element_type"] == "INITIAL" for item in elements) > 1:
             raise ColonyActivityDesignerError("An Activity Diagram can contain only one INITIAL element.", 422)
         if sum(item["element_type"] == "FINAL" for item in elements) > 1:
@@ -388,6 +408,16 @@ class ColonyActivityDesignerService:
 
         by_client = {item["client_id"]: item for item in elements}
         for item in elements:
+            for edge in item["flow_edges"]:
+                if not isinstance(edge, dict):
+                    raise ColonyActivityDesignerError("Flow connections must be objects.", 422)
+                edge_kind = str(edge.get("kind") or "").strip().upper()
+                target_client = str(edge.get("target_client_id") or "")
+                if edge_kind not in {"CONTROL_FLOW", "OBJECT_FLOW"} or target_client not in by_client:
+                    raise ColonyActivityDesignerError("Every Flow connection must have a valid type and target node.", 422)
+                edge["kind"] = edge_kind
+                edge["target_client_id"] = target_client
+                edge["guard"] = str(edge.get("guard") or "").strip()[:250]
             if item["element_type"] == "DECISION_POINT" and item["true_jump_code"] not in jump_codes:
                 raise ColonyActivityDesignerError(
                     "Every Decision Point true branch must reference a JUMP_CODE in this diagram.",
@@ -440,6 +470,7 @@ class ColonyActivityDesignerService:
                             c_sb_source_destination_type, c_sb_actor_code,
                             c_sb_class_code, c_sb_inc_ext, c_sb_inc_ext_usecase_id,
                             c_sb_condition_type, c_sb_condition, c_sb_jump_code,
+                            c_sb_layout_x, c_sb_layout_y, c_sb_flow_edges,
                             log_user, log_time
                         )
                         VALUES (
@@ -450,6 +481,7 @@ class ColonyActivityDesignerService:
                             :source_destination_type, :actor_code,
                             :class_code, :inc_ext, CAST(:inc_ext_usecase_id AS uuid),
                             :condition_type, :condition, :jump_code,
+                            :layout_x, :layout_y, '[]'::jsonb,
                             CAST(:actor_user_id AS uuid), CURRENT_TIMESTAMP
                         )
                         RETURNING c_sb_id
@@ -471,6 +503,8 @@ class ColonyActivityDesignerService:
                         "condition_type": item["condition_type"],
                         "condition": item["condition"],
                         "jump_code": item["jump_code"],
+                        "layout_x": item["layout_x"],
+                        "layout_y": item["layout_y"],
                         "actor_user_id": actor_user_id,
                     },
                 )
@@ -499,6 +533,9 @@ class ColonyActivityDesignerService:
                             c_sb_true_jump_code = NULL,
                             c_sb_jump_code = :jump_code,
                             c_sb_jump_target_id = NULL,
+                            c_sb_layout_x = :layout_x,
+                            c_sb_layout_y = :layout_y,
+                            c_sb_flow_edges = '[]'::jsonb,
                             c_sb_updated_at = CURRENT_TIMESTAMP,
                             log_user = CAST(:actor_user_id AS uuid),
                             log_time = CURRENT_TIMESTAMP
@@ -519,6 +556,8 @@ class ColonyActivityDesignerService:
                         "condition_type": item["condition_type"],
                         "condition": item["condition"],
                         "jump_code": item["jump_code"],
+                        "layout_x": item["layout_x"],
+                        "layout_y": item["layout_y"],
                         "actor_user_id": actor_user_id,
                         "record_id": record_id,
                         "pb_id": pb_id,
@@ -544,7 +583,8 @@ class ColonyActivityDesignerService:
                     UPDATE pulsar.t_cln_sprint_backlog
                     SET c_sb_element_type = :element_type,
                         c_sb_true_jump_code = :true_jump_code,
-                        c_sb_jump_target_id = :jump_target_id
+                        c_sb_jump_target_id = :jump_target_id,
+                        c_sb_flow_edges = CAST(:flow_edges AS jsonb)
                     WHERE c_sb_id = :record_id AND c_pb_id = :pb_id
                     """
                 ),
@@ -552,6 +592,14 @@ class ColonyActivityDesignerService:
                     "element_type": item["element_type"],
                     "true_jump_code": true_jump_code,
                     "jump_target_id": target_id,
+                    "flow_edges": json.dumps([
+                        {
+                            "kind": edge["kind"],
+                            "target_sb_id": id_by_client[edge["target_client_id"]],
+                            "guard": edge["guard"],
+                        }
+                        for edge in item["flow_edges"]
+                    ]),
                     "record_id": id_by_client[item["client_id"]],
                     "pb_id": pb_id,
                 },
@@ -577,6 +625,7 @@ class ColonyActivityDesignerService:
                         c_sb_true_jump_code = NULL,
                         c_sb_jump_code = NULL,
                         c_sb_jump_target_id = NULL,
+                        c_sb_flow_edges = '[]'::jsonb,
                         c_sb_is_active = FALSE,
                         c_sb_updated_at = CURRENT_TIMESTAMP,
                         log_user = CAST(:actor_user_id AS uuid),
