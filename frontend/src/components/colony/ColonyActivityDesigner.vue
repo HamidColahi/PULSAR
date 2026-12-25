@@ -399,7 +399,12 @@ async function loadDiagram() {
         item.jump_target_client_id = String(item.c_sb_jump_target_id)
       }
     }
-    const orderingNeedsMigration = rows.some((row, index) => Number(row.c_sb_ordering) !== baseOrdering.value + index)
+    const orderingNeedsMigration = rows.some((row, index) =>
+      Number(row.c_sb_ordering) !== baseOrdering.value + index ||
+      row.c_sb_layout_x == null ||
+      row.c_sb_layout_y == null ||
+      !Array.isArray(row.c_sb_flow_edges)
+    )
     elements.value = rows.map((row, index) => ({
       ...row,
       c_sb_ordering: baseOrdering.value + index,
