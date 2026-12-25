@@ -78,6 +78,143 @@ class ColonyActivityDesignerService:
             {"pb_id": pb_id, "diagram_sb_id": diagram_sb_id},
         )
 
+    async def create_temporary_inquiry(
+        self,
+        pb_id: int,
+        diagram_sb_id: int,
+        object_type: str,
+        title: str,
+        description: str,
+    ) -> dict[str, Any]:
+        """Create/reuse a Table 1 Actor or Class PB inquiry for this diagram context."""
+        await self._load_root(pb_id, diagram_sb_id)
+        normalized_type = str(object_type or "").strip().upper()
+        row_no_by_type = {"ACTOR": 9, "CLASS": 13}
+        row_no = row_no_by_type.get(normalized_type)
+        if row_no is None:
+            raise ColonyActivityDesignerError("Inquiry type must be ACTOR or CLASS.", 422)
+
+        clean_title = str(title or "").strip()
+        clean_description = str(description or "").strip()
+        if not clean_title or len(clean_title) > 500:
+            raise ColonyActivityDesignerError("Inquiry title is required and must not exceed 500 characters.", 422)
+        if not clean_description or len(clean_description) > 10000:
+            raise ColonyActivityDesignerError("Inquiry description is required and must not exceed 10000 characters.", 422)
+
+        project_result = await self.session.execute(
+            text("""
+                SELECT c_project_id
+                FROM pulsar.t_cln_product_backlog
+                WHERE c_pb_id = :pb_id AND c_pb_is_active IS TRUE
+            """),
+            {"pb_id": pb_id},
+        )
+        project_id = project_result.scalar_one_or_none()
+        if project_id is None:
+            raise ColonyActivityDesignerError("The owning Product Backlog item is unavailable.", 404)
+
+        result = await self.session.execute(
+            text("""
+                SELECT pulsar.fn_colony_create_table1_backlog_item(
+                    CAST(:project_id AS bigint),
+                    CAST(:row_no AS integer),
+                    CAST(:pb_id AS bigint)
+                ) AS result
+            """),
+            {"project_id": int(project_id), "row_no": row_no, "pb_id": pb_id},
+        )
+        payload = result.scalar_one_or_none()
+        if isinstance(payload, str):
+            try:
+                payload = json.loads(payload)
+            except json.JSONDecodeError as exc:
+                raise ColonyActivityDesignerError("Colony returned an invalid inquiry result.", 502) from exc
+        if not isinstance(payload, dict):
+            raise ColonyActivityDesignerError("Colony did not return an inquiry record.", 502)
+
+        status = str(payload.get("status") or "").upper()
+        record_id = payload.get("record_id")
+        if status not in {"CREATED", "ALREADY_EXISTS"} or type(record_id) is not int:
+            raise ColonyActivityDesignerError(
+                str(payload.get("message") or "The Table 1 inquiry could not be created in this context."),
+                409,
+            )
+
+        inquiry_result = await self.session.execute(
+            text("""
+                SELECT c_pb_id, c_pb_code, c_pb_title, c_pb_description,
+                       c_pb_colony_inquiry, c_pb_colony_reaction
+                FROM pulsar.t_cln_product_backlog
+                WHERE c_pb_id = :record_id
+                  AND c_project_id = :project_id
+                  AND c_pb_is_active IS TRUE
+                FOR UPDATE
+            """),
+            {"record_id": record_id, "project_id": int(project_id)},
+        )
+        inquiry = inquiry_result.mappings().first()
+        if inquiry is None:
+            raise ColonyActivityDesignerError("The created PB inquiry could not be reloaded.", 409)
+
+        existing_description = str(inquiry["c_pb_description"] or "").strip()
+        if status == "CREATED":
+            await self.session.execute(
+                text("""
+                    UPDATE pulsar.t_cln_product_backlog
+                    SET c_pb_title = :title,
+                        c_pb_description = :description,
+                        c_pb_updated_at = CURRENT_TIMESTAMP
+                    WHERE c_pb_id = :record_id
+                      AND c_project_id = :project_id
+                """),
+                {
+                    "title": clean_title,
+                    "description": clean_description,
+                    "record_id": record_id,
+                    "project_id": int(project_id),
+                },
+            )
+        elif clean_description and clean_description not in existing_description:
+            merged_description = (
+                f"{existing_description}\\n\\nAdditional Activity Designer context:\\n{clean_description}"
+                if existing_description else clean_description
+            )
+            await self.session.execute(
+                text("""
+                    UPDATE pulsar.t_cln_product_backlog
+                    SET c_pb_description = :description,
+                        c_pb_updated_at = CURRENT_TIMESTAMP
+                    WHERE c_pb_id = :record_id
+                      AND c_project_id = :project_id
+                """),
+                {
+                    "description": merged_description,
+                    "record_id": record_id,
+                    "project_id": int(project_id),
+                },
+            )
+
+        final_result = await self.session.execute(
+            text("""
+                SELECT c_pb_id, c_pb_code, c_pb_title, c_pb_description,
+                       c_pb_colony_inquiry, c_pb_colony_reaction
+                FROM pulsar.t_cln_product_backlog
+                WHERE c_pb_id = :record_id
+            """),
+            {"record_id": record_id},
+        )
+        row = dict(final_result.mappings().one())
+        return {
+            "status": status,
+            "object_type": normalized_type,
+            "pb_id": row["c_pb_id"],
+            "code": row["c_pb_code"],
+            "title": row["c_pb_title"],
+            "description": row["c_pb_description"],
+            "is_temporary": str(row["c_pb_colony_reaction"] or "").strip().lower() != "design",
+            "message": payload.get("message"),
+        }
+
     async def load_diagram(self, pb_id: int, diagram_sb_id: int) -> dict[str, Any]:
         root = await self._load_root(pb_id, diagram_sb_id)
         result = await self.session.execute(
@@ -123,7 +260,8 @@ class ColonyActivityDesignerService:
             pb_options = await self.session.execute(
                 text(
                     """
-                    SELECT c_pb_code, c_pb_title, c_pb_colony_inquiry
+                    SELECT c_pb_id, c_pb_code, c_pb_title, c_pb_description,
+                           c_pb_colony_inquiry, c_pb_colony_reaction, c_pb_status
                     FROM pulsar.t_cln_product_backlog
                     WHERE c_project_id = :project_id
                       AND c_pb_is_active IS TRUE
@@ -140,9 +278,13 @@ class ColonyActivityDesignerService:
                 inquiry = str(option["c_pb_colony_inquiry"] or "").strip().lower()
                 target = "actors" if inquiry.startswith("actor") else "classes"
                 reference_options[target].append({
+                    "pb_id": option["c_pb_id"],
                     "code": option["c_pb_code"],
                     "title": option["c_pb_title"],
+                    "description": option["c_pb_description"],
                     "inquiry": option["c_pb_colony_inquiry"],
+                    "status": option["c_pb_status"],
+                    "is_temporary": str(option["c_pb_colony_reaction"] or "").strip().lower() != "design",
                 })
 
             object_options = await self.session.execute(
