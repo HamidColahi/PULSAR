@@ -108,7 +108,7 @@
                       @dragend="draggedClientId = null"
                     >
                       <div class="flex w-full items-center justify-between gap-2">
-                        <span class="rounded-md px-2 py-1 text-[9px] font-bold tracking-wide" :class="typeClass(item.c_sb_element_type)">{{ item.c_sb_element_type.replaceAll('_', ' ') }}</span>
+                        <span class="rounded-md px-2 py-1 text-[9px] font-bold tracking-wide" :class="typeClass(item)">{{ item.c_sb_element_type.replaceAll('_', ' ') }}</span>
                         <div class="flex items-center gap-1">
                           <span class="text-[10px] tabular-nums text-muted">#{{ item.c_sb_ordering }}</span>
                           <button
@@ -623,7 +623,7 @@ function flowTargetLabel(edge) {
 function umlNodeClass(item) {
   const type = item?.c_sb_element_type
   const temporary = isTemporaryObject(item)
-  if (type === 'INITIAL' || type === 'FINAL') return 'min-h-0 border-0 bg-transparent p-2 shadow-none'
+  if (type === 'INITIAL' || type === 'FINAL') return '!min-h-0 border-0 bg-transparent p-2 shadow-none'
   if (type === 'DECISION_POINT') return 'min-h-0 border-0 bg-transparent p-2 shadow-none'
   if (temporary) return 'rounded-xl border-2 border-dashed border-amber-500 bg-gradient-to-br from-amber-50 to-orange-100 shadow-[0_8px_24px_rgba(245,158,11,.16)] dark:from-amber-950/50 dark:to-orange-950/40'
   return {
