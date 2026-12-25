@@ -89,10 +89,33 @@ class ColonyActivityDesignerService:
         """Create/reuse a Table 1 Actor or Class PB inquiry for this diagram context."""
         await self._load_root(pb_id, diagram_sb_id)
         normalized_type = str(object_type or "").strip().upper()
-        row_no_by_type = {"ACTOR": 9, "CLASS": 13}
-        row_no = row_no_by_type.get(normalized_type)
-        if row_no is None:
+        inquiry_rule = {
+            "ACTOR": {"inquiry_pattern": "Actor%", "owner_event": "Required information"},
+            "CLASS": {"inquiry_pattern": "Class%", "owner_event": "Required object"},
+        }.get(normalized_type)
+        if inquiry_rule is None:
             raise ColonyActivityDesignerError("Inquiry type must be ACTOR or CLASS.", 422)
+
+        rule_result = await self.session.execute(
+            text("""
+                SELECT row_no
+                FROM pulsar.table_1
+                WHERE UPPER(BTRIM(backlog)) = 'PB'
+                  AND LOWER(BTRIM(action)) = 'insert'
+                  AND LOWER(BTRIM(reaction)) = 'create'
+                  AND inquiry ILIKE :inquiry_pattern
+                  AND LOWER(BTRIM(event)) = LOWER(:owner_event)
+                ORDER BY row_no
+            """),
+            inquiry_rule,
+        )
+        rule_rows = rule_result.scalars().all()
+        if len(rule_rows) != 1:
+            raise ColonyActivityDesignerError(
+                "Colony Table 1 must define exactly one PB Create rule for this Actor/Class inquiry context.",
+                409,
+            )
+        row_no = int(rule_rows[0])
 
         clean_title = str(title or "").strip()
         clean_description = str(description or "").strip()
@@ -174,25 +197,7 @@ class ColonyActivityDesignerService:
                     "project_id": int(project_id),
                 },
             )
-        elif clean_description and clean_description not in existing_description:
-            merged_description = (
-                f"{existing_description}\\n\\nAdditional Activity Designer context:\\n{clean_description}"
-                if existing_description else clean_description
-            )
-            await self.session.execute(
-                text("""
-                    UPDATE pulsar.t_cln_product_backlog
-                    SET c_pb_description = :description,
-                        c_pb_updated_at = CURRENT_TIMESTAMP
-                    WHERE c_pb_id = :record_id
-                      AND c_project_id = :project_id
-                """),
-                {
-                    "description": merged_description,
-                    "record_id": record_id,
-                    "project_id": int(project_id),
-                },
-            )
+
 
         final_result = await self.session.execute(
             text("""
