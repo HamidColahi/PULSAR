@@ -203,14 +203,14 @@
                   <label v-if="selectedElement.c_sb_source_destination_type === 'ACTOR'" class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Actor Code</span>
                     <select v-model="selectedElement.c_sb_actor_code" class="designer-input">
                       <option value="">Select Actor / Inquiry from Product Backlog</option>
-                      <option v-for="option in references.actors" :key="option.code" :value="option.code">{{ option.is_temporary ? '◷ Inquiry · ' : 'Actor · ' }}{{ option.code }} · {{ option.title }}</option>
+                      <option v-for="option in references.actors" :key="option.code" :value="option.code" :title="option.description || ''">{{ option.is_temporary ? '◷ Inquiry · ' : 'Actor · ' }}{{ option.code }} · {{ option.title }}</option>
                       <option v-if="selectedElement.c_sb_actor_code && !references.actors.some(option => option.code === selectedElement.c_sb_actor_code)" :value="selectedElement.c_sb_actor_code">{{ selectedElement.c_sb_actor_code }} · Existing reference</option>
                     </select>
                   </label>
                   <label v-else class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Class Code</span>
                     <select v-model="selectedElement.c_sb_class_code" class="designer-input">
                       <option value="">Select Class / Inquiry from Product Backlog</option>
-                      <option v-for="option in references.classes" :key="option.code" :value="option.code">{{ option.is_temporary ? '◷ Inquiry · ' : 'Class · ' }}{{ option.code }} · {{ option.title }}</option>
+                      <option v-for="option in references.classes" :key="option.code" :value="option.code" :title="option.description || ''">{{ option.is_temporary ? '◷ Inquiry · ' : 'Class · ' }}{{ option.code }} · {{ option.title }}</option>
                       <option v-if="selectedElement.c_sb_class_code && !references.classes.some(option => option.code === selectedElement.c_sb_class_code)" :value="selectedElement.c_sb_class_code">{{ selectedElement.c_sb_class_code }} · Existing reference</option>
                     </select>
                   </label>
@@ -218,8 +218,10 @@
                     <p class="text-[10px] leading-5 text-muted">Select an existing object or a shared pending inquiry. A temporary reference remains usable while its PB inquiry is being designed.</p>
                     <button type="button" class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-[10px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200" @click="openInquiryForm">＋ Request {{ selectedElement.c_sb_source_destination_type === 'ACTOR' ? 'Actor' : 'Class' }}</button>
                   </div>
-                  <div v-if="currentReferenceIsTemporary" class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[10px] leading-5 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
-                    This object is a shared PB inquiry. It is temporary until its Table 1 Design step is completed; its stable PB code will resolve automatically.
+                  <div v-if="currentReferenceOption" class="rounded-lg border px-3 py-2 text-[10px] leading-5" :class="currentReferenceOption.is_temporary ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200' : 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200'">
+                    <div class="font-bold">{{ currentReferenceOption.is_temporary ? 'Temporary shared inquiry' : 'Resolved PB object' }} · {{ currentReferenceOption.code }}</div>
+                    <p v-if="currentReferenceOption.description" class="mt-1 whitespace-pre-line">{{ currentReferenceOption.description }}</p>
+                    <p v-if="currentReferenceOption.is_temporary" class="mt-1">When the Table 1 Design step is completed, this stable PB reference automatically appears as a real Actor/Class in every open Designer after refresh.</p>
                   </div>
                   <div v-if="inquiryFormOpen" class="space-y-2 rounded-xl border border-amber-300 bg-gradient-to-br from-amber-50 to-orange-50 p-3 dark:border-amber-800 dark:from-amber-950/30 dark:to-orange-950/20">
                     <div class="text-[10px] font-bold text-amber-900 dark:text-amber-200">New {{ selectedElement.c_sb_source_destination_type === 'ACTOR' ? 'Actor' : 'Class' }} Inquiry</div>
@@ -369,7 +371,14 @@ const sortedElements = computed(() => [...elements.value].sort((a, b) => Number(
 const selectedIndex = computed(() => sortedElements.value.findIndex(item => item.client_id === selectedClientId.value))
 const selectedElement = computed(() => sortedElements.value.find(item => item.client_id === selectedClientId.value) || null)
 const jumpElements = computed(() => sortedElements.value.filter(item => item.c_sb_element_type === 'JUMP_CODE'))
-const currentReferenceIsTemporary = computed(() => selectedElement.value ? isTemporaryObject(selectedElement.value) : false)
+const currentReferenceOption = computed(() => {
+  const item = selectedElement.value
+  if (!item || item.c_sb_element_type !== 'DATA_FLOW') return null
+  const isActor = item.c_sb_source_destination_type === 'ACTOR'
+  const bucket = isActor ? references.value.actors : references.value.classes
+  const code = isActor ? item.c_sb_actor_code : item.c_sb_class_code
+  return (bucket || []).find(option => option.code === code) || null
+})
 const hasDuplicateTerminals = computed(() => (
   elements.value.filter(item => item.c_sb_element_type === 'INITIAL').length > 1 ||
   elements.value.filter(item => item.c_sb_element_type === 'FINAL').length > 1
@@ -745,7 +754,9 @@ async function createInquiry() {
     else selectedElement.value.c_sb_class_code = inquiry.code
     inquiryFormOpen.value = false
     dirty.value = true
-    success.value = 'Shared PB inquiry created. The temporary reference is available in this diagram.'
+    success.value = inquiry.status === 'CREATED'
+      ? 'Shared PB inquiry created and linked as a temporary reference.'
+      : 'An existing shared PB inquiry was reused and linked to this diagram.'
   } catch (err) {
     inquiryError.value = err?.response?.data?.detail || err?.message || 'The PB inquiry could not be created.'
   } finally {
