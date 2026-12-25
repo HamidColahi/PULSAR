@@ -78,3 +78,37 @@ def test_diagram_validation_checks_decision_jump_reference():
 
     assert validation["is_valid"] is False
     assert any("JUMP_CODE" in message for message in validation["errors"])
+
+
+
+def test_data_flow_supports_multiple_endpoints_for_one_object_action():
+    actor_flow = ColonyActivityDesignerService._normalize_element(
+        {
+            "client_id": "flow-actor",
+            "c_sb_element_type": "DATA_FLOW",
+            "c_sb_ordering": 1,
+            "c_sb_data_direction": "INBOUND",
+            "c_sb_object_action_code": "OA-01",
+            "c_sb_source_destination_type": "ACTOR",
+            "c_sb_actor_code": "ACT-01",
+        },
+        0,
+    )
+    class_flow = ColonyActivityDesignerService._normalize_element(
+        {
+            "client_id": "flow-class",
+            "c_sb_element_type": "DATA_FLOW",
+            "c_sb_ordering": 2,
+            "c_sb_data_direction": "OUTBOUND",
+            "c_sb_object_action_code": "OA-01",
+            "c_sb_source_destination_type": "CLASS",
+            "c_sb_class_code": "CLS-01",
+        },
+        1,
+    )
+
+    assert actor_flow["object_action_code"] == class_flow["object_action_code"] == "OA-01"
+    assert actor_flow["actor_code"] == "ACT-01"
+    assert class_flow["class_code"] == "CLS-01"
+    assert actor_flow["data_direction"] == "INBOUND"
+    assert class_flow["data_direction"] == "OUTBOUND"
