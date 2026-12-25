@@ -148,6 +148,38 @@
                         <polygon points="110,4 216,56 110,108 4,56" fill="#fbbf24" stroke="#92400e" stroke-width="3" />
                         <text x="110" y="61" text-anchor="middle" fill="#451a03" font-size="12" font-weight="700">{{ item.c_sb_title }}</text>
                       </svg>
+                      <div v-else-if="item.c_sb_element_type === 'DATA_FLOW'" class="flex w-full items-center justify-center gap-3 px-1">
+                        <div
+                          class="min-w-[112px] max-w-[170px] flex-1 rounded-lg border px-3 py-2 text-left shadow-sm"
+                          :class="isTemporaryObject(item)
+                            ? 'border-amber-400 bg-amber-50 text-amber-950 dark:border-amber-600 dark:bg-amber-950/60 dark:text-amber-100'
+                            : 'border-slate-300 bg-white text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100'"
+                        >
+                          <span class="block text-[9px] font-bold uppercase tracking-wide opacity-70">{{ item.c_sb_source_destination_type }}</span>
+                          <strong class="block truncate text-xs">{{ item.c_sb_source_destination_type === 'ACTOR' ? (item.c_sb_actor_code || 'Actor not selected') : (item.c_sb_class_code || 'Class not selected') }}</strong>
+                          <span class="block truncate text-[10px] opacity-75">{{ dataEndpointLabel(item) }}</span>
+                        </div>
+                        <div class="flex shrink-0 flex-col items-center gap-1 text-sky-700 dark:text-sky-300">
+                          <svg viewBox="0 0 76 40" class="h-8 w-[76px]" role="img" :aria-label="item.c_sb_data_direction === 'INBOUND' ? 'Data flows from Actor or Class to Object Action' : 'Data flows from Object Action to Actor or Class'">
+                            <path
+                              v-if="item.c_sb_data_direction === 'INBOUND'"
+                              d="M5 20H69 M59 10L69 20L59 30"
+                              fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+                            />
+                            <path
+                              v-else
+                              d="M71 20H7 M17 10L7 20L17 30"
+                              fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+                            />
+                          </svg>
+                          <span class="text-[9px] font-bold tracking-wide">{{ item.c_sb_data_direction }}</span>
+                        </div>
+                        <div class="min-w-[150px] max-w-[220px] flex-1 rounded-sm border-2 border-sky-500 bg-sky-50 px-3 py-3 text-center text-sky-950 shadow-sm dark:bg-sky-950/70 dark:text-sky-100">
+                          <span class="block text-[9px] font-bold uppercase tracking-wide opacity-70">Object Action</span>
+                          <strong class="block truncate text-xs">{{ item.c_sb_object_action_code || 'Not selected' }}</strong>
+                          <span class="block truncate text-[10px] opacity-75">{{ objectActionLabel(item) }}</span>
+                        </div>
+                      </div>
                       <span v-else class="line-clamp-2 w-full text-sm font-semibold text-label">{{ item.c_sb_title }}</span>
                       <span class="line-clamp-2 w-full text-[10px] text-muted">{{ elementSummary(item) }}</span>
                       <div v-if="item.c_sb_flow_edges?.length" class="flex flex-wrap justify-center gap-1">
@@ -609,8 +641,20 @@ function removeSelected() {
   removeElement(selectedElement.value)
 }
 
+function dataEndpointLabel(item) {
+  const isActor = item?.c_sb_source_destination_type === 'ACTOR'
+  const bucket = isActor ? references.value.actors : references.value.classes
+  const code = isActor ? item?.c_sb_actor_code : item?.c_sb_class_code
+  return (bucket || []).find(option => option.code === code)?.title || 'PB reference'
+}
+
+function objectActionLabel(item) {
+  return (references.value.object_actions || [])
+    .find(option => option.code === item?.c_sb_object_action_code)?.title || 'Object Action'
+}
+
 function elementSummary(item) {
-  if (item.c_sb_element_type === 'DATA_FLOW') return `${item.c_sb_data_direction || ''} · ${item.c_sb_object_action_code || 'Object Action'}`
+  if (item.c_sb_element_type === 'DATA_FLOW') return `Object Flow · ${item.c_sb_data_direction || ''}`
   if (item.c_sb_element_type === 'USECASE_REFERENCE') return `${item.c_sb_inc_ext || ''} · ${item.c_sb_inc_ext_usecase_id || 'Use Case not selected'}`
   if (item.c_sb_element_type === 'DECISION_POINT') return item.c_sb_condition || 'Condition not defined'
   if (item.c_sb_element_type === 'JUMP_CODE') return item.c_sb_jump_code || 'Jump Code not defined'
