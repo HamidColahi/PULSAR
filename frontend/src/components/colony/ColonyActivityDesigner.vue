@@ -103,7 +103,7 @@
                       <div class="flex w-full items-center justify-between gap-2">
                         <span class="rounded-md px-2 py-1 text-[9px] font-bold tracking-wide" :class="typeClass(item.c_sb_element_type)">{{ item.c_sb_element_type.replaceAll('_', ' ') }}</span>
                         <div class="flex items-center gap-1">
-                          <span class="text-[10px] tabular-nums text-muted">#{{ index + 1 }}</span>
+                          <span class="text-[10px] tabular-nums text-muted">#{{ item.c_sb_ordering }}</span>
                           <button
                             type="button"
                             class="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted opacity-70 transition hover:bg-red-50 hover:text-red-600 focus:opacity-100 group-hover:opacity-100 dark:hover:bg-red-950/30"
@@ -430,6 +430,7 @@ function addElement(type) {
     c_sb_type: 'ACTIVITY_DIAGRAM_ELEMENT',
     c_sb_description: '',
     c_sb_ordering: baseOrdering.value + elements.value.length,
+    c_sb_layout_y: (baseOrdering.value + elements.value.length) * 120,
     c_sb_element_type: type,
     c_sb_data_direction: null,
     c_sb_object_action_code: null,
@@ -449,7 +450,7 @@ function addElement(type) {
     jump_target_client_id: '',
     ...defaults[type]
   }
-  elements.value = [...elements.value, item].map((row, index) => ({ ...row, c_sb_ordering: baseOrdering.value + index }))
+  elements.value = [...elements.value, item].map((row, index) => ({ ...row, c_sb_ordering: baseOrdering.value + index, c_sb_layout_y: (baseOrdering.value + index) * 120 }))
   selectedClientId.value = item.client_id
   dirty.value = true
 }
@@ -474,7 +475,7 @@ function dropOn(target) {
   const rows = [...sortedElements.value]
   const [moved] = rows.splice(fromIndex, 1)
   rows.splice(toIndex, 0, moved)
-  elements.value = rows.map((row, index) => ({ ...row, c_sb_ordering: baseOrdering.value + index }))
+  elements.value = rows.map((row, index) => ({ ...row, c_sb_ordering: baseOrdering.value + index, c_sb_layout_y: (baseOrdering.value + index) * 120 }))
   selectedClientId.value = moved.client_id
   draggedClientId.value = null
   dirty.value = true
@@ -487,7 +488,7 @@ function moveSelected(direction) {
   const rows = [...sortedElements.value]
   const [item] = rows.splice(index, 1)
   rows.splice(next, 0, item)
-  elements.value = rows.map((row, rowIndex) => ({ ...row, c_sb_ordering: baseOrdering.value + rowIndex }))
+  elements.value = rows.map((row, rowIndex) => ({ ...row, c_sb_ordering: baseOrdering.value + rowIndex, c_sb_layout_y: (baseOrdering.value + rowIndex) * 120 }))
   dirty.value = true
 }
 
