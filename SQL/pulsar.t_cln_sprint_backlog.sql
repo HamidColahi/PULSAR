@@ -225,4 +225,14 @@ ALTER TABLE IF EXISTS pulsar.t_cln_sprint_backlog
     ADD COLUMN IF NOT EXISTS c_sb_condition text,
     ADD COLUMN IF NOT EXISTS c_sb_true_jump_code character varying(100),
     ADD COLUMN IF NOT EXISTS c_sb_jump_code character varying(100),
-    ADD COLUMN IF NOT EXISTS c_sb_jump_target_id bigint;
+    ADD COLUMN IF NOT EXISTS c_sb_jump_target_id bigint,
+    ADD COLUMN IF NOT EXISTS c_sb_layout_x integer,
+    ADD COLUMN IF NOT EXISTS c_sb_layout_y integer,
+    ADD COLUMN IF NOT EXISTS c_sb_flow_edges jsonb NOT NULL DEFAULT '[]'::jsonb;
+
+COMMENT ON COLUMN pulsar.t_cln_sprint_backlog.c_sb_layout_x
+    IS 'UML Activity Diagram node horizontal canvas coordinate, scoped by c_pb_id.';
+COMMENT ON COLUMN pulsar.t_cln_sprint_backlog.c_sb_layout_y
+    IS 'UML Activity Diagram node vertical canvas coordinate, scoped by c_pb_id.';
+COMMENT ON COLUMN pulsar.t_cln_sprint_backlog.c_sb_flow_edges
+    IS 'JSONB array of explicit CONTROL_FLOW and OBJECT_FLOW connections from this node to target SB node IDs in the same c_pb_id.';
