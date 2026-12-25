@@ -68,7 +68,7 @@
               <div class="flex shrink-0 items-center justify-between border-b border-border bg-panel px-3 py-2">
                 <div>
                   <h3 class="text-xs font-semibold text-label">Activity Flow</h3>
-                  <p class="text-[10px] text-muted">Execution follows c_sb_ordering. Jump branches are shown on their source elements.</p>
+                  <p class="text-[10px] text-muted">UML 2 · top-to-bottom activity flow · select a node to edit it.</p>
                 </div>
                 <div class="text-[10px] text-muted">{{ elements.length }} elements</div>
               </div>
@@ -84,14 +84,14 @@
                 </div>
               </div>
               <div v-else class="min-h-0 flex-1 overflow-auto p-5">
-                <div class="flex min-w-max items-center gap-2 pb-5">
+                <div class="mx-auto flex w-full max-w-3xl flex-col items-center gap-0 pb-8">
                   <template v-for="(item, index) in sortedElements" :key="item.client_id">
                     <div
                       role="button"
                       tabindex="0"
                       draggable="true"
-                      class="group relative flex min-h-[112px] w-[190px] cursor-pointer flex-col items-start justify-between rounded-xl border bg-panel p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-                      :class="selectedClientId === item.client_id ? 'border-primary ring-2 ring-primary/20' : 'border-border'"
+                      class="group relative flex min-h-[92px] w-full max-w-[560px] cursor-pointer flex-col items-center justify-center gap-2 border-2 p-4 text-center shadow-lg transition hover:-translate-y-0.5"
+                      :class="[umlNodeClass(item.c_sb_element_type), selectedClientId === item.client_id ? 'ring-4 ring-primary/25 scale-[1.01]' : '']""
                       @click="selectElement(item)"
                       @keydown.enter.prevent="selectElement(item)"
                       @keydown.space.prevent="selectElement(item)"
@@ -100,7 +100,7 @@
                       @drop.prevent="dropOn(item)"
                       @dragend="draggedClientId = null"
                     >
-                      <div class="flex w-full items-center justify-between gap-2 pr-1">
+                      <div class="flex w-full items-center justify-between gap-2">
                         <span class="rounded-md px-2 py-1 text-[9px] font-bold tracking-wide" :class="typeClass(item.c_sb_element_type)">{{ item.c_sb_element_type.replaceAll('_', ' ') }}</span>
                         <div class="flex items-center gap-1">
                           <span class="text-[10px] tabular-nums text-muted">#{{ index + 1 }}</span>
@@ -118,20 +118,27 @@
                           </button>
                         </div>
                       </div>
-                      <span class="mt-3 line-clamp-2 w-full text-xs font-semibold text-label">{{ item.c_sb_title }}</span>
-                      <span class="mt-2 line-clamp-2 w-full text-[10px] text-muted">{{ elementSummary(item) }}</span>
+                      <div v-if="item.c_sb_element_type === 'INITIAL'" class="h-5 w-5 rounded-full bg-slate-950 shadow-[0_0_0_5px_rgba(16,185,129,.18)]" aria-label="Initial node" />
+                      <div v-else-if="item.c_sb_element_type === 'FINAL'" class="flex h-8 w-8 items-center justify-center rounded-full border-[3px] border-slate-900 bg-white shadow-[0_0_0_4px_rgba(244,63,94,.18)]"><span class="h-4 w-4 rounded-full bg-slate-950" /></div>
+                      <div v-else-if="item.c_sb_element_type === 'DECISION_POINT'" class="flex h-20 w-40 items-center justify-center bg-gradient-to-br from-amber-200 to-orange-300 text-xs font-bold text-amber-950 shadow-md dark:from-amber-800 dark:to-orange-900 dark:text-amber-50" style="clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)">{{ item.c_sb_title }}</div>
+                      <span v-else class="line-clamp-2 w-full text-sm font-semibold text-label">{{ item.c_sb_title }}</span>
+                      <span class="line-clamp-2 w-full text-[10px] text-muted">{{ elementSummary(item) }}</span>
+                      <div v-if="item.c_sb_flow_edges?.length" class="flex flex-wrap justify-center gap-1">
+                        <span v-for="(edge, edgeIndex) in item.c_sb_flow_edges" :key="edgeIndex" class="rounded-full bg-cyan-100 px-2 py-0.5 text-[9px] font-semibold text-cyan-900 dark:bg-cyan-950 dark:text-cyan-200">{{ edge.kind === 'OBJECT_FLOW' ? 'Object' : 'Control' }} → {{ flowTargetLabel(edge) }}</span>
+                      </div>
                       <span v-if="item.c_sb_element_type === 'DECISION_POINT'" class="mt-2 rounded bg-amber-50 px-2 py-1 text-[9px] text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">TRUE → {{ item.c_sb_true_jump_code || 'Not linked' }} · FALSE → Next</span>
                       <span v-else-if="item.c_sb_element_type === 'JUMP_CODE'" class="mt-2 rounded bg-violet-50 px-2 py-1 text-[9px] text-violet-800 dark:bg-violet-950/30 dark:text-violet-300">Jump → {{ jumpTargetLabel(item) }}</span>
                     </div>
-                    <div v-if="index < sortedElements.length - 1" class="flex w-9 shrink-0 items-center justify-center text-muted" aria-hidden="true">
-                      <svg viewBox="0 0 36 18" class="h-5 w-9" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 9h27m-6-6 6 6-6 6" /></svg>
+                    <div v-if="index < sortedElements.length - 1" class="flex h-12 flex-col items-center justify-center text-slate-500" aria-hidden="true">
+                      <span class="h-6 w-px bg-gradient-to-b from-slate-400 to-slate-700" />
+                      <svg viewBox="0 0 20 14" class="h-3.5 w-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 2l8 9 8-9" /></svg>
                     </div>
                   </template>
                 </div>
                 <div class="mt-2 rounded-lg border border-border bg-panel p-3">
                   <div class="mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted">Diagram semantics</div>
                   <div class="flex flex-wrap gap-x-5 gap-y-2 text-[10px] text-muted">
-                    <span><b class="text-label">Sequence:</b> c_sb_ordering</span>
+                    <span><b class="text-label">Base order:</b> DIAGRAM + 1</span>
                     <span><b class="text-label">Decision TRUE:</b> c_sb_true_jump_code</span>
                     <span><b class="text-label">Jump target:</b> c_sb_jump_target_id</span>
                     <span><b class="text-label">Data:</b> Object Action + Actor/Class</span>
@@ -237,7 +244,7 @@
 
                 <div class="border-t border-border pt-3 text-[10px] text-muted">
                   <div>SB ID: {{ selectedElement.c_sb_id || 'New (not saved)' }}</div>
-                  <div>Execution order: {{ selectedIndex + 1 }}</div>
+                  <div>Execution order: {{ selectedElement.c_sb_ordering }}</div>
                 </div>
               </div>
               <div v-else class="flex flex-1 items-center justify-center px-6 py-10 text-center text-xs text-muted">
@@ -277,15 +284,19 @@ const props = defineProps({
 const emit = defineEmits(['close', 'saved'])
 
 const tools = [
-  { type: 'INITIAL', label: 'Initial' },
-  { type: 'FINAL', label: 'Final' },
-  { type: 'DATA_FLOW', label: 'Data Flow' },
+  { type: 'INITIAL', label: 'Initial Node' },
+  { type: 'FINAL', label: 'Activity Final' },
+  { type: 'DATA_FLOW', label: 'Object Node / Flow' },
   { type: 'USECASE_REFERENCE', label: 'Include / Extend' },
   { type: 'DECISION_POINT', label: 'Decision' },
   { type: 'JUMP_CODE', label: 'Jump' }
 ]
 
 const elements = ref([])
+const baseOrdering = ref(1)
+const connectionKind = ref('CONTROL_FLOW')
+const connectionTarget = ref('')
+const connectionGuard = ref('')
 const references = ref({ actors: [], classes: [], object_actions: [], usecases: [] })
 const selectedClientId = ref(null)
 const draggedClientId = ref(null)
@@ -340,10 +351,16 @@ function createClientId() {
 }
 
 function normalizeElement(row) {
+  const edges = Array.isArray(row.c_sb_flow_edges) ? row.c_sb_flow_edges : []
   return {
     ...row,
     client_id: String(row.c_sb_id),
     c_sb_description: row.c_sb_description || '',
+    c_sb_flow_edges: edges.map(edge => ({
+      kind: edge.kind,
+      target_client_id: String(edge.target_sb_id),
+      guard: edge.guard || ''
+    })),
     jump_target_client_id: ''
   }
 }
@@ -357,6 +374,7 @@ async function loadDiagram() {
       { params: { page_key: props.pageKey } }
     )
     references.value = response.data?.reference_options || { actors: [], classes: [], object_actions: [], usecases: [] }
+    baseOrdering.value = Number(response.data?.diagram?.c_sb_ordering || props.record.c_sb_ordering || 0) + 1
     const rows = (response.data?.elements || []).map(normalizeElement)
     const ids = new Set(rows.map(item => item.client_id))
     for (const item of rows) {
@@ -388,7 +406,7 @@ function addElement(type) {
     client_id: createClientId(),
     c_sb_type: 'ACTIVITY_DIAGRAM_ELEMENT',
     c_sb_description: '',
-    c_sb_ordering: elements.value.length + 1,
+    c_sb_ordering: baseOrdering.value + elements.value.length,
     c_sb_element_type: type,
     c_sb_data_direction: null,
     c_sb_object_action_code: null,
@@ -405,7 +423,7 @@ function addElement(type) {
     jump_target_client_id: '',
     ...defaults[type]
   }
-  elements.value = [...elements.value, item].map((row, index) => ({ ...row, c_sb_ordering: index + 1 }))
+  elements.value = [...elements.value, item].map((row, index) => ({ ...row, c_sb_ordering: baseOrdering.value + index }))
   selectedClientId.value = item.client_id
   dirty.value = true
 }
@@ -430,7 +448,7 @@ function dropOn(target) {
   const rows = [...sortedElements.value]
   const [moved] = rows.splice(fromIndex, 1)
   rows.splice(toIndex, 0, moved)
-  elements.value = rows.map((row, index) => ({ ...row, c_sb_ordering: index + 1 }))
+  elements.value = rows.map((row, index) => ({ ...row, c_sb_ordering: baseOrdering.value + index }))
   selectedClientId.value = moved.client_id
   draggedClientId.value = null
   dirty.value = true
@@ -443,7 +461,7 @@ function moveSelected(direction) {
   const rows = [...sortedElements.value]
   const [item] = rows.splice(index, 1)
   rows.splice(next, 0, item)
-  elements.value = rows.map((row, rowIndex) => ({ ...row, c_sb_ordering: rowIndex + 1 }))
+  elements.value = rows.map((row, rowIndex) => ({ ...row, c_sb_ordering: baseOrdering.value + rowIndex }))
   dirty.value = true
 }
 
@@ -460,7 +478,7 @@ function removeElement(item) {
     .map((row, index) => {
       const updated = {
         ...row,
-        c_sb_ordering: index + 1
+        c_sb_ordering: baseOrdering.value + index
       }
 
       if (
@@ -505,14 +523,44 @@ function jumpTargetLabel(item) {
   return target ? `#${target.c_sb_ordering} ${target.c_sb_title}` : 'Not selected'
 }
 
+function addFlowEdge() {
+  if (!selectedElement.value || !connectionTarget.value || connectionTarget.value === selectedElement.value.client_id) return
+  const edges = [...(selectedElement.value.c_sb_flow_edges || [])]
+  edges.push({ kind: connectionKind.value, target_client_id: connectionTarget.value, guard: connectionGuard.value.trim() })
+  selectedElement.value.c_sb_flow_edges = edges
+  connectionTarget.value = ''
+  connectionGuard.value = ''
+}
+
+function removeFlowEdge(index) {
+  if (!selectedElement.value) return
+  selectedElement.value.c_sb_flow_edges = (selectedElement.value.c_sb_flow_edges || []).filter((_, edgeIndex) => edgeIndex !== index)
+}
+
+function flowTargetLabel(edge) {
+  const target = sortedElements.value.find(item => item.client_id === edge.target_client_id)
+  return target ? target.c_sb_title : 'Missing target'
+}
+
+function umlNodeClass(type) {
+  return {
+    INITIAL: '!min-h-0 !w-8 !h-8 !rounded-full !border-0 !bg-transparent !p-0 !shadow-none',
+    FINAL: '!min-h-0 !w-10 !h-10 !rounded-full !border-0 !bg-transparent !p-0 !shadow-none',
+    DECISION_POINT: '!min-h-[88px] !w-[180px] !border-0 !bg-transparent !p-0 !shadow-none',
+    DATA_FLOW: 'rounded-sm border-sky-500 bg-gradient-to-br from-sky-50 to-cyan-100 dark:from-sky-950/70 dark:to-cyan-950/50',
+    USECASE_REFERENCE: 'rounded-xl border-indigo-400 bg-gradient-to-br from-indigo-50 to-violet-100 dark:from-indigo-950/70 dark:to-violet-950/50',
+    JUMP_CODE: 'rounded-lg border-violet-400 bg-gradient-to-br from-violet-50 to-fuchsia-100 dark:from-violet-950/70 dark:to-fuchsia-950/50'
+  }[type] || 'rounded-2xl border-slate-300 bg-gradient-to-br from-white to-slate-100 dark:from-slate-900 dark:to-slate-800'
+}
+
 function typeClass(type) {
   return {
-    INITIAL: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300',
-    FINAL: 'bg-rose-50 text-rose-700 dark:bg-rose-950/30 dark:text-rose-300',
+    INITIAL: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200',
+    FINAL: 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200',
     DATA_FLOW: 'bg-sky-50 text-sky-700 dark:bg-sky-950/30 dark:text-sky-300',
     USECASE_REFERENCE: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/30 dark:text-indigo-300',
     DECISION_POINT: 'bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-300',
-    JUMP_CODE: 'bg-violet-50 text-violet-700 dark:bg-violet-950/30 dark:text-violet-300'
+    JUMP_CODE: 'bg-violet-100 text-violet-800 dark:bg-violet-950/50 dark:text-violet-200'
   }[type] || 'bg-slate-100 text-slate-700'
 }
 
@@ -526,7 +574,7 @@ async function saveDiagram() {
       page_key: props.pageKey,
       elements: sortedElements.value.map((item, index) => ({
         ...item,
-        c_sb_ordering: index + 1,
+        c_sb_ordering: baseOrdering.value + index,
         c_sb_jump_target_id: null,
         jump_target_client_id: item.jump_target_client_id || null
       }))
