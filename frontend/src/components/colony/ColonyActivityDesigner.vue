@@ -242,6 +242,23 @@
                   {{ selectedElement.c_sb_element_type === 'INITIAL' ? 'The unique entry point of this Activity Diagram.' : 'The unique terminal point of this Activity Diagram.' }}
                 </div>
 
+                <section class="space-y-2 rounded-xl border border-cyan-200 bg-gradient-to-br from-cyan-50 to-sky-50 p-3 dark:border-cyan-900/60 dark:from-cyan-950/30 dark:to-sky-950/20">
+                  <div class="text-[10px] font-bold uppercase tracking-wide text-cyan-900 dark:text-cyan-200">UML Flow Connections</div>
+                  <div v-for="(edge, edgeIndex) in selectedElement.c_sb_flow_edges || []" :key="edgeIndex" class="flex items-center justify-between gap-2 rounded-lg bg-white/80 px-2 py-1.5 text-[10px] dark:bg-slate-900/70">
+                    <span class="min-w-0 truncate"><b>{{ edge.kind === 'OBJECT_FLOW' ? 'Object Flow' : 'Control Flow' }}</b> → {{ flowTargetLabel(edge) }} <span v-if="edge.guard" class="text-muted">[{{ edge.guard }}]</span></span>
+                    <button type="button" class="shrink-0 rounded px-1.5 py-1 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40" title="Remove connection" @click="removeFlowEdge(edgeIndex)">×</button>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <select v-model="connectionKind" class="designer-input"><option value="CONTROL_FLOW">Control Flow</option><option value="OBJECT_FLOW">Object Flow</option></select>
+                    <select v-model="connectionTarget" class="designer-input"><option value="">Target node…</option><option v-for="target in sortedElements.filter(item => item.client_id !== selectedElement.client_id)" :key="target.client_id" :value="target.client_id">{{ target.c_sb_title }}</option></select>
+                  </div>
+                  <div class="flex gap-2">
+                    <input v-model="connectionGuard" class="designer-input min-w-0 flex-1" placeholder="Guard / label (optional)" maxlength="250" />
+                    <button type="button" class="rounded-lg bg-cyan-700 px-3 text-[10px] font-semibold text-white hover:bg-cyan-800 disabled:opacity-40" :disabled="!connectionTarget" @click="addFlowEdge">Connect</button>
+                  </div>
+                  <p class="text-[9px] leading-4 text-cyan-900/70 dark:text-cyan-200/70">Connections are saved in the source node's SB row. They do not create PB Use Cases or modify Colony Reaction rules.</p>
+                </section>
+
                 <div class="border-t border-border pt-3 text-[10px] text-muted">
                   <div>SB ID: {{ selectedElement.c_sb_id || 'New (not saved)' }}</div>
                   <div>Execution order: {{ selectedElement.c_sb_ordering }}</div>
@@ -420,6 +437,9 @@ function addElement(type) {
     c_sb_true_jump_code: null,
     c_sb_jump_code: null,
     c_sb_jump_target_id: null,
+    c_sb_layout_x: 0,
+    c_sb_layout_y: baseOrdering.value * 120,
+    c_sb_flow_edges: [],
     jump_target_client_id: '',
     ...defaults[type]
   }
@@ -576,6 +596,13 @@ async function saveDiagram() {
         ...item,
         c_sb_ordering: baseOrdering.value + index,
         c_sb_jump_target_id: null,
+        c_sb_layout_x: Number(item.c_sb_layout_x ?? 0),
+        c_sb_layout_y: Number(item.c_sb_layout_y ?? (baseOrdering.value + index) * 120),
+        c_sb_flow_edges: (item.c_sb_flow_edges || []).map(edge => ({
+          kind: edge.kind,
+          target_client_id: edge.target_client_id,
+          guard: edge.guard || ''
+        })),
         jump_target_client_id: item.jump_target_client_id || null
       }))
     }
