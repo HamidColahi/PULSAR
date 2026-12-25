@@ -126,7 +126,7 @@
                       <div v-if="item.c_sb_flow_edges?.length" class="flex flex-wrap justify-center gap-1">
                         <span v-for="(edge, edgeIndex) in item.c_sb_flow_edges" :key="edgeIndex" class="rounded-full bg-cyan-100 px-2 py-0.5 text-[9px] font-semibold text-cyan-900 dark:bg-cyan-950 dark:text-cyan-200">{{ edge.kind === 'OBJECT_FLOW' ? 'Object' : 'Control' }} → {{ flowTargetLabel(edge) }}</span>
                       </div>
-                      <span v-if="item.c_sb_element_type === 'DECISION_POINT'" class="mt-2 rounded bg-amber-50 px-2 py-1 text-[9px] text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">TRUE → {{ item.c_sb_true_jump_code || 'Not linked' }} · FALSE → Next</span>
+                      <span v-if="item.c_sb_element_type === 'DECISION_POINT'" class="mt-2 rounded bg-amber-50 px-2 py-1 text-[9px] text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">TRUE → {{ item.c_sb_true_jump_code || 'Not linked' }} · FALSE → Control Flow</span>
                       <span v-else-if="item.c_sb_element_type === 'JUMP_CODE'" class="mt-2 rounded bg-violet-50 px-2 py-1 text-[9px] text-violet-800 dark:bg-violet-950/30 dark:text-violet-300">Jump → {{ jumpTargetLabel(item) }}</span>
                     </div>
                     <div v-if="index < sortedElements.length - 1" class="flex h-12 flex-col items-center justify-center text-slate-500" aria-hidden="true">
@@ -225,7 +225,7 @@
                   <label class="block space-y-1"><span class="text-[10px] font-semibold text-muted">TRUE Branch Jump Code</span>
                     <select v-model="selectedElement.c_sb_true_jump_code" class="designer-input"><option value="">Select jump code</option><option v-for="jump in jumpElements" :key="jump.client_id" :value="jump.c_sb_jump_code">{{ jump.c_sb_jump_code }}</option></select>
                   </label>
-                  <p class="text-[10px] leading-5 text-muted">TRUE follows the selected jump code. FALSE continues to the next c_sb_ordering.</p>
+                  <p class="text-[10px] leading-5 text-muted">TRUE uses the selected Jump Code. Define the FALSE path with an explicit Control Flow connection.</p>
                 </template>
 
                 <template v-else-if="selectedElement.c_sb_element_type === 'JUMP_CODE'">
