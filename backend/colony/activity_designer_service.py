@@ -91,8 +91,20 @@ class ColonyActivityDesignerService:
         await self._load_root(pb_id, diagram_sb_id)
         normalized_type = str(object_type or "").strip().upper()
         inquiry_rule = {
-            "ACTOR": {"inquiry_pattern": "Actor%", "owner_event": "Required information"},
-            "CLASS": {"inquiry_pattern": "Class%", "owner_event": "Required object"},
+            "ACTOR": {
+                "inquiry_pattern": "Actor%",
+                "owner_event": "Required information",
+                "owner_backlog": "SB",
+                "owner_inquiry": "Required information",
+                "owner_event_for_create": "Object Action (Requirements)",
+            },
+            "CLASS": {
+                "inquiry_pattern": "Class%",
+                "owner_event": "Required object",
+                "owner_backlog": "SB",
+                "owner_inquiry": "Required object",
+                "owner_event_for_create": "Object Action (Requirements)",
+            },
         }.get(normalized_type)
         if inquiry_rule is None:
             raise ColonyActivityDesignerError("Inquiry type must be ACTOR or CLASS.", 422)
@@ -118,6 +130,33 @@ class ColonyActivityDesignerService:
             )
         row_no = int(rule_rows[0])
 
+        # Ensure the Table 1 SB owner exists first. This keeps the PB inquiry
+        # on its prescribed dependency path without blocking the analyst.
+        owner_rule_result = await self.session.execute(
+            text("""
+                SELECT row_no
+                FROM pulsar.table_1
+                WHERE UPPER(BTRIM(backlog)) = :owner_backlog
+                  AND LOWER(BTRIM(action)) = 'insert'
+                  AND LOWER(BTRIM(reaction)) = 'create'
+                  AND LOWER(BTRIM(inquiry)) = LOWER(:owner_inquiry)
+                  AND LOWER(BTRIM(event)) = LOWER(:owner_event)
+                ORDER BY row_no
+            """),
+            {
+                "owner_backlog": inquiry_rule["owner_backlog"],
+                "owner_inquiry": inquiry_rule["owner_inquiry"],
+                "owner_event": inquiry_rule["owner_event_for_create"],
+            },
+        )
+        owner_rule_rows = owner_rule_result.scalars().all()
+        if len(owner_rule_rows) != 1:
+            raise ColonyActivityDesignerError(
+                "Colony Table 1 must define exactly one prerequisite SB Create rule for this inquiry.",
+                409,
+            )
+        owner_row_no = int(owner_rule_rows[0])
+
         clean_title = str(title or "").strip()
         clean_description = str(description or "").strip()
         if not clean_title or len(clean_title) > 500:
@@ -136,6 +175,28 @@ class ColonyActivityDesignerService:
         project_id = project_result.scalar_one_or_none()
         if project_id is None:
             raise ColonyActivityDesignerError("The owning Product Backlog item is unavailable.", 404)
+
+        owner_result = await self.session.execute(
+            text("""
+                SELECT pulsar.fn_colony_create_table1_backlog_item(
+                    CAST(:project_id AS bigint),
+                    CAST(:row_no AS integer),
+                    CAST(:pb_id AS bigint)
+                ) AS result
+            """),
+            {"project_id": int(project_id), "row_no": owner_row_no, "pb_id": pb_id},
+        )
+        owner_payload = owner_result.scalar_one_or_none()
+        if isinstance(owner_payload, str):
+            try:
+                owner_payload = json.loads(owner_payload)
+            except json.JSONDecodeError as exc:
+                raise ColonyActivityDesignerError("Colony returned an invalid prerequisite result.", 502) from exc
+        if not isinstance(owner_payload, dict) or str(owner_payload.get("status") or "").upper() not in {"CREATED", "ALREADY_EXISTS"}:
+            raise ColonyActivityDesignerError(
+                str((owner_payload or {}).get("message") or "The prerequisite SB inquiry could not be created."),
+                409,
+            )
 
         result = await self.session.execute(
             text("""
