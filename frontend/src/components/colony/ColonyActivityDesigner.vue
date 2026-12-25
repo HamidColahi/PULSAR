@@ -91,7 +91,7 @@
                       tabindex="0"
                       draggable="true"
                       class="group relative flex min-h-[92px] w-full max-w-[560px] cursor-pointer flex-col items-center justify-center gap-2 border-2 p-4 text-center shadow-lg transition hover:-translate-y-0.5"
-                      :class="[umlNodeClass(item.c_sb_element_type), selectedClientId === item.client_id ? 'ring-4 ring-primary/25 scale-[1.01]' : '']""
+                      :class="[umlNodeClass(item.c_sb_element_type), selectedClientId === item.client_id ? 'ring-4 ring-primary/25 scale-[1.01]' : '']"
                       @click="selectElement(item)"
                       @keydown.enter.prevent="selectElement(item)"
                       @keydown.space.prevent="selectElement(item)"
