@@ -192,9 +192,11 @@ class ColonyActivityDesignerService:
                 owner_payload = json.loads(owner_payload)
             except json.JSONDecodeError as exc:
                 raise ColonyActivityDesignerError("Colony returned an invalid prerequisite result.", 502) from exc
-        if not isinstance(owner_payload, dict) or str(owner_payload.get("status") or "").upper() not in {"CREATED", "ALREADY_EXISTS"}:
+        if not isinstance(owner_payload, dict):
+            raise ColonyActivityDesignerError("Colony returned an invalid prerequisite result.", 502)
+        if str(owner_payload.get("status") or "").upper() not in {"CREATED", "ALREADY_EXISTS"}:
             raise ColonyActivityDesignerError(
-                str((owner_payload or {}).get("message") or "The prerequisite SB inquiry could not be created."),
+                str(owner_payload.get("message") or "The prerequisite SB inquiry could not be created."),
                 409,
             )
 
