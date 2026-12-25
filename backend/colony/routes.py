@@ -50,6 +50,12 @@ class ColonyActivityDiagramSave(BaseModel):
     page_key: str = Field(min_length=1, max_length=128)
 
 
+class ColonyActivityDesignerInquiryCreate(BaseModel):
+    object_type: str = Field(min_length=1, max_length=10)
+    title: str = Field(min_length=1, max_length=500)
+    description: str = Field(min_length=1, max_length=10000)
+
+
 router = APIRouter(tags=["Colony Development"])
 
 
@@ -229,6 +235,46 @@ async def get_colony_activity_diagram(
         return await service.load_diagram(pb_id, diagram_sb_id)
     except ColonyActivityDesignerError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+
+@router.post(API_REGISTRY["COLONY_ACTIVITY_DIAGRAM_INQUIRY_CREATE"].path)
+async def create_colony_activity_diagram_inquiry(
+    pb_id: int,
+    diagram_sb_id: int,
+    payload: ColonyActivityDesignerInquiryCreate,
+    page_key: str = Query(min_length=1, max_length=128),
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_async_session),
+):
+    """Create/reuse an Actor or Class PB inquiry using its authoritative Table 1 rule."""
+    access = await _require_activity_designer_access(session, current_user, page_key)
+    if not access.get("c_page_insert"):
+        raise HTTPException(status_code=403, detail="Insert access is required to create a PB inquiry.")
+
+    service = ColonyActivityDesignerService(session)
+    try:
+        result = await service.create_temporary_inquiry(
+            pb_id=pb_id,
+            diagram_sb_id=diagram_sb_id,
+            object_type=payload.object_type,
+            title=payload.title,
+            description=payload.description,
+        )
+        await session.commit()
+        return result
+    except ColonyActivityDesignerError as exc:
+        await session.rollback()
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    except Exception as exc:
+        await session.rollback()
+        logger.exception(
+            "Activity Designer PB inquiry failed. pb_id=%s diagram_sb_id=%s user_id=%s",
+            pb_id, diagram_sb_id, current_user.id,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="The PB inquiry could not be created. No changes were committed.",
+        ) from exc
 
 
 @router.put(API_REGISTRY["COLONY_ACTIVITY_DIAGRAM_SAVE"].path)
