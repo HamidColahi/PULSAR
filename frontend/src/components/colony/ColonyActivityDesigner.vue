@@ -125,12 +125,24 @@
                           </button>
                         </div>
                       </div>
-                      <svg v-if="item.c_sb_element_type === 'INITIAL'" viewBox="0 0 40 40" class="h-10 w-10 shrink-0 overflow-visible" role="img" aria-label="UML Initial Node">
-                        <circle cx="20" cy="20" r="11" fill="#0f172a" />
+                      <svg
+                        v-if="item.c_sb_element_type === 'INITIAL'"
+                        viewBox="0 0 48 48"
+                        class="h-12 w-12 shrink-0 overflow-visible"
+                        role="img"
+                        aria-label="UML Initial Node"
+                      >
+                        <circle cx="24" cy="24" r="17" class="fill-emerald-500 stroke-white dark:fill-emerald-300 dark:stroke-slate-950" stroke-width="4" />
                       </svg>
-                      <svg v-else-if="item.c_sb_element_type === 'FINAL'" viewBox="0 0 44 44" class="h-11 w-11 shrink-0 overflow-visible" role="img" aria-label="UML Activity Final Node">
-                        <circle cx="22" cy="22" r="16" fill="#ffffff" stroke="#0f172a" stroke-width="3" />
-                        <circle cx="22" cy="22" r="10" fill="#0f172a" />
+                      <svg
+                        v-else-if="item.c_sb_element_type === 'FINAL'"
+                        viewBox="0 0 48 48"
+                        class="h-12 w-12 shrink-0 overflow-visible"
+                        role="img"
+                        aria-label="UML Activity Final Node"
+                      >
+                        <circle cx="24" cy="24" r="19" class="fill-white stroke-rose-600 dark:fill-slate-900 dark:stroke-rose-300" stroke-width="3" />
+                        <circle cx="24" cy="24" r="12" class="fill-rose-600 dark:fill-rose-300" />
                       </svg>
                       <svg v-else-if="item.c_sb_element_type === 'DECISION_POINT'" viewBox="0 0 220 112" class="h-24 w-48 shrink-0 overflow-visible" role="img" aria-label="UML Decision Node">
                         <polygon points="110,4 216,56 110,108 4,56" fill="#fbbf24" stroke="#92400e" stroke-width="3" />
