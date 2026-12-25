@@ -504,7 +504,11 @@ function removeElement(item) {
     .map((row, index) => {
       const updated = {
         ...row,
-        c_sb_ordering: baseOrdering.value + index
+        c_sb_ordering: baseOrdering.value + index,
+        c_sb_flow_edges: (row.c_sb_flow_edges || []).filter(edge =>
+          edge.target_client_id !== removedClientId &&
+          (!removedRecordId || Number(edge.target_sb_id) !== Number(removedRecordId))
+        )
       }
 
       if (
