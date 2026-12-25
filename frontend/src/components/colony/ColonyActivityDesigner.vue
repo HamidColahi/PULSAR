@@ -241,6 +241,25 @@
                       <option v-if="selectedElement.c_sb_object_action_code && !references.object_actions.some(option => option.code === selectedElement.c_sb_object_action_code)" :value="selectedElement.c_sb_object_action_code">{{ selectedElement.c_sb_object_action_code }} · Existing reference</option>
                     </select>
                   </label>
+                  <div class="space-y-2 rounded-lg border border-sky-200 bg-sky-50/70 p-3 dark:border-sky-900/60 dark:bg-sky-950/20">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[10px] font-semibold text-sky-900 dark:text-sky-200">Missing Object Action?</span>
+                      <button type="button" class="text-[10px] font-semibold text-sky-700 underline dark:text-sky-300" @click="objectActionFormOpen = !objectActionFormOpen">
+                        {{ objectActionFormOpen ? 'Cancel' : '＋ Create Object Action' }}
+                      </button>
+                    </div>
+                    <template v-if="objectActionFormOpen">
+                      <input v-model="objectActionTitle" class="designer-input" maxlength="500" placeholder="Object Action Title" />
+                      <textarea v-model="objectActionDescription" class="designer-input" rows="3" maxlength="10000" placeholder="Object Action Description" />
+                      <p v-if="objectActionError" class="text-[10px] text-red-600">{{ objectActionError }}</p>
+                      <div class="flex justify-end">
+                        <button type="button" class="rounded-lg bg-sky-700 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-50" :disabled="objectActionSaving || !objectActionTitle.trim() || !objectActionDescription.trim()" @click="createObjectAction">
+                          {{ objectActionSaving ? 'Creating…' : 'Create and Select' }}
+                        </button>
+                      </div>
+                    </template>
+                    <p v-else class="text-[9px] leading-4 text-muted">A new Object Action is created in Sprint Backlog using the Activity Diagram rule in Colony Table 1.</p>
+                  </div>
                   <label class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Source / Destination Type</span>
                     <select v-model="selectedElement.c_sb_source_destination_type" class="designer-input"><option value="ACTOR">ACTOR</option><option value="CLASS">CLASS</option></select>
                   </label>
@@ -397,6 +416,11 @@ const inquirySaving = ref(false)
 const inquiryError = ref('')
 const inquiryTitle = ref('')
 const inquiryDescription = ref('')
+const objectActionFormOpen = ref(false)
+const objectActionSaving = ref(false)
+const objectActionError = ref('')
+const objectActionTitle = ref('')
+const objectActionDescription = ref('')
 let referenceRefreshTimer = null
 const connectionKind = ref('CONTROL_FLOW')
 const connectionTarget = ref('')
@@ -785,6 +809,39 @@ function openInquiryForm() {
   inquiryDescription.value = ''
   inquiryError.value = ''
   inquiryFormOpen.value = true
+}
+
+async function createObjectAction() {
+  if (!selectedElement.value || !objectActionTitle.value.trim() || !objectActionDescription.value.trim() || objectActionSaving.value) return
+  objectActionSaving.value = true
+  objectActionError.value = ''
+  try {
+    const response = await axios.post(
+      `/colony/activity-diagrams/${encodeURIComponent(props.record.c_pb_id)}/${encodeURIComponent(props.record.c_sb_id)}/object-actions`,
+      { title: objectActionTitle.value.trim(), description: objectActionDescription.value.trim() },
+      { params: { page_key: props.pageKey } }
+    )
+    const objectAction = response.data
+    const options = [...(references.value.object_actions || [])]
+    const existingIndex = options.findIndex(option => option.code === objectAction.code)
+    const option = { code: objectAction.code, title: objectAction.title, description: objectAction.description }
+    if (existingIndex >= 0) options.splice(existingIndex, 1, option)
+    else options.unshift(option)
+    references.value = { ...references.value, object_actions: options }
+    selectedElement.value.c_sb_object_action_code = objectAction.code
+    objectActionTitle.value = ''
+    objectActionDescription.value = ''
+    objectActionFormOpen.value = false
+    dirty.value = true
+    success.value = objectAction.status === 'CREATED'
+      ? 'Object Action created through Colony Table 1 and linked to this Data Flow.'
+      : 'Existing Object Action reused and linked to this Data Flow.'
+    emit('saved')
+  } catch (err) {
+    objectActionError.value = err?.response?.data?.detail || err?.message || 'The Object Action could not be created.'
+  } finally {
+    objectActionSaving.value = false
+  }
 }
 
 async function createInquiry() {
