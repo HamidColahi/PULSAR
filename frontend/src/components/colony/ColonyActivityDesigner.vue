@@ -632,7 +632,7 @@ function flowTargetLabel(edge) {
 function umlNodeClass(item) {
   const type = item?.c_sb_element_type
   const temporary = isTemporaryObject(item)
-  if (type === 'INITIAL' || type === 'FINAL') return '!min-h-0 border-0 bg-transparent p-2 shadow-none'
+  if (type === 'INITIAL' || type === 'FINAL') return '!min-h-0 !border-0 !bg-transparent !p-2 !shadow-none'
   if (type === 'DECISION_POINT') return 'min-h-0 border-0 bg-transparent p-2 shadow-none'
   if (temporary) return 'rounded-xl border-2 border-dashed border-amber-500 bg-gradient-to-br from-amber-50 to-orange-100 shadow-[0_8px_24px_rgba(245,158,11,.16)] dark:from-amber-950/50 dark:to-orange-950/40'
   return {
