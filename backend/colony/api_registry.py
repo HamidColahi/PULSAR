@@ -48,6 +48,13 @@ _ENDPOINTS = (
         description="Read an Activity Diagram from Sprint Backlog rows scoped by its Product Backlog identifier.",
     ),
     APIEndpointDefinition(
+        api_code="COLONY_ACTIVITY_DIAGRAM_INQUIRY_CREATE",
+        http_method="POST",
+        path="/colony/activity-diagrams/{pb_id}/{diagram_sb_id}/inquiries",
+        handler_name="create_colony_activity_diagram_inquiry",
+        description="Create or reuse a Table 1 Actor or Class Product Backlog inquiry from the Activity Designer.",
+    ),
+    APIEndpointDefinition(
         api_code="COLONY_ACTIVITY_DIAGRAM_SAVE",
         http_method="PUT",
         path="/colony/activity-diagrams/{pb_id}/{diagram_sb_id}",
