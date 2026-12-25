@@ -85,6 +85,7 @@ class ColonyActivityDesignerService:
         object_type: str,
         title: str,
         description: str,
+        actor_user_id: str | None = None,
     ) -> dict[str, Any]:
         """Create/reuse a Table 1 Actor or Class PB inquiry for this diagram context."""
         await self._load_root(pb_id, diagram_sb_id)
@@ -179,14 +180,15 @@ class ColonyActivityDesignerService:
         if inquiry is None:
             raise ColonyActivityDesignerError("The created PB inquiry could not be reloaded.", 409)
 
-        existing_description = str(inquiry["c_pb_description"] or "").strip()
         if status == "CREATED":
             await self.session.execute(
                 text("""
                     UPDATE pulsar.t_cln_product_backlog
                     SET c_pb_title = :title,
                         c_pb_description = :description,
-                        c_pb_updated_at = CURRENT_TIMESTAMP
+                        c_pb_updated_at = CURRENT_TIMESTAMP,
+                        log_user = CAST(:actor_user_id AS uuid),
+                        log_time = CURRENT_TIMESTAMP
                     WHERE c_pb_id = :record_id
                       AND c_project_id = :project_id
                 """),
@@ -195,6 +197,7 @@ class ColonyActivityDesignerService:
                     "description": clean_description,
                     "record_id": record_id,
                     "project_id": int(project_id),
+                    "actor_user_id": actor_user_id,
                 },
             )
 
