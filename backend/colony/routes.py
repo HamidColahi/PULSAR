@@ -56,6 +56,11 @@ class ColonyActivityDesignerInquiryCreate(BaseModel):
     description: str = Field(min_length=1, max_length=10000)
 
 
+class ColonyActivityDesignerObjectActionCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=500)
+    description: str = Field(min_length=1, max_length=10000)
+
+
 router = APIRouter(tags=["Colony Development"])
 
 
@@ -235,6 +240,46 @@ async def get_colony_activity_diagram(
         return await service.load_diagram(pb_id, diagram_sb_id)
     except ColonyActivityDesignerError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+
+@router.post(API_REGISTRY["COLONY_ACTIVITY_DIAGRAM_OBJECT_ACTION_CREATE"].path)
+async def create_colony_activity_diagram_object_action(
+    pb_id: int,
+    diagram_sb_id: int,
+    payload: ColonyActivityDesignerObjectActionCreate,
+    page_key: str = Query(min_length=1, max_length=128),
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_async_session),
+):
+    """Create/reuse an Object Action through the matching Table 1 rule."""
+    access = await _require_activity_designer_access(session, current_user, page_key)
+    if not access.get("c_page_insert"):
+        raise HTTPException(status_code=403, detail="Insert access is required to create an Object Action.")
+
+    service = ColonyActivityDesignerService(session)
+    try:
+        result = await service.create_object_action(
+            pb_id=pb_id,
+            diagram_sb_id=diagram_sb_id,
+            title=payload.title,
+            description=payload.description,
+            actor_user_id=str(current_user.id),
+        )
+        await session.commit()
+        return result
+    except ColonyActivityDesignerError as exc:
+        await session.rollback()
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    except Exception as exc:
+        await session.rollback()
+        logger.exception(
+            "Activity Designer Object Action creation failed. pb_id=%s diagram_sb_id=%s user_id=%s",
+            pb_id, diagram_sb_id, current_user.id,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="The Object Action could not be created. No changes were committed.",
+        ) from exc
 
 
 @router.post(API_REGISTRY["COLONY_ACTIVITY_DIAGRAM_INQUIRY_CREATE"].path)
