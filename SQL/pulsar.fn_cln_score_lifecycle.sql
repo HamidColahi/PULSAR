@@ -196,10 +196,19 @@ $$;
 CREATE OR REPLACE FUNCTION pulsar.fn_cln_score_assign_sb_base()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $$
+AS $
 DECLARE
     v_score record;
 BEGIN
+    -- Activity Designer elements are technical SB records, not independent
+    -- Table_1 work products; persist them without a score definition.
+    IF NEW.c_sb_source = 'COLONY_ACTIVITY_DESIGNER'
+       AND NEW.c_sb_type = 'ACTIVITY_DIAGRAM_ELEMENT' THEN
+        NEW.c_sb_score := 0;
+        NEW.c_sb_score_definition_id := NULL;
+        RETURN NEW;
+    END IF;
+
     SELECT *
     INTO STRICT v_score
     FROM pulsar.fn_cln_score_resolve_table1(
