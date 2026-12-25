@@ -259,6 +259,7 @@ async def create_colony_activity_diagram_inquiry(
             object_type=payload.object_type,
             title=payload.title,
             description=payload.description,
+            actor_user_id=str(current_user.id),
         )
         await session.commit()
         return result
