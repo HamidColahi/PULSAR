@@ -174,12 +174,7 @@ class ColonyActivityDesignerService:
                 409,
             )
 
-        clean_title = str(title or "").strip()
-        clean_description = str(description or "").strip()
-        if not clean_title or len(clean_title) > 500:
-            raise ColonyActivityDesignerError("Inquiry title is required and must not exceed 500 characters.", 422)
-        if not clean_description or len(clean_description) > 10000:
-            raise ColonyActivityDesignerError("Inquiry description is required and must not exceed 10000 characters.", 422)
+        row_no = int(rule_rows[0])
 
         project_result = await self.session.execute(
             text("""
