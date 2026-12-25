@@ -754,6 +754,7 @@ async function createInquiry() {
     else selectedElement.value.c_sb_class_code = inquiry.code
     inquiryFormOpen.value = false
     dirty.value = true
+    emit('saved')
     success.value = inquiry.status === 'CREATED'
       ? 'Shared PB inquiry created and linked as a temporary reference.'
       : 'An existing shared PB inquiry was reused and linked to this diagram.'
