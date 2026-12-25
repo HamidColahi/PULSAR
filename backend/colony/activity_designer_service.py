@@ -309,6 +309,133 @@ class ColonyActivityDesignerService:
             "message": payload.get("message"),
         }
 
+    async def create_object_action(
+        self,
+        pb_id: int,
+        diagram_sb_id: int,
+        title: str,
+        description: str,
+        actor_user_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Create or reuse an Object Action through its authoritative Table 1 rule."""
+        await self._load_root(pb_id, diagram_sb_id)
+        clean_title = str(title or "").strip()
+        clean_description = str(description or "").strip()
+        if not clean_title or len(clean_title) > 500:
+            raise ColonyActivityDesignerError(
+                "Object Action title is required and must not exceed 500 characters.", 422
+            )
+        if not clean_description or len(clean_description) > 10000:
+            raise ColonyActivityDesignerError(
+                "Object Action description is required and must not exceed 10000 characters.", 422
+            )
+
+        project_result = await self.session.execute(
+            text("""
+                SELECT c_project_id
+                FROM pulsar.t_cln_product_backlog
+                WHERE c_pb_id = :pb_id AND c_pb_is_active IS TRUE
+            """),
+            {"pb_id": pb_id},
+        )
+        project_id = project_result.scalar_one_or_none()
+        if project_id is None:
+            raise ColonyActivityDesignerError("The owning Product Backlog item is unavailable.", 404)
+
+        rule_result = await self.session.execute(
+            text("""
+                SELECT row_no
+                FROM pulsar.table_1
+                WHERE UPPER(BTRIM(backlog)) = 'SB'
+                  AND LOWER(BTRIM(action)) = 'insert'
+                  AND LOWER(BTRIM(reaction)) = 'create'
+                  AND LOWER(BTRIM(inquiry)) = 'object action'
+                  AND LOWER(BTRIM(event)) = 'activity diagram'
+                ORDER BY row_no
+            """)
+        )
+        rule_rows = rule_result.scalars().all()
+        if len(rule_rows) != 1:
+            raise ColonyActivityDesignerError(
+                "Colony Table 1 must define exactly one Object Action Create rule for Activity Diagram.",
+                409,
+            )
+
+        result = await self.session.execute(
+            text("""
+                SELECT pulsar.fn_colony_create_table1_backlog_item(
+                    CAST(:project_id AS bigint),
+                    CAST(:row_no AS integer),
+                    CAST(:pb_id AS bigint)
+                ) AS result
+            """),
+            {"project_id": int(project_id), "row_no": int(rule_rows[0]), "pb_id": pb_id},
+        )
+        payload = result.scalar_one_or_none()
+        if isinstance(payload, str):
+            try:
+                payload = json.loads(payload)
+            except json.JSONDecodeError as exc:
+                raise ColonyActivityDesignerError(
+                    "Colony returned an invalid Object Action result.", 502
+                ) from exc
+        if not isinstance(payload, dict):
+            raise ColonyActivityDesignerError("Colony did not return an Object Action record.", 502)
+
+        status = str(payload.get("status") or "").upper()
+        record_id = payload.get("record_id")
+        if status not in {"CREATED", "ALREADY_EXISTS"} or type(record_id) is not int:
+            raise ColonyActivityDesignerError(
+                str(payload.get("message") or "The Object Action could not be created by Table 1."),
+                409,
+            )
+
+        row_result = await self.session.execute(
+            text("""
+                SELECT c_sb_id, c_sb_code, c_sb_title, c_sb_description
+                FROM pulsar.t_cln_sprint_backlog
+                WHERE c_sb_id = :record_id
+                  AND c_pb_id = :pb_id
+                  AND c_sb_is_active IS TRUE
+                  AND c_sb_colony_inquiry = 'Object Action'
+                FOR UPDATE
+            """),
+            {"record_id": record_id, "pb_id": pb_id},
+        )
+        row = row_result.mappings().first()
+        if row is None:
+            raise ColonyActivityDesignerError(
+                "The Table 1 Object Action record could not be reloaded in this PB.",
+                409,
+            )
+
+        await self.session.execute(
+            text("""
+                UPDATE pulsar.t_cln_sprint_backlog
+                SET c_sb_title = :title,
+                    c_sb_description = :description,
+                    c_sb_updated_at = CURRENT_TIMESTAMP,
+                    log_user = CAST(:actor_user_id AS uuid),
+                    log_time = CURRENT_TIMESTAMP
+                WHERE c_sb_id = :record_id AND c_pb_id = :pb_id
+            """),
+            {
+                "title": clean_title,
+                "description": clean_description,
+                "actor_user_id": actor_user_id,
+                "record_id": record_id,
+                "pb_id": pb_id,
+            },
+        )
+        return {
+            "status": status,
+            "sb_id": record_id,
+            "code": row["c_sb_code"],
+            "title": clean_title,
+            "description": clean_description,
+            "message": payload.get("message"),
+        }
+
     async def load_diagram(self, pb_id: int, diagram_sb_id: int) -> dict[str, Any]:
         root = await self._load_root(pb_id, diagram_sb_id)
         result = await self.session.execute(
