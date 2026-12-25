@@ -70,7 +70,14 @@
                   <h3 class="text-xs font-semibold text-label">Activity Flow</h3>
                   <p class="text-[10px] text-muted">UML 2 · vertical layout · explicit Control Flow and Object Flow connections.</p>
                 </div>
-                <div class="text-[10px] text-muted">{{ elements.length }} elements</div>
+                <div class="flex items-center gap-1">
+                  <button type="button" class="rounded-md border border-border px-2 py-1 text-[10px] text-label hover:bg-hover" title="Zoom out" aria-label="Zoom out" @click="zoomOut">−</button>
+                  <span class="w-12 text-center text-[10px] tabular-nums text-muted">{{ Math.round(zoomLevel * 100) }}%</span>
+                  <button type="button" class="rounded-md border border-border px-2 py-1 text-[10px] text-label hover:bg-hover" title="Zoom in" aria-label="Zoom in" @click="zoomIn">+</button>
+                  <button type="button" class="rounded-md border border-border px-2 py-1 text-[10px] text-label hover:bg-hover" title="Fit to screen" @click="fitCanvas">Fit</button>
+                  <button type="button" class="rounded-md border border-border px-2 py-1 text-[10px] text-label hover:bg-hover" title="Reset zoom" @click="resetZoom">100%</button>
+                  <span class="ml-2 text-[10px] text-muted">{{ elements.length }} elements</span>
+                </div>
               </div>
 
               <div v-if="loading" class="flex flex-1 items-center justify-center text-sm text-muted">Loading Activity Diagram…</div>
@@ -83,15 +90,15 @@
                   <p class="mt-1 text-xs leading-5 text-muted">Add an Initial element, define the activities and branches, and finish with one Final element.</p>
                 </div>
               </div>
-              <div v-else class="min-h-0 flex-1 overflow-auto p-5">
-                <div class="mx-auto flex w-full max-w-3xl flex-col items-center gap-0 pb-8">
+              <div v-else ref="canvasViewport" class="min-h-0 flex-1 overflow-auto p-5">
+                <div ref="canvasContent" class="mx-auto flex w-full max-w-3xl flex-col items-center gap-0 pb-8" :style="{ zoom: zoomLevel }">
                   <template v-for="(item, index) in sortedElements" :key="item.client_id">
                     <div
                       role="button"
                       tabindex="0"
                       draggable="true"
                       class="group relative flex min-h-[92px] w-full max-w-[560px] cursor-pointer flex-col items-center justify-center gap-2 border-2 p-4 text-center shadow-lg transition hover:-translate-y-0.5"
-                      :class="[umlNodeClass(item.c_sb_element_type), selectedClientId === item.client_id ? 'ring-4 ring-primary/25 scale-[1.01]' : '']"
+                      :class="[umlNodeClass(item), selectedClientId === item.client_id ? 'ring-4 ring-primary/25' : '']"
                       @click="selectElement(item)"
                       @keydown.enter.prevent="selectElement(item)"
                       @keydown.space.prevent="selectElement(item)"
@@ -118,9 +125,17 @@
                           </button>
                         </div>
                       </div>
-                      <div v-if="item.c_sb_element_type === 'INITIAL'" class="h-5 w-5 rounded-full bg-slate-950 shadow-[0_0_0_5px_rgba(16,185,129,.18)]" aria-label="Initial node" />
-                      <div v-else-if="item.c_sb_element_type === 'FINAL'" class="flex h-8 w-8 items-center justify-center rounded-full border-[3px] border-slate-900 bg-white shadow-[0_0_0_4px_rgba(244,63,94,.18)]"><span class="h-4 w-4 rounded-full bg-slate-950" /></div>
-                      <div v-else-if="item.c_sb_element_type === 'DECISION_POINT'" class="flex h-20 w-40 items-center justify-center bg-gradient-to-br from-amber-200 to-orange-300 text-xs font-bold text-amber-950 shadow-md dark:from-amber-800 dark:to-orange-900 dark:text-amber-50" style="clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)">{{ item.c_sb_title }}</div>
+                      <svg v-if="item.c_sb_element_type === 'INITIAL'" viewBox="0 0 40 40" class="h-10 w-10 shrink-0 overflow-visible" role="img" aria-label="UML Initial Node">
+                        <circle cx="20" cy="20" r="11" fill="#0f172a" />
+                      </svg>
+                      <svg v-else-if="item.c_sb_element_type === 'FINAL'" viewBox="0 0 44 44" class="h-11 w-11 shrink-0 overflow-visible" role="img" aria-label="UML Activity Final Node">
+                        <circle cx="22" cy="22" r="16" fill="#ffffff" stroke="#0f172a" stroke-width="3" />
+                        <circle cx="22" cy="22" r="10" fill="#0f172a" />
+                      </svg>
+                      <svg v-else-if="item.c_sb_element_type === 'DECISION_POINT'" viewBox="0 0 220 112" class="h-24 w-48 shrink-0 overflow-visible" role="img" aria-label="UML Decision Node">
+                        <polygon points="110,4 216,56 110,108 4,56" fill="#fbbf24" stroke="#92400e" stroke-width="3" />
+                        <text x="110" y="61" text-anchor="middle" fill="#451a03" font-size="12" font-weight="700">{{ item.c_sb_title }}</text>
+                      </svg>
                       <span v-else class="line-clamp-2 w-full text-sm font-semibold text-label">{{ item.c_sb_title }}</span>
                       <span class="line-clamp-2 w-full text-[10px] text-muted">{{ elementSummary(item) }}</span>
                       <div v-if="item.c_sb_flow_edges?.length" class="flex flex-wrap justify-center gap-1">
@@ -128,6 +143,7 @@
                       </div>
                       <span v-if="item.c_sb_element_type === 'DECISION_POINT'" class="mt-2 rounded bg-amber-50 px-2 py-1 text-[9px] text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">TRUE → {{ item.c_sb_true_jump_code || 'Not linked' }} · FALSE → Control Flow</span>
                       <span v-else-if="item.c_sb_element_type === 'JUMP_CODE'" class="mt-2 rounded bg-violet-50 px-2 py-1 text-[9px] text-violet-800 dark:bg-violet-950/30 dark:text-violet-300">Jump → {{ jumpTargetLabel(item) }}</span>
+                      <span v-if="isTemporaryObject(item)" class="rounded-full border border-amber-400 bg-amber-100 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-amber-900 shadow-sm dark:border-amber-500 dark:bg-amber-950/70 dark:text-amber-200">Temporary Inquiry</span>
                     </div>
                     <div v-if="index < sortedElements.length - 1" class="flex h-12 flex-col items-center justify-center text-slate-500" aria-hidden="true">
                       <span class="h-6 w-px bg-gradient-to-b from-slate-400 to-slate-700" />
@@ -186,19 +202,35 @@
                   </label>
                   <label v-if="selectedElement.c_sb_source_destination_type === 'ACTOR'" class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Actor Code</span>
                     <select v-model="selectedElement.c_sb_actor_code" class="designer-input">
-                      <option value="">Select Actor from Product Backlog</option>
-                      <option v-for="option in references.actors" :key="option.code" :value="option.code">{{ option.code }} · {{ option.title }}</option>
+                      <option value="">Select Actor / Inquiry from Product Backlog</option>
+                      <option v-for="option in references.actors" :key="option.code" :value="option.code">{{ option.is_temporary ? '◷ Inquiry · ' : 'Actor · ' }}{{ option.code }} · {{ option.title }}</option>
                       <option v-if="selectedElement.c_sb_actor_code && !references.actors.some(option => option.code === selectedElement.c_sb_actor_code)" :value="selectedElement.c_sb_actor_code">{{ selectedElement.c_sb_actor_code }} · Existing reference</option>
                     </select>
                   </label>
                   <label v-else class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Class Code</span>
                     <select v-model="selectedElement.c_sb_class_code" class="designer-input">
-                      <option value="">Select Class from Product Backlog</option>
-                      <option v-for="option in references.classes" :key="option.code" :value="option.code">{{ option.code }} · {{ option.title }}</option>
+                      <option value="">Select Class / Inquiry from Product Backlog</option>
+                      <option v-for="option in references.classes" :key="option.code" :value="option.code">{{ option.is_temporary ? '◷ Inquiry · ' : 'Class · ' }}{{ option.code }} · {{ option.title }}</option>
                       <option v-if="selectedElement.c_sb_class_code && !references.classes.some(option => option.code === selectedElement.c_sb_class_code)" :value="selectedElement.c_sb_class_code">{{ selectedElement.c_sb_class_code }} · Existing reference</option>
                     </select>
                   </label>
-                  <p class="text-[10px] leading-5 text-muted">Select an existing Actor or Class defined through Product Backlog. This field stores its code; it does not create a PB object.</p>
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-[10px] leading-5 text-muted">Select an existing object or a shared pending inquiry. A temporary reference remains usable while its PB inquiry is being designed.</p>
+                    <button type="button" class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-[10px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200" @click="openInquiryForm">＋ Request {{ selectedElement.c_sb_source_destination_type === 'ACTOR' ? 'Actor' : 'Class' }}</button>
+                  </div>
+                  <div v-if="currentReferenceIsTemporary" class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[10px] leading-5 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+                    This object is a shared PB inquiry. It is temporary until its Table 1 Design step is completed; its stable PB code will resolve automatically.
+                  </div>
+                  <div v-if="inquiryFormOpen" class="space-y-2 rounded-xl border border-amber-300 bg-gradient-to-br from-amber-50 to-orange-50 p-3 dark:border-amber-800 dark:from-amber-950/30 dark:to-orange-950/20">
+                    <div class="text-[10px] font-bold text-amber-900 dark:text-amber-200">New {{ selectedElement.c_sb_source_destination_type === 'ACTOR' ? 'Actor' : 'Class' }} Inquiry</div>
+                    <input v-model="inquiryTitle" class="designer-input" maxlength="500" placeholder="Object name / inquiry title" />
+                    <textarea v-model="inquiryDescription" class="designer-input" rows="3" maxlength="10000" placeholder="Describe the need so other analysts can review and decide…" />
+                    <p v-if="inquiryError" class="text-[10px] text-red-600">{{ inquiryError }}</p>
+                    <div class="flex justify-end gap-2">
+                      <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-[10px] text-label" @click="inquiryFormOpen = false">Cancel</button>
+                      <button type="button" class="rounded-lg bg-amber-700 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-50" :disabled="inquirySaving || !inquiryTitle.trim() || !inquiryDescription.trim()" @click="createInquiry">{{ inquirySaving ? 'Submitting…' : 'Submit PB Inquiry' }}</button>
+                    </div>
+                  </div>
                 </template>
 
                 <template v-else-if="selectedElement.c_sb_element_type === 'USECASE_REFERENCE'">
@@ -291,7 +323,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import axios from '@/utils/axiosInstance'
 
 const props = defineProps({
@@ -311,6 +343,15 @@ const tools = [
 
 const elements = ref([])
 const baseOrdering = ref(1)
+const zoomLevel = ref(1)
+const canvasViewport = ref(null)
+const canvasContent = ref(null)
+const inquiryFormOpen = ref(false)
+const inquirySaving = ref(false)
+const inquiryError = ref('')
+const inquiryTitle = ref('')
+const inquiryDescription = ref('')
+let referenceRefreshTimer = null
 const connectionKind = ref('CONTROL_FLOW')
 const connectionTarget = ref('')
 const connectionGuard = ref('')
@@ -328,6 +369,7 @@ const sortedElements = computed(() => [...elements.value].sort((a, b) => Number(
 const selectedIndex = computed(() => sortedElements.value.findIndex(item => item.client_id === selectedClientId.value))
 const selectedElement = computed(() => sortedElements.value.find(item => item.client_id === selectedClientId.value) || null)
 const jumpElements = computed(() => sortedElements.value.filter(item => item.c_sb_element_type === 'JUMP_CODE'))
+const currentReferenceIsTemporary = computed(() => selectedElement.value ? isTemporaryObject(selectedElement.value) : false)
 const hasDuplicateTerminals = computed(() => (
   elements.value.filter(item => item.c_sb_element_type === 'INITIAL').length > 1 ||
   elements.value.filter(item => item.c_sb_element_type === 'FINAL').length > 1
@@ -578,18 +620,22 @@ function flowTargetLabel(edge) {
   return target ? target.c_sb_title : 'Missing target'
 }
 
-function umlNodeClass(type) {
+function umlNodeClass(item) {
+  const type = item?.c_sb_element_type
+  const temporary = isTemporaryObject(item)
+  if (type === 'INITIAL' || type === 'FINAL') return 'min-h-0 border-0 bg-transparent p-2 shadow-none'
+  if (type === 'DECISION_POINT') return 'min-h-0 border-0 bg-transparent p-2 shadow-none'
+  if (temporary) return 'rounded-xl border-2 border-dashed border-amber-500 bg-gradient-to-br from-amber-50 to-orange-100 shadow-[0_8px_24px_rgba(245,158,11,.16)] dark:from-amber-950/50 dark:to-orange-950/40'
   return {
-    INITIAL: '!min-h-0 !w-8 !h-8 !rounded-full !border-0 !bg-transparent !p-0 !shadow-none',
-    FINAL: '!min-h-0 !w-10 !h-10 !rounded-full !border-0 !bg-transparent !p-0 !shadow-none',
-    DECISION_POINT: '!min-h-[88px] !w-[180px] !border-0 !bg-transparent !p-0 !shadow-none',
     DATA_FLOW: 'rounded-sm border-sky-500 bg-gradient-to-br from-sky-50 to-cyan-100 dark:from-sky-950/70 dark:to-cyan-950/50',
     USECASE_REFERENCE: 'rounded-xl border-indigo-400 bg-gradient-to-br from-indigo-50 to-violet-100 dark:from-indigo-950/70 dark:to-violet-950/50',
     JUMP_CODE: 'rounded-lg border-violet-400 bg-gradient-to-br from-violet-50 to-fuchsia-100 dark:from-violet-950/70 dark:to-fuchsia-950/50'
   }[type] || 'rounded-2xl border-slate-300 bg-gradient-to-br from-white to-slate-100 dark:from-slate-900 dark:to-slate-800'
 }
 
-function typeClass(type) {
+function typeClass(item) {
+  const type = item?.c_sb_element_type
+  if (isTemporaryObject(item)) return 'bg-amber-200 text-amber-950 dark:bg-amber-900/70 dark:text-amber-100'
   return {
     INITIAL: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200',
     FINAL: 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200',
@@ -598,6 +644,17 @@ function typeClass(type) {
     DECISION_POINT: 'bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-300',
     JUMP_CODE: 'bg-violet-100 text-violet-800 dark:bg-violet-950/50 dark:text-violet-200'
   }[type] || 'bg-slate-100 text-slate-700'
+}
+
+function isTemporaryObject(item) {
+  if (!item || item.c_sb_element_type !== 'DATA_FLOW') return false
+  if (item.c_sb_source_destination_type === 'ACTOR') {
+    return references.value.actors.some(option => option.code === item.c_sb_actor_code && option.is_temporary)
+  }
+  if (item.c_sb_source_destination_type === 'CLASS') {
+    return references.value.classes.some(option => option.code === item.c_sb_class_code && option.is_temporary)
+  }
+  return false
 }
 
 async function saveDiagram() {
@@ -646,12 +703,85 @@ async function saveDiagram() {
   }
 }
 
+function zoomIn() { zoomLevel.value = Math.min(2.5, Number((zoomLevel.value + 0.1).toFixed(2))) }
+function zoomOut() { zoomLevel.value = Math.max(0.4, Number((zoomLevel.value - 0.1).toFixed(2))) }
+function resetZoom() { zoomLevel.value = 1 }
+function fitCanvas() {
+  const viewport = canvasViewport.value
+  const content = canvasContent.value
+  if (!viewport || !content) { resetZoom(); return }
+  const widthRatio = (viewport.clientWidth - 40) / Math.max(content.scrollWidth, 1)
+  const heightRatio = (viewport.clientHeight - 40) / Math.max(content.scrollHeight, 1)
+  zoomLevel.value = Math.max(0.4, Math.min(2.5, Number(Math.min(widthRatio, heightRatio, 1).toFixed(2))))
+}
+
+function openInquiryForm() {
+  inquiryTitle.value = ''
+  inquiryDescription.value = ''
+  inquiryError.value = ''
+  inquiryFormOpen.value = true
+}
+
+async function createInquiry() {
+  if (!selectedElement.value || !inquiryTitle.value.trim() || !inquiryDescription.value.trim() || inquirySaving.value) return
+  inquirySaving.value = true
+  inquiryError.value = ''
+  const objectType = selectedElement.value.c_sb_source_destination_type
+  try {
+    const response = await axios.post(
+      `/colony/activity-diagrams/${encodeURIComponent(props.record.c_pb_id)}/${encodeURIComponent(props.record.c_sb_id)}/inquiries`,
+      { object_type: objectType, title: inquiryTitle.value.trim(), description: inquiryDescription.value.trim() },
+      { params: { page_key: props.pageKey } }
+    )
+    const inquiry = response.data
+    const bucket = objectType === 'ACTOR' ? 'actors' : 'classes'
+    const options = references.value[bucket] || []
+    const existingIndex = options.findIndex(option => option.code === inquiry.code)
+    const option = { ...inquiry, inquiry: objectType === 'ACTOR' ? 'Actor (Requirements)' : 'Class (Required Object)' }
+    if (existingIndex >= 0) options.splice(existingIndex, 1, option)
+    else options.unshift(option)
+    references.value = { ...references.value, [bucket]: options }
+    if (objectType === 'ACTOR') selectedElement.value.c_sb_actor_code = inquiry.code
+    else selectedElement.value.c_sb_class_code = inquiry.code
+    inquiryFormOpen.value = false
+    dirty.value = true
+    success.value = 'Shared PB inquiry created. The temporary reference is available in this diagram.'
+  } catch (err) {
+    inquiryError.value = err?.response?.data?.detail || err?.message || 'The PB inquiry could not be created.'
+  } finally {
+    inquirySaving.value = false
+  }
+}
+
+async function refreshReferenceOptions() {
+  if (loading.value || saving.value || inquirySaving.value) return
+  try {
+    const response = await axios.get(
+      `/colony/activity-diagrams/${encodeURIComponent(props.record.c_pb_id)}/${encodeURIComponent(props.record.c_sb_id)}`,
+      { params: { page_key: props.pageKey } }
+    )
+    if (response.data?.reference_options) references.value = response.data.reference_options
+  } catch {
+    // Keep the last known reference list when background refresh is temporarily unavailable.
+  }
+}
+
+function handleWindowFocus() { refreshReferenceOptions() }
+
 function requestClose() {
   if (dirty.value && !window.confirm('There are unsaved changes. Close without saving?')) return
   emit('close')
 }
 
-onMounted(loadDiagram)
+onMounted(async () => {
+  await loadDiagram()
+  referenceRefreshTimer = window.setInterval(refreshReferenceOptions, 30000)
+  window.addEventListener('focus', handleWindowFocus)
+})
+onUnmounted(() => {
+  if (referenceRefreshTimer) window.clearInterval(referenceRefreshTimer)
+  window.removeEventListener('focus', handleWindowFocus)
+})
 </script>
 
 <style scoped>
