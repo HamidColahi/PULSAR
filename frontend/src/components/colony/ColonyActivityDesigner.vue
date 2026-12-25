@@ -68,7 +68,7 @@
               <div class="flex shrink-0 items-center justify-between border-b border-border bg-panel px-3 py-2">
                 <div>
                   <h3 class="text-xs font-semibold text-label">Activity Flow</h3>
-                  <p class="text-[10px] text-muted">UML 2 · top-to-bottom activity flow · select a node to edit it.</p>
+                  <p class="text-[10px] text-muted">UML 2 · vertical layout · explicit Control Flow and Object Flow connections.</p>
                 </div>
                 <div class="text-[10px] text-muted">{{ elements.length }} elements</div>
               </div>
@@ -399,6 +399,7 @@ async function loadDiagram() {
         item.jump_target_client_id = String(item.c_sb_jump_target_id)
       }
     }
+    const orderingNeedsMigration = rows.some((row, index) => Number(row.c_sb_ordering) !== baseOrdering.value + index)
     elements.value = rows.map((row, index) => ({
       ...row,
       c_sb_ordering: baseOrdering.value + index,
@@ -406,7 +407,7 @@ async function loadDiagram() {
       c_sb_layout_y: Number(row.c_sb_layout_y ?? (baseOrdering.value + index) * 120)
     }))
     selectedClientId.value = rows[0]?.client_id || null
-    dirty.value = false
+    dirty.value = orderingNeedsMigration
   } catch (err) {
     error.value = err?.response?.data?.detail || err?.message || 'Activity Diagram could not be loaded.'
   } finally {
