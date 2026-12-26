@@ -92,7 +92,7 @@ Last Modified: 2026-12-10 (Asia/Baku)
             :key="`${item.panelType}:${item.panelKey}`"
             type="button"
              :disabled="(!hasSelectedRecord && !item.routePath && item.panelType !== 'FORM') || !evaluatePanelCondition(item.panelCondition, props.selectedRecord)"
-            :data-pulsar-action-code="item.panelType === 'FUNCTION' ? 'function_execution' : 'page_navigation'"
+            :data-pulsar-action-code="item.panelType === 'FUNCTION' ? 'function_execution' : item.panelType === 'FORM' ? 'form_open' : 'page_navigation'"
             :data-pulsar-target-key="item.panelKey"
             :data-pulsar-target-type="item.panelType"
             :data-pulsar-description="item.panelDescription || ''"
