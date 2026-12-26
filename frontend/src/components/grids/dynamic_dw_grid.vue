@@ -1986,7 +1986,7 @@ onBeforeUnmount(() => {
           <button
             v-if="canInspectFieldMetadata"
             type="button"
-            class="pulsar-action inline-flex h-8 w-8 min-h-8 shrink-0 items-center justify-center rounded-md border p-0 transition-colors"
+            class="pulsar-action relative inline-flex h-10 w-10 min-h-10 shrink-0 items-center justify-center rounded-md border p-0 transition-colors"
             :class="isFieldMetadataInspectorEnabled
               ? 'border-primary bg-primary/15 text-primary ring-1 ring-primary/30'
               : 'border-transparent text-muted hover:border-border hover:bg-hover hover:text-label'"
