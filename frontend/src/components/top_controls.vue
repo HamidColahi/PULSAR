@@ -100,6 +100,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
 
           <h1
             class="truncate text-center text-sm font-semibold tracking-wide text-label sm:text-base"
+            :title="isFieldMetadataInspectorEnabled ? props.pageTitleKey : undefined"
           >
             {{ translatedPageTitle }}
           </h1>
@@ -417,6 +418,10 @@ import {
 } from '@/composables/useTranslation'
 
 import {
+  useFieldMetadataInspector
+} from '@/composables/useFieldMetadataInspector'
+
+import {
   useLanguages
 } from '@/composables/useLanguages'
 
@@ -452,6 +457,10 @@ const {
 })
 
 const { translate } = useTranslation()
+
+const {
+  isFieldMetadataInspectorEnabled
+} = useFieldMetadataInspector()
 
 const {
   systemMetrics,
