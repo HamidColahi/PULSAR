@@ -91,7 +91,7 @@ Last Modified: 2026-12-10 (Asia/Baku)
             v-for="item in accessList"
             :key="`${item.panelType}:${item.panelKey}`"
             type="button"
-             :disabled="!hasSelectedRecord && !item.routePath"
+             :disabled="(!hasSelectedRecord && !item.routePath) || !evaluatePanelCondition(item.panelCondition, props.selectedRecord)"
             :data-pulsar-action-code="item.panelType === 'FUNCTION' ? 'function_execution' : 'page_navigation'"
             :data-pulsar-target-key="item.panelKey"
             :data-pulsar-target-type="item.panelType"
@@ -184,6 +184,7 @@ import {
 
 import { useRouter } from 'vue-router'
 import ExternalWebComponent from '@/components/common/ExternalWebComponent.vue'
+import { evaluatePanelCondition } from '@/utils/panelCondition'
 
 import {
 
@@ -676,7 +677,8 @@ async function loadPanel() {
 
 // =================================================
 function openPanel(item) {
-  if (!item?.panelKey || (!hasSelectedRecord.value && !item.routePath)) {
+  if (!item?.panelKey || (!hasSelectedRecord.value && !item.routePath) ||
+    !evaluatePanelCondition(item.panelCondition, props.selectedRecord)) {
     return
   }
 
