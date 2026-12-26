@@ -5,7 +5,7 @@
 // In collaboration with GPT4 Chat Assistant: Bahram
 // ================================================
 
-const TOKEN_PATTERN = /\\s+|(?:>=|<=|<>|!=|=|>|<)|[()]|'(?:''|[^'])*'|(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?|[A-Za-z_][A-Za-z0-9_$]*/gy
+const TOKEN_PATTERN = /\s+|(?:>=|<=|<>|!=|=|>|<)|[()]|'(?:''|[^'])*'|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z0-9_$]*/gy
 
 function tokenize(source) {
   const tokens = []
@@ -20,7 +20,7 @@ function tokenize(source) {
 
     const raw = match[0]
     offset = TOKEN_PATTERN.lastIndex
-    if (!/^\\s+$/.test(raw)) tokens.push(raw)
+    if (!/^\s+$/.test(raw)) tokens.push(raw)
   }
 
   return tokens
@@ -29,7 +29,7 @@ function tokenize(source) {
 function resolvePrimary(token, record) {
   if (token === undefined) throw new Error('Expected an expression')
   if (token.startsWith("'")) return token.slice(1, -1).replace(/''/g, "'")
-  if (/^(?:\\d|\\.)/.test(token)) return Number(token)
+  if (/^(?:\d|\.)/.test(token)) return Number(token)
 
   const keyword = token.toUpperCase()
   if (keyword === 'TRUE') return true
