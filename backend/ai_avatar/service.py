@@ -1822,7 +1822,6 @@ class AIAvatarService:
         # normal request path; enable DEBUG logging only when investigating a prompt.
         if logger.isEnabledFor(logging.DEBUG):
             # Do not log the full runtime context or conversation content.
-    # LOG---
             messages = (
                 request_body.get("messages", [])
                 if isinstance(request_body, dict)
@@ -1856,7 +1855,6 @@ class AIAvatarService:
                 any("CURRENT PULSAR RUNTIME CONTEXT" in content for content in contents),
             ) 
 
-            # Temporary diagnostics: inspect prompt sections without logging content.
 
             messages = request_body.get("messages", [])
 
