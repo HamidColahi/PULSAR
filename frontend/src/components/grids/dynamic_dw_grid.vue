@@ -1995,9 +1995,9 @@ onBeforeUnmount(() => {
             :aria-pressed="isFieldMetadataInspectorEnabled"
             @click="toggleFieldMetadataInspector"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5" aria-hidden="true">
-              <ellipse cx="12" cy="5" rx="8" ry="3" />
-              <path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3" />
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-6 w-6" aria-hidden="true">
+              <ellipse cx="12" cy="4.5" rx="10" ry="3" />
+              <path d="M2 4.5v15c0 1.66 4.48 3 10 3s10-1.34 10-3v-15M2 12c0 1.66 4.48 3 10 3s10-1.34 10-3" />
             </svg>
           </button>
           <span class="text-[11px] text-muted">
