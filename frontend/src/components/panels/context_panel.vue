@@ -91,7 +91,7 @@ Last Modified: 2026-12-10 (Asia/Baku)
             v-for="item in accessList"
             :key="`${item.panelType}:${item.panelKey}`"
             type="button"
-             :disabled="(!hasSelectedRecord && !item.routePath) || !evaluatePanelCondition(item.panelCondition, props.selectedRecord)"
+             :disabled="(!hasSelectedRecord && !item.routePath && item.panelType !== 'FORM') || !evaluatePanelCondition(item.panelCondition, props.selectedRecord)"
             :data-pulsar-action-code="item.panelType === 'FUNCTION' ? 'function_execution' : 'page_navigation'"
             :data-pulsar-target-key="item.panelKey"
             :data-pulsar-target-type="item.panelType"
@@ -677,7 +677,7 @@ async function loadPanel() {
 
 // =================================================
 function openPanel(item) {
-  if (!item?.panelKey || (!hasSelectedRecord.value && !item.routePath) ||
+  if (!item?.panelKey || (!hasSelectedRecord.value && !item.routePath && item.panelType !== 'FORM') ||
     !evaluatePanelCondition(item.panelCondition, props.selectedRecord)) {
     return
   }
@@ -711,6 +711,15 @@ function openPanel(item) {
   const query = {
     context: JSON.stringify(context),
     selected_record: selectedRecord ? JSON.stringify(selectedRecord) : ''
+  }
+
+  if (item.panelType === 'FORM') {
+    query.parameters = JSON.stringify(item.parameters || {})
+    router.push({
+      path: `/panel-forms/${encodeURIComponent(item.panelKey)}`,
+      query
+    })
+    return
   }
 
   if (item.routePath) {
