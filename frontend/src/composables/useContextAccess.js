@@ -59,6 +59,7 @@ export function useContextAccess() {
             parameters: entry.panel_parameters && typeof entry.panel_parameters === 'object'
               ? entry.panel_parameters
               : {},
+            panelCondition: entry.panel_condition ?? null,
             panelDescription: entry.panel_description || null,
             descriptionSource: entry.description_source || null,
             state:
