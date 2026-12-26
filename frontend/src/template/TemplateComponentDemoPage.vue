@@ -17,6 +17,8 @@ const { registerPage, resetNavigation } = usePageNavigation()
 
 const parameters = computed(() => parseObject(route.query.parameters))
 const selectedRecord = computed(() => parseObject(route.query.selected_record))
+const requiresSelection = computed(() => String(route.query.requires_selection ?? 'true').toLowerCase() !== 'false')
+const selectionMissing = computed(() => requiresSelection.value && Object.keys(selectedRecord.value).length === 0)
 const context = computed(() => parseObject(route.query.context))
 const isRtl = computed(() => languageMeta.value?.is_rtl === true)
 
@@ -37,6 +39,11 @@ function parseObject(value) {
 }
 
 async function inspectRuntime() {
+  if (selectionMissing.value) {
+    error.value = 'Select a Grid record before running this component.'
+    runtimeResult.value = null
+    return
+  }
   loading.value = true
   error.value = ''
   runtimeResult.value = null
@@ -59,6 +66,10 @@ async function inspectRuntime() {
 
 onMounted(async () => {
   registerPage('page_template_component_demo', window.history.state?.position)
+  if (selectionMissing.value) {
+    error.value = 'Select a Grid record before running this component.'
+    return
+  }
   await inspectRuntime()
 })
 
@@ -83,12 +94,15 @@ onUnmounted(() => resetNavigation())
           </div>
           <button
             type="button"
-            :disabled="loading"
+            :disabled="loading || selectionMissing"
             class="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
             @click="inspectRuntime"
           >
             {{ loading ? 'Inspecting...' : 'Run runtime test' }}
           </button>
+        </div>
+        <div v-if="selectionMissing" class="mt-4 rounded-lg border border-amber-400/30 bg-amber-400/5 p-3 text-sm text-muted" role="status">
+          This component requires a selected Grid record. Return to the Grid and select a record first.
         </div>
         <div v-if="error" class="mt-4 rounded-lg border border-rose-300/50 bg-rose-500/5 p-3 text-sm text-rose-600" role="alert">
           {{ error }}
