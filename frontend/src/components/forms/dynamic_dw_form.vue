@@ -24,7 +24,7 @@ Modified: 2026-11-16 Asia/Baku
         <button
           v-if="canInspectFieldMetadata"
           type="button"
-          class="flex h-8 w-8 items-center justify-center rounded-lg border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          class="flex h-10 w-10 min-h-10 items-center justify-center rounded-lg border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
           :class="isFieldMetadataInspectorEnabled
             ? 'border-primary bg-primary/15 text-primary ring-1 ring-primary/30'
             : 'border-border text-muted hover:bg-hover hover:text-primary'"
