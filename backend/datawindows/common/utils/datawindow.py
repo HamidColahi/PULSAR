@@ -318,7 +318,6 @@ async def get_cartable_panels(
                         AND ua.c_page_view = TRUE
                         AND CURRENT_TIMESTAMP >= ua.c_page_acc_start
                         AND CURRENT_TIMESTAMP <= ua.c_page_acc_end
-                        AND pulsar.get_page_type(ua.page_key) = 'S'
                     )
                 )
                 OR
