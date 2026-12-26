@@ -104,6 +104,12 @@ const routes = [
     }
   },
   {
+    path: '/panel-forms/:component_name',
+    name: 'panel-form-runtime',
+    component: () => import('@/components/forms/panel_form_page.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
     path: '/template/workbench',
     name: 'template-workbench',
     component: () => import('@/template/TemplateWorkbenchPage.vue'),
