@@ -91,7 +91,7 @@ Last Modified: 2026-12-10 (Asia/Baku)
             v-for="item in accessList"
             :key="`${item.panelType}:${item.panelKey}`"
             type="button"
-             :disabled="(!hasSelectedRecord && !item.routePath && item.panelType !== 'FORM') || !evaluatePanelCondition(item.panelCondition, props.selectedRecord)"
+             :disabled="(item.requiresSelection && !hasSelectedRecord) || !evaluatePanelCondition(item.panelCondition, props.selectedRecord)"
             :data-pulsar-action-code="item.panelType === 'FUNCTION' ? 'function_execution' : item.panelType === 'FORM' ? 'form_open' : 'page_navigation'"
             :data-pulsar-target-key="item.panelKey"
             :data-pulsar-target-type="item.panelType"
@@ -681,7 +681,7 @@ async function loadPanel() {
 
 // =================================================
 function openPanel(item) {
-  if (!item?.panelKey || (!hasSelectedRecord.value && !item.routePath && item.panelType !== 'FORM') ||
+  if (!item?.panelKey || (item.requiresSelection && !hasSelectedRecord.value) ||
     !evaluatePanelCondition(item.panelCondition, props.selectedRecord)) {
     return
   }
@@ -714,7 +714,8 @@ function openPanel(item) {
 
   const query = {
     context: JSON.stringify(context),
-    selected_record: selectedRecord ? JSON.stringify(selectedRecord) : ''
+    selected_record: selectedRecord ? JSON.stringify(selectedRecord) : '',
+    requires_selection: String(item.requiresSelection)
   }
 
   if (item.panelType === 'FORM') {
