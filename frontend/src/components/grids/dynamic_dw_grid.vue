@@ -1585,7 +1585,7 @@ function getGridHeaderTitle(col) {
     })
   }
 
-  return col.full_label || col.label || col.field
+  return col.full_label || col.label
 }
 
 const fields = computed(() => {
