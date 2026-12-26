@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS pulsar.t_cartable_panel
     log_user text COLLATE pg_catalog."default",
     log_ip text COLLATE pg_catalog."default",
     c_panel_type text COLLATE pg_catalog."default" NOT NULL DEFAULT 'PAGE'::text,
+    c_panel_condition text COLLATE pg_catalog."default',
     CONSTRAINT pk_t_cartable_panel PRIMARY KEY (c_cartable_key, c_panel_key),
     CONSTRAINT fk_cartable_key_ref_dynamic_page FOREIGN KEY (c_cartable_key)
         REFERENCES pulsar.dynamic_page (page_key) MATCH SIMPLE
@@ -57,3 +58,5 @@ COMMENT ON COLUMN pulsar.t_cartable_panel.log_user
 
 COMMENT ON COLUMN pulsar.t_cartable_panel.log_ip
     IS 'IP address from which the latest change was made / نشانی IP مبدأ آخرین تغییر';
+COMMENT ON COLUMN pulsar.t_cartable_panel.c_panel_condition
+    IS 'Optional SQL-like, safely parsed condition evaluated against the selected Grid record to enable this Panel; NULL means always enabled / شرط اختیاری و امن برای فعال‌سازی پنل بر اساس رکورد انتخاب‌شده؛ مقدار NULL یعنی همیشه فعال';
