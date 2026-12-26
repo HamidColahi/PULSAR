@@ -60,6 +60,7 @@ export function useContextAccess() {
               ? entry.panel_parameters
               : {},
             panelCondition: entry.panel_condition ?? null,
+            requiresSelection: entry.requires_selection !== false,
             panelDescription: entry.panel_description || null,
             descriptionSource: entry.description_source || null,
             state:
