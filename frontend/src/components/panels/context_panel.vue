@@ -102,7 +102,10 @@ Last Modified: 2026-12-10 (Asia/Baku)
             @click="openPanel(item)"
           >
             <div class="flex items-center gap-2">
-              <span class="truncate text-sm font-medium text-label group-hover:text-primary">
+              <span
+                class="truncate text-sm font-medium text-label group-hover:text-primary"
+                :title="isFieldMetadataInspectorEnabled ? item.panelKey : undefined"
+              >
                 {{ translations[item.panelKey] || item.panelKey }}
               </span>
               <span
@@ -197,6 +200,7 @@ import {
 } from '@/stores/uiStore'
 
 import { useTranslation } from '@/composables/useTranslation'
+import { useFieldMetadataInspector } from '@/composables/useFieldMetadataInspector'
 
 import { useContextAccess } from '@/composables/useContextAccess.js'
 import { fetchPageRecordCount } from '@/composables/usePageRecordCount'
@@ -330,6 +334,10 @@ const {
 // =================================================
 
 const { translate } = useTranslation()
+
+const {
+  isFieldMetadataInspectorEnabled
+} = useFieldMetadataInspector()
 
 const translations = ref({})
 const recordCounts = ref({})
