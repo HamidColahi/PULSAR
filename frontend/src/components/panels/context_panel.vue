@@ -524,7 +524,10 @@ async function loadPageRecordCounts() {
       item?.panelType === 'PAGE' &&
       item?.panelKey &&
       !item?.routePath &&
-      evaluatePanelCondition(item.panelCondition, selectedRecord)
+      !(
+        typeof item.panelCondition === 'string' &&
+        item.panelCondition.trim()
+      )
   )
   const nextCounts = {}
 
