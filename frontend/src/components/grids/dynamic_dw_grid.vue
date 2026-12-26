@@ -19,6 +19,9 @@ import {
 import {
   useTranslation
 } from '@/composables/useTranslation'
+import {
+  useFieldMetadataInspector
+} from '@/composables/useFieldMetadataInspector'
 
 import axios from '@/utils/axiosInstance'
 
@@ -215,6 +218,13 @@ const isRtl = computed(() => {
 const {
   translate
 } = useTranslation()
+
+const {
+  canInspectFieldMetadata,
+  isFieldMetadataInspectorEnabled,
+  toggleFieldMetadataInspector,
+  getDatabaseFieldName
+} = useFieldMetadataInspector()
 
 const {
   formatDate
@@ -1485,6 +1495,11 @@ async function loadTranslations() {
       ? waitingForRefresh
       : 'Set your filters and select Refresh to retrieve records.'
   })
+  result.fieldMetadataInspector = await translate(
+    'pulsar.developer.fieldMetadataInspector',
+    lang.value,
+    'Default'
+  )
   translations.value = result
 
   const [
@@ -1560,6 +1575,19 @@ watch(
 // --------------------------------------------------
 // Fields
 // --------------------------------------------------
+function getGridHeaderTitle(col) {
+  if (isFieldMetadataInspectorEnabled.value) {
+    const meta = props.config?.fields?.[col.field] || {}
+    return getDatabaseFieldName(col.field, {
+      ...meta,
+      schema_name: meta.schema_name || props.baseConfig?.schm_name,
+      table_name: meta.table_name || props.baseConfig?.tbl_name
+    })
+  }
+
+  return col.full_label || col.label || col.field
+}
+
 const fields = computed(() => {
   if (props.reportMode) {
     return [...props.reportColumns]
@@ -1955,6 +1983,23 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="flex items-center gap-1.5">
+          <button
+            v-if="canInspectFieldMetadata"
+            type="button"
+            class="pulsar-action inline-flex h-8 w-8 min-h-8 shrink-0 items-center justify-center rounded-md border p-0 transition-colors"
+            :class="isFieldMetadataInspectorEnabled
+              ? 'border-primary bg-primary/15 text-primary ring-1 ring-primary/30'
+              : 'border-transparent text-muted hover:border-border hover:bg-hover hover:text-label'"
+            :title="translations.fieldMetadataInspector || 'Show database field names'"
+            :aria-label="translations.fieldMetadataInspector || 'Show database field names'"
+            :aria-pressed="isFieldMetadataInspectorEnabled"
+            @click="toggleFieldMetadataInspector"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true">
+              <ellipse cx="12" cy="5" rx="8" ry="3" />
+              <path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3" />
+            </svg>
+          </button>
           <span class="text-[11px] text-muted">
             {{ filteredItems.length }}
             {{ translations.records || 'records' }}
@@ -2207,7 +2252,7 @@ onBeforeUnmount(() => {
                 @dragover.prevent
                 @drop="dropGridColumn($event, col)"
                 class="relative overflow-hidden whitespace-normal break-words border-b border-l px-3 py-2.5 text-left font-semibold"
-                :title="col.full_label || col.label"
+                :title="getGridHeaderTitle(col)"
                 :style="{
                   borderColor: 'var(--pulsar-level-border)',
                   width: col.width_px + 'px',
