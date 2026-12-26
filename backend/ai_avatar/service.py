@@ -1818,120 +1818,123 @@ class AIAvatarService:
 
                     options[option_name] = option_value
 
-        # Temporary Pali request diagnostics.
-        # Do not log the full runtime context or conversation content.
-# LOG---
-        messages = (
-            request_body.get("messages", [])
-            if isinstance(request_body, dict)
-            else []
-        )
+        # Optional Pali request diagnostics. Keep expensive prompt inspection off the
+        # normal request path; enable DEBUG logging only when investigating a prompt.
+        if logger.isEnabledFor(logging.DEBUG):
+            # Do not log the full runtime context or conversation content.
+    # LOG---
+            messages = (
+                request_body.get("messages", [])
+                if isinstance(request_body, dict)
+                else []
+            )
 
-        valid_messages = [
-            message for message in messages
-            if isinstance(message, dict)
-        ]
-
-        contents = [
-            str(message.get("content", ""))
-            for message in valid_messages
-        ]
-
-        logger.warning(
-            "PALI_REQUEST_DIAGNOSTIC | model=%r | roles=%s | "
-            "content_lengths=%s | unresolved_template=%s | "
-            "history_section=%s | runtime_context_section=%s",
-            request_body.get("model")
-            if isinstance(request_body, dict)
-            else None,
-            [message.get("role") for message in valid_messages],
-            [len(content) for content in contents],
-            any(
-                re.search(r"\{\{[^{}]+\}\}", content)
-                for content in contents
-            ),
-            any("RECENT CONVERSATION HISTORY" in content for content in contents),
-            any("CURRENT PULSAR RUNTIME CONTEXT" in content for content in contents),
-        ) 
-
-        # Temporary diagnostics: inspect prompt sections without logging content.
-
-        messages = request_body.get("messages", [])
-
-        user_content = next(
-            (
-                str(message.get("content", ""))
-                for message in messages
+            valid_messages = [
+                message for message in messages
                 if isinstance(message, dict)
-                and message.get("role") == "user"
-            ),
-            "",
-        )
+            ]
+
+            contents = [
+                str(message.get("content", ""))
+                for message in valid_messages
+            ]
+
+            logger.debug(
+                "PALI_REQUEST_DIAGNOSTIC | model=%r | roles=%s | "
+                "content_lengths=%s | unresolved_template=%s | "
+                "history_section=%s | runtime_context_section=%s",
+                request_body.get("model")
+                if isinstance(request_body, dict)
+                else None,
+                [message.get("role") for message in valid_messages],
+                [len(content) for content in contents],
+                any(
+                    re.search(r"\{\{[^{}]+\}\}", content)
+                    for content in contents
+                ),
+                any("RECENT CONVERSATION HISTORY" in content for content in contents),
+                any("CURRENT PULSAR RUNTIME CONTEXT" in content for content in contents),
+            ) 
+
+            # Temporary diagnostics: inspect prompt sections without logging content.
+
+            messages = request_body.get("messages", [])
+
+            user_content = next(
+                (
+                    str(message.get("content", ""))
+                    for message in messages
+                    if isinstance(message, dict)
+                    and message.get("role") == "user"
+                ),
+                "",
+            )
 
 
-        def section_length(
-            start_marker: str,
-            end_marker: str | None = None,
-        ) -> int | None:
-            start = user_content.find(start_marker)
+            def section_length(
+                start_marker: str,
+                end_marker: str | None = None,
+            ) -> int | None:
+                start = user_content.find(start_marker)
 
-            if start < 0:
-                return None
+                if start < 0:
+                    return None
 
-            start += len(start_marker)
+                start += len(start_marker)
 
-            if end_marker is None:
-                end = len(user_content)
-            else:
-                end = user_content.find(end_marker, start)
-
-                if end < 0:
+                if end_marker is None:
                     end = len(user_content)
+                else:
+                    end = user_content.find(end_marker, start)
 
-            return len(user_content[start:end].strip())
+                    if end < 0:
+                        end = len(user_content)
+
+                return len(user_content[start:end].strip())
 
 
-        section_lengths = {
-            "latest_user_message": section_length(
-                "LATEST USER MESSAGE",
-                "CONFIGURED DEFAULT LANGUAGE",
-            ),
-            "default_language": section_length(
-                "CONFIGURED DEFAULT LANGUAGE",
-                "PULSAR CONTEXT DEFINITIONS",
-            ),
-            "context_definitions": section_length(
-                "PULSAR CONTEXT DEFINITIONS",
-                "CURRENT PULSAR RUNTIME CONTEXT",
-            ),
-            "runtime_context": section_length(
-                "CURRENT PULSAR RUNTIME CONTEXT",
-                "RECENT CONVERSATION HISTORY",
-            ),
-            "conversation_history": section_length(
-                "RECENT CONVERSATION HISTORY",
-                "RELEVANT LONG-TERM MEMORY",
-            ),
-            "long_term_memory": section_length(
-                "RELEVANT LONG-TERM MEMORY",
-                "RESPONSE REQUIREMENTS",
-            ),
-            "response_requirements": section_length(
-                "RESPONSE REQUIREMENTS",
-            ),
-        }
+            section_lengths = {
+                "latest_user_message": section_length(
+                    "LATEST USER MESSAGE",
+                    "CONFIGURED DEFAULT LANGUAGE",
+                ),
+                "default_language": section_length(
+                    "CONFIGURED DEFAULT LANGUAGE",
+                    "PULSAR CONTEXT DEFINITIONS",
+                ),
+                "context_definitions": section_length(
+                    "PULSAR CONTEXT DEFINITIONS",
+                    "CURRENT PULSAR RUNTIME CONTEXT",
+                ),
+                "runtime_context": section_length(
+                    "CURRENT PULSAR RUNTIME CONTEXT",
+                    "RECENT CONVERSATION HISTORY",
+                ),
+                "conversation_history": section_length(
+                    "RECENT CONVERSATION HISTORY",
+                    "RELEVANT LONG-TERM MEMORY",
+                ),
+                "long_term_memory": section_length(
+                    "RELEVANT LONG-TERM MEMORY",
+                    "RESPONSE REQUIREMENTS",
+                ),
+                "response_requirements": section_length(
+                    "RESPONSE REQUIREMENTS",
+                ),
+            }
 
-        logger.warning(
-            "PALI_PROMPT_SECTIONS | model=%r | think=%r | stream=%r | "
-            "user_content_length=%d | sections=%s",
-            request_body.get("model"),
-            request_body.get("think"),
-            request_body.get("stream"),
-            len(user_content),
-            section_lengths,
-        )
+            logger.debug(
+                "PALI_PROMPT_SECTIONS | model=%r | think=%r | stream=%r | "
+                "user_content_length=%d | sections=%s",
+                request_body.get("model"),
+                request_body.get("think"),
+                request_body.get("stream"),
+                len(user_content),
+                section_lengths,
+            )
 
-# LOG---      
+
+
         timeout = self._as_positive_timeout(config.get("timeout_seconds", 60))
 
         try:
