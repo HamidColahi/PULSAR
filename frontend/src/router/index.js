@@ -64,8 +64,6 @@ const routes = [
     name: 'ProfileCreate',
     component: () =>
       import('@/pages/profile_create_page.vue'),
-    // Profile creation is the first step of public registration.
-    // The user account is created afterward through /register.
     meta: {
       requiresAuth: false
     }
@@ -109,6 +107,12 @@ const routes = [
     path: '/template/workbench',
     name: 'template-workbench',
     component: () => import('@/template/TemplateWorkbenchPage.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/template/component-demo',
+    name: 'template-component-demo',
+    component: () => import('@/template/TemplateComponentDemoPage.vue'),
     meta: { requiresAuth: true }
   },
   {
@@ -193,13 +197,11 @@ router.afterEach((to, from, failure) => {
 // ----------------------------------------
 // Important Learning Points
 // ----------------------------------------
-// 1. Dynamic pages require authentication.
-// 2. Dashboard requires authentication; profile creation is public onboarding.
-// 3. Route query data remains available to dynamic_page.vue.
-// 4. selected_record and context are transported through the route
-//    without router-level interpretation.
-// 5. primary_key, where_clause, and parm[n] semantics do not belong
-//    to the router.
+// 1. Dedicated coded pages have explicit authenticated routes.
+// 2. Dynamic pages require authentication.
+// 3. Route query data remains available to page components.
+// 4. selected_record and context are transported without router interpretation.
+// 5. primary_key, where_clause, and parm[n] semantics do not belong to the router.
 // 6. Authentication is validated through the centralized in-memory JWT.
 // 7. The router does not read or write the JWT directly from localStorage.
 // 8. authToken.js is the shared authentication boundary for the frontend.
