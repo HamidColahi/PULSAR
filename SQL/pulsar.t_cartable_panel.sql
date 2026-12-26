@@ -18,13 +18,8 @@ CREATE TABLE IF NOT EXISTS pulsar.t_cartable_panel
         ON UPDATE NO ACTION
         ON DELETE NO ACTION
         NOT VALID,
-    CONSTRAINT fk_panel_key_ref_page_key FOREIGN KEY (c_panel_key)
-        REFERENCES pulsar.dynamic_page (page_key) MATCH SIMPLE
-        ON UPDATE NO ACTION
-        ON DELETE NO ACTION
-        NOT VALID,
     CONSTRAINT t_cartable_panel_state_check CHECK (c_panel_state = ANY (ARRAY['active'::text, 'inactive'::text])),
-    CONSTRAINT t_cartable_panel_type_check CHECK (c_panel_type = ANY (ARRAY['PAGE'::text, 'FUNCTION'::text]))
+    CONSTRAINT t_cartable_panel_type_check CHECK (c_panel_type = ANY (ARRAY['PAGE'::text, 'FORM'::text, 'FUNCTION'::text]))
 )
 
 TABLESPACE pg_default;
