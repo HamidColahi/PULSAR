@@ -22,6 +22,23 @@ Modified: 2026-11-16 Asia/Baku
 
       <div class="flex items-center gap-2">
         <button
+          v-if="canInspectFieldMetadata"
+          type="button"
+          class="flex h-8 w-8 items-center justify-center rounded-lg border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          :class="isFieldMetadataInspectorEnabled
+            ? 'border-primary bg-primary/15 text-primary ring-1 ring-primary/30'
+            : 'border-border text-muted hover:bg-hover hover:text-primary'"
+          :title="translations.fieldMetadataInspector || 'Show database field names'"
+          :aria-label="translations.fieldMetadataInspector || 'Show database field names'"
+          :aria-pressed="isFieldMetadataInspectorEnabled"
+          @click="toggleFieldMetadataInspector"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true">
+            <ellipse cx="12" cy="5" rx="8" ry="3" />
+            <path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3" />
+          </svg>
+        </button>
+        <button
           type="button"
           class="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted transition-colors hover:bg-hover hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
           :title="formDirectionToggleTitle"
@@ -121,6 +138,9 @@ Modified: 2026-11-16 Asia/Baku
         >
           <label
             class="mb-1.5 block text-xs font-semibold text-label"
+            :title="isFieldMetadataInspectorEnabled
+              ? getDatabaseFieldName(field, fieldMeta[field])
+              : undefined"
           >
             {{ translations[field] || field }}
 
@@ -308,6 +328,9 @@ import {
 import {
   useTranslation
 } from '@/composables/useTranslation'
+import {
+  useFieldMetadataInspector
+} from '@/composables/useFieldMetadataInspector'
 
 import {
   useDomainOptionsMap
@@ -1023,6 +1046,13 @@ const {
   translate
 } = useTranslation()
 
+const {
+  canInspectFieldMetadata,
+  isFieldMetadataInspectorEnabled,
+  toggleFieldMetadataInspector,
+  getDatabaseFieldName
+} = useFieldMetadataInspector()
+
 async function loadTranslations() {
   if (!props.config) {
     return
@@ -1067,6 +1097,12 @@ async function loadTranslations() {
       'DefaultForm'
     )
   }
+
+  result.fieldMetadataInspector = await translate(
+    'pulsar.developer.fieldMetadataInspector',
+    language.value,
+    'Default'
+  )
 
   translations.value = result
 }
