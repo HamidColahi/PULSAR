@@ -312,12 +312,13 @@ async def get_cartable_panels(
                     AND EXISTS (
                         SELECT 1
                         FROM pulsar.t_page_usracc ua
-                        WHERE ua.page_key = cp.c_cartable_key
+                        WHERE ua.page_key = cp.c_panel_key
                         AND ua.c_user_id = :user_id
                         AND ua.c_page_state = 'active'
                         AND ua.c_page_view = TRUE
                         AND CURRENT_TIMESTAMP >= ua.c_page_acc_start
                         AND CURRENT_TIMESTAMP <= ua.c_page_acc_end
+                        AND pulsar.get_page_type(ua.page_key) = 'S'
                     )
                 )
                 OR
