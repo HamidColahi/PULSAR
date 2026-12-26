@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS pulsar.t_cartable_panel
     log_user text COLLATE pg_catalog."default",
     log_ip text COLLATE pg_catalog."default",
     c_panel_type text COLLATE pg_catalog."default" NOT NULL DEFAULT 'PAGE'::text,
-    c_panel_condition text COLLATE pg_catalog."default',
+    c_panel_condition text COLLATE pg_catalog."default",
     CONSTRAINT pk_t_cartable_panel PRIMARY KEY (c_cartable_key, c_panel_key),
     CONSTRAINT fk_cartable_key_ref_dynamic_page FOREIGN KEY (c_cartable_key)
         REFERENCES pulsar.dynamic_page (page_key) MATCH SIMPLE
