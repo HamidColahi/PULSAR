@@ -90,9 +90,7 @@ from navigation.routes import (
 from external_components.routes import (
     router as external_component_manager_router
 )
-from template.routes import (
-    router as template_router
-)
+from template.routes import (\n    router as template_router\n)\nfrom template_component_demo.routes import (\n    router as template_component_demo_router\n)
 
 
 # -----------------------------------------------
@@ -344,9 +342,7 @@ app.include_router(
     external_component_manager_router
 )
 
-app.include_router(
-    template_router
-)
+app.include_router(\n    template_router\n)\n\napp.include_router(\n    template_component_demo_router\n)
 
 
 
