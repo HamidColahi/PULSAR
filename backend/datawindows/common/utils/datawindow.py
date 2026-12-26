@@ -254,6 +254,7 @@ async def get_cartable_panels(
                     WHERE dp.page_key = cp.c_panel_key
                     LIMIT 1
                 )
+                WHEN cp.c_panel_type = 'FORM' THEN cp.c_panel_key
                 WHEN cp.c_panel_type = 'FUNCTION' THEN (
                     SELECT COALESCE(
                         NULLIF(BTRIM(fd.description), ''),
@@ -273,6 +274,7 @@ async def get_cartable_panels(
                     WHERE dp.page_key = cp.c_panel_key
                       AND NULLIF(BTRIM(dp."Page_desc"::text), '') IS NOT NULL
                 ) THEN 'pulsar.dynamic_page.Page_desc'
+                WHEN cp.c_panel_type = 'FORM' THEN 'pulsar.t_cartable_panel.c_panel_key'
                 WHEN cp.c_panel_type = 'FUNCTION' AND EXISTS (
                     SELECT 1 FROM pulsar.t_function_definition AS fd
                     WHERE fd.function_name = cp.c_panel_key
@@ -296,6 +298,21 @@ async def get_cartable_panels(
                         SELECT 1
                         FROM pulsar.t_page_usracc ua
                         WHERE ua.page_key = cp.c_panel_key
+                        AND ua.c_user_id = :user_id
+                        AND ua.c_page_state = 'active'
+                        AND ua.c_page_view = TRUE
+                        AND CURRENT_TIMESTAMP >= ua.c_page_acc_start
+                        AND CURRENT_TIMESTAMP <= ua.c_page_acc_end
+                        AND pulsar.get_page_type(ua.page_key) = 'S'
+                    )
+                )
+                OR
+                (
+                    cp.c_panel_type = 'FORM'
+                    AND EXISTS (
+                        SELECT 1
+                        FROM pulsar.t_page_usracc ua
+                        WHERE ua.page_key = cp.c_cartable_key
                         AND ua.c_user_id = :user_id
                         AND ua.c_page_state = 'active'
                         AND ua.c_page_view = TRUE
