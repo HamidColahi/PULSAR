@@ -2013,6 +2013,13 @@ def create_component_data_router(
             session, base, component_name, request, "GRID_INLINE_UPDATE"
         )
         columns = {column.name: column for column in Model.__table__.columns}
+        if field_name == "c_state" and await _is_registered_data_model(
+            session, base["schm_name"], base["tbl_name"]
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Business record state can only be changed through the Colony State Transition Engine.",
+            )
         column = columns.get(field_name)
         if column is None or field_name in set(
             analyze_primary_key(base["primary_key"])
@@ -2138,6 +2145,13 @@ def create_component_data_router(
             session, base, component_name, request, "GRID_BULK_UPDATE"
         )
         columns = {column.name: column for column in Model.__table__.columns}
+        if "c_state" in field_names and await _is_registered_data_model(
+            session, base["schm_name"], base["tbl_name"]
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Business record state can only be changed through the Colony State Transition Engine.",
+            )
         primary_key_fields = set(analyze_primary_key(base["primary_key"]))
         converted = []
         for identity, field_name, raw_value, raw_original in normalized:
@@ -2437,6 +2451,14 @@ def create_component_data_router(
                     column,
                     value
                 )
+            )
+
+        if "c_state" in clean_data and await _is_registered_data_model(
+            session, base["schm_name"], base["tbl_name"]
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Business record state can only be changed through the Colony State Transition Engine.",
             )
 
         primary_key = base["primary_key"]
@@ -2800,6 +2822,26 @@ async def _resolve_request_scope(
 # -------------------------------
 # Internal Helpers
 # -------------------------------
+
+async def _is_registered_data_model(
+    session: AsyncSession,
+    schema_name: str,
+    table_name: str,
+) -> bool:
+    """Resolve whether the reflected component table is a registered Data Model."""
+    result = await session.execute(
+        sql_text("""
+            SELECT 1
+            FROM pulsar.t_data_model
+            WHERE c_schema_name = :schema_name
+              AND c_object_name = :table_name
+              AND c_state = 'ACTIVE'
+            LIMIT 1
+        """),
+        {"schema_name": schema_name, "table_name": table_name},
+    )
+    return result.scalar_one_or_none() is not None
+
 
 async def _load_base(
     session: AsyncSession,
