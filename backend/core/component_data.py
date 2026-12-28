@@ -2836,6 +2836,10 @@ async def _is_registered_data_model(
             WHERE c_schema_name = :schema_name
               AND c_object_name = :table_name
               AND c_state = 'ACTIVE'
+              AND NOT (
+                  c_schema_name = 'pulsar'
+                  AND c_object_name IN ('t_data_model', 't_data_struct')
+              )
             LIMIT 1
         """),
         {"schema_name": schema_name, "table_name": table_name},
