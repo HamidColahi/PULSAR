@@ -481,16 +481,40 @@ class ColonyActivityDesignerService:
             pb_options = await self.session.execute(
                 text(
                     """
-                    SELECT c_pb_id, c_pb_code, c_pb_title, c_pb_description,
-                           c_pb_colony_inquiry, c_pb_colony_reaction, c_pb_status
-                    FROM pulsar.t_cln_product_backlog
-                    WHERE c_project_id = :project_id
-                      AND c_pb_is_active IS TRUE
+                    SELECT
+                        pb.c_pb_id,
+                        pb.c_pb_code,
+                        pb.c_pb_title,
+                        pb.c_pb_description,
+                        pb.c_pb_colony_inquiry,
+                        pb.c_pb_colony_reaction,
+                        pb.c_pb_status,
+                        COALESCE(
+                            (
+                                SELECT jsonb_agg(
+                                    jsonb_build_object(
+                                        'id', dm.c_data_model_id,
+                                        'model_name', dm.c_model_name,
+                                        'schema_name', dm.c_schema_name,
+                                        'object_name', dm.c_object_name,
+                                        'title', dm.c_title
+                                    )
+                                    ORDER BY dm.c_model_name
+                                )
+                                FROM pulsar.t_data_model AS dm
+                                WHERE dm.c_pb_id = pb.c_pb_id
+                                  AND dm.c_state = 'ACTIVE'
+                            ),
+                            '[]'::jsonb
+                        ) AS data_models
+                    FROM pulsar.t_cln_product_backlog AS pb
+                    WHERE pb.c_project_id = :project_id
+                      AND pb.c_pb_is_active IS TRUE
                       AND (
-                          c_pb_colony_inquiry ILIKE 'Actor%'
-                          OR c_pb_colony_inquiry ILIKE 'Class%'
+                          pb.c_pb_colony_inquiry ILIKE 'Actor%'
+                          OR pb.c_pb_colony_inquiry ILIKE 'Class%'
                       )
-                    ORDER BY c_pb_ordering NULLS LAST, c_pb_id
+                    ORDER BY pb.c_pb_ordering NULLS LAST, pb.c_pb_id
                     """
                 ),
                 {"project_id": project_id},
@@ -498,6 +522,9 @@ class ColonyActivityDesignerService:
             for option in pb_options.mappings().all():
                 inquiry = str(option["c_pb_colony_inquiry"] or "").strip().lower()
                 target = "actors" if inquiry.startswith("actor") else "classes"
+                data_models = option["data_models"] or []
+                if isinstance(data_models, str):
+                    data_models = json.loads(data_models)
                 reference_options[target].append({
                     "pb_id": option["c_pb_id"],
                     "code": option["c_pb_code"],
@@ -506,6 +533,9 @@ class ColonyActivityDesignerService:
                     "inquiry": option["c_pb_colony_inquiry"],
                     "status": option["c_pb_status"],
                     "is_temporary": str(option["c_pb_colony_reaction"] or "").strip().lower() != "design",
+                    "data_model_id": data_models[0]["id"] if len(data_models) == 1 else None,
+                    "data_models": data_models,
+                    "is_data_model_resolved": len(data_models) == 1,
                 })
 
             object_options = await self.session.execute(
