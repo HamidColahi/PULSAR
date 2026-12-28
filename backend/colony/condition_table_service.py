@@ -56,6 +56,14 @@ class ColonyConditionTableService:
                       AND sb.c_sb_source_destination_type = 'CLASS'
                       AND NULLIF(BTRIM(sb.c_sb_object_action_code), '') IS NOT NULL
                       AND NULLIF(BTRIM(sb.c_sb_class_code), '') IS NOT NULL
+                      AND EXISTS (
+                          SELECT 1
+                          FROM pulsar.t_cln_sprint_backlog AS oa
+                          WHERE oa.c_pb_id = sb.c_pb_id
+                            AND oa.c_sb_is_active IS TRUE
+                            AND oa.c_sb_colony_inquiry = 'Object Action'
+                            AND oa.c_sb_code = sb.c_sb_object_action_code
+                      )
                 )
                 SELECT
                     dm.c_data_model_id,
@@ -96,6 +104,14 @@ class ColonyConditionTableService:
                           AND sb.c_sb_source_destination_type = 'CLASS'
                           AND NULLIF(BTRIM(sb.c_sb_object_action_code), '') IS NOT NULL
                           AND NULLIF(BTRIM(sb.c_sb_class_code), '') IS NOT NULL
+                          AND EXISTS (
+                              SELECT 1
+                              FROM pulsar.t_cln_sprint_backlog AS oa
+                              WHERE oa.c_pb_id = sb.c_pb_id
+                                AND oa.c_sb_is_active IS TRUE
+                                AND oa.c_sb_colony_inquiry = 'Object Action'
+                                AND oa.c_sb_code = sb.c_sb_object_action_code
+                          )
                     )
                     SELECT dm.c_data_model_id, dm.c_model_name, dm.c_schema_name,
                            dm.c_object_name, pb.c_pb_title AS class_title
