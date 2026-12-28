@@ -1,5 +1,7 @@
 -- Table: pulsar.t_data_model
 
+-- DROP TABLE IF EXISTS pulsar.t_data_model;
+
 CREATE TABLE IF NOT EXISTS pulsar.t_data_model
 (
     c_data_model_id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -16,11 +18,6 @@ CREATE TABLE IF NOT EXISTS pulsar.t_data_model
     CONSTRAINT pk_t_data_model PRIMARY KEY (c_data_model_id),
     CONSTRAINT uq_t_data_model_name UNIQUE (c_model_name),
     CONSTRAINT uq_t_data_model_object UNIQUE (c_schema_name, c_object_name),
-    CONSTRAINT fk_data_model_ref_product_backlog FOREIGN KEY (c_pb_id)
-        REFERENCES pulsar.t_cln_product_backlog (c_pb_id) MATCH SIMPLE
-        ON UPDATE NO ACTION
-        ON DELETE NO ACTION
-        NOT VALID,
     CONSTRAINT ck_t_data_model_state CHECK (c_state::text = ANY (ARRAY['ACTIVE'::character varying, 'INACTIVE'::character varying]::text[])),
     CONSTRAINT ck_t_data_model_type CHECK (c_model_type::text = ANY (ARRAY['TABLE'::character varying, 'VIEW'::character varying]::text[]))
 )

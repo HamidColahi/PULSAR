@@ -1,5 +1,7 @@
 -- Table: pulsar.t_data_struct_log
 
+-- DROP TABLE IF EXISTS pulsar.t_data_struct_log;
+
 CREATE TABLE IF NOT EXISTS pulsar.t_data_struct_log
 (
     c_data_struct_id uuid NOT NULL DEFAULT gen_random_uuid(),

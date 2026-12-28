@@ -3,7 +3,6 @@
 CREATE TABLE IF NOT EXISTS pulsar.t_cln_condition_table
 (
     c_condition_id uuid NOT NULL DEFAULT gen_random_uuid(),
-    c_usecase_id uuid NOT NULL,
     c_sequence integer NOT NULL,
     c_class_id uuid,
     c_start_state character varying(255) COLLATE pg_catalog."default" NOT NULL,
@@ -22,12 +21,13 @@ CREATE TABLE IF NOT EXISTS pulsar.t_cln_condition_table
     log_state text COLLATE pg_catalog."default" DEFAULT 'inserted'::text,
     log_user text COLLATE pg_catalog."default",
     log_ip text COLLATE pg_catalog."default",
+    c_pb_id bigint NOT NULL,
     CONSTRAINT pk_t_condition_table PRIMARY KEY (c_condition_id),
-    CONSTRAINT uq_t_condition_table_sequence UNIQUE (c_usecase_id, c_sequence),
-    CONSTRAINT fk_t_condition_table_usecase FOREIGN KEY (c_usecase_id)
-        REFERENCES pulsar.t_cln_usecase (c_usecase_id) MATCH SIMPLE
+    CONSTRAINT fk_contab_ref_pb FOREIGN KEY (c_pb_id)
+        REFERENCES pulsar.t_cln_product_backlog (c_pb_id) MATCH SIMPLE
         ON UPDATE NO ACTION
-        ON DELETE NO ACTION,
+        ON DELETE NO ACTION
+        NOT VALID,
     CONSTRAINT ck_t_condition_table_state CHECK (c_start_state::text <> c_final_state::text)
 )
 
@@ -41,9 +41,6 @@ COMMENT ON TABLE pulsar.t_cln_condition_table
 
 COMMENT ON COLUMN pulsar.t_cln_condition_table.c_condition_id
     IS 'Unique condition table row identifier / شناسه یکتای رکورد Condition Table';
-
-COMMENT ON COLUMN pulsar.t_cln_condition_table.c_usecase_id
-    IS 'Parent Use Case / Use Case والد';
 
 COMMENT ON COLUMN pulsar.t_cln_condition_table.c_sequence
     IS 'Order of the condition within the Use Case / ترتیب شرط درون Use Case';
@@ -130,11 +127,11 @@ CREATE INDEX IF NOT EXISTS ix_t_condition_table_trigger
     ON pulsar.t_cln_condition_table USING btree
     (c_trigger COLLATE pg_catalog."default" ASC NULLS LAST)
 ;
--- Index: ix_t_condition_table_usecase
+-- Index: unq_ix_seq
 
--- DROP INDEX IF EXISTS pulsar.ix_t_condition_table_usecase;
+-- DROP INDEX IF EXISTS pulsar.unq_ix_seq;
 
-CREATE INDEX IF NOT EXISTS ix_t_condition_table_usecase
+CREATE UNIQUE INDEX IF NOT EXISTS unq_ix_seq
     ON pulsar.t_cln_condition_table USING btree
-    (c_usecase_id ASC NULLS LAST)
+    (c_class_id ASC NULLS LAST, c_pb_id ASC NULLS LAST, c_sequence ASC NULLS LAST)
 ;

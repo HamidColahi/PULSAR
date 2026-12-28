@@ -18,10 +18,8 @@ CREATE TABLE IF NOT EXISTS pulsar.t_cln_product_backlog
     c_pb_target_version character varying(50) COLLATE pg_catalog."default",
     c_pb_estimate numeric(10,2),
     c_pb_actual_effort numeric(10,2),
-    c_pb_score numeric(12,2) NOT NULL DEFAULT 1.00,
-    c_pb_score_definition_id bigint,
     c_pb_acceptance_criteria text COLLATE pg_catalog."default",
-    c_pb_ordering integer,
+    c_pb_ordering integer NOT NULL DEFAULT nextval('pulsar.seq_pb_ordering'::regclass),
     c_pb_start_date date,
     c_pb_due_date date,
     c_pb_completed_date date,
@@ -37,8 +35,14 @@ CREATE TABLE IF NOT EXISTS pulsar.t_cln_product_backlog
     c_pb_colony_inquiry text COLLATE pg_catalog."default",
     c_pb_colony_event text COLLATE pg_catalog."default",
     c_pb_colony_reaction text COLLATE pg_catalog."default",
+    c_pb_score numeric(12,2) NOT NULL DEFAULT 1.00,
+    c_pb_score_definition_id bigint,
     CONSTRAINT pk_t_product_backlog PRIMARY KEY (c_pb_id),
     CONSTRAINT uq_t_product_backlog_code UNIQUE (c_pb_code),
+    CONSTRAINT fk_cln_pb_score_definition FOREIGN KEY (c_pb_score_definition_id)
+        REFERENCES pulsar.t_cln_score_definition (c_score_id) MATCH SIMPLE
+        ON UPDATE NO ACTION
+        ON DELETE NO ACTION,
     CONSTRAINT fk_pb_ref_project FOREIGN KEY (c_project_id)
         REFERENCES pulsar.t_cln_project (c_project_id) MATCH SIMPLE
         ON UPDATE NO ACTION
@@ -46,12 +50,6 @@ CREATE TABLE IF NOT EXISTS pulsar.t_cln_product_backlog
 )
 
 TABLESPACE pg_default;
-
-ALTER TABLE IF EXISTS pulsar.t_cln_product_backlog
-    ADD COLUMN IF NOT EXISTS c_pb_score numeric(12,2) NOT NULL DEFAULT 1.00;
-
-ALTER TABLE IF EXISTS pulsar.t_cln_product_backlog
-    ADD COLUMN IF NOT EXISTS c_pb_score_definition_id bigint;
 
 ALTER TABLE IF EXISTS pulsar.t_cln_product_backlog
     OWNER to postgres;
@@ -143,6 +141,55 @@ COMMENT ON COLUMN pulsar.t_cln_product_backlog.log_ip
 COMMENT ON COLUMN pulsar.t_cln_product_backlog.log_state
     IS 'Log state / وضعیت ثبت لاگ';
 
+COMMENT ON COLUMN pulsar.t_cln_product_backlog.c_project_id
+    IS 'Owning Colony project identifier / شناسه پروژه کلونی مربوطه';
+
+COMMENT ON COLUMN pulsar.t_cln_product_backlog.c_pb_colony_backlog
+    IS 'Colony backlog classification for this record / طبقه‌بندی نوع بک‌لاگ این رکورد در کلونی';
+
+COMMENT ON COLUMN pulsar.t_cln_product_backlog.c_pb_colony_inquiry
+    IS 'Colony inquiry associated with this backlog record / پرس‌وجوی مرتبط با این رکورد در کلونی';
+
+COMMENT ON COLUMN pulsar.t_cln_product_backlog.c_pb_colony_event
+    IS 'Colony event associated with this backlog record / رویداد مرتبط با این رکورد در کلونی';
+
+COMMENT ON COLUMN pulsar.t_cln_product_backlog.c_pb_colony_reaction
+    IS 'Colony reaction associated with this backlog record / واکنش مرتبط با این رکورد در کلونی';
+
+COMMENT ON COLUMN pulsar.t_cln_product_backlog.c_pb_score
+    IS 'Cumulative Colony contribution score for this Product Backlog item';
+
+COMMENT ON COLUMN pulsar.t_cln_product_backlog.c_pb_score_definition_id
+    IS 'Versioned score definition applied to this PB record';
+COMMENT ON CONSTRAINT pk_t_product_backlog ON pulsar.t_cln_product_backlog
+    IS 'Primary key for Product Backlog records / کلید اصلی رکوردهای بک‌لاگ محصول';
+
+COMMENT ON CONSTRAINT uq_t_product_backlog_code ON pulsar.t_cln_product_backlog
+    IS 'Ensures Product Backlog item codes are unique / تضمین یکتایی کد آیتم‌های بک‌لاگ محصول';
+
+COMMENT ON CONSTRAINT fk_pb_ref_project ON pulsar.t_cln_product_backlog
+    IS 'References the owning Colony project / ارجاع به پروژه مالک در کلونی';
+
+-- Trigger: trg_cln_score_assign_pb_base
+
+-- DROP TRIGGER IF EXISTS trg_cln_score_assign_pb_base ON pulsar.t_cln_product_backlog;
+
+CREATE OR REPLACE TRIGGER trg_cln_score_assign_pb_base
+    BEFORE INSERT
+    ON pulsar.t_cln_product_backlog
+    FOR EACH ROW
+    EXECUTE FUNCTION pulsar.fn_cln_score_assign_pb_base();
+
+-- Trigger: trg_cln_score_post_pb_ownership
+
+-- DROP TRIGGER IF EXISTS trg_cln_score_post_pb_ownership ON pulsar.t_cln_product_backlog;
+
+CREATE OR REPLACE TRIGGER trg_cln_score_post_pb_ownership
+    AFTER INSERT OR UPDATE OF c_pb_owner_id
+    ON pulsar.t_cln_product_backlog
+    FOR EACH ROW
+    EXECUTE FUNCTION pulsar.fn_cln_score_post_pb_ownership();
+
 -- Trigger: trg_product_backlog_log
 
 -- DROP TRIGGER IF EXISTS trg_product_backlog_log ON pulsar.t_cln_product_backlog;
@@ -152,9 +199,3 @@ CREATE OR REPLACE TRIGGER trg_product_backlog_log
     ON pulsar.t_cln_product_backlog
     FOR EACH ROW
     EXECUTE FUNCTION pulsar.fn_log_product_backlog();
-
-COMMENT ON COLUMN pulsar.t_cln_product_backlog.c_pb_score
-    IS 'Cumulative Colony contribution score for this Product Backlog item';
-
-COMMENT ON COLUMN pulsar.t_cln_product_backlog.c_pb_score_definition_id
-    IS 'Score definition version applied to this backlog record';
