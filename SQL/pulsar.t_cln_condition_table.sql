@@ -4,11 +4,12 @@ CREATE TABLE IF NOT EXISTS pulsar.t_cln_condition_table
 (
     c_condition_id uuid NOT NULL DEFAULT gen_random_uuid(),
     c_sequence integer NOT NULL,
-    c_class_id uuid,
+    c_class_id uuid NOT NULL,
     c_start_state character varying(255) COLLATE pg_catalog."default" NOT NULL,
     c_final_state character varying(255) COLLATE pg_catalog."default" NOT NULL,
     c_trigger character varying(255) COLLATE pg_catalog."default",
     c_condition text COLLATE pg_catalog."default",
+    c_validation_contract text COLLATE pg_catalog."default",
     c_title character varying(255) COLLATE pg_catalog."default",
     c_description text COLLATE pg_catalog."default",
     c_user_id uuid,
@@ -30,11 +31,34 @@ CREATE TABLE IF NOT EXISTS pulsar.t_cln_condition_table
         NOT VALID,
     CONSTRAINT ck_t_condition_table_state CHECK (c_start_state::text <> c_final_state::text)
 )
-
 TABLESPACE pg_default;
 
 ALTER TABLE IF EXISTS pulsar.t_cln_condition_table
     OWNER to postgres;
+
+-- Upgrade existing installations without silently assigning an unknown Class.
+ALTER TABLE pulsar.t_cln_condition_table
+    ADD COLUMN IF NOT EXISTS c_validation_contract text COLLATE pg_catalog."default";
+
+DO $MIGRATION$
+DECLARE
+    v_unassigned_class_count bigint;
+BEGIN
+    SELECT COUNT(*)
+      INTO v_unassigned_class_count
+      FROM pulsar.t_cln_condition_table
+     WHERE c_class_id IS NULL;
+
+    IF v_unassigned_class_count > 0 THEN
+        RAISE EXCEPTION
+            'Cannot enforce NOT NULL on pulsar.t_cln_condition_table.c_class_id: % existing row(s) have no Class identity. Resolve these rows before rerunning this migration.',
+            v_unassigned_class_count;
+    END IF;
+
+    ALTER TABLE pulsar.t_cln_condition_table
+        ALTER COLUMN c_class_id SET NOT NULL;
+END;
+$MIGRATION$;
 
 COMMENT ON TABLE pulsar.t_cln_condition_table
     IS 'Conditional state transitions within a Use Case / انتقال‌های شرطی وضعیت درون یک Use Case';
@@ -46,7 +70,7 @@ COMMENT ON COLUMN pulsar.t_cln_condition_table.c_sequence
     IS 'Order of the condition within the Use Case / ترتیب شرط درون Use Case';
 
 COMMENT ON COLUMN pulsar.t_cln_condition_table.c_class_id
-    IS 'Class associated with the state transition / Class مرتبط با انتقال وضعیت';
+    IS 'Required Class identity targeted by this state transition / شناسه اجباری کلاس هدف این انتقال وضعیت';
 
 COMMENT ON COLUMN pulsar.t_cln_condition_table.c_start_state
     IS 'Initial state / وضعیت آغازین';
@@ -59,6 +83,9 @@ COMMENT ON COLUMN pulsar.t_cln_condition_table.c_trigger
 
 COMMENT ON COLUMN pulsar.t_cln_condition_table.c_condition
     IS 'Condition required for the transition / شرط لازم برای انتقال';
+
+COMMENT ON COLUMN pulsar.t_cln_condition_table.c_validation_contract
+    IS 'Parameterized SQL validation contract source. Execution must use bound parameters and a read-only validation context / متن قرارداد اعتبارسنجی SQL پارامتری؛ اجرا باید با پارامترهای bind شده و Context فقط‌خواندنی انجام شود';
 
 COMMENT ON COLUMN pulsar.t_cln_condition_table.c_title
     IS 'Condition title / عنوان شرط';
@@ -95,43 +122,28 @@ COMMENT ON COLUMN pulsar.t_cln_condition_table.log_user
 
 COMMENT ON COLUMN pulsar.t_cln_condition_table.log_ip
     IS 'Log client IP / نشانی IP ثبت‌کننده لاگ';
+
 -- Index: ix_t_condition_table_class
-
--- DROP INDEX IF EXISTS pulsar.ix_t_condition_table_class;
-
 CREATE INDEX IF NOT EXISTS ix_t_condition_table_class
     ON pulsar.t_cln_condition_table USING btree
-    (c_class_id ASC NULLS LAST)
-;
+    (c_class_id ASC NULLS LAST);
+
 -- Index: ix_t_condition_table_final_state
-
--- DROP INDEX IF EXISTS pulsar.ix_t_condition_table_final_state;
-
 CREATE INDEX IF NOT EXISTS ix_t_condition_table_final_state
     ON pulsar.t_cln_condition_table USING btree
-    (c_final_state COLLATE pg_catalog."default" ASC NULLS LAST)
-;
+    (c_final_state COLLATE pg_catalog."default" ASC NULLS LAST);
+
 -- Index: ix_t_condition_table_start_state
-
--- DROP INDEX IF EXISTS pulsar.ix_t_condition_table_start_state;
-
 CREATE INDEX IF NOT EXISTS ix_t_condition_table_start_state
     ON pulsar.t_cln_condition_table USING btree
-    (c_start_state COLLATE pg_catalog."default" ASC NULLS LAST)
-;
+    (c_start_state COLLATE pg_catalog."default" ASC NULLS LAST);
+
 -- Index: ix_t_condition_table_trigger
-
--- DROP INDEX IF EXISTS pulsar.ix_t_condition_table_trigger;
-
 CREATE INDEX IF NOT EXISTS ix_t_condition_table_trigger
     ON pulsar.t_cln_condition_table USING btree
-    (c_trigger COLLATE pg_catalog."default" ASC NULLS LAST)
-;
+    (c_trigger COLLATE pg_catalog."default" ASC NULLS LAST);
+
 -- Index: unq_ix_seq
-
--- DROP INDEX IF EXISTS pulsar.unq_ix_seq;
-
 CREATE UNIQUE INDEX IF NOT EXISTS unq_ix_seq
     ON pulsar.t_cln_condition_table USING btree
-    (c_class_id ASC NULLS LAST, c_pb_id ASC NULLS LAST, c_sequence ASC NULLS LAST)
-;
+    (c_class_id ASC NULLS LAST, c_pb_id ASC NULLS LAST, c_sequence ASC NULLS LAST);
