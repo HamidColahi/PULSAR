@@ -29,12 +29,37 @@ CREATE TABLE IF NOT EXISTS pulsar.t_cln_condition_table
         ON UPDATE NO ACTION
         ON DELETE NO ACTION
         NOT VALID,
+    CONSTRAINT fk_contab_ref_class FOREIGN KEY (c_class_id)
+        REFERENCES pulsar.t_data_model (c_data_model_id) MATCH SIMPLE
+        ON UPDATE NO ACTION
+        ON DELETE RESTRICT
+        NOT VALID,
     CONSTRAINT ck_t_condition_table_state CHECK (c_start_state::text <> c_final_state::text)
 )
 TABLESPACE pg_default;
 
 ALTER TABLE IF EXISTS pulsar.t_cln_condition_table
     OWNER to postgres;
+
+-- Add the Class registry relationship for existing installations.
+DO $CLASS_FK$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conname = 'fk_contab_ref_class'
+          AND conrelid = 'pulsar.t_cln_condition_table'::regclass
+    ) THEN
+        ALTER TABLE pulsar.t_cln_condition_table
+            ADD CONSTRAINT fk_contab_ref_class
+            FOREIGN KEY (c_class_id)
+            REFERENCES pulsar.t_data_model (c_data_model_id)
+            ON UPDATE NO ACTION
+            ON DELETE RESTRICT
+            NOT VALID;
+    END IF;
+END;
+$CLASS_FK$;
 
 -- Upgrade existing installations without silently assigning an unknown Class.
 ALTER TABLE pulsar.t_cln_condition_table
