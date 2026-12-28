@@ -173,6 +173,7 @@
               :scope-params="gridScopeParams"
               @row-selected="handleRowSelected"
               @open-activity-designer="openColonyActivityDesigner"
+              @open-condition-table="openColonyConditionTable"
               @bulk-deleted="handleBulkDeleted"
               @auto-retrieve-ready="handleAutoRetrieveReady"
               @update:auto-retrieve="handleAutoRetrieveChange"
@@ -197,6 +198,14 @@
       :page-key="props.pageTitleKey"
       @saved="handleActivityDesignerSaved"
       @close="closeColonyActivityDesigner"
+    />
+
+    <ColonyConditionTable
+      v-if="colonyConditionTableOpen"
+      :record="colonyConditionTableRecord"
+      :page-key="props.pageTitleKey"
+      @saved="handleConditionTableSaved"
+      @close="closeColonyConditionTable"
     />
 
     <FunctionOnboardingDialog
@@ -394,6 +403,7 @@ import FunctionResultViewer from '@/components/common/function_result_viewer.vue
 import ReportGenerator from '@/components/reporting/ReportGenerator.vue'
 import FunctionOnboardingDialog from '@/components/functions/FunctionOnboardingDialog.vue'
 import ColonyActivityDesigner from '@/components/colony/ColonyActivityDesigner.vue'
+import ColonyConditionTable from '@/components/colony/ColonyConditionTable.vue'
 
 import {
   useTranslation
@@ -434,6 +444,29 @@ import {
 const showPanelFunctionDialog = ref(false)
 const colonyActivityDesignerOpen = ref(false)
 const colonyActivityDesignerRecord = ref(null)
+const colonyConditionTableOpen = ref(false)
+const colonyConditionTableRecord = ref(null)
+
+function openColonyConditionTable(record) {
+  if (
+    String(record?.c_sb_element_type || '').toUpperCase() !== 'DIAGRAM' ||
+    !Number.isInteger(Number(record?.c_pb_id)) ||
+    Number(record.c_pb_id) < 1
+  ) return
+
+  colonyConditionTableRecord.value = { ...record }
+  colonyConditionTableOpen.value = true
+}
+
+function closeColonyConditionTable() {
+  colonyConditionTableOpen.value = false
+  colonyConditionTableRecord.value = null
+}
+
+async function handleConditionTableSaved() {
+  await handleRefresh()
+}
+
 
 function openColonyActivityDesigner(record) {
   if (
