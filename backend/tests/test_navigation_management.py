@@ -27,9 +27,10 @@ class ScalarResult:
 
 
 class MappingResult:
-    def __init__(self, rows=None, scalar=None):
+    def __init__(self, rows=None, scalar=None, rowcount=0):
         self.rows = rows or []
         self.value = scalar
+        self.rowcount = rowcount
 
     def scalar(self):
         return self.value
@@ -153,6 +154,7 @@ def test_navigation_admin_endpoints_use_global_capability_guard():
         routes.update_navigation_group,
         routes.deactivate_navigation_group,
         routes.create_navigation_item,
+        routes.update_navigation_item_group,
         routes.update_navigation_item,
         routes.deactivate_navigation_item,
     ):
@@ -162,7 +164,7 @@ def test_navigation_admin_endpoints_use_global_capability_guard():
 
 @pytest.mark.asyncio
 async def test_inline_group_change_requires_active_group_and_updates_root_page_item():
-    session = NavigationSession([ScalarResult(True), ScalarResult(True), MappingResult()])
+    session = NavigationSession([ScalarResult(True), ScalarResult(True), MappingResult(rowcount=1)])
     result = await update_navigation_item_group(
         15,
         type("Payload", (), {"group_id": 3})(),
