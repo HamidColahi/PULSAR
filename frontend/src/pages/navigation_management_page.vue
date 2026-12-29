@@ -468,8 +468,14 @@ onMounted(async () => {
       </section>
 
       <section class="pulsar-surface dashboard-panel p-4 sm:p-5">
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-sm font-bold text-label">{{ text('items') }} <span class="text-muted">({{ items.length }})</span></h2>
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-sky-500/10 via-cyan-500/5 to-transparent px-3 py-3">
+          <div class="flex items-center gap-3">
+            <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-300"><i class="fa-solid fa-file-lines"></i></span>
+            <div>
+              <h2 class="text-sm font-bold text-sky-700 dark:text-sky-300">{{ text('items') }}</h2>
+              <p class="mt-0.5 text-[10px] text-muted">{{ items.length }} {{ isPersian ? 'صفحه منتسب‌شده' : 'assigned pages' }}</p>
+            </div>
+          </div>
           <button type="button" class="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:opacity-90" @click="openNewItem">{{ text('addPage') }}</button>
         </div>
 
