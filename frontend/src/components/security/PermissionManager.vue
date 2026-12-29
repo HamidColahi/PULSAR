@@ -100,7 +100,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
                       <span class="min-w-0 flex-1">
                         <span class="block truncate text-xs font-medium text-label">{{ permission.localized_title || permission.permission_title }}</span>
                         <span class="block truncate text-[10px] text-muted">{{ permission.permission_code }}</span>
-                        <span class="block truncate text-[10px] text-muted">Icon: {{ permission.permission_icon || 'circle-help' }}</span>
+                        <span class="block truncate text-[10px] text-muted">{{ permission.permission_icon || 'circle-help' }}</span>
                       </span>
                       <span v-if="permissionCode === permission.permission_code" class="text-xs text-primary">✓</span>
                     </button>
@@ -424,7 +424,8 @@ const filteredManageableCatalog = computed(() => {
       item.localized_title,
       item.permission_title,
       item.permission_desc,
-      item.permission_desc_fa
+      item.permission_desc_fa,
+      item.permission_icon
     ].filter(Boolean).join(' ').toLocaleLowerCase().includes(query)
   )
 })
