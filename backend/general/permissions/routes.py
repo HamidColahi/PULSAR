@@ -171,7 +171,7 @@ async def read_permission_catalog(
     result = await session.execute(
         text(
             """
-            SELECT permission_code, permission_title, permission_desc, permission_desc_fa
+            SELECT permission_code, permission_title, permission_desc, permission_desc_fa, permission_icon
             FROM pulsar.t_permission
             WHERE is_active IS TRUE
             ORDER BY permission_code
