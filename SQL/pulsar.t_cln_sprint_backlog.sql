@@ -220,7 +220,6 @@ ALTER TABLE IF EXISTS pulsar.t_cln_sprint_backlog
     ADD COLUMN IF NOT EXISTS c_sb_actor_code text,
     ADD COLUMN IF NOT EXISTS c_sb_class_code text,
     ADD COLUMN IF NOT EXISTS c_sb_inc_ext character varying(10),
-    ADD COLUMN IF NOT EXISTS c_sb_inc_ext_usecase_id uuid,
     ADD COLUMN IF NOT EXISTS c_sb_condition_type character varying(20),
     ADD COLUMN IF NOT EXISTS c_sb_condition text,
     ADD COLUMN IF NOT EXISTS c_sb_true_jump_code character varying(100),
