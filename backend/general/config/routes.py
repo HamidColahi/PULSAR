@@ -540,6 +540,7 @@ class GridLayoutUpdate(BaseModel):
 class GridSharedLayoutUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    page_key: str = Field(min_length=1, max_length=255)
     component_name: str = Field(min_length=1, max_length=255)
     field_mode: str = Field(default="list", min_length=1, max_length=80)
     layout: dict[str, Any]
@@ -796,9 +797,10 @@ async def read_grid_preferences(
         text("""
             SELECT layout, layout_policy
             FROM pulsar.t_grid_shared_layout
-            WHERE component_name = :component_name AND field_mode = :field_mode
+            WHERE page_key = :page_key
+              AND component_name = :component_name AND field_mode = :field_mode
         """),
-        {"component_name": component_name, "field_mode": field_mode},
+        {"page_key": page_key, "component_name": component_name, "field_mode": field_mode},
     )
     shared_row = shared_result.mappings().first()
     shared_layout = {}
@@ -848,6 +850,14 @@ async def save_shared_grid_layout(
 ):
     """Save a validated shared layout under the selected policy."""
     await require_permission(db, str(current_user.id), GRID_SHARED_LAYOUT_PERMISSION)
+    page_component = await db.execute(text("""
+        SELECT 1 FROM pulsar.dynamic_components
+        WHERE page_key = :page_key AND component_name = :component_name
+          AND field_mode = :field_mode
+        LIMIT 1
+    """), {"page_key": payload.page_key, "component_name": payload.component_name, "field_mode": payload.field_mode})
+    if page_component.first() is None:
+        raise HTTPException(status_code=404, detail="Grid component was not found on the requested page.")
     metadata = await _grid_field_metadata(db, payload.component_name, payload.field_mode)
     if not metadata:
         raise HTTPException(status_code=404, detail="Grid configuration was not found.")
@@ -855,13 +865,13 @@ async def save_shared_grid_layout(
     await db.execute(
         text("""
             INSERT INTO pulsar.t_grid_shared_layout
-                (component_name, field_mode, layout, layout_policy, updated_by, updated_at)
-            VALUES (:component_name, :field_mode, CAST(:layout AS JSONB), :policy, :updated_by, CURRENT_TIMESTAMP)
-            ON CONFLICT (component_name, field_mode) DO UPDATE SET
+                (page_key, component_name, field_mode, layout, layout_policy, updated_by, updated_at)
+            VALUES (:page_key, :component_name, :field_mode, CAST(:layout AS JSONB), :policy, :updated_by, CURRENT_TIMESTAMP)
+            ON CONFLICT (page_key, component_name, field_mode) DO UPDATE SET
                 layout = EXCLUDED.layout, layout_policy = EXCLUDED.layout_policy,
                 updated_by = EXCLUDED.updated_by, updated_at = CURRENT_TIMESTAMP
         """),
-        {"component_name": payload.component_name, "field_mode": payload.field_mode,
+        {"page_key": payload.page_key, "component_name": payload.component_name, "field_mode": payload.field_mode,
          "layout": json.dumps(layout), "policy": payload.policy, "updated_by": str(current_user.id)},
     )
     await db.commit()
@@ -870,17 +880,18 @@ async def save_shared_grid_layout(
 
 @router.delete("/grid_preferences/shared_layout")
 async def reset_shared_grid_layout(
+    page_key: str = Query(..., min_length=1, max_length=255),
     component_name: str = Query(..., min_length=1, max_length=255),
     field_mode: str = Query("list", min_length=1, max_length=80),
     db: AsyncSession = Depends(get_audited_session),
     current_user = Depends(get_current_user),
 ):
-    """Remove shared layout; personal layouts immediately become effective again."""
+    """Remove the shared layout for one page; personal layouts become effective again."""
     await require_permission(db, str(current_user.id), GRID_SHARED_LAYOUT_PERMISSION)
     await db.execute(text("""
         DELETE FROM pulsar.t_grid_shared_layout
-        WHERE component_name = :component_name AND field_mode = :field_mode
-    """), {"component_name": component_name, "field_mode": field_mode})
+        WHERE page_key = :page_key AND component_name = :component_name AND field_mode = :field_mode
+    """), {"page_key": page_key, "component_name": component_name, "field_mode": field_mode})
     await db.commit()
     return {"reset": True}
 
