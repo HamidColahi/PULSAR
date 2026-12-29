@@ -29,6 +29,7 @@ const editingGroupId = ref(null)
 const editingItemId = ref(null)
 const labels = ref({})
 const pageTranslations = ref({})
+const groupTranslations = ref({})
 const isPersian = computed(() => String(language.value || '').toLowerCase().startsWith('fa'))
 
 const fallback = computed(() => isPersian.value ? {
@@ -112,7 +113,7 @@ const filteredGroups = computed(() => {
   const query = searchQuery.value.trim().toLocaleLowerCase()
   if (!query) return groups.value
   return groups.value.filter(group =>
-    `${group.c_group_code} ${group.c_title} ${group.c_state}`.toLocaleLowerCase().includes(query)
+    `${group.c_group_code} ${groupTitle(group)} ${group.c_title} ${group.c_state}`.toLocaleLowerCase().includes(query)
   )
 })
 const filteredItems = computed(() => {
@@ -129,6 +130,21 @@ function pageTitle(page) {
   return translated && translated !== page.page_key
     ? translated
     : (page.physical_page_title || page.page_key)
+}
+
+function groupTitle(group) {
+  if (!group) return ''
+  return groupTranslations.value[group.c_group_code] || group.c_title || group.c_group_code
+}
+
+async function loadGroupTranslations() {
+  const codes = [...new Set(groups.value.map(group => group.c_group_code).filter(Boolean))]
+  const entries = await Promise.all(codes.map(async code => {
+    const key = `navigation.group.${code}`
+    const value = await translate(key, language.value)
+    return [code, value && value !== key ? value : null]
+  }))
+  groupTranslations.value = Object.fromEntries(entries.filter(([, value]) => value))
 }
 
 async function loadPageTranslations() {
@@ -185,7 +201,7 @@ async function loadCatalog() {
     groups.value = Array.isArray(response.data?.groups) ? response.data.groups : []
     items.value = Array.isArray(response.data?.items) ? response.data.items : []
     pages.value = Array.isArray(response.data?.pages) ? response.data.pages : []
-    await loadPageTranslations()
+    await Promise.all([loadPageTranslations(), loadGroupTranslations()])
   } catch (error) {
     groups.value = []
     items.value = []
@@ -357,7 +373,7 @@ async function deactivateItem(item) {
 
 watch(language, async () => {
   await loadLabels()
-  await loadPageTranslations()
+  await Promise.all([loadPageTranslations(), loadGroupTranslations()])
 })
 onMounted(async () => {
   await loadLabels()
@@ -381,9 +397,15 @@ onMounted(async () => {
       <div v-if="successMessage" class="mb-3 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-300" role="status">{{ successMessage }}</div>
       <input v-model="searchQuery" type="search" class="mb-3 w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label" :placeholder="text('search')" />
 
-      <section class="pulsar-surface dashboard-panel mb-4 p-4 sm:p-5">
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-sm font-bold text-label">{{ text('groups') }} <span class="text-muted">({{ groups.length }})</span></h2>
+      <section class="pulsar-surface dashboard-panel mb-4 overflow-hidden border-t-4 border-violet-500 p-4 sm:p-5">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-violet-500/10 via-indigo-500/5 to-transparent px-3 py-3">
+          <div class="flex items-center gap-3">
+            <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/15 text-violet-600 dark:text-violet-300"><i class="fa-solid fa-layer-group"></i></span>
+            <div>
+              <h2 class="text-sm font-bold text-violet-700 dark:text-violet-300">{{ text('groups') }}</h2>
+              <p class="mt-0.5 text-[10px] text-muted">{{ groups.length }} {{ isPersian ? 'گروه تعریف‌شده' : 'defined groups' }}</p>
+            </div>
+          </div>
           <div class="flex gap-2">
             <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-label hover:border-primary" :disabled="loading" @click="loadCatalog">{{ text('refresh') }}</button>
             <button type="button" class="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:opacity-90" @click="openNewGroup">{{ text('addGroup') }}</button>
@@ -406,7 +428,7 @@ onMounted(async () => {
             <label class="text-xs text-muted">{{ text('parent') }}
               <select v-model="groupForm.parent_group_id" class="mt-1 w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label">
                 <option :value="null">{{ text('root') }}</option>
-                <option v-for="group in filteredGroups" :key="group.c_group_id" :value="group.c_group_id" :disabled="group.c_group_id === editingGroupId">{{ group.c_title }} · {{ group.c_group_code }}</option>
+                <option v-for="group in filteredGroups" :key="group.c_group_id" :value="group.c_group_id" :disabled="group.c_group_id === editingGroupId">{{ groupTitle(group) }} · {{ group.c_group_code }}</option>
               </select>
             </label>
             <label class="text-xs text-muted">{{ text('order') }}
@@ -432,8 +454,11 @@ onMounted(async () => {
               <th class="px-3 py-2">{{ text('code') }}</th><th class="px-3 py-2">{{ text('titleField') }}</th><th class="px-3 py-2">{{ text('parent') }}</th><th class="px-3 py-2">{{ text('icon') }}</th><th class="px-3 py-2">{{ text('order') }}</th><th class="px-3 py-2">{{ text('state') }}</th><th class="px-3 py-2"></th>
             </tr></thead>
             <tbody><tr v-for="group in groups" :key="group.c_group_id" class="border-t border-border">
-              <td class="px-3 py-2 font-mono text-muted">{{ group.c_group_code }}</td><td class="px-3 py-2 font-semibold text-label">{{ group.c_title }}</td>
-              <td class="px-3 py-2 text-muted">{{ groups.find(parent => parent.c_group_id === group.c_parent_group_id)?.c_title || '—' }}</td>
+              <td class="px-3 py-2 font-mono text-muted">{{ group.c_group_code }}</td><td class="px-3 py-2">
+                <div class="inline-flex items-center rounded-lg border border-violet-200/70 bg-violet-50/80 px-2.5 py-1.5 font-semibold text-violet-800 dark:border-violet-800/60 dark:bg-violet-950/30 dark:text-violet-200">{{ groupTitle(group) }}</div>
+                <div class="mt-1 text-[10px] text-muted">{{ group.c_title }}</div>
+              </td>
+              <td class="px-3 py-2 text-muted">{{ groupTitle(groups.find(parent => parent.c_group_id === group.c_parent_group_id)) || '—' }}</td>
               <td class="px-3 py-2 text-muted">{{ group.c_icon }}</td><td class="px-3 py-2 text-muted">{{ group.c_order }}</td>
               <td class="px-3 py-2"><span :class="group.c_state === 'active' ? 'text-emerald-600' : 'text-muted'">{{ group.c_state }}</span></td>
               <td class="px-3 py-2 text-right whitespace-nowrap"><button type="button" class="px-2 py-1 text-primary" @click="editGroup(group)">{{ text('editGroup') }}</button><button type="button" class="px-2 py-1 text-rose-500" :disabled="group.c_state !== 'active'" @click="deactivateGroup(group)">{{ text('inactive') }}</button></td>
@@ -454,12 +479,12 @@ onMounted(async () => {
             <label class="text-xs text-muted">{{ text('page') }}
               <select v-model="itemForm.page_key" class="mt-1 w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label">
                 <option value="">—</option>
-                <option v-for="page in pages" :key="page.page_key" :value="page.page_key" :disabled="!editingItemId && assignedPageKeys.has(page.page_key)" :title="page.physical_page_title || page.page_key">{{ pageTitle(page) }} · {{ page.page_key }}</option>
+                <option v-for="page in pages" :key="page.page_key" :value="page.page_key" :disabled="!editingItemId && assignedPageKeys.has(page.page_key)" >{{ pageTitle(page) }} — {{ page.physical_page_title || page.page_key }} · {{ page.page_key }}</option>
               </select>
             </label>
             <label class="text-xs text-muted">{{ text('group') }}
               <select v-model.number="itemForm.group_id" class="mt-1 w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label">
-                <option :value="null">—</option><option v-for="group in activeGroups" :key="group.c_group_id" :value="group.c_group_id">{{ group.c_title }}</option>
+                <option :value="null">—</option><option v-for="group in activeGroups" :key="group.c_group_id" :value="group.c_group_id">{{ groupTitle(group) }}</option>
               </select>
             </label>
             <label class="text-xs text-muted">{{ text('titleField') }}
@@ -491,7 +516,11 @@ onMounted(async () => {
               <th class="px-3 py-2">{{ text('page') }}</th><th class="px-3 py-2">{{ text('group') }}</th><th class="px-3 py-2">{{ text('titleField') }}</th><th class="px-3 py-2">{{ text('icon') }}</th><th class="px-3 py-2">{{ text('order') }}</th><th class="px-3 py-2">{{ text('state') }}</th><th class="px-3 py-2"></th>
             </tr></thead>
             <tbody><tr v-for="item in filteredItems" :key="item.c_navigation_item_id" class="border-t border-border">
-              <td class="px-3 py-2"><div class="font-semibold text-label" :title="item.physical_page_title || item.page_key">{{ pageTitle(item) }}</div><div class="mt-1 font-mono text-[10px] text-muted">{{ item.page_key }}</div></td>
+              <td class="px-3 py-2">
+                <div class="font-semibold text-label">{{ pageTitle(item) }}</div>
+                <div class="mt-0.5 text-[11px] text-muted">{{ item.physical_page_title || item.page_key }}</div>
+                <div class="mt-1 font-mono text-[10px] text-muted/80">{{ item.page_key }}</div>
+              </td>
               <td class="px-3 py-2">
                 <select
                   :value="item.c_group_id"
