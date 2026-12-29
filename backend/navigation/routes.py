@@ -553,7 +553,7 @@ async def get_navigation_admin_catalog(
             """
             SELECT item.c_navigation_item_id, item.page_key, item.c_group_id,
                    item.c_title, item.c_icon, item.c_order, item.c_state,
-                   COALESCE(NULLIF(BTRIM(dp."Page_desc"::text), ''), item.page_key) AS page_title,
+                   COALESCE(NULLIF(BTRIM(dp."Page_desc"::text), ''), item.page_key) AS physical_page_title,
                    group_row.c_title AS group_title
             FROM pulsar.t_navigation_item item
             LEFT JOIN pulsar.dynamic_page dp ON dp.page_key = item.page_key
@@ -561,7 +561,7 @@ async def get_navigation_admin_catalog(
                 ON group_row.c_group_id = item.c_group_id
             WHERE item.c_action_key IS NULL
               AND dp.page_type = 'O'
-            ORDER BY item.c_order, page_title, item.page_key
+            ORDER BY item.c_order, physical_page_title, item.page_key
             """
         )
     )
@@ -569,10 +569,10 @@ async def get_navigation_admin_catalog(
         text(
             """
             SELECT page_key,
-                   COALESCE(NULLIF(BTRIM("Page_desc"::text), ''), page_key) AS page_title
+                   COALESCE(NULLIF(BTRIM("Page_desc"::text), ''), page_key) AS physical_page_title
             FROM pulsar.dynamic_page
             WHERE page_type = 'O'
-            ORDER BY page_title, page_key
+            ORDER BY physical_page_title, page_key
             """
         )
     )
