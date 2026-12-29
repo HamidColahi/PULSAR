@@ -1172,7 +1172,7 @@ async function loadGridPreferences() {
 
     const layout = response.data?.layout || {}
     const configured = configuredGridFields.value
-    canManageSharedLayout.value = response.data?.can_manage_shared_layout === true
+    canManageSharedLayout.value = response.data?.can_manage_shared_layout === true && Boolean(props.pageKey)
     sharedLayoutPolicy.value = response.data?.shared_layout_policy || 'DEFAULT'
     sharedLayoutExists.value = Boolean(response.data?.shared_layout && Object.keys(response.data.shared_layout).length)
     sharedLayoutActive.value = response.data?.shared_layout_active === true
@@ -1426,7 +1426,7 @@ async function saveGridLayout() {
 }
 
 async function saveSharedGridLayout() {
-  if (!canManageSharedLayout.value || !gridPreferenceReady.value || !componentName.value) return
+  if (!canManageSharedLayout.value || !gridPreferenceReady.value || !componentName.value || !props.pageKey) return
   try {
     await axios.put('/config/grid_preferences/shared_layout', {
       component_name: componentName.value,
@@ -1443,7 +1443,7 @@ async function saveSharedGridLayout() {
 }
 
 async function resetSharedGridLayout() {
-  if (!canManageSharedLayout.value || !componentName.value) return
+  if (!canManageSharedLayout.value || !componentName.value || !props.pageKey) return
   try {
     await axios.delete('/config/grid_preferences/shared_layout', {
       params: { page_key: props.pageKey, component_name: componentName.value, field_mode: props.config?.field_mode || 'list' }
