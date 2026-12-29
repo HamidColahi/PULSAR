@@ -302,14 +302,7 @@
                   <label class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Reference Type</span>
                     <select v-model="selectedElement.c_sb_inc_ext" class="designer-input"><option value="INCLUDE">INCLUDE</option><option value="EXTEND">EXTEND</option></select>
                   </label>
-                  <label class="block space-y-1"><span class="text-[10px] font-semibold text-muted">Existing Use Case UUID</span>
-                    <select v-model="selectedElement.c_sb_inc_ext_usecase_id" class="designer-input">
-                      <option value="">Select existing Use Case</option>
-                      <option v-for="option in references.usecases" :key="option.id" :value="option.id">{{ option.code }} · {{ option.title }}</option>
-                      <option v-if="selectedElement.c_sb_inc_ext_usecase_id && !references.usecases.some(option => option.id === selectedElement.c_sb_inc_ext_usecase_id)" :value="selectedElement.c_sb_inc_ext_usecase_id">{{ selectedElement.c_sb_inc_ext_usecase_id }} · Existing reference</option>
-                    </select>
-                  </label>
-                  <p class="text-[10px] leading-5 text-muted">This is an explicit Include/Extend reference. It is separate from Table 1 Invitation/Request reactions, which create Use Case records in PB.</p>
+                  <p class="text-[10px] leading-5 text-muted">Colony Use Case collaboration is defined by Table 1 Invitation/Request reactions.</p>
                 </template>
 
                 <template v-else-if="selectedElement.c_sb_element_type === 'DECISION_POINT'">
@@ -544,7 +537,7 @@ function addElement(type) {
     INITIAL: { c_sb_title: 'Initial' },
     FINAL: { c_sb_title: 'Final' },
     DATA_FLOW: { c_sb_title: 'Data Flow', c_sb_data_direction: 'INBOUND', c_sb_object_action_code: '', c_sb_source_destination_type: 'ACTOR', c_sb_actor_code: '', c_sb_class_code: null },
-    USECASE_REFERENCE: { c_sb_title: 'Use Case Reference', c_sb_inc_ext: 'INCLUDE', c_sb_inc_ext_usecase_id: '' },
+    USECASE_REFERENCE: { c_sb_title: 'Use Case Reference', c_sb_inc_ext: 'INCLUDE' },
     DECISION_POINT: { c_sb_title: 'Decision Point', c_sb_condition_type: 'EXPRESSION', c_sb_condition: '', c_sb_true_jump_code: '' },
     JUMP_CODE: { c_sb_title: 'Jump', c_sb_jump_code: `JUMP-${nextClientId}`, c_sb_jump_target_id: null, jump_target_client_id: '' }
   }
@@ -562,7 +555,6 @@ function addElement(type) {
     c_sb_actor_code: null,
     c_sb_class_code: null,
     c_sb_inc_ext: null,
-    c_sb_inc_ext_usecase_id: null,
     c_sb_condition_type: null,
     c_sb_condition: null,
     c_sb_true_jump_code: null,
@@ -679,7 +671,7 @@ function objectActionLabel(item) {
 
 function elementSummary(item) {
   if (item.c_sb_element_type === 'DATA_FLOW') return `Object Flow · ${item.c_sb_data_direction || ''}`
-  if (item.c_sb_element_type === 'USECASE_REFERENCE') return `${item.c_sb_inc_ext || ''} · ${item.c_sb_inc_ext_usecase_id || 'Use Case not selected'}`
+  if (item.c_sb_element_type === 'USECASE_REFERENCE') return `${item.c_sb_inc_ext || ''} · Use Case Reference`
   if (item.c_sb_element_type === 'DECISION_POINT') return item.c_sb_condition || 'Condition not defined'
   if (item.c_sb_element_type === 'JUMP_CODE') return item.c_sb_jump_code || 'Jump Code not defined'
   return item.c_sb_element_type === 'INITIAL' ? 'Diagram entry' : 'Diagram exit'
