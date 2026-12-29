@@ -490,6 +490,10 @@ class NavigationItemPayload(BaseModel):
     state: str = "active"
 
 
+class NavigationItemGroupPayload(BaseModel):
+    group_id: int
+
+
 async def _ensure_navigation_manager(
     session: AsyncSession,
     user_id: str,
@@ -556,6 +560,7 @@ async def get_navigation_admin_catalog(
             LEFT JOIN pulsar.t_navigation_group group_row
                 ON group_row.c_group_id = item.c_group_id
             WHERE item.c_action_key IS NULL
+              AND dp.page_type = 'O'
             ORDER BY item.c_order, page_title, item.page_key
             """
         )
@@ -566,6 +571,7 @@ async def get_navigation_admin_catalog(
             SELECT page_key,
                    COALESCE(NULLIF(BTRIM("Page_desc"::text), ''), page_key) AS page_title
             FROM pulsar.dynamic_page
+            WHERE page_type = 'O'
             ORDER BY page_title, page_key
             """
         )
@@ -862,6 +868,45 @@ async def update_navigation_item(
         raise HTTPException(status_code=404, detail="Navigation item was not found.")
     await session.commit()
     return {"navigation_item_id": item_id, "updated": True}
+
+
+@router.patch("/admin/items/{item_id}/group")
+async def update_navigation_item_group(
+    item_id: int,
+    payload: NavigationItemGroupPayload,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_async_session),
+):
+    """Move a root-page navigation item to another active group."""
+    await _ensure_navigation_manager(session, str(current_user.id))
+    group_result = await session.execute(
+        text(
+            "SELECT 1 FROM pulsar.t_navigation_group "
+            "WHERE c_group_id = :group_id AND c_state = 'active'"
+        ),
+        {"group_id": payload.group_id},
+    )
+    if group_result.scalar() is None:
+        raise HTTPException(status_code=404, detail="Active navigation group was not found.")
+
+    result = await session.execute(
+        text(
+            """
+            UPDATE pulsar.t_navigation_item item
+            SET c_group_id = :group_id
+            FROM pulsar.dynamic_page page
+            WHERE item.c_navigation_item_id = :item_id
+              AND item.c_action_key IS NULL
+              AND page.page_key = item.page_key
+              AND page.page_type = 'O'
+            """
+        ),
+        {"item_id": item_id, "group_id": payload.group_id},
+    )
+    if result.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Root-page navigation item was not found.")
+    await session.commit()
+    return {"navigation_item_id": item_id, "group_id": payload.group_id, "updated": True}
 
 
 @router.delete("/admin/items/{item_id}")
