@@ -19,6 +19,7 @@ const items = ref([])
 const pages = ref([])
 const loading = ref(false)
 const saving = ref(false)
+const savingItemIds = ref(new Set())
 const errorMessage = ref('')
 const successMessage = ref('')
 const searchQuery = ref('')
@@ -55,7 +56,9 @@ const fallback = computed(() => isPersian.value ? {
   cancel: 'انصراف',
   refresh: 'بارگذاری مجدد',
   emptyGroups: 'هنوز گروه ناوبری تعریف نشده است.',
-  emptyItems: 'انتساب صفحه‌ای مطابق جستجو یافت نشد.',
+  emptyItems: 'صفحه ریشه‌ای برای نمایش یافت نشد.',
+  moveGroup: 'تغییر گروه',
+  savingGroup: 'در حال انتقال...',
   confirmDeactivate: 'این مورد ناوبری غیرفعال شود؟',
   saved: 'اطلاعات ناوبری با موفقیت ذخیره شد.',
   accessDenied: 'دسترسی مدیریت ناوبری برای حساب شما فعال نیست.',
@@ -88,7 +91,9 @@ const fallback = computed(() => isPersian.value ? {
   cancel: 'Cancel',
   refresh: 'Refresh',
   emptyGroups: 'No navigation groups are defined.',
-  emptyItems: 'No page assignments match this search.',
+  emptyItems: 'No root-page assignments match this search.',
+  moveGroup: 'Change group',
+  savingGroup: 'Moving...',
   confirmDeactivate: 'Deactivate this navigation entry?',
   saved: 'Navigation metadata saved successfully.',
   accessDenied: 'Navigation management access is not granted.',
@@ -122,7 +127,7 @@ async function loadLabels() {
   const keys = ['title', 'subtitle', 'groups', 'items', 'addGroup', 'editGroup', 'addPage', 'editPage',
     'code', 'titleField', 'icon', 'parent', 'root', 'order', 'state', 'active', 'inactive',
     'page', 'group', 'search', 'save', 'cancel', 'refresh', 'emptyGroups', 'emptyItems',
-    'confirmDeactivate', 'saved', 'accessDenied', 'chooseGroup', 'choosePage', 'groupCodeHint', 'back']
+    'confirmDeactivate', 'saved', 'accessDenied', 'chooseGroup', 'choosePage', 'groupCodeHint', 'back', 'moveGroup', 'savingGroup']
   const result = {}
   await Promise.all(keys.map(async key => {
     const translationKey = key === 'title' ? 'navigation.manager.title' :
@@ -299,6 +304,30 @@ async function deactivateGroup(group) {
   }
 }
 
+async function changeItemGroup(item, rawGroupId) {
+  const groupId = Number(rawGroupId)
+  if (!groupId || groupId === Number(item.c_group_id)) return
+  const nextSaving = new Set(savingItemIds.value)
+  nextSaving.add(item.c_navigation_item_id)
+  savingItemIds.value = nextSaving
+  errorMessage.value = ''
+  successMessage.value = ''
+  try {
+    await axios.patch(`/navigation/admin/items/${item.c_navigation_item_id}/group`, {
+      group_id: groupId
+    })
+    successMessage.value = text('saved')
+    await loadCatalog()
+  } catch (error) {
+    errorMessage.value = error?.response?.data?.detail || error?.message || 'Unable to move page to the selected group.'
+    await loadCatalog()
+  } finally {
+    const remaining = new Set(savingItemIds.value)
+    remaining.delete(item.c_navigation_item_id)
+    savingItemIds.value = remaining
+  }
+}
+
 async function deactivateItem(item) {
   if (!window.confirm(text('confirmDeactivate'))) return
   errorMessage.value = ''
@@ -445,7 +474,18 @@ onMounted(async () => {
             </tr></thead>
             <tbody><tr v-for="item in filteredItems" :key="item.c_navigation_item_id" class="border-t border-border">
               <td class="px-3 py-2"><div class="font-semibold text-label">{{ item.page_title }}</div><div class="mt-1 font-mono text-[10px] text-muted">{{ item.page_key }}</div></td>
-              <td class="px-3 py-2 text-label">{{ item.group_title || '—' }}</td><td class="px-3 py-2 text-label">{{ item.c_title || item.page_title }}</td><td class="px-3 py-2 text-muted">{{ item.c_icon }}</td><td class="px-3 py-2 text-muted">{{ item.c_order }}</td>
+              <td class="px-3 py-2">
+                <select
+                  :value="item.c_group_id"
+                  :disabled="savingItemIds.has(item.c_navigation_item_id) || !activeGroups.length"
+                  class="min-w-[150px] rounded-lg border border-border bg-panel px-2.5 py-2 text-xs font-medium text-label focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-60"
+                  :aria-label="`${text('moveGroup')}: ${item.page_title}`"
+                  @change="changeItemGroup(item, $event.target.value)"
+                >
+                  <option v-for="group in activeGroups" :key="group.c_group_id" :value="group.c_group_id">{{ group.c_title }}</option>
+                </select>
+                <span v-if="savingItemIds.has(item.c_navigation_item_id)" class="mt-1 block text-[10px] text-muted">{{ text('savingGroup') }}</span>
+              </td><td class="px-3 py-2 text-label">{{ item.c_title || item.page_title }}</td><td class="px-3 py-2 text-muted">{{ item.c_icon }}</td><td class="px-3 py-2 text-muted">{{ item.c_order }}</td>
               <td class="px-3 py-2"><span :class="item.c_state === 'active' ? 'text-emerald-600' : 'text-muted'">{{ item.c_state }}</span></td>
               <td class="px-3 py-2 text-right whitespace-nowrap"><button type="button" class="px-2 py-1 text-primary" @click="editItem(item)">{{ text('editPage') }}</button><button type="button" class="px-2 py-1 text-rose-500" :disabled="item.c_state !== 'active'" @click="deactivateItem(item)">{{ text('inactive') }}</button></td>
             </tr></tbody>
