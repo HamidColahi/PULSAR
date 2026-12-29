@@ -7,6 +7,26 @@
 
 BEGIN;
 
+DO $audit_context$
+DECLARE
+    v_actor UUID;
+    v_ip TEXT;
+BEGIN
+    v_actor := NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID;
+    v_ip := NULLIF(current_setting('pulsar.log_ip', TRUE), '');
+    IF v_actor IS NULL OR NOT EXISTS (
+        SELECT 1 FROM pulsar.t_user
+        WHERE c_user_id = v_actor AND c_user_active IS TRUE
+    ) THEN
+        RAISE EXCEPTION 'Set pulsar.log_user to an active PULSAR user UUID before applying this migration.';
+    END IF;
+    IF v_ip IS NULL THEN
+        RAISE EXCEPTION 'Set pulsar.log_ip to the deployment client IP before applying this migration.';
+    END IF;
+    PERFORM v_ip::INET;
+END;
+$audit_context$;
+
 CREATE TABLE IF NOT EXISTS pulsar.t_grid_shared_layout
 (
     component_name TEXT NOT NULL,
@@ -49,7 +69,11 @@ VALUES
 ('pulsar.grid.sharedLayoutDefault', 'en', 'Default for everyone'),
 ('pulsar.grid.sharedLayoutDefault', 'fa', 'پیش‌فرض برای همه'),
 ('pulsar.grid.sharedLayoutReset', 'en', 'Remove shared layout'),
-('pulsar.grid.sharedLayoutReset', 'fa', 'حذف چیدمان مشترک')
+('pulsar.grid.sharedLayoutReset', 'fa', 'حذف چیدمان مشترک'),
+('pulsar.grid.sharedLayoutActive', 'en', 'Shared layout is active for this user'),
+('pulsar.grid.sharedLayoutActive', 'fa', 'چیدمان مشترک برای این کاربر فعال است'),
+('pulsar.grid.sharedLayoutFallback', 'en', 'Personal layout takes precedence'),
+('pulsar.grid.sharedLayoutFallback', 'fa', 'چیدمان شخصی اولویت دارد')
 ON CONFLICT (item_code, language_code) DO UPDATE SET translated_text = EXCLUDED.translated_text;
 
 COMMIT;
