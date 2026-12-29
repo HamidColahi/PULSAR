@@ -1501,7 +1501,7 @@ async function loadTranslations() {
     )
   }
 
-  const [personalization, saveLayout, resetLayout, columnsLabel, headerHeight, showSearch, hideSearch, moveEarlier, moveLater, columnWidth, sharedLayout, sharedLayoutSave, sharedLayoutPolicyLabel, sharedLayoutEnforced, sharedLayoutDefault, sharedLayoutReset] = await Promise.all([
+  const [personalization, saveLayout, resetLayout, columnsLabel, headerHeight, showSearch, hideSearch, moveEarlier, moveLater, columnWidth, sharedLayout, sharedLayoutSave, sharedLayoutPolicyLabel, sharedLayoutEnforced, sharedLayoutDefault, sharedLayoutReset, sharedLayoutActiveLabel, sharedLayoutFallback] = await Promise.all([
     translate('pulsar.grid.personalization', lang.value, 'Default'),
     translate('pulsar.grid.saveLayout', lang.value, 'Default'),
     translate('pulsar.grid.resetLayout', lang.value, 'Default'),
@@ -1517,7 +1517,9 @@ async function loadTranslations() {
     translate('pulsar.grid.sharedLayoutPolicy', lang.value, 'Default'),
     translate('pulsar.grid.sharedLayoutEnforced', lang.value, 'Default'),
     translate('pulsar.grid.sharedLayoutDefault', lang.value, 'Default'),
-    translate('pulsar.grid.sharedLayoutReset', lang.value, 'Default')
+    translate('pulsar.grid.sharedLayoutReset', lang.value, 'Default'),
+    translate('pulsar.grid.sharedLayoutActive', lang.value, 'Default'),
+    translate('pulsar.grid.sharedLayoutFallback', lang.value, 'Default')
   ])
 
   const waitingForRefresh = await translate(
@@ -1538,6 +1540,7 @@ async function loadTranslations() {
     moveLater,
     columnWidth, sharedLayout, sharedLayoutSave, sharedLayoutPolicyLabel,
     sharedLayoutEnforced, sharedLayoutDefault, sharedLayoutReset,
+    sharedLayoutActiveLabel, sharedLayoutFallback,
     waitingForRefresh: waitingForRefresh && waitingForRefresh !== 'pulsar.grid.waitingForRefresh'
       ? waitingForRefresh
       : 'Set your filters and select Refresh to retrieve records.'
@@ -2228,7 +2231,8 @@ onBeforeUnmount(() => {
         <div class="flex flex-col gap-2">
           <span class="text-xs font-semibold text-label">{{ translations.columnsLabel }}</span>
           <div v-if="canManageSharedLayout" class="rounded-lg border border-amber-400/50 bg-amber-400/5 p-3">
-            <span class="mb-2 block text-xs font-semibold text-amber-700 dark:text-amber-300">{{ translations.sharedLayout }}</span>
+            <span class="mb-1 block text-xs font-semibold text-amber-700 dark:text-amber-300">{{ translations.sharedLayout }}</span>
+            <span v-if="sharedLayoutExists" class="mb-2 block text-[10px] text-muted">{{ sharedLayoutActive ? translations.sharedLayoutActiveLabel : translations.sharedLayoutFallback }}</span>
             <label class="mb-1 block text-[11px] text-muted">{{ translations.sharedLayoutPolicyLabel }}</label>
             <select v-model="sharedLayoutPolicy" class="mb-2 h-8 w-full rounded-md border bg-surface px-2 text-xs" style="border-color:var(--pulsar-level-border)">
               <option value="DEFAULT">{{ translations.sharedLayoutDefault }}</option>
