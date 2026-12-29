@@ -180,6 +180,10 @@ const sortSpec = ref([])
 const sortPreferenceReady = ref(false)
 const gridPreferenceReady = ref(false)
 const canSaveLayout = ref(false)
+const canManageSharedLayout = ref(false)
+const sharedLayoutPolicy = ref('DEFAULT')
+const sharedLayoutExists = ref(false)
+const sharedLayoutActive = ref(false)
 const searchPanelOpen = ref(true)
 const layoutPanelOpen = ref(false)
 const columnOrder = ref([])
@@ -1168,6 +1172,10 @@ async function loadGridPreferences() {
 
     const layout = response.data?.layout || {}
     const configured = configuredGridFields.value
+    canManageSharedLayout.value = response.data?.can_manage_shared_layout === true
+    sharedLayoutPolicy.value = response.data?.shared_layout_policy || 'DEFAULT'
+    sharedLayoutExists.value = Boolean(response.data?.shared_layout && Object.keys(response.data.shared_layout).length)
+    sharedLayoutActive.value = response.data?.shared_layout_active === true
 
     columnOrder.value = Array.isArray(layout.column_order)
       ? layout.column_order.filter(field => configured.includes(field))
@@ -1208,6 +1216,9 @@ async function loadGridPreferences() {
     searchPanelOpen.value = true
     filters.value = {}
     canSaveLayout.value = false
+    canManageSharedLayout.value = false
+    sharedLayoutExists.value = false
+    sharedLayoutActive.value = false
     emit('auto-retrieve-ready', false)
     console.error('dynamic_dw_grid: failed to load Grid preferences', err)
   } finally {
@@ -1414,6 +1425,34 @@ async function saveGridLayout() {
   }
 }
 
+async function saveSharedGridLayout() {
+  if (!canManageSharedLayout.value || !gridPreferenceReady.value || !componentName.value) return
+  try {
+    await axios.put('/config/grid_preferences/shared_layout', {
+      component_name: componentName.value,
+      field_mode: props.config?.field_mode || 'list',
+      layout: { column_order: orderedGridFieldNames.value, column_widths: columnWidths.value,
+        hidden_columns: hiddenColumns.value, header_height_px: headerHeightPx.value },
+      policy: sharedLayoutPolicy.value
+    })
+    await loadGridPreferences()
+  } catch (err) {
+    console.error('dynamic_dw_grid: failed to publish shared Grid layout', err)
+  }
+}
+
+async function resetSharedGridLayout() {
+  if (!canManageSharedLayout.value || !componentName.value) return
+  try {
+    await axios.delete('/config/grid_preferences/shared_layout', {
+      params: { component_name: componentName.value, field_mode: props.config?.field_mode || 'list' }
+    })
+    await loadGridPreferences()
+  } catch (err) {
+    console.error('dynamic_dw_grid: failed to remove shared Grid layout', err)
+  }
+}
+
 async function resetGridLayout() {
   if (!canSaveLayout.value || !componentName.value) return
   try {
@@ -1462,7 +1501,7 @@ async function loadTranslations() {
     )
   }
 
-  const [personalization, saveLayout, resetLayout, columnsLabel, headerHeight, showSearch, hideSearch, moveEarlier, moveLater, columnWidth] = await Promise.all([
+  const [personalization, saveLayout, resetLayout, columnsLabel, headerHeight, showSearch, hideSearch, moveEarlier, moveLater, columnWidth, sharedLayout, sharedLayoutSave, sharedLayoutPolicyLabel, sharedLayoutEnforced, sharedLayoutDefault, sharedLayoutReset] = await Promise.all([
     translate('pulsar.grid.personalization', lang.value, 'Default'),
     translate('pulsar.grid.saveLayout', lang.value, 'Default'),
     translate('pulsar.grid.resetLayout', lang.value, 'Default'),
@@ -1472,7 +1511,13 @@ async function loadTranslations() {
     translate('pulsar.grid.hideSearch', lang.value, 'Default'),
     translate('pulsar.grid.moveEarlier', lang.value, 'Default'),
     translate('pulsar.grid.moveLater', lang.value, 'Default'),
-    translate('pulsar.grid.columnWidth', lang.value, 'Default')
+    translate('pulsar.grid.columnWidth', lang.value, 'Default'),
+    translate('pulsar.grid.sharedLayout', lang.value, 'Default'),
+    translate('pulsar.grid.sharedLayoutSave', lang.value, 'Default'),
+    translate('pulsar.grid.sharedLayoutPolicy', lang.value, 'Default'),
+    translate('pulsar.grid.sharedLayoutEnforced', lang.value, 'Default'),
+    translate('pulsar.grid.sharedLayoutDefault', lang.value, 'Default'),
+    translate('pulsar.grid.sharedLayoutReset', lang.value, 'Default')
   ])
 
   const waitingForRefresh = await translate(
@@ -1491,7 +1536,8 @@ async function loadTranslations() {
     hideSearch,
     moveEarlier,
     moveLater,
-    columnWidth,
+    columnWidth, sharedLayout, sharedLayoutSave, sharedLayoutPolicyLabel,
+    sharedLayoutEnforced, sharedLayoutDefault, sharedLayoutReset,
     waitingForRefresh: waitingForRefresh && waitingForRefresh !== 'pulsar.grid.waitingForRefresh'
       ? waitingForRefresh
       : 'Set your filters and select Refresh to retrieve records.'
@@ -2126,6 +2172,20 @@ onBeforeUnmount(() => {
               </svg>
             </button>
             <button
+              v-if="canManageSharedLayout"
+              type="button"
+              class="pulsar-action inline-flex h-11 w-11 min-h-11 shrink-0 items-center justify-center rounded-lg border border-amber-400/60 bg-amber-400/10 p-0 text-amber-600 shadow-sm transition hover:bg-amber-400/20 dark:text-amber-300"
+              :disabled="!gridPreferenceReady"
+              :title="translations.sharedLayout"
+              :aria-label="translations.sharedLayout"
+              @click="layoutPanelOpen = !layoutPanelOpen"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" class="h-7 w-7" aria-hidden="true">
+                <path d="M12 3 19 6v5c0 4.7-2.8 8-7 10-4.2-2-7-5.3-7-10V6l7-3Z" />
+                <path d="M8.5 12h7M12 8.5v7" />
+              </svg>
+            </button>
+            <button
               v-if="canSaveLayout"
               type="button"
               class="pulsar-action inline-flex h-10 w-10 min-h-10 shrink-0 items-center justify-center rounded-md border border-transparent p-0 text-primary transition-colors hover:border-primary/30 hover:bg-primary/10"
@@ -2167,6 +2227,16 @@ onBeforeUnmount(() => {
       >
         <div class="flex flex-col gap-2">
           <span class="text-xs font-semibold text-label">{{ translations.columnsLabel }}</span>
+          <div v-if="canManageSharedLayout" class="rounded-lg border border-amber-400/50 bg-amber-400/5 p-3">
+            <span class="mb-2 block text-xs font-semibold text-amber-700 dark:text-amber-300">{{ translations.sharedLayout }}</span>
+            <label class="mb-1 block text-[11px] text-muted">{{ translations.sharedLayoutPolicyLabel }}</label>
+            <select v-model="sharedLayoutPolicy" class="mb-2 h-8 w-full rounded-md border bg-surface px-2 text-xs" style="border-color:var(--pulsar-level-border)">
+              <option value="DEFAULT">{{ translations.sharedLayoutDefault }}</option>
+              <option value="ENFORCED">{{ translations.sharedLayoutEnforced }}</option>
+            </select>
+            <button type="button" class="pulsar-action h-8 min-h-8 w-full px-2 text-xs" @click="saveSharedGridLayout">{{ translations.sharedLayoutSave }}</button>
+            <button v-if="sharedLayoutExists" type="button" class="mt-1 h-7 w-full rounded-md px-2 text-[11px] text-red-600 hover:bg-red-500/10" @click="resetSharedGridLayout">{{ translations.sharedLayoutReset }}</button>
+          </div>
           <label class="text-xs font-semibold text-label">
             {{ translations.headerHeight }}: {{ headerHeightPx }}px
           </label>
