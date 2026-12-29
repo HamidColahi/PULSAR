@@ -1,6 +1,6 @@
 # گردش‌کار Git در PULSAR
 
-**نسخه مرجع:** [PULSAR Git Workflow](../../GIT-WORKFLOW.md)  
+**نسخه مرجع:** [PULSAR Git Workflow](./GIT-WORKFLOW.md)  
 **Branch کاری:** feature/colony-deterministic-guidance  
 **مسیر محلی متداول:** /Users/pc012/Documents/projects/Pulsar
 
