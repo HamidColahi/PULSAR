@@ -13,7 +13,6 @@ ALTER TABLE pulsar.t_cln_sprint_backlog
  ADD COLUMN IF NOT EXISTS c_sb_actor_code text,
  ADD COLUMN IF NOT EXISTS c_sb_class_code text,
  ADD COLUMN IF NOT EXISTS c_sb_inc_ext varchar(10),
- ADD COLUMN IF NOT EXISTS c_sb_inc_ext_usecase_id uuid,
  ADD COLUMN IF NOT EXISTS c_sb_condition_type varchar(20),
  ADD COLUMN IF NOT EXISTS c_sb_condition text,
  ADD COLUMN IF NOT EXISTS c_sb_true_jump_code varchar(100),
@@ -26,8 +25,6 @@ COMMENT ON COLUMN pulsar.t_cln_sprint_backlog.c_sb_ordering IS
  'Positive ordering value for SB records. For the DIAGRAM root the value is technical and does not participate in element execution ordering.';
 COMMENT ON COLUMN pulsar.t_cln_sprint_backlog.c_sb_inc_ext IS
  'Local INCLUDE/EXTEND reference kind; distinct from Colony Reaction Invitation/Request.';
-COMMENT ON COLUMN pulsar.t_cln_sprint_backlog.c_sb_inc_ext_usecase_id IS
- 'Existing Use Case UUID referenced by INCLUDE/EXTEND; never creates a PB Use Case.';
 COMMENT ON COLUMN pulsar.t_cln_sprint_backlog.c_sb_true_jump_code IS
  'Decision TRUE target JUMP_CODE in the same c_pb_id; FALSE continues to the next c_sb_ordering.';
 COMMENT ON COLUMN pulsar.t_cln_sprint_backlog.c_sb_jump_target_id IS
@@ -41,12 +38,7 @@ DO $ddl$
 BEGIN
  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='uq_t_sprint_backlog_pb_sb') THEN
   ALTER TABLE pulsar.t_cln_sprint_backlog ADD CONSTRAINT uq_t_sprint_backlog_pb_sb UNIQUE(c_pb_id,c_sb_id);
- END IF;
- IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_t_sprint_backlog_inc_ext_usecase') THEN
-  ALTER TABLE pulsar.t_cln_sprint_backlog ADD CONSTRAINT fk_t_sprint_backlog_inc_ext_usecase
-   FOREIGN KEY(c_sb_inc_ext_usecase_id) REFERENCES pulsar.t_cln_usecase(c_usecase_id);
- END IF;
- IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='uq_t_sprint_backlog_pb_jump_code') THEN
+ END IF; IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='uq_t_sprint_backlog_pb_jump_code') THEN
   ALTER TABLE pulsar.t_cln_sprint_backlog ADD CONSTRAINT uq_t_sprint_backlog_pb_jump_code UNIQUE(c_pb_id,c_sb_jump_code);
  END IF;
  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_t_sprint_backlog_true_jump') THEN
@@ -72,13 +64,13 @@ BEGIN
    OR (c_sb_element_type='DIAGRAM' AND c_sb_ordering>0
        AND c_sb_data_direction IS NULL AND c_sb_object_action_code IS NULL
        AND c_sb_source_destination_type IS NULL AND c_sb_actor_code IS NULL
-       AND c_sb_class_code IS NULL AND c_sb_inc_ext IS NULL AND c_sb_inc_ext_usecase_id IS NULL
+       AND c_sb_class_code IS NULL AND c_sb_inc_ext IS NULL
        AND c_sb_condition_type IS NULL AND c_sb_condition IS NULL AND c_sb_true_jump_code IS NULL
        AND c_sb_jump_code IS NULL AND c_sb_jump_target_id IS NULL)
    OR (c_sb_element_type IN('INITIAL','FINAL') AND c_sb_ordering>0
        AND c_sb_data_direction IS NULL AND c_sb_object_action_code IS NULL
        AND c_sb_source_destination_type IS NULL AND c_sb_actor_code IS NULL AND c_sb_class_code IS NULL
-       AND c_sb_inc_ext IS NULL AND c_sb_inc_ext_usecase_id IS NULL
+       AND c_sb_inc_ext IS NULL
        AND c_sb_condition_type IS NULL AND c_sb_condition IS NULL AND c_sb_true_jump_code IS NULL
        AND c_sb_jump_code IS NULL AND c_sb_jump_target_id IS NULL)
    OR (c_sb_element_type='DATA_FLOW' AND c_sb_ordering>0
@@ -87,11 +79,11 @@ BEGIN
        AND c_sb_source_destination_type IN('ACTOR','CLASS')
        AND ((c_sb_source_destination_type='ACTOR' AND NULLIF(BTRIM(c_sb_actor_code),'') IS NOT NULL AND c_sb_class_code IS NULL)
          OR (c_sb_source_destination_type='CLASS' AND NULLIF(BTRIM(c_sb_class_code),'') IS NOT NULL AND c_sb_actor_code IS NULL))
-       AND c_sb_inc_ext IS NULL AND c_sb_inc_ext_usecase_id IS NULL
+       AND c_sb_inc_ext IS NULL
        AND c_sb_condition_type IS NULL AND c_sb_condition IS NULL AND c_sb_true_jump_code IS NULL
        AND c_sb_jump_code IS NULL AND c_sb_jump_target_id IS NULL)
    OR (c_sb_element_type='USECASE_REFERENCE' AND c_sb_ordering>0
-       AND c_sb_inc_ext IN('INCLUDE','EXTEND') AND c_sb_inc_ext_usecase_id IS NOT NULL
+       AND c_sb_inc_ext IN('INCLUDE','EXTEND')
        AND c_sb_data_direction IS NULL AND c_sb_object_action_code IS NULL
        AND c_sb_source_destination_type IS NULL AND c_sb_actor_code IS NULL AND c_sb_class_code IS NULL
        AND c_sb_condition_type IS NULL AND c_sb_condition IS NULL AND c_sb_true_jump_code IS NULL
@@ -101,13 +93,13 @@ BEGIN
        AND NULLIF(BTRIM(c_sb_true_jump_code),'') IS NOT NULL
        AND c_sb_data_direction IS NULL AND c_sb_object_action_code IS NULL
        AND c_sb_source_destination_type IS NULL AND c_sb_actor_code IS NULL AND c_sb_class_code IS NULL
-       AND c_sb_inc_ext IS NULL AND c_sb_inc_ext_usecase_id IS NULL
+       AND c_sb_inc_ext IS NULL
        AND c_sb_jump_code IS NULL AND c_sb_jump_target_id IS NULL)
    OR (c_sb_element_type='JUMP_CODE' AND c_sb_ordering>0
        AND NULLIF(BTRIM(c_sb_jump_code),'') IS NOT NULL AND c_sb_jump_target_id IS NOT NULL
        AND c_sb_data_direction IS NULL AND c_sb_object_action_code IS NULL
        AND c_sb_source_destination_type IS NULL AND c_sb_actor_code IS NULL AND c_sb_class_code IS NULL
-       AND c_sb_inc_ext IS NULL AND c_sb_inc_ext_usecase_id IS NULL
+       AND c_sb_inc_ext IS NULL
        AND c_sb_condition_type IS NULL AND c_sb_condition IS NULL AND c_sb_true_jump_code IS NULL)
   );
  END IF;
@@ -130,10 +122,7 @@ CREATE INDEX IF NOT EXISTS ix_t_sprint_backlog_activity_object_action
 CREATE INDEX IF NOT EXISTS ix_t_sprint_backlog_activity_actor
  ON pulsar.t_cln_sprint_backlog(c_sb_actor_code) WHERE c_sb_actor_code IS NOT NULL;
 CREATE INDEX IF NOT EXISTS ix_t_sprint_backlog_activity_class
- ON pulsar.t_cln_sprint_backlog(c_sb_class_code) WHERE c_sb_class_code IS NOT NULL;
-CREATE INDEX IF NOT EXISTS ix_t_sprint_backlog_activity_usecase_ref
- ON pulsar.t_cln_sprint_backlog(c_sb_inc_ext_usecase_id) WHERE c_sb_inc_ext_usecase_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS ix_t_sprint_backlog_activity_jump_target
+ ON pulsar.t_cln_sprint_backlog(c_sb_class_code) WHERE c_sb_class_code IS NOT NULL;CREATE INDEX IF NOT EXISTS ix_t_sprint_backlog_activity_jump_target
  ON pulsar.t_cln_sprint_backlog(c_pb_id,c_sb_jump_target_id) WHERE c_sb_jump_target_id IS NOT NULL;
 
 -- Tag the Table 1 row-6 root by its exact Colony metadata tuple.
