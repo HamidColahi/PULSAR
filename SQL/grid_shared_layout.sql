@@ -55,7 +55,7 @@ VALUES ('GRID.PERSONALIZATION.MANAGE_SHARED', 'Manage shared Grid layouts',
         TRUE, NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID, CURRENT_TIMESTAMP)
 ON CONFLICT (permission_code) DO UPDATE SET
     permission_title = EXCLUDED.permission_title, permission_desc = EXCLUDED.permission_desc,
-    is_active = TRUE, updated_by = NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID,
+    permission_desc_fa = EXCLUDED.permission_desc_fa, is_active = TRUE, updated_by = NULLIF(current_setting('pulsar.log_user', TRUE), '')::UUID,
     updated_at = CURRENT_TIMESTAMP;
 
 INSERT INTO pulsar.translation_dictionary (item_code, language_code, translated_text)
