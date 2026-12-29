@@ -1431,6 +1431,7 @@ async function saveSharedGridLayout() {
     await axios.put('/config/grid_preferences/shared_layout', {
       component_name: componentName.value,
       field_mode: props.config?.field_mode || 'list',
+      page_key: props.pageKey,
       layout: { column_order: orderedGridFieldNames.value, column_widths: columnWidths.value,
         hidden_columns: hiddenColumns.value, header_height_px: headerHeightPx.value },
       policy: sharedLayoutPolicy.value
@@ -1445,7 +1446,7 @@ async function resetSharedGridLayout() {
   if (!canManageSharedLayout.value || !componentName.value) return
   try {
     await axios.delete('/config/grid_preferences/shared_layout', {
-      params: { component_name: componentName.value, field_mode: props.config?.field_mode || 'list' }
+      params: { page_key: props.pageKey, component_name: componentName.value, field_mode: props.config?.field_mode || 'list' }
     })
     await loadGridPreferences()
   } catch (err) {
