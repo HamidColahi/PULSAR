@@ -21,6 +21,8 @@ import {
 } from 'vue-router'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
+import hljs from 'highlight.js/lib/common'
+import 'highlight.js/styles/github-dark.css'
 
 import TopControls from '@/components/top_controls.vue'
 import axios from '@/utils/axiosInstance'
@@ -300,6 +302,18 @@ const renderedMarkdown = computed(() => {
     })
   }
 
+  renderer.code = token => {
+    const languageName = String(token.lang || '').trim().split(/\\s+/, 1)[0].toLowerCase()
+    const source = String(token.text || '')
+    const highlighted = languageName && hljs.getLanguage(languageName)
+      ? hljs.highlight(source, { language: languageName, ignoreIllegals: true }).value
+      : hljs.highlightAuto(source).value
+    const languageClass = languageName.replace(/[^a-z0-9_-]/g, '')
+    const className = languageClass ? `hljs language-${languageClass}` : 'hljs'
+
+    return `<pre><code class="${className}">${highlighted}</code></pre>`
+  }
+
   const html = marked.parse(documentContent.value, {
     gfm: true,
     breaks: false,
@@ -466,6 +480,7 @@ function handlePreviewClick(event) {
 
 async function loadDocument(path) {
   if (!path) return
+  if (path !== selectedPath.value) markdownDirectionOverride.value = null
 
   cancelScheduledAssetLoad()
   loadingDocument.value = true
@@ -1084,7 +1099,12 @@ onUnmounted(() => {
 .markdown-preview :deep(pre code) {
   background: transparent;
   padding: 0;
-  color: inherit;
+  font-size: 0.82rem;
+  line-height: 1.75;
+}
+
+.markdown-preview :deep(pre code.hljs) {
+  background: transparent;
 }
 
 .markdown-preview :deep(blockquote) {
