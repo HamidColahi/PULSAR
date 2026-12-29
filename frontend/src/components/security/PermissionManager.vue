@@ -50,15 +50,65 @@ In collaboration with GPT4 Chat Assistant: Bahram
 
             <div class="space-y-1">
               <label class="text-[10px] text-muted">{{ labels.permission }}</label>
-              <input v-model="permissionQuery" type="search" class="w-full rounded-lg border border-border bg-panel px-2.5 py-2 text-xs" :placeholder="labels.permissionSearch" />
-              <select v-model="permissionCode" class="w-full rounded-lg border border-border bg-panel px-2.5 py-2 text-xs">
-                <option value="">{{ labels.selectPermission }}</option>
-                <option v-for="permission in filteredManageableCatalog" :key="permission.permission_code" :value="permission.permission_code">
-                  {{ permission.permission_code }} · {{ permission.localized_title || permission.permission_title }}
-                </option>
-              </select>
+              <div class="relative">
+                <button
+                  type="button"
+                  class="flex w-full items-center gap-2 rounded-lg border border-border bg-panel px-2.5 py-2 text-left text-xs hover:bg-hover"
+                  :aria-expanded="permissionDropdownOpen"
+                  aria-haspopup="listbox"
+                  @click="permissionDropdownOpen = !permissionDropdownOpen"
+                >
+                  <component
+                    :is="resolvePermissionIcon(selectedPermission?.permission_icon)"
+                    class="h-4 w-4 shrink-0 text-muted"
+                    aria-hidden="true"
+                  />
+                  <span v-if="selectedPermission" class="min-w-0 flex-1">
+                    <span class="block truncate font-medium text-label">{{ selectedPermission.localized_title || selectedPermission.permission_title }}</span>
+                    <span class="block truncate text-[10px] text-muted">{{ selectedPermission.permission_code }} · {{ selectedPermission.permission_icon || 'circle-help' }}</span>
+                  </span>
+                  <span v-else class="min-w-0 flex-1 text-muted">{{ labels.selectPermission }}</span>
+                  <span class="text-muted">⌄</span>
+                </button>
+
+                <div v-if="permissionDropdownOpen" class="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-lg border border-border bg-panel shadow-xl">
+                  <div class="border-b border-border p-2">
+                    <input
+                      v-model="permissionQuery"
+                      type="search"
+                      class="w-full rounded-md border border-border bg-panel px-2.5 py-2 text-xs"
+                      :placeholder="labels.permissionSearch"
+                      @keydown.esc="permissionDropdownOpen = false"
+                    />
+                  </div>
+                  <div class="max-h-64 overflow-y-auto p-1" role="listbox">
+                    <button
+                      v-for="permission in filteredManageableCatalog"
+                      :key="permission.permission_code"
+                      type="button"
+                      role="option"
+                      :aria-selected="permissionCode === permission.permission_code"
+                      class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left hover:bg-hover"
+                      :class="permissionCode === permission.permission_code ? 'bg-hover' : ''"
+                      @click="selectPermission(permission)"
+                    >
+                      <component
+                        :is="resolvePermissionIcon(permission.permission_icon)"
+                        class="h-5 w-5 shrink-0 text-label"
+                        aria-hidden="true"
+                      />
+                      <span class="min-w-0 flex-1">
+                        <span class="block truncate text-xs font-medium text-label">{{ permission.localized_title || permission.permission_title }}</span>
+                        <span class="block truncate text-[10px] text-muted">{{ permission.permission_code }}</span>
+                        <span class="block truncate text-[10px] text-muted">Icon: {{ permission.permission_icon || 'circle-help' }}</span>
+                      </span>
+                      <span v-if="permissionCode === permission.permission_code" class="text-xs text-primary">✓</span>
+                    </button>
+                    <p v-if="permissionQuery && !filteredManageableCatalog.length" class="px-2.5 py-3 text-center text-[10px] text-muted">{{ labels.noPermissionMatches }}</p>
+                  </div>
+                </div>
+              </div>
               <p v-if="selectedPermissionDescription" class="text-[10px] leading-5 text-muted">{{ selectedPermissionDescription }}</p>
-              <p v-if="permissionQuery && !filteredManageableCatalog.length" class="text-[10px] text-muted">{{ labels.noPermissionMatches }}</p>
             </div>
 
             <div class="space-y-1">
@@ -208,6 +258,7 @@ import {
   watch
 } from 'vue'
 
+import * as LucideIcons from '@lucide/vue'
 import axios from '@/utils/axiosInstance'
 import { language } from '@/stores/uiStore'
 import { useTranslation } from '@/composables/useTranslation'
@@ -230,6 +281,7 @@ const users = ref([])
 const selectedUser = ref(null)
 const selectedUserId = ref('')
 const permissionCode = ref('')
+const permissionDropdownOpen = ref(false)
 const grantScope = ref('')
 const globalConfirmed = ref(false)
 const manageablePages = ref([])
@@ -328,6 +380,23 @@ function formatDate(value) {
 }
 
 const manageableCatalog = computed(() => catalog.value)
+
+const selectedPermission = computed(() =>
+  catalog.value.find(item => item.permission_code === permissionCode.value) || null
+)
+
+function resolvePermissionIcon(iconName) {
+  const normalized = String(iconName || 'circle-help')
+    .trim()
+    .replace(/(^|[-_\s]+)([a-z0-9])/g, (_, separator, character) => character.toUpperCase())
+  return LucideIcons[normalized] || LucideIcons.CircleHelp
+}
+
+function selectPermission(permission) {
+  permissionCode.value = permission.permission_code
+  permissionDropdownOpen.value = false
+  permissionQuery.value = ''
+}
 
 const selectedPermissionDescription = computed(() => {
   const permission = catalog.value.find(item => item.permission_code === permissionCode.value)
