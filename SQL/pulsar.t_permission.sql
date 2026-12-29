@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS pulsar.t_permission
     updated_at timestamp with time zone,
     c_project_id bigint,
     permission_desc_fa text COLLATE pg_catalog."default" NOT NULL,
+    permission_icon text COLLATE pg_catalog."default",
     CONSTRAINT t_permission_pkey PRIMARY KEY (permission_id),
     CONSTRAINT t_permission_permission_code_uq UNIQUE (permission_code),
     CONSTRAINT fk_permit_ref_project FOREIGN KEY (c_project_id)
@@ -43,6 +44,9 @@ COMMENT ON COLUMN pulsar.t_permission.permission_code
 
 COMMENT ON COLUMN pulsar.t_permission.permission_desc_fa
     IS 'Persian translation of permission_desc, displayed when the interface language is Persian.';
+
+COMMENT ON COLUMN pulsar.t_permission.permission_icon
+    IS 'Unique Lucide icon name in kebab-case, used to visually identify this permission in the interface.';
 
 -- Trigger: trg_audit_t_permission
 
