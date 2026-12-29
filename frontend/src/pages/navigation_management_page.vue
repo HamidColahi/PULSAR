@@ -529,7 +529,7 @@ onMounted(async () => {
                   :aria-label="`${text('moveGroup')}: ${pageTitle(item)}`"
                   @change="changeItemGroup(item, $event.target.value)"
                 >
-                  <option v-for="group in activeGroups" :key="group.c_group_id" :value="group.c_group_id">{{ group.c_title }}</option>
+                  <option v-for="group in activeGroups" :key="group.c_group_id" :value="group.c_group_id">{{ groupTitle(group) }}</option>
                 </select>
                 <span v-if="savingItemIds.has(item.c_navigation_item_id)" class="mt-1 block text-[10px] text-muted">{{ text('savingGroup') }}</span>
               </td><td class="px-3 py-2 text-label">{{ item.c_title || pageTitle(item) }}</td><td class="px-3 py-2 text-muted">{{ item.c_icon }}</td><td class="px-3 py-2 text-muted">{{ item.c_order }}</td>
