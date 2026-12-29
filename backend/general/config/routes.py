@@ -526,6 +526,7 @@ async def save_grid_sort_preference(
 # ===============================================
 
 GRID_LAYOUT_PERMISSION = "GRID.PERSONALIZATION.SAVE"
+GRID_SHARED_LAYOUT_PERMISSION = "GRID.PERSONALIZATION.MANAGE_SHARED"
 
 
 class GridLayoutUpdate(BaseModel):
@@ -534,6 +535,28 @@ class GridLayoutUpdate(BaseModel):
     component_name: str = Field(min_length=1, max_length=255)
     field_mode: str = Field(default="list", min_length=1, max_length=80)
     layout: dict[str, Any]
+
+
+class GridSharedLayoutUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    component_name: str = Field(min_length=1, max_length=255)
+    field_mode: str = Field(default="list", min_length=1, max_length=80)
+    layout: dict[str, Any]
+    policy: Literal["ENFORCED", "DEFAULT"] = "DEFAULT"
+
+
+def _effective_grid_layout(
+    personal_layout: dict[str, Any] | None,
+    shared_layout: dict[str, Any] | None,
+    shared_policy: str | None,
+) -> dict[str, Any]:
+    """Resolve shared and personal layouts without mutating either stored preference."""
+    personal = personal_layout or {}
+    shared = shared_layout or {}
+    if shared and shared_policy == "ENFORCED":
+        return shared
+    return personal or shared
 
 
 class GridRuntimeStateUpdate(BaseModel):
@@ -759,24 +782,37 @@ async def read_grid_preferences(
         auto_retrieve_override,
     )
 
-    can_save_layout = await has_permission(
-        db,
-        str(current_user.id),
-        GRID_LAYOUT_PERMISSION,
-    )
+    can_save_layout = await has_permission(db, str(current_user.id), GRID_LAYOUT_PERMISSION)
+    can_manage_shared_layout = await has_permission(db, str(current_user.id), GRID_SHARED_LAYOUT_PERMISSION)
 
-    layout = {}
-    filters = {}
-
+    personal_layout = {}
     if row and row["layout"]:
         try:
-            layout = _validate_grid_layout(
-                dict(row["layout"]),
-                metadata,
-            )
+            personal_layout = _validate_grid_layout(dict(row["layout"]), metadata)
         except HTTPException:
-            layout = {}
+            personal_layout = {}
 
+    shared_result = await db.execute(
+        text("""
+            SELECT layout, layout_policy
+            FROM pulsar.t_grid_shared_layout
+            WHERE component_name = :component_name AND field_mode = :field_mode
+        """),
+        {"component_name": component_name, "field_mode": field_mode},
+    )
+    shared_row = shared_result.mappings().first()
+    shared_layout = {}
+    shared_policy = None
+    if shared_row and shared_row["layout"]:
+        try:
+            shared_layout = _validate_grid_layout(dict(shared_row["layout"]), metadata)
+            shared_policy = str(shared_row["layout_policy"] or "DEFAULT").upper()
+        except HTTPException:
+            shared_layout = {}
+            shared_policy = None
+
+    layout = _effective_grid_layout(personal_layout, shared_layout, shared_policy)
+    filters = {}
     if row and row["search_filters"]:
         try:
             filters = _validate_grid_search_filters(
@@ -790,13 +826,63 @@ async def read_grid_preferences(
         "component_name": component_name,
         "field_mode": field_mode,
         "layout": layout,
+        "personal_layout": personal_layout,
+        "shared_layout": shared_layout,
+        "shared_layout_policy": shared_policy,
+        "shared_layout_active": bool(shared_layout) and (shared_policy == "ENFORCED" or not bool(personal_layout)),
         "search_panel_open": row["search_panel_open"] if row else True,
         "search_filters": filters,
         "auto_retrieve_default": auto_retrieve_default,
         "auto_retrieve_override": auto_retrieve_override,
         "auto_retrieve": effective_auto_retrieve,
         "can_save_layout": can_save_layout,
+        "can_manage_shared_layout": can_manage_shared_layout,
     }
+
+
+@router.put("/grid_preferences/shared_layout")
+async def save_shared_grid_layout(
+    payload: GridSharedLayoutUpdate,
+    db: AsyncSession = Depends(get_audited_session),
+    current_user = Depends(get_current_user),
+):
+    """Save a validated shared layout under the selected policy."""
+    await require_permission(db, str(current_user.id), GRID_SHARED_LAYOUT_PERMISSION)
+    metadata = await _grid_field_metadata(db, payload.component_name, payload.field_mode)
+    if not metadata:
+        raise HTTPException(status_code=404, detail="Grid configuration was not found.")
+    layout = _validate_grid_layout(payload.layout, metadata)
+    await db.execute(
+        text("""
+            INSERT INTO pulsar.t_grid_shared_layout
+                (component_name, field_mode, layout, layout_policy, updated_by, updated_at)
+            VALUES (:component_name, :field_mode, CAST(:layout AS JSONB), :policy, :updated_by, CURRENT_TIMESTAMP)
+            ON CONFLICT (component_name, field_mode) DO UPDATE SET
+                layout = EXCLUDED.layout, layout_policy = EXCLUDED.layout_policy,
+                updated_by = EXCLUDED.updated_by, updated_at = CURRENT_TIMESTAMP
+        """),
+        {"component_name": payload.component_name, "field_mode": payload.field_mode,
+         "layout": json.dumps(layout), "policy": payload.policy, "updated_by": str(current_user.id)},
+    )
+    await db.commit()
+    return {"layout": layout, "policy": payload.policy, "saved": True}
+
+
+@router.delete("/grid_preferences/shared_layout")
+async def reset_shared_grid_layout(
+    component_name: str = Query(..., min_length=1, max_length=255),
+    field_mode: str = Query("list", min_length=1, max_length=80),
+    db: AsyncSession = Depends(get_audited_session),
+    current_user = Depends(get_current_user),
+):
+    """Remove shared layout; personal layouts immediately become effective again."""
+    await require_permission(db, str(current_user.id), GRID_SHARED_LAYOUT_PERMISSION)
+    await db.execute(text("""
+        DELETE FROM pulsar.t_grid_shared_layout
+        WHERE component_name = :component_name AND field_mode = :field_mode
+    """), {"component_name": component_name, "field_mode": field_mode})
+    await db.commit()
+    return {"reset": True}
 
 
 @router.put("/grid_preferences/layout")
