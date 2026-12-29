@@ -556,32 +556,6 @@ class ColonyActivityDesignerService:
                 for row in object_options.mappings().all()
             ]
 
-            usecase_options = await self.session.execute(
-                text(
-                    """
-                    SELECT usecase_row.c_usecase_id, usecase_row.c_title,
-                           backlog_row.c_sb_code
-                    FROM pulsar.t_cln_usecase AS usecase_row
-                    INNER JOIN pulsar.t_cln_sprint_backlog AS backlog_row
-                        ON backlog_row.c_sb_id = usecase_row.c_sb_id
-                    INNER JOIN pulsar.t_cln_product_backlog AS product_row
-                        ON product_row.c_pb_id = backlog_row.c_pb_id
-                    WHERE product_row.c_project_id = :project_id
-                      AND backlog_row.c_sb_is_active IS TRUE
-                      AND usecase_row.c_status <> 'CANCELLED'
-                    ORDER BY usecase_row.c_title, usecase_row.c_usecase_id
-                    """
-                ),
-                {"project_id": project_id},
-            )
-            reference_options["usecases"] = [
-                {
-                    "id": str(row["c_usecase_id"]),
-                    "title": row["c_title"],
-                    "code": row["c_sb_code"],
-                }
-                for row in usecase_options.mappings().all()
-            ]
 
         return {
             "diagram": root,
