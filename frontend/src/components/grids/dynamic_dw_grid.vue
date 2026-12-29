@@ -184,12 +184,18 @@ const canManageSharedLayout = ref(false)
 const sharedLayoutPolicy = ref('DEFAULT')
 const sharedLayoutExists = ref(false)
 const sharedLayoutActive = ref(false)
+const sharedLayoutData = ref({})
 const searchPanelOpen = ref(true)
 const layoutPanelOpen = ref(false)
+const sharedLayoutPanelOpen = ref(false)
 const columnOrder = ref([])
 const columnWidths = ref({})
 const hiddenColumns = ref([])
 const headerHeightPx = ref(44)
+const sharedColumnOrder = ref([])
+const sharedColumnWidths = ref({})
+const sharedHiddenColumns = ref([])
+const sharedHeaderHeightPx = ref(44)
 const draggedGridField = ref(null)
 const activeGridResize = ref(null)
 const sortLabels = ref({
@@ -1152,6 +1158,28 @@ const allGridFields = computed(() => {
   }))
 })
 
+const sharedOrderedGridFieldNames = computed(() => {
+  const configured = configuredGridFields.value
+  const preferred = sharedColumnOrder.value.filter(field => configured.includes(field))
+  return [
+    ...preferred,
+    ...configured.filter(field => !preferred.includes(field))
+  ]
+})
+
+const sharedAllGridFields = computed(() => {
+  return sharedOrderedGridFieldNames.value.map(field => ({
+    field,
+    width_px: clampColumnWidth(
+      field,
+      sharedColumnWidths.value[field] ?? getColumnSizing(field).defaultWidth
+    ),
+    min_width_px: getColumnSizing(field).minWidth,
+    max_width_px: getColumnSizing(field).maxWidth,
+    label: translations.value[field] || field
+  }))
+})
+
 async function loadGridPreferences() {
   gridPreferenceReady.value = false
 
@@ -1174,8 +1202,10 @@ async function loadGridPreferences() {
     const configured = configuredGridFields.value
     canManageSharedLayout.value = response.data?.can_manage_shared_layout === true && Boolean(props.pageKey)
     sharedLayoutPolicy.value = response.data?.shared_layout_policy || 'DEFAULT'
-    sharedLayoutExists.value = Boolean(response.data?.shared_layout && Object.keys(response.data.shared_layout).length)
+    sharedLayoutData.value = response.data?.shared_layout || {}
+    sharedLayoutExists.value = Boolean(Object.keys(sharedLayoutData.value).length)
     sharedLayoutActive.value = response.data?.shared_layout_active === true
+    loadSharedLayoutDraft(sharedLayoutData.value)
 
     columnOrder.value = Array.isArray(layout.column_order)
       ? layout.column_order.filter(field => configured.includes(field))
@@ -1326,6 +1356,64 @@ function toggleColumnVisibility(field, visible) {
   hiddenColumns.value = [...next]
 }
 
+function loadSharedLayoutDraft(layout = {}) {
+  const configured = configuredGridFields.value
+  sharedColumnOrder.value = Array.isArray(layout.column_order)
+    ? layout.column_order.filter(field => configured.includes(field))
+    : []
+  sharedColumnWidths.value = Object.fromEntries(
+    Object.entries(layout.column_widths || {})
+      .filter(([field, width]) =>
+        configured.includes(field) &&
+        Number.isFinite(Number(width)) &&
+        Number(width) > 0
+      )
+      .map(([field, width]) => [field, clampColumnWidth(field, width)])
+  )
+  sharedHiddenColumns.value = Array.isArray(layout.hidden_columns)
+    ? layout.hidden_columns.filter(field => configured.includes(field))
+    : []
+  if (configured.length && sharedHiddenColumns.value.length >= configured.length) {
+    sharedHiddenColumns.value = []
+  }
+  sharedHeaderHeightPx.value = Number(layout.header_height_px) || 44
+}
+
+function openSharedLayoutPanel() {
+  if (!canManageSharedLayout.value || !gridPreferenceReady.value) return
+  layoutPanelOpen.value = false
+  loadSharedLayoutDraft(sharedLayoutData.value)
+  sharedLayoutPanelOpen.value = !sharedLayoutPanelOpen.value
+}
+
+function toggleSharedColumnVisibility(field, visible) {
+  const next = new Set(sharedHiddenColumns.value)
+  if (visible) {
+    next.delete(field)
+  } else {
+    const visibleCount = configuredGridFields.value.length - next.size
+    if (visibleCount <= 1) return
+    next.add(field)
+  }
+  sharedHiddenColumns.value = [...next]
+}
+
+function setSharedColumnWidth(field, value) {
+  sharedColumnWidths.value = {
+    ...sharedColumnWidths.value,
+    [field]: clampColumnWidth(field, value)
+  }
+}
+
+function moveSharedGridColumn(field, offset) {
+  const next = [...sharedOrderedGridFieldNames.value]
+  const index = next.indexOf(field)
+  const target = index + offset
+  if (index < 0 || target < 0 || target >= next.length) return
+  ;[next[index], next[target]] = [next[target], next[index]]
+  sharedColumnOrder.value = next
+}
+
 function setColumnWidth(field, value) {
   columnWidths.value = {
     ...columnWidths.value,
@@ -1432,11 +1520,16 @@ async function saveSharedGridLayout() {
       component_name: componentName.value,
       field_mode: props.config?.field_mode || 'list',
       page_key: props.pageKey,
-      layout: { column_order: orderedGridFieldNames.value, column_widths: columnWidths.value,
-        hidden_columns: hiddenColumns.value, header_height_px: headerHeightPx.value },
+      layout: {
+        column_order: sharedOrderedGridFieldNames.value,
+        column_widths: sharedColumnWidths.value,
+        hidden_columns: sharedHiddenColumns.value,
+        header_height_px: sharedHeaderHeightPx.value
+      },
       policy: sharedLayoutPolicy.value
     })
     await loadGridPreferences()
+    sharedLayoutPanelOpen.value = false
   } catch (err) {
     console.error('dynamic_dw_grid: failed to publish shared Grid layout', err)
   }
@@ -1449,6 +1542,7 @@ async function resetSharedGridLayout() {
       params: { page_key: props.pageKey, component_name: componentName.value, field_mode: props.config?.field_mode || 'list' }
     })
     await loadGridPreferences()
+    sharedLayoutPanelOpen.value = false
   } catch (err) {
     console.error('dynamic_dw_grid: failed to remove shared Grid layout', err)
   }
@@ -2168,7 +2262,7 @@ onBeforeUnmount(() => {
               class="pulsar-action inline-flex h-10 w-10 min-h-10 shrink-0 items-center justify-center rounded-md border border-transparent p-0 text-muted transition-colors hover:border-border hover:bg-hover hover:text-label"
               :title="translations.personalization || translations.columnsLabel"
               :aria-label="translations.personalization || translations.columnsLabel"
-              @click="layoutPanelOpen = !layoutPanelOpen"
+              @click="layoutPanelOpen = !layoutPanelOpen; sharedLayoutPanelOpen = false"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-6 w-6" aria-hidden="true">
                 <path d="M4 6h16M4 12h16M4 18h16" />
@@ -2182,7 +2276,7 @@ onBeforeUnmount(() => {
               :disabled="!gridPreferenceReady"
               :title="translations.sharedLayout"
               :aria-label="translations.sharedLayout"
-              @click="layoutPanelOpen = !layoutPanelOpen"
+              @click="openSharedLayoutPanel"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" class="h-7 w-7" aria-hidden="true">
                 <path d="M12 3 19 6v5c0 4.7-2.8 8-7 10-4.2-2-7-5.3-7-10V6l7-3Z" />
@@ -2231,17 +2325,6 @@ onBeforeUnmount(() => {
       >
         <div class="flex flex-col gap-2">
           <span class="text-xs font-semibold text-label">{{ translations.columnsLabel }}</span>
-          <div v-if="canManageSharedLayout" class="rounded-lg border border-amber-400/50 bg-amber-400/5 p-3">
-            <span class="mb-1 block text-xs font-semibold text-amber-700 dark:text-amber-300">{{ translations.sharedLayout }}</span>
-            <span v-if="sharedLayoutExists" class="mb-2 block text-[10px] text-muted">{{ sharedLayoutActive ? translations.sharedLayoutActiveLabel : translations.sharedLayoutFallback }}</span>
-            <label class="mb-1 block text-[11px] text-muted">{{ translations.sharedLayoutPolicyLabel }}</label>
-            <select v-model="sharedLayoutPolicy" class="mb-2 h-8 w-full rounded-md border bg-surface px-2 text-xs" style="border-color:var(--pulsar-level-border)">
-              <option value="DEFAULT">{{ translations.sharedLayoutDefault }}</option>
-              <option value="ENFORCED">{{ translations.sharedLayoutEnforced }}</option>
-            </select>
-            <button type="button" class="pulsar-action h-8 min-h-8 w-full px-2 text-xs" @click="saveSharedGridLayout">{{ translations.sharedLayoutSave }}</button>
-            <button v-if="sharedLayoutExists" type="button" class="mt-1 h-7 w-full rounded-md px-2 text-[11px] text-red-600 hover:bg-red-500/10" @click="resetSharedGridLayout">{{ translations.sharedLayoutReset }}</button>
-          </div>
           <label class="text-xs font-semibold text-label">
             {{ translations.headerHeight }}: {{ headerHeightPx }}px
           </label>
@@ -2285,6 +2368,62 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
+
+      <div
+        v-if="!props.reportMode && sharedLayoutPanelOpen"
+        class="grid grid-cols-1 gap-3 border-b border-amber-400/50 bg-amber-50/60 p-3 dark:bg-amber-950/20 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+        style="border-color:rgba(245,158,11,.45)"
+      >
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-amber-400/60 bg-amber-400/15 text-amber-700 dark:text-amber-300">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5" aria-hidden="true">
+                <path d="M12 3 19 6v5c0 4.7-2.8 8-7 10-4.2-2-7-5.3-7-10V6l7-3Z" />
+                <path d="M8.5 12h7M12 8.5v7" />
+              </svg>
+            </span>
+            <span class="text-xs font-bold text-amber-800 dark:text-amber-300">{{ translations.sharedLayout }}</span>
+          </div>
+          <span v-if="sharedLayoutExists" class="text-[10px] text-amber-800/80 dark:text-amber-200/80">{{ sharedLayoutActive ? translations.sharedLayoutActiveLabel : translations.sharedLayoutFallback }}</span>
+          <label class="text-[11px] font-semibold text-amber-800 dark:text-amber-200">{{ translations.sharedLayoutPolicyLabel }}</label>
+          <select v-model="sharedLayoutPolicy" class="h-8 w-full rounded-md border border-amber-400/50 bg-white px-2 text-xs text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
+            <option value="DEFAULT">{{ translations.sharedLayoutDefault }}</option>
+            <option value="ENFORCED">{{ translations.sharedLayoutEnforced }}</option>
+          </select>
+          <label class="text-xs font-semibold text-amber-800 dark:text-amber-200">{{ translations.headerHeight }}: {{ sharedHeaderHeightPx }}px</label>
+          <input v-model.number="sharedHeaderHeightPx" type="range" min="28" max="120" step="2" class="accent-amber-600" />
+          <button type="button" class="h-9 min-h-9 w-full rounded-md border border-amber-600 bg-amber-600 px-2 text-xs font-semibold text-white transition hover:bg-amber-700" @click="saveSharedGridLayout">{{ translations.sharedLayoutSave }}</button>
+          <button v-if="sharedLayoutExists" type="button" class="h-8 min-h-8 w-full rounded-md border border-amber-500/50 px-2 text-xs text-amber-800 transition hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900/30" @click="resetSharedGridLayout">{{ translations.sharedLayoutReset }}</button>
+        </div>
+        <div class="grid max-h-56 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
+          <div
+            v-for="(column, columnIndex) in sharedAllGridFields"
+            :key="'shared-' + column.field"
+            class="flex min-w-0 items-center gap-2 rounded-md border border-amber-400/40 bg-white/70 p-2 dark:bg-amber-950/20"
+          >
+            <input
+              type="checkbox"
+              :checked="!sharedHiddenColumns.includes(column.field)"
+              :aria-label="column.label"
+              class="accent-amber-600"
+              @change="toggleSharedColumnVisibility(column.field, $event.target.checked)"
+            />
+            <span class="min-w-0 flex-1 truncate text-xs text-amber-950 dark:text-amber-100" :title="column.label">{{ column.label }}</span>
+            <button type="button" class="text-amber-700 disabled:opacity-30 dark:text-amber-300" :disabled="columnIndex === 0" @click="moveSharedGridColumn(column.field, -1)" :aria-label="translations.moveEarlier">↑</button>
+            <button type="button" class="text-amber-700 disabled:opacity-30 dark:text-amber-300" :disabled="columnIndex === sharedAllGridFields.length - 1" @click="moveSharedGridColumn(column.field, 1)" :aria-label="translations.moveLater">↓</button>
+            <input
+              type="range"
+              :min="column.min_width_px"
+              :max="column.max_width_px"
+              step="4"
+              :value="column.width_px"
+              :aria-label="translations.columnWidth + ' ' + column.label"
+              class="w-20 accent-amber-600"
+              @input="setSharedColumnWidth(column.field, $event.target.value)"
+            />
+          </div>
+        </div>
+      </div>
 
       <div v-if="inlineError" class="shrink-0 border-b px-3 py-2 text-xs text-red-600" style="border-color:var(--pulsar-level-border)" role="alert">
         {{ inlineError }}
