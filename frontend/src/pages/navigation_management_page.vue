@@ -28,6 +28,7 @@ const itemEditorOpen = ref(false)
 const editingGroupId = ref(null)
 const editingItemId = ref(null)
 const labels = ref({})
+const pageTranslations = ref({})
 const isPersian = computed(() => String(language.value || '').toLowerCase().startsWith('fa'))
 
 const fallback = computed(() => isPersian.value ? {
@@ -118,10 +119,23 @@ const filteredItems = computed(() => {
   const query = searchQuery.value.trim().toLocaleLowerCase()
   if (!query) return items.value
   return items.value.filter(item => [
-    item.page_key, item.page_title, item.c_title, item.group_title, item.c_state
+    item.page_key, pageTitle(item), item.physical_page_title, item.c_title, item.group_title, item.c_state
   ].filter(Boolean).join(' ').toLocaleLowerCase().includes(query))
 })
 const assignedPageKeys = computed(() => new Set(items.value.map(item => item.page_key)))
+
+function pageTitle(page) {
+  const translated = pageTranslations.value[page.page_key]
+  return translated && translated !== page.page_key
+    ? translated
+    : (page.physical_page_title || page.page_key)
+}
+
+async function loadPageTranslations() {
+  const keys = [...new Set([...items.value.map(item => item.page_key), ...pages.value.map(page => page.page_key)].filter(Boolean))]
+  const entries = await Promise.all(keys.map(async key => [key, await translate(key, language.value)]))
+  pageTranslations.value = Object.fromEntries(entries)
+}
 
 async function loadLabels() {
   const keys = ['title', 'subtitle', 'groups', 'items', 'addGroup', 'editGroup', 'addPage', 'editPage',
@@ -171,6 +185,7 @@ async function loadCatalog() {
     groups.value = Array.isArray(response.data?.groups) ? response.data.groups : []
     items.value = Array.isArray(response.data?.items) ? response.data.items : []
     pages.value = Array.isArray(response.data?.pages) ? response.data.pages : []
+    await loadPageTranslations()
   } catch (error) {
     groups.value = []
     items.value = []
@@ -340,7 +355,10 @@ async function deactivateItem(item) {
   }
 }
 
-watch(language, loadLabels)
+watch(language, async () => {
+  await loadLabels()
+  await loadPageTranslations()
+})
 onMounted(async () => {
   await loadLabels()
   await loadCatalog()
@@ -436,7 +454,7 @@ onMounted(async () => {
             <label class="text-xs text-muted">{{ text('page') }}
               <select v-model="itemForm.page_key" class="mt-1 w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label">
                 <option value="">—</option>
-                <option v-for="page in pages" :key="page.page_key" :value="page.page_key" :disabled="!editingItemId && assignedPageKeys.has(page.page_key)">{{ page.page_title }} · {{ page.page_key }}</option>
+                <option v-for="page in pages" :key="page.page_key" :value="page.page_key" :disabled="!editingItemId && assignedPageKeys.has(page.page_key)" :title="page.physical_page_title || page.page_key">{{ pageTitle(page) }} · {{ page.page_key }}</option>
               </select>
             </label>
             <label class="text-xs text-muted">{{ text('group') }}
@@ -473,19 +491,19 @@ onMounted(async () => {
               <th class="px-3 py-2">{{ text('page') }}</th><th class="px-3 py-2">{{ text('group') }}</th><th class="px-3 py-2">{{ text('titleField') }}</th><th class="px-3 py-2">{{ text('icon') }}</th><th class="px-3 py-2">{{ text('order') }}</th><th class="px-3 py-2">{{ text('state') }}</th><th class="px-3 py-2"></th>
             </tr></thead>
             <tbody><tr v-for="item in filteredItems" :key="item.c_navigation_item_id" class="border-t border-border">
-              <td class="px-3 py-2"><div class="font-semibold text-label">{{ item.page_title }}</div><div class="mt-1 font-mono text-[10px] text-muted">{{ item.page_key }}</div></td>
+              <td class="px-3 py-2"><div class="font-semibold text-label" :title="item.physical_page_title || item.page_key">{{ pageTitle(item) }}</div><div class="mt-1 font-mono text-[10px] text-muted">{{ item.page_key }}</div></td>
               <td class="px-3 py-2">
                 <select
                   :value="item.c_group_id"
                   :disabled="savingItemIds.has(item.c_navigation_item_id) || !activeGroups.length"
                   class="min-w-[150px] rounded-lg border border-border bg-panel px-2.5 py-2 text-xs font-medium text-label focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-60"
-                  :aria-label="`${text('moveGroup')}: ${item.page_title}`"
+                  :aria-label="`${text('moveGroup')}: ${pageTitle(item)}`"
                   @change="changeItemGroup(item, $event.target.value)"
                 >
                   <option v-for="group in activeGroups" :key="group.c_group_id" :value="group.c_group_id">{{ group.c_title }}</option>
                 </select>
                 <span v-if="savingItemIds.has(item.c_navigation_item_id)" class="mt-1 block text-[10px] text-muted">{{ text('savingGroup') }}</span>
-              </td><td class="px-3 py-2 text-label">{{ item.c_title || item.page_title }}</td><td class="px-3 py-2 text-muted">{{ item.c_icon }}</td><td class="px-3 py-2 text-muted">{{ item.c_order }}</td>
+              </td><td class="px-3 py-2 text-label">{{ item.c_title || pageTitle(item) }}</td><td class="px-3 py-2 text-muted">{{ item.c_icon }}</td><td class="px-3 py-2 text-muted">{{ item.c_order }}</td>
               <td class="px-3 py-2"><span :class="item.c_state === 'active' ? 'text-emerald-600' : 'text-muted'">{{ item.c_state }}</span></td>
               <td class="px-3 py-2 text-right whitespace-nowrap"><button type="button" class="px-2 py-1 text-primary" @click="editItem(item)">{{ text('editPage') }}</button><button type="button" class="px-2 py-1 text-rose-500" :disabled="item.c_state !== 'active'" @click="deactivateItem(item)">{{ text('inactive') }}</button></td>
             </tr></tbody>
