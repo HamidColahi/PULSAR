@@ -11,6 +11,7 @@ from navigation.routes import (
     create_navigation_group,
     update_navigation_group,
     create_navigation_item,
+    update_navigation_item_group,
 )
 
 
@@ -156,3 +157,40 @@ def test_navigation_admin_endpoints_use_global_capability_guard():
         routes.deactivate_navigation_item,
     ):
         assert "_ensure_navigation_manager" in inspect.getsource(endpoint)
+
+
+
+@pytest.mark.asyncio
+async def test_inline_group_change_requires_active_group_and_updates_root_page_item():
+    session = NavigationSession([ScalarResult(True), ScalarResult(True), MappingResult()])
+    result = await update_navigation_item_group(
+        15,
+        type("Payload", (), {"group_id": 3})(),
+        current_user=type("User", (), {"id": "4d10b6e0-0d8c-4a2d-b1ef-00d8f6df5c18"})(),
+        session=session,
+    )
+    assert result == {"navigation_item_id": 15, "group_id": 3, "updated": True}
+    assert "page.page_type = 'O'" in session.statements[2]
+    assert session.committed is True
+
+
+@pytest.mark.asyncio
+async def test_inline_group_change_rejects_inactive_group():
+    session = NavigationSession([ScalarResult(True), ScalarResult(None)])
+    with pytest.raises(HTTPException) as exc_info:
+        await update_navigation_item_group(
+            15,
+            type("Payload", (), {"group_id": 3})(),
+            current_user=type("User", (), {"id": "4d10b6e0-0d8c-4a2d-b1ef-00d8f6df5c18"})(),
+            session=session,
+        )
+    assert exc_info.value.status_code == 404
+    assert session.committed is False
+
+
+def test_navigation_catalog_limits_page_assignments_to_root_pages():
+    from navigation import routes
+
+    source = inspect.getsource(routes.get_navigation_admin_catalog)
+    assert "dp.page_type = 'O'" in source
+    assert "WHERE page_type = 'O'" in source
