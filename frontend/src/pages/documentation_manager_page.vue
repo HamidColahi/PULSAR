@@ -303,7 +303,7 @@ const renderedMarkdown = computed(() => {
   }
 
   renderer.code = token => {
-    const languageName = String(token.lang || '').trim().split(/\\s+/, 1)[0].toLowerCase()
+    const languageName = String(token.lang || '').trim().split(/\s+/, 1)[0].toLowerCase()
     const source = String(token.text || '')
     const highlighted = languageName && hljs.getLanguage(languageName)
       ? hljs.highlight(source, { language: languageName, ignoreIllegals: true }).value
