@@ -35,8 +35,14 @@ const labels = ref({})
 
 const markdownDirectionOverride = ref(null)
 
+const markdownDocumentIsRtl = computed(() => {
+  if (selectedPath.value.toLowerCase().endsWith('_fa.md')) return true
+  if (selectedPath.value.toLowerCase().endsWith('.md')) return false
+  return languageMeta.value?.is_rtl === true
+})
+
 const markdownIsRtl = computed(
-  () => markdownDirectionOverride.value ?? languageMeta.value?.is_rtl === true
+  () => markdownDirectionOverride.value ?? markdownDocumentIsRtl.value
 )
 
 const markdownDirectionTitle = computed(() => {
@@ -965,9 +971,50 @@ onUnmounted(() => {
 <style scoped>
 .markdown-preview {
   color: var(--color-label, inherit);
-  font-size: 0.875rem;
-  line-height: 1.8;
+  font-size: 0.925rem;
+  line-height: 1.9;
   overflow-wrap: anywhere;
+  text-rendering: optimizeLegibility;
+}
+
+.markdown-preview :deep(h1) {
+  color: var(--color-primary);
+  letter-spacing: -0.02em;
+}
+
+.markdown-preview :deep(h2) {
+  color: var(--color-primary);
+  border-bottom-color: color-mix(in srgb, var(--color-primary) 28%, var(--color-border));
+}
+
+.markdown-preview :deep(h3) {
+  color: var(--color-label);
+}
+
+.markdown-preview :deep(p),
+.markdown-preview :deep(li),
+.markdown-preview :deep(th),
+.markdown-preview :deep(td),
+.markdown-preview :deep(blockquote) {
+  unicode-bidi: plaintext;
+}
+
+.markdown-preview :deep(code) {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: left;
+}
+
+.markdown-preview :deep(pre),
+.markdown-preview :deep(pre code) {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: left;
+}
+
+.markdown-preview :deep(pre) {
+  border-color: color-mix(in srgb, var(--color-primary) 25%, #374151);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--color-primary) 65%, transparent);
 }
 
 .markdown-preview :deep(h1),
@@ -985,7 +1032,7 @@ onUnmounted(() => {
 
 .markdown-preview :deep(h2) {
   font-size: 1.35rem;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-primary) 28%, var(--color-border));
   padding-bottom: 0.35em;
 }
 
