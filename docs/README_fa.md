@@ -88,3 +88,9 @@
 
 - [GIT WORKFLOW](./GIT-WORKFLOW.md) · [فارسی](./GIT-WORKFLOW_fa.md)
 
+
+## منابع پژوهشی اصلی
+
+- [مقاله اصلی Colony (DOCX)](./03-METHODOLOGY/03.001-Colony-A%20New%20Agile%20Hybrid%20Methodology%20for%20Software%20Development%20Inspired%20by%20Jellyfish%20Systems.docx)
+- [نسخه فارسی مقاله Colony (DOCX)](./03-METHODOLOGY/03.001-Colony-A%20New%20Agile%20Hybrid%20Methodology%20for%20Software%20Development%20Inspired%20by%20Jellyfish%20Systems_fa.docx)
+- [مقاله اصلی Colony (PDF)](./03-METHODOLOGY/03.002-Colony-A%20New%20Agile%20Hybrid%20Methodology%20for%20Software%20Development%20Inspired%20by%20Jellyfish%20Systems.pdf)
