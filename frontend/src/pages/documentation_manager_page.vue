@@ -21,7 +21,7 @@ import {
 } from 'vue-router'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import hljs from 'highlight.js/lib/common'
+import hljs from 'highlight.js'
 import 'highlight.js/styles/github-dark.css'
 
 import TopControls from '@/components/top_controls.vue'
