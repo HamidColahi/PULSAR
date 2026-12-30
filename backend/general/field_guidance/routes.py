@@ -123,6 +123,75 @@ async def _validate_language(
         raise HTTPException(status_code=422, detail="The selected language is not registered.")
 
 
+@router.get("/catalog/pages")
+async def list_guidance_pages(
+    language_code: str = Query(min_length=2, max_length=10),
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """List dynamic pages with localized titles for the guidance workspace."""
+    await _authorize_guidance_manager(current_user, session)
+    await _validate_language(session, language_code)
+    result = await session.execute(text("""
+        SELECT page.page_key,
+               COALESCE(NULLIF(BTRIM(td.translated_text), ''),
+                        NULLIF(BTRIM(ni.c_title), ''),
+                        NULLIF(BTRIM(page."Page_desc"::text), ''),
+                        page.page_key) AS page_title,
+               page.page_level, COUNT(DISTINCT dc.component_name) AS component_count
+        FROM pulsar.dynamic_page page
+        INNER JOIN pulsar.dynamic_components dc ON dc.page_key = page.page_key
+        LEFT JOIN pulsar.translation_dictionary td
+          ON td.item_code = page.page_key AND td.language_code = :language_code
+        LEFT JOIN LATERAL (
+            SELECT item.c_title FROM pulsar.t_navigation_item item
+            WHERE item.page_key = page.page_key AND item.c_state = 'active'
+            ORDER BY item.c_order, item.c_navigation_item_id LIMIT 1
+        ) ni ON TRUE
+        GROUP BY page.page_key, td.translated_text, ni.c_title, page."Page_desc", page.page_level
+        ORDER BY page_title, page.page_key
+    """), {"language_code": language_code})
+    return [dict(row) for row in result.mappings().all()]
+
+@router.get("/catalog/pages/{page_key}/components")
+async def list_guidance_page_components(
+    page_key: str,
+    language_code: str = Query(min_length=2, max_length=10),
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """List Grid and Form components actually registered on a dynamic page."""
+    await _authorize_guidance_manager(current_user, session)
+    await _validate_language(session, language_code)
+    result = await session.execute(text("""
+        SELECT dc.component_name, dc.field_mode, cb.schm_name AS schema_name,
+               cb.tbl_name AS table_name,
+               COALESCE(NULLIF(BTRIM(td.translated_text), ''), dc.component_name) AS component_title
+        FROM pulsar.dynamic_components dc
+        INNER JOIN pulsar.components_base cb ON cb.component_name = dc.component_name
+        LEFT JOIN pulsar.translation_dictionary td
+          ON td.item_code = dc.component_name AND td.language_code = :language_code
+        WHERE dc.page_key = :page_key
+          AND dc.field_mode IN ('list', 'view', 'insert', 'update', 'delete')
+        ORDER BY CASE dc.field_mode WHEN 'list' THEN 0 WHEN 'view' THEN 1
+                 WHEN 'insert' THEN 2 WHEN 'update' THEN 3 WHEN 'delete' THEN 4 ELSE 5 END,
+                 dc.component_name
+    """), {"page_key": page_key, "language_code": language_code})
+    rows = result.mappings().all()
+    if not rows:
+        exists = await session.execute(text("SELECT 1 FROM pulsar.dynamic_page WHERE page_key = :page_key"), {"page_key": page_key})
+        if exists.scalar_one_or_none() is None:
+            raise HTTPException(status_code=404, detail="Dynamic page was not found.")
+    grouped = {}
+    for row in rows:
+        item = grouped.setdefault(row["component_name"], {
+            "component_name": row["component_name"], "component_title": row["component_title"],
+            "schema_name": row["schema_name"], "table_name": row["table_name"], "field_modes": [],
+        })
+        if row["field_mode"] not in item["field_modes"]:
+            item["field_modes"].append(row["field_mode"])
+    return list(grouped.values())
+
 @router.get("/components")
 async def list_guidance_components(
     current_user: UserProfileResponse = Depends(get_current_user),
