@@ -89,7 +89,7 @@ function parseObject(value) {
 
 function resolveFormMode(options, selectedRecord) {
   const requested = String(options.mode || '').toLowerCase()
-  if (['insert', 'update', 'view'].includes(requested)) return requested
+  if (['insert', 'update', 'view', 'delete'].includes(requested)) return requested
   return Object.keys(selectedRecord).length ? 'update' : 'insert'
 }
 
@@ -199,7 +199,7 @@ async function saveForm(payload) {
 }
 
 async function deleteForm() {
-  if (formMode.value !== 'update' || recordId.value === null) return
+  if (formMode.value !== 'delete' || recordId.value === null) return
   loading.value = true
   error.value = null
   try {
