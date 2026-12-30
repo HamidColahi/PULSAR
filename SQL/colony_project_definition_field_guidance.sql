@@ -138,7 +138,7 @@ WITH guidance AS (
 ),
 localized AS (
     SELECT
-        'cln_project.' || field_name || '.insert' AS item_code,
+        'dw_t_cln_project_form.' || field_name || '.insert' AS item_code,
         language_code,
         translated_text
     FROM guidance
