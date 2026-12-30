@@ -176,7 +176,7 @@ Modified: 2026-11-16 Asia/Baku
           >
             <div class="mb-2 flex items-center gap-2 text-xs font-semibold text-primary">
               <span aria-hidden="true">ⓘ</span>
-              <span>{{ language.value === 'fa' ? 'راهنمای این فیلد' : 'Field Guidance' }}</span>
+              <span>{{ translations.fieldGuidance || 'Field Guidance' }}</span>
             </div>
             <div class="field-guidance-content" v-html="renderFieldGuidance(fieldMeta[field]?.guidance)"></div>
           </section>
@@ -1167,6 +1167,12 @@ async function loadTranslations() {
     'pulsar.developer.fieldMetadataInspector',
     language.value,
     'Default'
+  )
+
+  result.fieldGuidance = await translate(
+    'field_guidance',
+    language.value,
+    'DefaultForm'
   )
 
   translations.value = result
