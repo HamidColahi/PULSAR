@@ -293,7 +293,11 @@ async def read_component_config(
             f"{config.component_name}."
             f"{config.field_name}"
         )
-        guidance_key = build_field_guidance_key(\n            config.component_name,\n            config.field_name,\n            field_mode,\n        )
+        guidance_key = build_field_guidance_key(
+            config.component_name,
+            config.field_name,
+            field_mode,
+        )
         guidance = guidance_by_item_code.get(guidance_key)
 
         label = (
