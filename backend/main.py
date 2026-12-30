@@ -45,6 +45,9 @@ from general.user.routes.register import (
 from general.translation.routes import (
     router as translation_router
 )
+from general.field_guidance.routes import (
+    router as field_guidance_router
+)
 from general.domain.routes import (
     domain_options as domain_options_router
 )
@@ -265,6 +268,10 @@ app.include_router(
 
 app.include_router(
     translation_router
+)
+
+app.include_router(
+    field_guidance_router
 )
 
 app.include_router(

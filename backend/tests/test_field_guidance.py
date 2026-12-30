@@ -1,9 +1,17 @@
-from core.field_guidance import build_field_guidance_key
-from fastapi import HTTPException
+# ===============================================
+# File: backend/tests/test_field_guidance.py
+# Description: Canonical field-guidance key contract tests
+# Author: MHKolahi@gmail.com
+# In collaboration with GPT4 Chat Assistant: Bahram
+# ===============================================
+
 import pytest
+from fastapi import HTTPException
+
+from core.field_guidance import build_field_guidance_key
 
 
-def test_builds_deterministic_field_guidance_key():
+def test_build_field_guidance_key_uses_canonical_identity():
     assert build_field_guidance_key(
         "cln_project",
         "c_project_description",
@@ -14,22 +22,63 @@ def test_builds_deterministic_field_guidance_key():
 @pytest.mark.parametrize(
     "component_name,field_name,field_mode",
     [
-        ("", "c_name", "insert"),
-        ("cln_project", "", "insert"),
-        ("cln_project", "c_name", ""),
-        ("cln.project", "c_name", "insert"),
-        ("cln_project", "c.name", "insert"),
-        ("cln_project", "c_name", "unknown"),
+        ("", "field_name", "insert"),
+        ("component", "", "insert"),
+        ("component", "field_name", ""),
+        ("component.with.dot", "field_name", "insert"),
+        ("component", "field.with.dot", "insert"),
+        ("component", "field_name", "unknown"),
     ],
 )
-def test_rejects_invalid_guidance_key_segments(
+def test_build_field_guidance_key_rejects_ambiguous_or_invalid_identity(
     component_name,
     field_name,
     field_mode,
 ):
-    with pytest.raises(HTTPException):
+    with pytest.raises(HTTPException) as error:
         build_field_guidance_key(
             component_name,
             field_name,
             field_mode,
+        )
+
+    assert error.value.status_code == 400
+
+
+from pydantic import ValidationError
+
+from general.field_guidance.routes import GuidanceSaveRequest
+
+
+def test_guidance_save_request_accepts_non_empty_markdown():
+    request = GuidanceSaveRequest(
+        component_name="cln_project",
+        field_name="c_project_description",
+        field_mode="insert",
+        language_code="fa",
+        markdown="# شرح پروژه",
+    )
+    assert request.markdown == "# شرح پروژه"
+
+
+def test_guidance_save_request_rejects_empty_markdown():
+    with pytest.raises(ValidationError):
+        GuidanceSaveRequest(
+            component_name="cln_project",
+            field_name="c_project_description",
+            field_mode="insert",
+            language_code="fa",
+            markdown="  \n ",
+        )
+
+
+def test_guidance_save_request_rejects_unexpected_fields():
+    with pytest.raises(ValidationError):
+        GuidanceSaveRequest(
+            component_name="cln_project",
+            field_name="c_project_description",
+            field_mode="insert",
+            language_code="fa",
+            markdown="Guidance",
+            arbitrary_item_code="unregistered.key",
         )

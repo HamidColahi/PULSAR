@@ -87,6 +87,12 @@ const routes = [
     }
   },
   {
+    path: '/developer/field-guidance',
+    name: 'field-guidance-designer',
+    component: () => import('@/pages/field_guidance_designer_page.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
     path: '/external-components',
     name: 'external-component-manager',
     component: () =>
