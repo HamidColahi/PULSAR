@@ -1,8 +1,9 @@
 -- ============================================================
 -- PULSAR Dynamic Field Guidance Designer
 -- Adds a separately authorized global capability and its navigation action.
--- Apply after SQL/006_permission_assignment_numeric_fk_and_uniqueness.sql
--- and SQL/navigation_metadata.sql.
+-- Apply after SQL/004_permission_description_persian.sql,
+-- SQL/006_permission_assignment_numeric_fk_and_uniqueness.sql,
+-- SQL/007_permission_icon_metadata.sql, and SQL/navigation_metadata.sql.
 -- Modified: 2026-12-30 (Asia/Baku)
 -- In collaboration with GPT4 Chat Assistant: Bahram
 -- ============================================================
