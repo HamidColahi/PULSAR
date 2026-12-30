@@ -154,3 +154,77 @@ ON CONFLICT (item_code, language_code)
 DO UPDATE SET translated_text = EXCLUDED.translated_text;
 
 COMMIT;
+
+ 
+-- Independent guidance for update, view, and delete forms.
+-- Each localized message is composed from a field-specific meaning and a mode-specific instruction.
+BEGIN;
+
+WITH field_meaning(field_name, en, fa, ar, de) AS (
+    VALUES
+        ('c_project_id', 'the database-generated identifier of this project', 'شناسه یکتای پروژه است که پایگاه داده تولید می‌کند', 'المعرّف الفريد للمشروع الذي تنشئه قاعدة البيانات', 'die von der Datenbank erzeugte eindeutige Projektkennung'),
+        ('c_project_code', 'the short code that uniquely distinguishes this project across the system', 'کد کوتاهی است که این پروژه را در کل سیستم به‌صورت یکتا مشخص می‌کند', 'الرمز المختصر الذي يميّز هذا المشروع بشكل فريد في النظام', 'der Kurzcode, der dieses Projekt systemweit eindeutig kennzeichnet'),
+        ('c_project_name', 'the name of the development project, not the name of the resulting product', 'نام پروژه توسعه است، نه نام محصول نهایی', 'اسم مشروع التطوير، وليس اسم المنتج الناتج', 'der Name des Entwicklungsprojekts, nicht des daraus entstehenden Produkts'),
+        ('c_project_product_name', 'the official or commercial name of the product being developed', 'نام رسمی یا تجاری محصولی است که توسعه داده می‌شود', 'الاسم الرسمي أو التجاري للمنتج الجاري تطويره', 'der offizielle oder kommerzielle Name des zu entwickelnden Produkts'),
+        ('c_project_description', 'the business context, underlying need, current situation, and overall project scope', 'زمینه کسب‌وکار، نیاز اصلی، وضعیت فعلی و محدوده کلی پروژه را بیان می‌کند', 'يوضح سياق العمل والحاجة الأساسية والوضع الحالي والنطاق العام للمشروع', 'beschreibt Geschäftskontext, Bedarf, aktuelle Situation und den allgemeinen Projektumfang'),
+        ('c_project_product_vision', 'the desired long-term future position of the product and the lasting value it should create', 'جایگاه مطلوب بلندمدت محصول و ارزش پایداری را بیان می‌کند که باید ایجاد کند', 'توضح المكانة المستقبلية المنشودة للمنتج والقيمة المستدامة التي ينبغي أن يحققها', 'beschreibt die angestrebte langfristige Position des Produkts und seinen nachhaltigen Nutzen'),
+        ('c_project_product_goal', 'the single overarching outcome that guides Product Backlog planning', 'نتیجه اصلی و فراگیری است که برنامه‌ریزی Product Backlog را هدایت می‌کند', 'النتيجة العامة الرئيسية التي توجه تخطيط Product Backlog', 'das übergeordnete Ergebnis, das die Planung des Product Backlogs steuert'),
+        ('c_project_team_name', 'the name of the development team responsible for delivering the product', 'نام تیم توسعه مسئول ارائه محصول است', 'اسم فريق التطوير المسؤول عن إنجاز المنتج', 'der Name des Entwicklungsteams, das für die Umsetzung des Produkts verantwortlich ist'),
+        ('c_project_product_owner_id', 'the system user assigned as Product Owner and accountable for product value and the Product Backlog', 'شناسه کاربری فردی است که به‌عنوان Product Owner مسئول ارزش محصول و Product Backlog است', 'معرّف المستخدم المعيّن بصفته Product Owner والمسؤول عن قيمة المنتج وProduct Backlog', 'die Benutzerkennung der Person, die als Product Owner für Produktwert und Product Backlog verantwortlich ist'),
+        ('c_project_scrum_master_id', 'the system user assigned to facilitate Scrum and help the team remove impediments', 'شناسه کاربری فردی است که تسهیل‌گری Scrum و کمک به رفع موانع تیم را بر عهده دارد', 'معرّف المستخدم المكلّف بتيسير Scrum ومساعدة الفريق على إزالة العوائق', 'die Benutzerkennung der Person, die Scrum moderiert und das Team beim Beseitigen von Hindernissen unterstützt'),
+        ('c_project_status', 'the overall business status of the project, independent of its Colony lifecycle phase', 'وضعیت کلی کسب‌وکار پروژه است و مستقل از مرحله چرخه عمر Colony است', 'الحالة التجارية العامة للمشروع، وهي مستقلة عن مرحلة دورة حياة Colony', 'der übergeordnete Geschäftsstatus des Projekts, unabhängig von seiner Colony-Lebenszyklusphase'),
+        ('c_project_start_date', 'the planned official start date of the project, not the record creation or Sprint start date', 'تاریخ برنامه‌ریزی‌شده شروع رسمی پروژه است، نه تاریخ ایجاد رکورد یا شروع Sprint', 'تاريخ البدء الرسمي المخطط للمشروع، وليس تاريخ إنشاء السجل أو بدء Sprint', 'das geplante offizielle Projektstartdatum, nicht das Erstellungs- oder Sprint-Startdatum'),
+        ('c_project_target_date', 'the currently estimated target date for project completion', 'تاریخ برآوردشده فعلی برای تکمیل پروژه است', 'التاريخ المستهدف المقدّر حاليًا لإكمال المشروع', 'der derzeit geschätzte Zieltermin für den Projektabschluss'),
+        ('c_project_completed_date', 'the actual date on which the project was completed; it remains empty until completion', 'تاریخ واقعی تکمیل پروژه است و تا زمان تکمیل باید خالی بماند', 'تاريخ إكمال المشروع الفعلي، ويظل فارغًا حتى اكتمال المشروع', 'das tatsächliche Abschlussdatum des Projekts; bis zum Abschluss bleibt es leer'),
+        ('c_project_target_version', 'the agreed target release version of the product', 'نسخه هدف انتشار محصول است که درباره آن توافق شده است', 'إصدار المنتج المستهدف المتفق عليه', 'die vereinbarte Zielversion für die Produktveröffentlichung'),
+        ('c_project_is_active', 'the technical activation flag of the record, not the project''s business status', 'پرچم فنی فعال بودن رکورد است، نه وضعیت کسب‌وکار پروژه', 'مؤشر التفعيل التقني للسجل، وليس الحالة التجارية للمشروع', 'das technische Aktivierungskennzeichen des Datensatzes, nicht der Geschäftsstatus des Projekts'),
+        ('c_project_created_at', 'the system-maintained timestamp when the project record was created', 'زمان ایجاد رکورد پروژه است که سیستم آن را نگهداری می‌کند', 'وقت إنشاء سجل المشروع الذي يحتفظ به النظام', 'der vom System gepflegte Zeitstempel der Erstellung des Projektdatensatzes'),
+        ('c_project_updated_at', 'the system-maintained timestamp of the most recent project-record update', 'زمان آخرین به‌روزرسانی رکورد پروژه است که سیستم آن را نگهداری می‌کند', 'وقت آخر تحديث لسجل المشروع الذي يحتفظ به النظام', 'der vom System gepflegte Zeitstempel der letzten Aktualisierung des Projektdatensatzes'),
+        ('log_user', 'the user recorded by the audit mechanism for the database operation', 'کاربری است که سازوکار ثبت رویداد برای عملیات پایگاه داده ثبت می‌کند', 'المستخدم الذي تسجله آلية التدقيق لعملية قاعدة البيانات', 'der Benutzer, den der Audit-Mechanismus für die Datenbankoperation protokolliert'),
+        ('log_time', 'the date and time recorded by the audit mechanism for the operation', 'تاریخ و زمان عملیات است که سازوکار ثبت رویداد ثبت می‌کند', 'تاريخ ووقت العملية اللذان تسجلهما آلية التدقيق', 'Datum und Uhrzeit des Vorgangs, die der Audit-Mechanismus protokolliert'),
+        ('log_ip', 'the source IP address recorded automatically for the request', 'آدرس IP مبدأ درخواست است که به‌صورت خودکار ثبت می‌شود', 'عنوان IP لمصدر الطلب الذي يُسجّل تلقائيًا', 'die Quell-IP-Adresse der Anfrage, die automatisch protokolliert wird'),
+        ('log_state', 'the operation type recorded by the audit mechanism, such as INSERT, UPDATE, or DELETE', 'نوع عملیات ثبت‌شده توسط سازوکار لاگ مانند INSERT، UPDATE یا DELETE است', 'نوع العملية التي تسجلها آلية التدقيق، مثل INSERT أو UPDATE أو DELETE', 'der vom Audit-Mechanismus protokollierte Vorgangstyp, z. B. INSERT, UPDATE oder DELETE'),
+        ('c_project_is_protected', 'the record-protection flag whose effect is governed by PULSAR security rules', 'پرچم محافظت از رکورد است که اثر آن را قواعد امنیتی PULSAR تعیین می‌کنند', 'مؤشر حماية السجل الذي تحدد قواعد أمان PULSAR تأثيره', 'das Kennzeichen zum Schutz des Datensatzes, dessen Wirkung durch die PULSAR-Sicherheitsregeln bestimmt wird'),
+        ('c_state', 'the PULSAR-managed record state, distinct from the project''s business status', 'وضعیت رکورد تحت مدیریت PULSAR است و با وضعیت کسب‌وکار پروژه تفاوت دارد', 'حالة السجل التي يديرها PULSAR، وهي مختلفة عن الحالة التجارية للمشروع', 'der von PULSAR verwaltete Datensatzstatus, der sich vom Geschäftsstatus des Projekts unterscheidet')
+),
+localized AS (
+    SELECT
+        'dw_t_cln_project_form.' || field_name || '.' || mode_name AS item_code,
+        lang.language_code,
+        CASE mode_name
+            WHEN 'update' THEN
+                CASE lang.language_code
+                    WHEN 'en' THEN 'Before changing this value, verify that it still accurately represents ' || meaning || '. Update it only when the underlying project information has changed; preserve consistency with related project fields.'
+                    WHEN 'fa' THEN 'پیش از تغییر این مقدار، بررسی کنید که همچنان ' || meaning || ' را به‌درستی نشان می‌دهد. فقط در صورت تغییر اطلاعات واقعی پروژه آن را اصلاح کنید و سازگاری آن را با فیلدهای مرتبط حفظ کنید.'
+                    WHEN 'ar' THEN 'قبل تغيير هذه القيمة، تحقّق من أنها ما زالت تمثّل بدقة ' || meaning || '. لا تحدّثها إلا إذا تغيّرت معلومات المشروع الفعلية، وحافظ على اتساقها مع الحقول المرتبطة.'
+                    WHEN 'de' THEN 'Prüfen Sie vor einer Änderung, ob dieser Wert weiterhin ' || meaning || ' korrekt wiedergibt. Ändern Sie ihn nur, wenn sich die tatsächlichen Projektinformationen geändert haben, und achten Sie auf die Konsistenz mit verwandten Feldern.'
+                END
+            WHEN 'view' THEN
+                CASE lang.language_code
+                    WHEN 'en' THEN 'This field represents ' || meaning || '. Read the displayed value in this context; do not interpret it as a different project attribute.'
+                    WHEN 'fa' THEN 'این فیلد بیانگر ' || meaning || ' است. مقدار نمایش‌داده‌شده را در همین چارچوب تفسیر کنید و آن را با ویژگی دیگری از پروژه اشتباه نگیرید.'
+                    WHEN 'ar' THEN 'يمثّل هذا الحقل ' || meaning || '. اقرأ القيمة المعروضة ضمن هذا السياق، ولا تفسّرها على أنها خاصية أخرى للمشروع.'
+                    WHEN 'de' THEN 'Dieses Feld steht für ' || meaning || '. Interpretieren Sie den angezeigten Wert in diesem Zusammenhang und verwechseln Sie ihn nicht mit einem anderen Projektmerkmal.'
+                END
+            WHEN 'delete' THEN
+                CASE lang.language_code
+                    WHEN 'en' THEN 'This value helps identify or understand the project record because it represents ' || meaning || '. Deleting the project removes the entire project record and its associated data according to system rules; it does not delete only this field. Verify that the correct project is selected and that deletion is authorized.'
+                    WHEN 'fa' THEN 'این مقدار به شناسایی یا درک رکورد پروژه کمک می‌کند، زیرا بیانگر ' || meaning || ' است. حذف پروژه، کل رکورد پروژه و داده‌های وابسته به آن را طبق قواعد سیستم حذف می‌کند؛ نه فقط این فیلد را. پیش از ادامه، از انتخاب پروژه درست و مجاز بودن حذف اطمینان حاصل کنید.'
+                    WHEN 'ar' THEN 'تساعد هذه القيمة في تحديد سجل المشروع أو فهمه لأنها تمثّل ' || meaning || '. يؤدي حذف المشروع إلى حذف سجل المشروع بالكامل والبيانات المرتبطة به وفق قواعد النظام، وليس هذا الحقل وحده. تحقّق من تحديد المشروع الصحيح ومن وجود صلاحية الحذف.'
+                    WHEN 'de' THEN 'Dieser Wert hilft, den Projektdatensatz zu identifizieren oder einzuordnen, da er ' || meaning || ' darstellt. Beim Löschen des Projekts wird gemäß den Systemregeln der gesamte Projektdatensatz einschließlich zugehöriger Daten gelöscht, nicht nur dieses Feld. Prüfen Sie, ob das richtige Projekt ausgewählt ist und die Löschung zulässig ist.'
+                END
+        END AS translated_text
+    FROM field_meaning f
+    CROSS JOIN (VALUES ('update'), ('view'), ('delete')) AS modes(mode_name)
+    CROSS JOIN LATERAL (
+        VALUES ('en', f.en), ('fa', f.fa), ('ar', f.ar), ('de', f.de)
+    ) AS lang(language_code, meaning)
+)
+INSERT INTO pulsar.translation_dictionary
+    (item_code, language_code, translated_text)
+SELECT item_code, language_code, translated_text
+FROM localized
+ON CONFLICT (item_code, language_code)
+DO UPDATE SET translated_text = EXCLUDED.translated_text;
+
+COMMIT;
