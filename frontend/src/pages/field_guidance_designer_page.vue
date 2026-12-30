@@ -12,6 +12,9 @@ import { useTranslation } from '@/composables/useTranslation'
 
 const router = useRouter()
 const { translate } = useTranslation()
+const pages = ref([])
+const pageSearch = ref('')
+const selectedPageKey = ref('')
 const components = ref([])
 const fields = ref([])
 const componentName = ref('')
@@ -33,7 +36,12 @@ const fallback = {
   title: 'Field Guidance Designer',
   subtitle: 'Create localized, metadata-bound guidance for dynamic form fields.',
   back: 'Back to Dashboard',
-  component: 'Component',
+  page: 'Dashboard page',
+  searchPages: 'Search pages by title or key...',
+  choosePage: 'Select a dashboard page',
+  noPages: 'No pages with registered components were found.',
+  component: 'Grid / Form Component',
+  discardConfirm: 'You have unsaved changes. Discard them?',
   mode: 'Field mode',
   language: 'Language',
   field: 'Field',
@@ -71,6 +79,10 @@ const activeLanguages = computed(() => (languages.value || []).filter(x => x.is_
 const isRtl = computed(() => languageMeta.value?.is_rtl === true)
 const contentIsRtl = computed(() => activeLanguages.value.find(x => x.language_code === languageCode.value)?.is_rtl === true)
 const componentMeta = computed(() => components.value.find(x => x.component_name === componentName.value))
+const filteredPages = computed(() => {
+  const query = pageSearch.value.trim().toLocaleLowerCase()
+  return query ? pages.value.filter(x => (x.page_title + ' ' + x.page_key).toLocaleLowerCase().includes(query)) : pages.value
+})
 const modes = computed(() => componentMeta.value?.field_modes || [])
 const selectedField = computed(() => fields.value.find(x => x.field_name === fieldName.value))
 const hasSavedGuidance = computed(() => Boolean(selectedField.value?.guidance?.trim()))
@@ -96,26 +108,68 @@ async function loadLabels() {
 }
 
 async function loadComponents() {
+  if (!selectedPageKey.value) { components.value = []; return }
   loading.value = true
   errorMessage.value = ''
   try {
-    const response = await axios.get('/field-guidance/components')
+    const response = await axios.get(
+      '/field-guidance/catalog/pages/' + encodeURIComponent(selectedPageKey.value) + '/components',
+      { params: { language_code: languageCode.value } }
+    )
     components.value = Array.isArray(response.data) ? response.data : []
-    if (!components.value.length) return
     if (!components.value.some(x => x.component_name === componentName.value)) {
-      componentName.value = components.value[0].component_name
+      componentName.value = components.value[0]?.component_name || ''
     }
     const available = componentMeta.value?.field_modes || []
     if (!available.includes(fieldMode.value)) {
-      fieldMode.value = available.includes('insert') ? 'insert' : (available[0] || '')
+      fieldMode.value = available.includes('list') ? 'list' : (available[0] || '')
     }
   } catch (error) {
+    components.value = []
     errorMessage.value = error?.response?.status === 403
       ? t('denied')
-      : (error?.response?.data?.detail || error?.message || 'Unable to load component metadata.')
+      : (error?.response?.data?.detail || error?.message || 'Unable to load page components.')
   } finally {
     loading.value = false
   }
+}
+
+async function loadPages() {
+  loading.value = true
+  errorMessage.value = ''
+  try {
+    const response = await axios.get('/field-guidance/catalog/pages', {
+      params: { language_code: languageCode.value }
+    })
+    pages.value = Array.isArray(response.data) ? response.data : []
+    if (!pages.value.some(x => x.page_key === selectedPageKey.value)) {
+      selectedPageKey.value = ''
+      components.value = []
+      componentName.value = ''
+      fieldName.value = ''
+      fields.value = []
+      markdown.value = ''
+    }
+  } catch (error) {
+    pages.value = []
+    errorMessage.value = error?.response?.status === 403
+      ? t('denied')
+      : (error?.response?.data?.detail || error?.message || 'Unable to load page catalog.')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function selectPage(page) {
+  if (!page || page.page_key === selectedPageKey.value) return
+  if (dirty.value && !window.confirm(t('discardConfirm'))) return
+  selectedPageKey.value = page.page_key
+  componentName.value = ''
+  fieldMode.value = ''
+  fieldName.value = ''
+  markdown.value = ''
+  fields.value = []
+  await loadComponents()
 }
 
 async function loadFields() {
@@ -132,6 +186,7 @@ async function loadFields() {
   try {
     const response = await axios.get('/field-guidance/fields', {
       params: {
+        page_key: selectedPageKey.value,
         component_name: componentName.value,
         field_mode: fieldMode.value,
         language_code: languageCode.value
@@ -157,6 +212,10 @@ async function loadFields() {
 }
 
 watch([componentName, fieldMode, languageCode], loadFields)
+watch(languageCode, async () => {
+  await loadPages()
+  if (selectedPageKey.value) await loadComponents()
+})
 watch(fieldName, () => { markdown.value = selectedField.value?.guidance || '' })
 watch(language, async code => {
   languageCode.value = code
@@ -218,7 +277,7 @@ function modeTitle(mode) {
 }
 
 onMounted(async () => {
-  await Promise.all([loadLabels(), loadComponents()])
+  await Promise.all([loadLabels(), loadPages()])
 })
 </script>
 
@@ -240,12 +299,20 @@ onMounted(async () => {
       <p v-if="successMessage" class="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">{{ successMessage }}</p>
 
       <section class="rounded-2xl border border-border bg-panel p-4 shadow-sm sm:p-5">
+        <div class="mb-4 grid grid-cols-1 gap-2">
+          <label class="text-sm font-medium">{{ t('page') }}</label>
+          <input v-model="pageSearch" type="search" class="rounded-xl border border-border bg-app px-3 py-2 text-sm" :placeholder="t('searchPages')" />
+          <select :value="selectedPageKey" class="rounded-xl border border-border bg-app px-3 py-2.5 text-sm" @change="selectPage(pages.find(item => item.page_key === $event.target.value))">
+            <option value="">{{ t('choosePage') }}</option>
+            <option v-for="item in filteredPages" :key="item.page_key" :value="item.page_key">{{ item.page_title }} — {{ item.page_key }}</option>
+          </select>
+        </div>
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <label class="flex min-w-0 flex-col gap-2 text-sm font-medium">
             <span>{{ t('component') }}</span>
-            <select v-model="componentName" :disabled="loading || !components.length" class="rounded-xl border border-border bg-app px-3 py-2.5 text-sm outline-none focus:border-primary">
+            <select v-model="componentName" :disabled="loading || !selectedPageKey || !components.length" class="rounded-xl border border-border bg-app px-3 py-2.5 text-sm outline-none focus:border-primary">
               <option value="">{{ t('chooseComponent') }}</option>
-              <option v-for="item in components" :key="item.component_name" :value="item.component_name">{{ item.component_name }} — {{ item.schema_name }}.{{ item.table_name }}</option>
+              <option v-for="item in components" :key="item.component_name" :value="item.component_name">{{ item.component_title || item.component_name }} — {{ item.component_name }}</option>
             </select>
           </label>
           <label class="flex min-w-0 flex-col gap-2 text-sm font-medium">

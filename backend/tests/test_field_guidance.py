@@ -82,3 +82,9 @@ def test_guidance_save_request_rejects_unexpected_fields():
             markdown="Guidance",
             arbitrary_item_code="unregistered.key",
         )
+
+
+def test_guidance_catalog_supports_every_field_mode():
+    from core.field_guidance import SUPPORTED_FIELD_MODES
+
+    assert SUPPORTED_FIELD_MODES == {"list", "view", "insert", "update", "delete"}

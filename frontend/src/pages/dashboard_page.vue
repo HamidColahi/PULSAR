@@ -41,7 +41,8 @@ const specialPages = computed(() =>
 const canManagePermissions = computed(() => administrationPermissions.value.has('SECURITY.PERMISSION.MANAGE') && hasPermissionGrantAuthority.value)
 const canManageRenderer = computed(() => administrationPermissions.value.has('RENDERER.ACCESS.MANAGE'))
 const canManageExternalComponentWorkspace = computed(() => administrationPermissions.value.has('EXTERNAL_COMPONENT.MANAGE') && canManageExternalComponents.value)
-const hasAdministrationWorkspace = computed(() => canManagePermissions.value || canManageRenderer.value || canManageExternalComponentWorkspace.value)
+const canManageFieldGuidance = computed(() => administrationPermissions.value.has('DEVELOPER.FIELD_GUIDANCE.MANAGE'))
+const hasAdministrationWorkspace = computed(() => canManagePermissions.value || canManageRenderer.value || canManageExternalComponentWorkspace.value || canManageFieldGuidance.value)
 const filteredRendererPages = computed(() => {
   const query = rendererPageSearch.value.trim().toLocaleLowerCase()
   if (!query) return rendererAdminPages.value
@@ -128,6 +129,7 @@ const uiKeys = [
   'administration.renderer', 'administration.rendererCapability',
   'administration.externalComponents', 'administration.externalCapability',
   'administration.navigation', 'administration.navigationCapability',
+  'administration.fieldGuidance', 'administration.fieldGuidanceCapability',
   'administration.open', 'administration.searchPages', 'administration.selectPage',
   'administration.manageRendererAccess', 'administration.rendererNoPages',
   'onboarding.workspace.title', 'onboarding.workspace.subtitle',
@@ -384,6 +386,11 @@ loadAdministrationCapabilities()
             <button type="button" class="mt-3 w-full rounded-lg border border-border px-3 py-2 text-xs font-semibold text-label hover:border-primary" @click="router.push('/external-components')">{{ t('administration.open', 'Open') }}</button>
           </article>
 
+          <article v-if="canManageFieldGuidance" class="rounded-xl border border-border bg-panel/60 p-4">
+            <h4 class="text-sm font-semibold text-label">{{ t('administration.fieldGuidance', 'Field Guidance Designer') }}</h4>
+            <p class="mt-2 min-h-10 text-xs text-muted">{{ t('administration.fieldGuidanceCapability', 'Create localized, mode-specific guidance for fields across dashboard pages.') }}</p>
+            <button type="button" class="mt-3 w-full rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white transition hover:opacity-90" @click="router.push('/developer/field-guidance')">{{ t('administration.open', 'Open') }}</button>
+          </article>
           <article v-if="administrationPermissions.has('NAVIGATION.MANAGE')" class="rounded-xl border border-border bg-panel/60 p-4">
             <h4 class="text-sm font-semibold text-label">{{ t('administration.navigation', 'Navigation Management') }}</h4>
             <p class="mt-2 min-h-10 text-xs text-muted">{{ t('administration.navigationCapability', 'Manage navigation groups, nested categories, and page placement.') }}</p>

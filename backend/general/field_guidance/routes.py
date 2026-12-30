@@ -170,6 +170,7 @@ async def list_guidance_fields(
     component_name: str = Query(min_length=1, max_length=255),
     field_mode: str = Query(min_length=1, max_length=20),
     language_code: str = Query(min_length=2, max_length=10),
+    page_key: str | None = Query(default=None, min_length=1, max_length=160),
     current_user: UserProfileResponse = Depends(get_current_user),
     session: AsyncSession = Depends(get_audited_session),
 ):
@@ -189,6 +190,16 @@ async def list_guidance_fields(
     if component_result.scalar_one_or_none() is None:
         raise HTTPException(status_code=404, detail="Registered component was not found.")
 
+    if page_key:
+        page_component = await session.execute(
+            text("""SELECT 1 FROM pulsar.dynamic_components
+                    WHERE page_key = :page_key
+                      AND component_name = :component_name
+                      AND field_mode = :field_mode LIMIT 1"""),
+            {"page_key": page_key, "component_name": component_name, "field_mode": mode},
+        )
+        if page_component.scalar_one_or_none() is None:
+            raise HTTPException(status_code=404, detail="Component mode is not registered on this page.")
     result = await session.execute(
         select(
             ComponentsConfig.field_name,
