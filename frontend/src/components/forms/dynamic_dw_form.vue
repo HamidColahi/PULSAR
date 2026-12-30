@@ -24,7 +24,7 @@ Modified: 2026-11-16 Asia/Baku
         <button
           v-if="canInspectFieldMetadata"
           type="button"
-          class="flex h-10 w-10 min-h-10 items-center justify-center rounded-lg border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          class="flex h-8 w-8 items-center justify-center rounded-lg border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
           :class="isFieldMetadataInspectorEnabled
             ? 'border-primary bg-primary/15 text-primary ring-1 ring-primary/30'
             : 'border-border text-muted hover:bg-hover hover:text-primary'"
@@ -33,7 +33,7 @@ Modified: 2026-11-16 Asia/Baku
           :aria-pressed="isFieldMetadataInspectorEnabled"
           @click="toggleFieldMetadataInspector"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-6 w-6" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true">
             <ellipse cx="12" cy="4.5" rx="10" ry="3" />
             <path d="M2 4.5v15c0 1.66 4.48 3 10 3s10-1.34 10-3v-15M2 12c0 1.66 4.48 3 10 3s10-1.34 10-3" />
           </svg>
