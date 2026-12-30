@@ -23,6 +23,7 @@ import {
 } from 'vue'
 
 import axios from '@/utils/axiosInstance'
+import { language } from '@/stores/uiStore.js'
 
 export function useComponentConfig(
   componentName,
@@ -148,7 +149,8 @@ export function useComponentConfig(
         {
           params: {
             component_name: componentName,
-            field_mode: fieldMode
+            field_mode: fieldMode,
+            language_code: language.value
           }
         }
       )
