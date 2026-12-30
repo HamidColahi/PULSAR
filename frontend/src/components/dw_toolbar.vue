@@ -1,6 +1,6 @@
 <!-- File: Pulsar/frontend/src/components/dw_toolbar.vue -->
 <!-- Description: Metadata-driven CRUD and Renderer toolbar -->
-<!-- Modified: 2026-12-05 (Asia/Baku) -->
+<!-- Modified: 2026-12-30 (Asia/Baku) -->
 <!-- Author: MHKolahi@gmail.com -->
 <!-- In collaboration with GPT4 Chat Assistant: Bahram -->
 
@@ -186,7 +186,6 @@
 <script setup>
 import {
   ref,
-  onMounted,
   watch
 } from 'vue'
 import {
@@ -249,7 +248,9 @@ const emitAction = defineEmits([
   'refresh'
 ])
 
-const translations = ref({
+// Keep canonical dictionary keys separate from rendered translations.
+// Reusing translated values as lookup keys breaks every subsequent language change.
+const translationKeys = Object.freeze({
   insert: 'insert',
   update: 'update',
   view: 'view',
@@ -260,35 +261,40 @@ const translations = ref({
   refresh: 'refresh'
 })
 
-const {
-  translate
-} = useTranslation()
+const translations = ref({ ...translationKeys })
+const { translate } = useTranslation()
+let translationLoadSequence = 0
 
 async function loadTranslations() {
-  const lang =
-    language.value
+  const request = ++translationLoadSequence
+  const requestedLanguage = language.value
 
-  const result = {}
+  const entries = await Promise.all(
+    Object.entries(translationKeys).map(async ([name, itemCode]) => {
+      try {
+        const translated = await translate(itemCode, requestedLanguage)
+        return [name, translated || itemCode]
+      } catch {
+        return [name, itemCode]
+      }
+    })
+  )
 
-  for (const [name, key] of Object.entries(translations.value)) {
-    try {
-      result[name] = await translate(key, lang)
-    } catch {
-      result[name] = key
-    }
+  // Ignore stale responses when language changes during an in-flight lookup.
+  if (
+    request !== translationLoadSequence ||
+    requestedLanguage !== language.value
+  ) {
+    return
   }
 
-  translations.value =
-    result
+  translations.value = Object.fromEntries(entries)
 }
-
-onMounted(
-  loadTranslations
-)
 
 watch(
   language,
-  loadTranslations
+  loadTranslations,
+  { immediate: true }
 )
 
 function handleAction(action) {
