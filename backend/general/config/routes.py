@@ -62,6 +62,7 @@ class ComponentFieldConfig(BaseModel):
     grid_max_width_px: int | None = None
 
     label: str | None = None
+    guidance: str | None = None
 
     # Physical component identity.
     schema_name: str | None = None
@@ -240,6 +241,26 @@ async def read_component_config(
             label_result.all()
         )
 
+    guidance_by_item_code = {}
+
+    if language_code:
+        guidance_keys = [
+            f"{row[0].component_name}.{row[0].field_name}.{field_mode}"
+            for row in rows
+        ]
+        guidance_stmt = (
+            select(
+                TranslationDictionary.item_code,
+                TranslationDictionary.translated_text,
+            )
+            .where(
+                TranslationDictionary.item_code.in_(guidance_keys),
+                TranslationDictionary.language_code == language_code,
+            )
+        )
+        guidance_result = await db.execute(guidance_stmt)
+        guidance_by_item_code = dict(guidance_result.all())
+
     configs = []
 
     for row in rows:
@@ -267,6 +288,8 @@ async def read_component_config(
             f"{config.component_name}."
             f"{config.field_name}"
         )
+        guidance_key = f"{item_code}.{field_mode}"
+        guidance = guidance_by_item_code.get(guidance_key)
 
         label = (
             labels_by_item_code.get(item_code)
@@ -281,6 +304,7 @@ async def read_component_config(
             ComponentFieldConfig(
                 field_name=config.field_name,
                 label=label,
+                guidance=guidance if guidance and guidance.strip() else None,
 
                 # Physical component identity.
                 schema_name=row.schema_name,
