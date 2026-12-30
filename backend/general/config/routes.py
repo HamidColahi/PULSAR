@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_async_session
 from core.audit_context import get_audited_session
 from core.component_base import get_component_base
+from core.field_guidance import build_field_guidance_key
 
 from general.config.models import (
     ComponentsConfig,
@@ -245,7 +246,11 @@ async def read_component_config(
 
     if language_code:
         guidance_keys = [
-            f"{row[0].component_name}.{row[0].field_name}.{field_mode}"
+            build_field_guidance_key(
+                row[0].component_name,
+                row[0].field_name,
+                field_mode,
+            )
             for row in rows
         ]
         guidance_stmt = (
@@ -288,7 +293,7 @@ async def read_component_config(
             f"{config.component_name}."
             f"{config.field_name}"
         )
-        guidance_key = f"{item_code}.{field_mode}"
+        guidance_key = build_field_guidance_key(\n            config.component_name,\n            config.field_name,\n            field_mode,\n        )
         guidance = guidance_by_item_code.get(guidance_key)
 
         label = (
