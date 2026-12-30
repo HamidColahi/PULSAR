@@ -249,6 +249,20 @@ VALUES
     ('field_guidance.designer.deleteMode', 'fa', 'حذف'),
     ('field_guidance.designer.list', 'en', 'List'),
     ('field_guidance.designer.list', 'fa', 'فهرست')
+    ('field_guidance.designer.page', 'en', 'Dashboard page'),
+    ('field_guidance.designer.page', 'fa', 'صفحه داشبورد'),
+    ('field_guidance.designer.searchPages', 'en', 'Search pages by title or key...'),
+    ('field_guidance.designer.searchPages', 'fa', 'جست‌وجوی صفحه بر اساس عنوان یا نام فنی...'),
+    ('field_guidance.designer.choosePage', 'en', 'Select a dashboard page'),
+    ('field_guidance.designer.choosePage', 'fa', 'یک صفحه از داشبورد انتخاب کنید'),
+    ('field_guidance.designer.noPages', 'en', 'No pages with registered components were found.'),
+    ('field_guidance.designer.noPages', 'fa', 'صفحه‌ای دارای کامپوننت ثبت‌شده یافت نشد.'),
+    ('field_guidance.designer.discardConfirm', 'en', 'You have unsaved changes. Discard them?'),
+    ('field_guidance.designer.discardConfirm', 'fa', 'تغییرات ذخیره‌نشده هستند. از آن‌ها صرف‌نظر می‌کنید؟'),
+    ('administration.fieldGuidance', 'en', 'Field Guidance Designer'),
+    ('administration.fieldGuidance', 'fa', 'طراح راهنمای فیلدها'),
+    ('administration.fieldGuidanceCapability', 'en', 'Create localized, mode-specific guidance for fields across dashboard pages.'),
+    ('administration.fieldGuidanceCapability', 'fa', 'راهنمای چندزبانه و متناسب با حالت هر فیلد را در صفحات داشبورد تعریف کنید.'),
 ON CONFLICT (item_code, language_code)
 DO UPDATE SET translated_text = EXCLUDED.translated_text;
 
