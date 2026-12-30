@@ -9,7 +9,7 @@ Modified: 2026-11-16 Asia/Baku
 
 <template>
   <div
-    :dir="isRtl ? 'rtl' : 'ltr'"
+    :dir="effectiveFormIsRtl ? 'rtl' : 'ltr'"
     class="pulsar-surface mx-auto w-full max-w-5xl p-4 sm:p-5"
   >
     <div class="mb-1 flex items-center justify-between gap-3">
@@ -122,7 +122,7 @@ Modified: 2026-11-16 Asia/Baku
     </div>
 
     <form
-      class="grid grid-cols-1 gap-4 md:grid-cols-2"
+      class="grid grid-cols-1 gap-4"
       @submit.prevent
     >
       <template
@@ -468,11 +468,14 @@ function getDatePlaceholder() {
 }
 
 function getFieldDirection(field) {
-  const isRtl = formDirectionOverride.value !== null
-    ? formDirectionOverride.value
-    : fieldMeta.value[field]?.is_rtl === true
+  if (formDirectionOverride.value !== null) {
+    return formDirectionOverride.value ? 'rtl' : 'ltr'
+  }
 
-  return isRtl ? 'rtl' : 'ltr'
+  // Explicit RTL metadata is respected; otherwise fields follow the active UI language.
+  return fieldMeta.value[field]?.is_rtl === true || isRtl.value
+    ? 'rtl'
+    : 'ltr'
 }
 
 // --------------------------------------------------
@@ -1118,64 +1121,48 @@ const {
   getDatabaseFieldName
 } = useFieldMetadataInspector()
 
+let translationLoadSequence = 0
+
 async function loadTranslations() {
-  if (!props.config) {
-    return
-  }
+  if (!props.config) return
 
-  const result = {}
-
-  for (const key of fieldOrder.value) {
-    result[key] = await translate(
-      key,
-      language.value,
-      props.config.field_labels_context || 'DefaultForm'
-    )
-  }
-
+  const request = ++translationLoadSequence
+  const currentLanguage = language.value
+  const fieldContext = props.config.field_labels_context || 'DefaultForm'
   const uiKeys = [
-    'record',
-    'field',
-    'fields',
-    'record_state',
-    'change_record_state',
-    'view',
-    'insert',
-    'update',
-    'delete',
-    'required_field',
-    'invalid_url_format',
-    'max_length',
-    'existing_file',
-    'download_file',
-    'file_too_large',
-    'invalid_file_type',
-    'no_file_selected',
-    'switch_to_ltr',
-    'switch_to_rtl'
+    'record', 'field', 'fields', 'record_state', 'change_record_state',
+    'view', 'insert', 'update', 'delete', 'required_field',
+    'invalid_url_format', 'max_length', 'existing_file', 'download_file',
+    'file_too_large', 'invalid_file_type', 'no_file_selected',
+    'switch_to_ltr', 'switch_to_rtl'
   ]
 
-  for (const key of uiKeys) {
-    result[key] = await translate(
+  const fieldEntries = await Promise.all(
+    fieldOrder.value.map(async key => [
       key,
-      language.value,
-      'DefaultForm'
-    )
+      await translate(key, currentLanguage, fieldContext)
+    ])
+  )
+  const uiEntries = await Promise.all(
+    uiKeys.map(async key => [
+      key,
+      await translate(key, currentLanguage, 'DefaultForm')
+    ])
+  )
+  const [fieldMetadataInspector, fieldGuidance] = await Promise.all([
+    translate('pulsar.developer.fieldMetadataInspector', currentLanguage, 'Default'),
+    translate('field_guidance', currentLanguage, 'DefaultForm')
+  ])
+
+  // Ignore responses from an older language or metadata revision.
+  if (request !== translationLoadSequence || currentLanguage !== language.value) return
+
+  translations.value = {
+    ...Object.fromEntries(fieldEntries),
+    ...Object.fromEntries(uiEntries),
+    fieldMetadataInspector,
+    fieldGuidance
   }
-
-  result.fieldMetadataInspector = await translate(
-    'pulsar.developer.fieldMetadataInspector',
-    language.value,
-    'Default'
-  )
-
-  result.fieldGuidance = await translate(
-    'field_guidance',
-    language.value,
-    'DefaultForm'
-  )
-
-  translations.value = result
 }
 
 // --------------------------------------------------
@@ -1373,7 +1360,8 @@ watch(
 watch(
   [
     fieldOrder,
-    () => props.config?.field_labels_context
+    () => props.config?.field_labels_context,
+    language
   ],
   loadTranslations,
   {
@@ -1382,10 +1370,9 @@ watch(
   }
 )
 
-watch(
-  language,
-  loadTranslations
-)
+watch(language, () => {
+  formDirectionOverride.value = null
+})
 
 watch(
   [
@@ -1468,28 +1455,32 @@ watch(
 }
 
 .input:focus {
-  border-color: #827de0;
-  box-shadow:
-    0 0 0 2px
-    rgba(136,134,174,.4);
+  border-color: var(--color-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-focus) 17%, transparent);
   outline: none;
 }
 
 .form-field-card {
-  background-color: var(--color-panel-alt);
-  transition: background-color .16s ease;
+  background-color: color-mix(in srgb, var(--color-panel-alt) 92%, var(--color-primary) 8%);
+  border-color: color-mix(in srgb, var(--color-border) 82%, var(--color-primary) 18%);
+  transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+
+.form-field-card:focus-within {
+  border-color: color-mix(in srgb, var(--color-primary) 58%, var(--color-border));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 10%, transparent);
 }
 
 .field-card-readonly {
-  background-color: var(--color-panel-alt);
+  background-color: color-mix(in srgb, var(--color-panel-alt) 97%, var(--color-input-text) 3%);
 }
 
 .field-card-editable {
-  background-color: color-mix(
-    in srgb,
-    var(--color-panel-alt) 84%,
-    white 16%
-  );
+  background-color: color-mix(in srgb, var(--color-panel-alt) 94%, var(--color-primary) 6%);
+}
+
+.field-card-editable:hover {
+  background-color: color-mix(in srgb, var(--color-panel-alt) 90%, var(--color-primary) 10%);
 }
 
 .input-editable,
@@ -1521,7 +1512,7 @@ watch(
 .checkbox-control {
   width: 1rem;
   height: 1rem;
-  accent-color: #827de0;
+  accent-color: var(--color-primary);
 }
 
 .checkbox-editable {
@@ -1561,7 +1552,7 @@ watch(
   height: .5rem;
   flex-shrink: 0;
   border-radius: 50%;
-  background-color: #827de0;
+  background-color: var(--color-primary);
 }
 
 .file-indicator.existing {

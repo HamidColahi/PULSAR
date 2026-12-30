@@ -5,8 +5,8 @@ Author: MHKolahi@gmail.com
 In collaboration with GPT4 Chat Assistant: Bahram
 =============================================== -->
 <template>
-  <main class="min-h-screen bg-app px-3 py-5 sm:px-6">
-    <section class="mx-auto w-full max-w-6xl rounded-2xl border border-border bg-panel p-3 shadow-sm sm:p-5">
+  <main :dir="isRtl ? 'rtl' : 'ltr'" class="pulsar-form-page min-h-screen px-3 py-5 sm:px-6">
+    <section class="pulsar-form-frame mx-auto w-full max-w-6xl rounded-2xl border border-border p-3 shadow-sm sm:p-5">
       <div class="mb-3 flex items-center justify-between gap-3 border-b border-border pb-3">
         <div class="min-w-0">
           <h1 class="truncate text-base font-semibold text-label">{{ componentName }}</h1>
@@ -16,7 +16,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
           {{ cancelLabel }}
         </button>
       </div>
-      <div v-if="loading" class="p-6 text-center text-sm text-muted">Loading Form...</div>
+      <div v-if="loading || (!formConfig && configRefreshing)" class="p-6 text-center text-sm text-muted">Loading Form...</div>
       <div v-else-if="error" class="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{{ error }}</div>
       <component v-else-if="formConfig" :is="dynamicForm" :config="activeConfig" :modelValue="record" :mode="formMode" :componentName="componentName"
         @save="saveForm" @delete="deleteForm" @download-file="downloadFile" @cancel="closeForm" />
@@ -25,7 +25,8 @@ In collaboration with GPT4 Chat Assistant: Bahram
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { language, languageMeta } from '@/stores/uiStore.js'
 import { useRoute, useRouter } from 'vue-router'
 import dynamicForm from '@/components/forms/dynamic_dw_form.vue'
 import { useComponentBase } from '@/composables/useComponentBase'
@@ -50,6 +51,10 @@ const loading = ref(true)
 const error = ref(null)
 const formPrimaryKeyFields = ref([])
 const cancelLabel = ref('Close')
+const configRefreshing = ref(false)
+let configLoadSequence = 0
+
+const isRtl = computed(() => languageMeta.value?.is_rtl === true)
 
 const bases = {
   insert: useComponentBase(componentName, 'insert'),
@@ -117,6 +122,7 @@ async function resolveRecordId(target) {
 }
 
 async function initialize() {
+  const configRequest = ++configLoadSequence
   loading.value = true
   error.value = null
   try {
@@ -127,7 +133,9 @@ async function initialize() {
       getKeyFields(componentName)
     ])
     if (!base || !config) throw new Error('Form metadata is unavailable')
-    formConfig.value = config
+    if (configRequest === configLoadSequence) {
+      formConfig.value = config
+    }
     formPrimaryKeyFields.value = Array.isArray(keyMetadata?.fields) ? keyMetadata.fields : []
     if (formMode.value === 'insert') {
       record.value = { ...sourceRecord }
@@ -146,6 +154,29 @@ async function initialize() {
     loading.value = false
   }
 }
+
+watch(language, async () => {
+  const request = ++configLoadSequence
+  configRefreshing.value = true
+
+  try {
+    const config = await configs[formMode.value].fetchConfig()
+    if (request !== configLoadSequence) return
+    if (!config) throw new Error('Form metadata is unavailable')
+
+    formConfig.value = config
+    error.value = null
+  } catch (err) {
+    if (request !== configLoadSequence) return
+    error.value = err?.response?.data?.detail ||
+      err?.message ||
+      'Unable to refresh Form metadata'
+  } finally {
+    if (request === configLoadSequence) {
+      configRefreshing.value = false
+    }
+  }
+})
 
 async function saveForm(payload) {
   loading.value = true
@@ -201,3 +232,26 @@ function closeForm() {
 
 onMounted(initialize)
 </script>
+
+<style scoped>
+.pulsar-form-page {
+  background:
+    radial-gradient(
+      ellipse at top,
+      color-mix(in srgb, var(--color-primary) 7%, var(--color-bg)),
+      var(--color-bg) 64%
+    );
+}
+
+.pulsar-form-frame {
+  background:
+    linear-gradient(
+      145deg,
+      var(--color-panel),
+      color-mix(in srgb, var(--color-primary) 2.5%, var(--color-panel))
+    );
+  box-shadow:
+    0 2px 8px color-mix(in srgb, var(--color-input-text) 5%, transparent),
+    0 18px 48px color-mix(in srgb, var(--color-input-text) 7%, transparent);
+}
+</style>

@@ -87,7 +87,6 @@ In collaboration with GPT4 Chat Assistant: Bahram
 <script setup>
 import {
   ref,
-  onMounted,
   watch
 } from 'vue'
 import {
@@ -115,62 +114,32 @@ defineProps({
   }
 })
 
-const translations = ref({
+const fallbackTranslations = {
   save: 'Save',
   cancel: 'Cancel',
   delete: 'Delete'
-})
-
-const {
-  translate
-} = useTranslation()
-
-const translationKeys = Object.keys(
-  translations.value
-)
+}
+const translations = ref({ ...fallbackTranslations })
+const { translate } = useTranslation()
+const translationKeys = Object.keys(fallbackTranslations)
+let translationLoadSequence = 0
 
 async function loadTranslations() {
-  const currentLanguage =
-    language.value
+  const request = ++translationLoadSequence
+  const currentLanguage = language.value
+  const entries = await Promise.all(
+    translationKeys.map(async key => {
+      const translated = await translate(key, currentLanguage)
+      return [key, translated && translated !== key ? translated : fallbackTranslations[key]]
+    })
+  )
 
-  const result = {
-    ...translations.value
-  }
-
-  for (
-    const key of translationKeys
-  ) {
-    try {
-      const translated =
-        await translate(
-          key,
-          currentLanguage
-        )
-
-      if (
-        translated !== null &&
-        translated !== undefined &&
-        translated !== ''
-      ) {
-        result[key] = translated
-      }
-    } catch {
-      // Keep the existing fallback text.
-    }
-  }
-
-  translations.value =
-    result
+  // A slower request for the previous language must never overwrite current labels.
+  if (request !== translationLoadSequence || currentLanguage !== language.value) return
+  translations.value = Object.fromEntries(entries)
 }
 
-onMounted(
-  loadTranslations
-)
-
-watch(
-  language,
-  loadTranslations
-)
+watch(language, loadTranslations, { immediate: true })
 
 // Important Learning Points:
 // 1. Form toolbar emits commands only.
