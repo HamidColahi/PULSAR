@@ -136,30 +136,50 @@ Modified: 2026-11-16 Asia/Baku
           :class="isFieldReadonly(field) ? 'field-card-readonly' : 'field-card-editable'"
           @dblclick.stop="openExpandedField(field)"
         >
-          <label
-            class="mb-1.5 block text-xs font-semibold text-label"
-            :title="isFieldMetadataInspectorEnabled
-              ? getDatabaseFieldName(field, fieldMeta[field])
-              : undefined"
-          >
-            {{ translations[field] || field }}
+          <div class="mb-1.5 flex items-center gap-2">
+            <label
+              class="text-xs font-semibold text-label"
+              :title="isFieldMetadataInspectorEnabled
+                ? getDatabaseFieldName(field, fieldMeta[field])
+                : undefined"
+            >
+              {{ translations[field] || field }}
 
-            <span
-              v-if="
-                fieldMeta[field]?.required === true &&
-                ['insert', 'update', 'edit'].includes(
-                  String(mode).toLowerCase()
-                )
-              "
-              class="ml-1 inline-block text-red-500"
-              :aria-label="
-                translations.required_field || 'Required field'
-              "
-              :title="
-                translations.required_field || 'Required field'
-              "
-            >*</span>
-          </label>
+              <span
+                v-if="
+                  fieldMeta[field]?.required === true &&
+                  ['insert', 'update', 'edit'].includes(
+                    String(mode).toLowerCase()
+                  )
+                "
+                class="ml-1 inline-block text-red-500"
+                :aria-label="translations.required_field || 'Required field'"
+                :title="translations.required_field || 'Required field'"
+              >*</span>
+            </label>
+
+            <button
+              v-if="hasFieldGuidance(field)"
+              type="button"
+              class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-primary/40 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+              :aria-label="guidanceExpanded(field) ? 'Hide field guidance' : 'Show field guidance'"
+              :aria-expanded="guidanceExpanded(field)"
+              @click.stop="toggleFieldGuidance(field)"
+            >{{ guidanceExpanded(field) ? '−' : '+' }}</button>
+          </div>
+
+          <section
+            v-if="hasFieldGuidance(field) && guidanceExpanded(field)"
+            class="mb-3 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-label"
+            :dir="getFieldDirection(field)"
+            aria-live="polite"
+          >
+            <div class="mb-2 flex items-center gap-2 text-xs font-semibold text-primary">
+              <span aria-hidden="true">ⓘ</span>
+              <span>{{ language.value === 'fa' ? 'راهنمای این فیلد' : 'Field Guidance' }}</span>
+            </div>
+            <div class="field-guidance-content" v-html="renderFieldGuidance(fieldMeta[field]?.guidance)"></div>
+          </section>
 
           <input
             v-if="fieldTypes[field] === 'date'"
@@ -320,6 +340,9 @@ import {
   computed
 } from 'vue'
 
+import { marked } from 'marked'
+import DOMPurify from 'dompurify'
+
 import {
   language,
   languageMeta
@@ -380,6 +403,7 @@ const fileErrors = reactive({})
 const selectedFiles = reactive({})
 const translations = ref({})
 const fileInputVersion = ref(0)
+const expandedGuidanceFields = ref(new Set())
 
 const expandedField = reactive({
   open: false,
@@ -520,6 +544,47 @@ const showStateControl = computed(
 const validationRules = computed(
   () => fieldMeta.value
 )
+
+// --------------------------------------------------
+// Dynamic Field Guidance
+// --------------------------------------------------
+
+function hasFieldGuidance(field) {
+  return typeof fieldMeta.value[field]?.guidance === 'string' &&
+    fieldMeta.value[field].guidance.trim().length > 0
+}
+
+function guidanceExpanded(field) {
+  return expandedGuidanceFields.value.has(field)
+}
+
+function toggleFieldGuidance(field) {
+  const next = new Set(expandedGuidanceFields.value)
+  if (next.has(field)) {
+    next.delete(field)
+  } else {
+    next.add(field)
+  }
+  expandedGuidanceFields.value = next
+}
+
+function renderFieldGuidance(content) {
+  if (typeof content !== 'string' || !content.trim()) {
+    return ''
+  }
+
+  const html = marked.parse(content, {
+    async: false,
+    gfm: true,
+    breaks: true
+  })
+
+  return DOMPurify.sanitize(html, {
+    USE_PROFILES: { html: true },
+    FORBID_TAGS: ['style', 'iframe', 'object', 'embed'],
+    FORBID_ATTR: ['style']
+  })
+}
 
 // --------------------------------------------------
 // Domain Identity Helpers
@@ -1352,6 +1417,36 @@ watch(
 </script>
  
 <style scoped>
+.field-guidance-content :deep(h1),
+.field-guidance-content :deep(h2),
+.field-guidance-content :deep(h3) {
+  margin: 0.75rem 0 0.35rem;
+  font-weight: 700;
+}
+.field-guidance-content :deep(p) { margin: 0.35rem 0; }
+.field-guidance-content :deep(ol),
+.field-guidance-content :deep(ul) {
+  margin: 0.4rem 0;
+  padding-inline-start: 1.5rem;
+  list-style: revert;
+}
+.field-guidance-content :deep(table) {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+}
+.field-guidance-content :deep(th),
+.field-guidance-content :deep(td) {
+  border: 1px solid var(--border);
+  padding: 0.35rem 0.5rem;
+  text-align: start;
+}
+.field-guidance-content :deep(blockquote) {
+  border-inline-start: 3px solid var(--primary);
+  padding-inline-start: 0.75rem;
+  opacity: 0.9;
+}
+
 .input {
   width: 100%;
   padding: 0.6rem 0.8rem;
