@@ -62,6 +62,7 @@ DECLARE
     v_translation_source text;
     v_translation_context text;
     v_translation_owner text;
+    v_translation_page_type text;
 
 BEGIN
     /*
@@ -522,30 +523,38 @@ BEGIN
      */
     IF v_actionable_change_count = 0 THEN
     /*
-     * Register the English title for the page/function represented by page_key.
+     * Register the English title using the explicit dynamic_page type.
      *
-     * page_key intentionally has a dual role: it identifies either a dynamic
-     * page or a panel-executable function. Function definitions take precedence
-     * when the same key exists in t_function_definition.
+     * page_key is intentionally polymorphic:
+     * - page_type = 'F': panel-executable function; title comes from
+     *   t_function_definition.description.
+     * - every other page_type: dynamic page; title comes from the English
+     *   portion of the source table/view comment.
      *
-     * This is authoring-time synchronization only. Existing English entries
-     * and all non-English translations are preserved.
+     * A matching t_function_definition row alone does not make a page a
+     * function. The dynamic_page.page_type is the authoritative discriminator.
+     * Existing English entries and all non-English translations are preserved.
      */
-    IF EXISTS (
-        SELECT 1
-        FROM pulsar.t_function_definition fd
-        WHERE fd.function_name = v_page_name
-    ) THEN
-        SELECT nullif(trim(fd.description), '')
+    SELECT dp.page_type
+    INTO v_translation_page_type
+    FROM pulsar.dynamic_page dp
+    WHERE dp.page_key = v_page_name;
+
+    v_translation_source := NULL;
+    v_translation_context := NULL;
+    v_translation_owner := NULL;
+
+    IF upper(coalesce(v_translation_page_type, '')) = 'F' THEN
+        SELECT nullif(btrim(fd.description), '')
         INTO v_translation_source
         FROM pulsar.t_function_definition fd
         WHERE fd.function_name = v_page_name;
 
         v_translation_context := 'FUNCTION_TITLE';
-        v_translation_owner := NULL;
-    ELSE
+        v_translation_owner := 't_function_definition';
+    ELSIF v_translation_page_type IS NOT NULL THEN
         v_translation_source := nullif(
-            trim(split_part(
+            btrim(split_part(
                 coalesce(
                     obj_description(
                         to_regclass(format('%I.%I', p_schema_name, p_table_name)),
@@ -558,17 +567,12 @@ BEGIN
             )),
             ''
         );
+
         v_translation_context := 'PAGE_TITLE';
         v_translation_owner := left(p_schema_name || '.' || p_table_name, 50);
     END IF;
 
-    IF v_translation_source IS NOT NULL
-       AND EXISTS (
-           SELECT 1
-           FROM pulsar.dynamic_page dp
-           WHERE dp.page_key = v_page_name
-       )
-    THEN
+    IF v_translation_source IS NOT NULL THEN
         INSERT INTO pulsar.translation_dictionary
         (
             item_code,
@@ -914,30 +918,38 @@ END IF;
     ) a;
 
     /*
-     * Register the English title for the page/function represented by page_key.
+     * Register the English title using the explicit dynamic_page type.
      *
-     * page_key intentionally has a dual role: it identifies either a dynamic
-     * page or a panel-executable function. Function definitions take precedence
-     * when the same key exists in t_function_definition.
+     * page_key is intentionally polymorphic:
+     * - page_type = 'F': panel-executable function; title comes from
+     *   t_function_definition.description.
+     * - every other page_type: dynamic page; title comes from the English
+     *   portion of the source table/view comment.
      *
-     * This is authoring-time synchronization only. Existing English entries
-     * and all non-English translations are preserved.
+     * A matching t_function_definition row alone does not make a page a
+     * function. The dynamic_page.page_type is the authoritative discriminator.
+     * Existing English entries and all non-English translations are preserved.
      */
-    IF EXISTS (
-        SELECT 1
-        FROM pulsar.t_function_definition fd
-        WHERE fd.function_name = v_page_name
-    ) THEN
-        SELECT nullif(trim(fd.description), '')
+    SELECT dp.page_type
+    INTO v_translation_page_type
+    FROM pulsar.dynamic_page dp
+    WHERE dp.page_key = v_page_name;
+
+    v_translation_source := NULL;
+    v_translation_context := NULL;
+    v_translation_owner := NULL;
+
+    IF upper(coalesce(v_translation_page_type, '')) = 'F' THEN
+        SELECT nullif(btrim(fd.description), '')
         INTO v_translation_source
         FROM pulsar.t_function_definition fd
         WHERE fd.function_name = v_page_name;
 
         v_translation_context := 'FUNCTION_TITLE';
-        v_translation_owner := NULL;
-    ELSE
+        v_translation_owner := 't_function_definition';
+    ELSIF v_translation_page_type IS NOT NULL THEN
         v_translation_source := nullif(
-            trim(split_part(
+            btrim(split_part(
                 coalesce(
                     obj_description(
                         to_regclass(format('%I.%I', p_schema_name, p_table_name)),
@@ -950,17 +962,12 @@ END IF;
             )),
             ''
         );
+
         v_translation_context := 'PAGE_TITLE';
         v_translation_owner := left(p_schema_name || '.' || p_table_name, 50);
     END IF;
 
-    IF v_translation_source IS NOT NULL
-       AND EXISTS (
-           SELECT 1
-           FROM pulsar.dynamic_page dp
-           WHERE dp.page_key = v_page_name
-       )
-    THEN
+    IF v_translation_source IS NOT NULL THEN
         INSERT INTO pulsar.translation_dictionary
         (
             item_code,
