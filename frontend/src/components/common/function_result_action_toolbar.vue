@@ -34,8 +34,8 @@ const { translate, currentLanguage } = useTranslation()
 const labels = ref({ copy: 'Copy result', print: 'Print result', rawJson: 'Raw JSON' })
 watch(currentLanguage, async language => {
   const keys = {
-    copy: 'pulsar.function_result.copy_result',
-    print: 'pulsar.function_result.print_result',
+    copy: 'pulsar.function_result.copy_report',
+    print: 'pulsar.function_result.print_report',
     rawJson: 'pulsar.function_result.raw_json'
   }
   const entries = await Promise.all(Object.entries(keys).map(async ([name, key]) => [name, await translate(key, language)]))
