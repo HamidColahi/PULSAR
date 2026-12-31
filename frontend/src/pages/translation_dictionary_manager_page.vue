@@ -201,7 +201,16 @@ const defaults = {
   alreadyRegistered: 'Already registered', conflictingLabels: 'Conflicts', conflictDetails: 'Conflicting English source text needs review.',
   syncPolicy: 'Only missing English LABEL entries are inserted. Existing translations are never overwritten.',
   syncComplete: 'Dictionary synchronization finished.',
-  paliMaintenance: 'Pali: complete and review all active language translations',\n  paliPreparing: 'Pali is preparing multilingual translation maintenance...',\n  paliReport: 'Pali translation maintenance report',\n  paliSourceItems: 'English source items',\n  paliInserted: 'New translations',\n  paliUpdated: 'AI-managed corrections',\n  paliSuggestions: 'Review suggestions',\n  paliSafety: 'Existing human-managed translations are never overwritten. Pali-generated corrections for these entries are stored as review suggestions. Runtime lookup never calls AI.',\n  paliBatchErrors: 'translation batches need attention',\n  closeReport: 'Close report'
+  paliMaintenance: 'Pali: complete and review all active language translations',
+  paliPreparing: 'Pali is preparing multilingual translation maintenance...',
+  paliReport: 'Pali translation maintenance report',
+  paliSourceItems: 'English source items',
+  paliInserted: 'New translations',
+  paliUpdated: 'AI-managed corrections',
+  paliSuggestions: 'Review suggestions',
+  paliSafety: 'Existing human-managed translations are never overwritten. Pali-generated corrections for these entries are stored as review suggestions. Runtime lookup never calls AI.',
+  paliBatchErrors: 'translation batches need attention',
+  closeReport: 'Close report'
 }
 const labels = reactive({ ...defaults })
 async function loadLabels() {
