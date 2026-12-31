@@ -524,11 +524,24 @@ function inferDisplayType(value) {
 }
 
 const data = computed(() => {
-  if (props.display && 'data' in props.display) {
-    return props.display.data
+  const source = props.display && 'data' in props.display
+    ? props.display.data
+    : props.result
+
+  // PostgreSQL/Panel Function adapters may return JSON payloads as serialized text.
+  // Parse only valid JSON arrays/objects; preserve ordinary text results unchanged.
+  if (typeof source === 'string') {
+    const candidate = source.trim()
+    if (candidate.startsWith('[') || candidate.startsWith('{')) {
+      try {
+        return JSON.parse(candidate)
+      } catch {
+        return source
+      }
+    }
   }
 
-  return props.result
+  return source
 })
 
 const isComponentBuildReport = computed(() => {
@@ -537,8 +550,8 @@ const isComponentBuildReport = computed(() => {
   const first = value[0]
   const section = Array.isArray(first) ? first[1] : first?.section
   const itemType = Array.isArray(first) ? first[2] : first?.item_type
-  return String(section || '').toUpperCase() === 'SUMMARY' &&
-    String(itemType || '').toUpperCase() === 'COMPONENT'
+  return String(section || '').trim().toUpperCase() === 'SUMMARY' &&
+    String(itemType || '').trim().toUpperCase() === 'COMPONENT'
 })
 
 const displayType = computed(() => {
