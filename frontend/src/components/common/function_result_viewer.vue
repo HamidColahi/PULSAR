@@ -124,8 +124,13 @@ Last Modified: 2026-12-11 (Asia/Baku)
       </div>
 
       <template v-else>
+        <ComponentBuildReport
+          v-if="isComponentBuildReport"
+          :data="data"
+        />
+
         <div
-          v-if="displayType === 'table'"
+          v-else-if="displayType === 'table'"
           class="report-section"
         >
           <div class="table-wrapper">
@@ -382,6 +387,7 @@ import { useTranslation } from '@/composables/useTranslation'
 import { languageMeta } from '@/stores/uiStore'
 import PaliAnalystPanel from '@/components/tools/pali_analyst_panel.vue'
 import StructuredReportRenderer from '@/components/common/structured_report_renderer.vue'
+import ComponentBuildReport from '@/components/common/component_build_report.vue'
 
 const { translate, currentLanguage } = useTranslation()
 
@@ -523,6 +529,16 @@ const data = computed(() => {
   }
 
   return props.result
+})
+
+const isComponentBuildReport = computed(() => {
+  const value = data.value
+  if (!Array.isArray(value) || !value.length) return false
+  const first = value[0]
+  const section = Array.isArray(first) ? first[1] : first?.section
+  const itemType = Array.isArray(first) ? first[2] : first?.item_type
+  return String(section || '').toUpperCase() === 'SUMMARY' &&
+    String(itemType || '').toUpperCase() === 'COMPONENT'
 })
 
 const displayType = computed(() => {
