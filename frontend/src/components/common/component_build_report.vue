@@ -152,7 +152,7 @@ function serializeRows(sourceRows) {
     row.report_no, row.section, row.item_type, row.object_type, row.object_key,
     row.action, row.status, row.severity, row.risk_level, row.risk_score,
     row.approval_required, row.details
-  ].map(value => String(value ?? '').replace(/[\\t\\r\\n]+/g, ' ')).join('\\t')).join('\\n')
+  ].map(value => String(value ?? '').replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n')
 }
 
 function serializeReport() {
