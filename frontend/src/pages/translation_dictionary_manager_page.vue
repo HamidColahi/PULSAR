@@ -30,8 +30,11 @@
 
     <section v-if="syncReport" class="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-4" aria-live="polite">
       <div class="flex items-center justify-between gap-3">
-        <h2 class="text-sm font-semibold text-label">{{ labels.syncReport }}</h2>
-        <span class="text-[10px] text-muted">{{ syncReport.scanned_files }} {{ labels.sourceFilesScanned }}</span>
+        <div class="flex min-w-0 items-center gap-3">
+          <h2 class="text-sm font-semibold text-label">{{ labels.syncReport }}</h2>
+          <span class="text-[10px] text-muted">{{ syncReport.scanned_files }} {{ labels.sourceFilesScanned }}</span>
+        </div>
+        <button type="button" class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted hover:bg-panel hover:text-label focus:outline-none focus:ring-2 focus:ring-primary" title="Close scan report" aria-label="Close scan report" @click="syncReport = null">×</button>
       </div>
       <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-label">{{ syncReport.discovered_labels }}</div><div class="text-[10px] text-muted">{{ labels.discoveredLabels }}</div></div>
