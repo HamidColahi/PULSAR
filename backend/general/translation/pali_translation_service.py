@@ -317,6 +317,17 @@ class PaliTranslationService:
                             else:
                                 summary["unchanged"] += 1
                         elif proposed != current:
+                            if control and control["management_mode"] == "AI_MANAGED":
+                                await self.session.execute(text("""
+                                    UPDATE pulsar.t_translation_ai_control
+                                    SET management_mode = 'HUMAN_MANAGED',
+                                        updated_at = CURRENT_TIMESTAMP
+                                    WHERE item_code = :item_code
+                                      AND language_code = :language_code
+                                """), {
+                                    "item_code": item_code,
+                                    "language_code": language_code,
+                                })
                             await self.session.execute(text("""
                                 INSERT INTO pulsar.t_translation_ai_suggestion
                                     (item_code, language_code, source_text,
