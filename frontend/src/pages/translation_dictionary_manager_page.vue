@@ -12,11 +12,42 @@
         <h1 class="mt-1 text-xl font-bold text-label">{{ labels.title }}</h1>
         <p class="mt-1 text-xs text-muted">{{ labels.subtitle }}</p>
       </div>
-      <div class="flex items-center gap-2"><button type="button" class="rounded-lg border border-border px-3 py-2 text-xs text-label hover:border-primary" @click="router.push('/dashboard')">← {{ labels.dashboard }}</button><button type="button" class="rounded-lg border border-border px-3 py-2 text-xs text-label hover:border-primary" :disabled="loading" @click="loadEntries">{{ labels.refresh }}</button></div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="inline-flex items-center gap-2 rounded-lg border border-primary/40 px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/5 disabled:opacity-50" :disabled="syncingLabels" :title="labels.syncIndependentLabels" :aria-label="labels.syncIndependentLabels" @click="syncIndependentLabels">
+          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 7V4h3M20 17v3h-3M5.6 14.5A7 7 0 0 0 18.4 17M18.4 9.5A7 7 0 0 0 5.6 7"/>
+            <path d="M8 10h8M8 13h5"/>
+          </svg>
+          <span>{{ syncingLabels ? labels.scanningLabels : labels.syncIndependentLabels }}</span>
+        </button>
+        <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs text-label hover:border-primary" @click="router.push('/dashboard')">← {{ labels.dashboard }}</button>
+        <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs text-label hover:border-primary" :disabled="loading" @click="loadEntries">{{ labels.refresh }}</button>
+      </div>
     </header>
 
     <div v-if="error" class="rounded-xl border border-rose-500/30 bg-rose-500/5 px-3 py-2 text-xs text-rose-600" role="alert">{{ error }}</div>
     <div v-if="notice" class="rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-700" role="status">{{ notice }}</div>
+
+    <section v-if="syncReport" class="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-4" aria-live="polite">
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="text-sm font-semibold text-label">{{ labels.syncReport }}</h2>
+        <span class="text-[10px] text-muted">{{ syncReport.scanned_files }} {{ labels.sourceFilesScanned }}</span>
+      </div>
+      <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-label">{{ syncReport.discovered_labels }}</div><div class="text-[10px] text-muted">{{ labels.discoveredLabels }}</div></div>
+        <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-emerald-600">{{ syncReport.inserted }}</div><div class="text-[10px] text-muted">{{ labels.insertedLabels }}</div></div>
+        <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-label">{{ syncReport.already_registered }}</div><div class="text-[10px] text-muted">{{ labels.alreadyRegistered }}</div></div>
+        <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-amber-600">{{ syncReport.conflicts.length }}</div><div class="text-[10px] text-muted">{{ labels.conflictingLabels }}</div></div>
+      </div>
+      <div v-if="syncReport.conflicts.length" class="space-y-2">
+        <p class="text-xs font-semibold text-amber-700">{{ labels.conflictDetails }}</p>
+        <div v-for="conflict in syncReport.conflicts" :key="conflict.item_code" class="rounded-lg border border-amber-500/20 bg-panel p-3 text-xs">
+          <div class="font-semibold text-label">{{ conflict.item_code }}</div>
+          <div v-for="value in conflict.english_values" :key="value" class="mt-1 text-muted">{{ value }}</div>
+        </div>
+      </div>
+      <p class="text-[10px] text-muted">{{ labels.syncPolicy }}</p>
+    </section>
 
     <section class="grid gap-3 rounded-2xl border border-border bg-panel p-4 md:grid-cols-[minmax(0,1fr)_180px_180px_auto]">
       <input v-model="search" type="search" class="rounded-lg border border-border bg-panel px-3 py-2 text-sm text-label" :placeholder="labels.search" @keydown.enter="loadEntries" />
@@ -86,6 +117,8 @@ const languageFilter = ref('')
 const contextFilter = ref('')
 const loading = ref(false)
 const saving = ref(false)
+const syncingLabels = ref(false)
+const syncReport = ref(null)
 const error = ref('')
 const notice = ref('')
 const editingId = ref(null)
@@ -98,7 +131,12 @@ const defaults = {
   key: 'Content key', language: 'Language', context: 'Content type', actions: 'Actions', edit: 'Edit', delete: 'Delete',
   editEntry: 'Edit entry', newEntry: 'New entry', selectLanguage: 'Select language', owner: 'Owner table', form: 'Form / component',
   content: 'Localized content', save: 'Save entry', saving: 'Saving...', note: 'Runtime lookup remains a direct item_code + language_code lookup. AI translation is an authoring-time operation and never runs during page rendering.',
-  saved: 'Dictionary entry saved.', deleted: 'Dictionary entry deleted.', confirmDelete: 'Delete this language-specific entry?'
+  saved: 'Dictionary entry saved.', deleted: 'Dictionary entry deleted.', confirmDelete: 'Delete this language-specific entry?',
+  syncIndependentLabels: 'Scan source labels', scanningLabels: 'Scanning source...', syncReport: 'Independent label synchronization',
+  sourceFilesScanned: 'source files scanned', discoveredLabels: 'Discovered labels', insertedLabels: 'New English entries',
+  alreadyRegistered: 'Already registered', conflictingLabels: 'Conflicts', conflictDetails: 'Conflicting English source text needs review.',
+  syncPolicy: 'Only missing English LABEL entries are inserted. Existing translations are never overwritten.',
+  syncComplete: 'Independent source labels synchronized.'
 }
 const labels = reactive({ ...defaults })
 async function loadLabels() {
@@ -145,6 +183,22 @@ async function loadEntries() {
     loading.value = false
   }
 }
+async function syncIndependentLabels() {
+  syncingLabels.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    const result = await axios.post('/utils/dictionary/sync-independent-labels')
+    syncReport.value = result.data
+    notice.value = labels.syncComplete || 'Independent source labels synchronized.'
+    await loadEntries()
+  } catch (err) {
+    error.value = errorMessage(err, 'Source labels could not be synchronized.')
+  } finally {
+    syncingLabels.value = false
+  }
+}
+
 function editEntry(entry) {
   editingId.value = entry.id
   Object.assign(form, { item_code: entry.item_code, language_code: entry.language_code, translated_text: entry.translated_text, context_type: entry.context_type || '', owner_column_table: entry.owner_column_table || '', form_name: entry.form_name || '' })

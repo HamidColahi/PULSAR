@@ -27,6 +27,7 @@ from general.translation.models import (
     TranslationDictionary
 )
 from core.error_logging import log_runtime_error
+from general.translation.source_label_sync import scan_and_register_independent_labels
 
 router = APIRouter(
     prefix="/utils",
@@ -307,3 +308,17 @@ async def delete_dictionary_entry(
     if result.rowcount == 0:
         raise HTTPException(status_code=404, detail="Dictionary entry was not found.")
     return {"deleted": True, "id": entry_id}
+
+
+@router.post("/dictionary/sync-independent-labels")
+async def sync_independent_dictionary_labels(
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Discover static independent UI labels and register missing English dictionary rows."""
+    await _authorize_dictionary_manager(current_user, session)
+
+    report = await scan_and_register_independent_labels(session)
+    await session.commit()
+    return report
+
