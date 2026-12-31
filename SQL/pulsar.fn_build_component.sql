@@ -517,6 +517,11 @@ BEGIN
     END IF;
 
     /*
+     * No actionable metadata changes. Translation differences remain
+     * report-only and do not require APPLY approval.
+     */
+    IF v_actionable_change_count = 0 THEN
+    /*
      * Register the English title for the page/function represented by page_key.
      *
      * page_key intentionally has a dual role: it identifies either a dynamic
@@ -580,11 +585,6 @@ BEGIN
         DO NOTHING;
     END IF;
 
-    /*
-     * No actionable metadata changes. Translation differences remain
-     * report-only and do not require APPLY approval.
-     */
-    IF v_actionable_change_count = 0 THEN
 
         SELECT coalesce(
             jsonb_agg(to_jsonb(p) ORDER BY p.check_no),
@@ -906,6 +906,70 @@ END IF;
     FROM pulsar.fn_ccu_apply_changes(
         v_apply_changes
     ) a;
+
+    /*
+     * Register the English title for the page/function represented by page_key.
+     *
+     * page_key intentionally has a dual role: it identifies either a dynamic
+     * page or a panel-executable function. Function definitions take precedence
+     * when the same key exists in t_function_definition.
+     *
+     * This is authoring-time synchronization only. Existing English entries
+     * and all non-English translations are preserved.
+     */
+    IF EXISTS (
+        SELECT 1
+        FROM pulsar.t_function_definition fd
+        WHERE fd.function_name = v_page_name
+    ) THEN
+        SELECT nullif(trim(fd.description), '')
+        INTO v_translation_source
+        FROM pulsar.t_function_definition fd
+        WHERE fd.function_name = v_page_name;
+
+        v_translation_context := 'FUNCTION_TITLE';
+        v_translation_owner := NULL;
+    ELSE
+        v_translation_source := nullif(
+            trim(split_part(
+                coalesce(
+                    obj_description(
+                        to_regclass(format('%I.%I', p_schema_name, p_table_name)),
+                        'pg_class'
+                    ),
+                    ''
+                ),
+                ' / ',
+                1
+            )),
+            ''
+        );
+        v_translation_context := 'PAGE_TITLE';
+        v_translation_owner := left(p_schema_name || '.' || p_table_name, 50);
+    END IF;
+
+    IF v_translation_source IS NOT NULL THEN
+        INSERT INTO pulsar.translation_dictionary
+        (
+            item_code,
+            language_code,
+            translated_text,
+            context_type,
+            owner_column_table,
+            form_name
+        )
+        VALUES
+        (
+            v_page_name,
+            'en',
+            v_translation_source,
+            v_translation_context,
+            v_translation_owner,
+            left(v_page_name, 100)
+        )
+        ON CONFLICT (item_code, language_code)
+        DO NOTHING;
+    END IF;
 
     /*
      * Mandatory post-build validation.
