@@ -20,46 +20,15 @@ Change Verification: BAH-RAM-FRV-20261231-02
       </div>
 
       <div class="direction-controls">
-        <button
-          v-if="displayType === 'structured_report'"
-          type="button"
-          class="direction-button report-action-button"
-          :title="translated('pulsar.function_result.copy_report')"
-          :aria-label="translated('pulsar.function_result.copy_report')"
-          @click="copyStructuredReport"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="8" y="8" width="12" height="13" rx="2" />
-            <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" />
-          </svg>
-        </button>
-
-        <button
-          v-if="displayType === 'structured_report'"
-          type="button"
-          class="direction-button report-action-button"
-          :title="translated('pulsar.function_result.raw_json')"
-          :aria-pressed="showStructuredRaw"
-          @click="showStructuredRaw = !showStructuredRaw"
-        >
-          JSON
-        </button>
-
-        <button
-          v-if="displayType === 'structured_report'"
-          type="button"
-          class="direction-button report-action-button"
-          :title="translated('pulsar.function_result.print_report')"
-          :aria-label="translated('pulsar.function_result.print_report')"
-          @click="printStructuredReport"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M6 9V3h12v6" />
-            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-            <path d="M6 14h12v7H6z" />
-            <path d="M18 12h.01" />
-          </svg>
-        </button>
+        <ResultActionToolbar
+          v-if="!isComponentBuildReport && !loading && !error && !isEmpty"
+          :data="data"
+          :title="resolvedTitle"
+          :display-type="displayType"
+          :copy-text="displayType === 'structured_report' ? structuredReportCopyText : ''"
+          :presentation="resultPresentationDefinition"
+          v-model="showRawOutput"
+        />
 
         <button
           type="button"
@@ -125,8 +94,10 @@ Change Verification: BAH-RAM-FRV-20261231-02
       </div>
 
       <template v-else>
+        <pre v-if="showRawOutput" class="result-json raw-result-json">{{ prettyJson(data) }}</pre>
+
         <ComponentBuildReport
-          v-if="isComponentBuildReport"
+          v-else-if="isComponentBuildReport"
           :data="componentBuildReportData"
         />
 
@@ -155,9 +126,10 @@ Change Verification: BAH-RAM-FRV-20261231-02
                   <td
                     v-for="column in tableColumns"
                     :key="column.field"
-                    :class="{
-                      'cell-object': isComplexValue(row[column.field])
-                    }"
+                    :class="[
+                      isComplexValue(row[column.field]) ? 'cell-object' : '',
+                      semanticCellTone(row[column.field], column.field)
+                    ]"
                   >
                     <pre
                       v-if="isComplexValue(row[column.field])"
@@ -331,7 +303,7 @@ Change Verification: BAH-RAM-FRV-20261231-02
             :selection-loading="props.selectionLoading"
             @select-options="emit('select-options', $event)"
           />
-          <pre v-if="showStructuredRaw" class="result-json structured-raw-json">{{ prettyJson(data) }}</pre>
+
         </template>
 
         <div
@@ -389,6 +361,7 @@ import { languageMeta } from '@/stores/uiStore'
 import PaliAnalystPanel from '@/components/tools/pali_analyst_panel.vue'
 import StructuredReportRenderer from '@/components/common/structured_report_renderer.vue'
 import ComponentBuildReport from '@/components/common/component_build_report.vue'
+import ResultActionToolbar from '@/components/common/function_result_action_toolbar.vue'
 
 const { translate, currentLanguage } = useTranslation()
 
@@ -426,7 +399,7 @@ const props = defineProps({
 })
 
 const paliAnalystEnabled = ref(false)
-const showStructuredRaw = ref(false)
+const showRawOutput = ref(false)
 
 const hasPaliAnalyst = computed(() => {
   const managerId = Number(props.display?.metadata?.avatar_manager_id)
@@ -647,12 +620,14 @@ function objectEntries(value) {
 
 const reportEntries = computed(() => objectEntries(data.value))
 
-const structuredReportDefinition = computed(() => (
+const resultPresentationDefinition = computed(() => (
   props.display?.presentation_definition ||
   props.display?.metadata?.presentation_definition ||
   props.display?.display_options?.presentation_definition ||
   {}
 ))
+
+const structuredReportDefinition = computed(() => resultPresentationDefinition.value)
 
 const tableRows = computed(() => {
   if (Array.isArray(data.value)) {
@@ -706,8 +681,6 @@ const translationKeys = computed(() => [
   'pulsar.function_result.direction_auto',
   'pulsar.function_result.direction_ltr',
   'pulsar.function_result.direction_rtl',
-  'pulsar.function_result.copy_report',
-  'pulsar.function_result.print_report',
   'pulsar.function_result.raw_json',
   'pulsar.pali_analyst.button',
   'pulsar.common.yes',
@@ -950,6 +923,28 @@ const resolvedError = computed(() => {
   return translations.value[errorCode] || errorCode
 })
 
+function semanticCellTone(value, field) {
+  const definition = resultPresentationDefinition.value?.semantic_fields?.[field]
+  const token = String(value ?? '').trim().toUpperCase()
+  const configuredTone = definition && typeof definition === 'object'
+    ? definition[token] || definition.default
+    : null
+  if (configuredTone) return `semantic-${String(configuredTone).toLowerCase()}`
+
+  const fieldName = String(field || '').toLowerCase()
+  if (/risk|severity/.test(fieldName)) {
+    if (['LOW', 'INFO', 'INFORMATIONAL'].includes(token)) return 'semantic-success'
+    if (['MEDIUM', 'MODERATE', 'WARNING'].includes(token)) return 'semantic-warning'
+    if (['HIGH', 'CRITICAL', 'SEVERE'].includes(token)) return 'semantic-danger'
+  }
+  if (/status|state|result/.test(fieldName)) {
+    if (['SUCCESS', 'PASS', 'PASSED', 'ACTIVE', 'APPLIED', 'COMPLETED', 'UNCHANGED'].includes(token)) return 'semantic-success'
+    if (['WARNING', 'WARN', 'PENDING', 'PROPOSED', 'PARTIAL', 'APPROVAL_REQUIRED'].includes(token)) return 'semantic-warning'
+    if (['ERROR', 'FAIL', 'FAILED', 'BLOCKED', 'REJECTED'].includes(token)) return 'semantic-danger'
+  }
+  return ''
+}
+
 function resolveColumnTitle(column) {
   const translationKey =
     `pulsar.function_result.columns.${column.field}`
@@ -1049,68 +1044,7 @@ function buildStructuredReportText() {
   return lines.join('\n').trim()
 }
 
-async function copyStructuredReport() {
-  const report = buildStructuredReportText()
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(report)
-    } else {
-      const textArea = document.createElement('textarea')
-      textArea.value = report
-      textArea.setAttribute('readonly', '')
-      textArea.style.position = 'fixed'
-      textArea.style.opacity = '0'
-      document.body.appendChild(textArea)
-      textArea.select()
-      const copied = document.execCommand('copy')
-      textArea.remove()
-      if (!copied) throw new Error('Clipboard copy command was rejected.')
-    }
-  } catch (exception) {
-    console.error('Structured report could not be copied.', exception)
-  }
-}
-
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, character => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  })[character])
-}
-
-function printStructuredReport() {
-  const report = buildStructuredReportText()
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/\*\*(.*?)\*\*/g, '$1')
-  const printWindow = window.open('', '_blank')
-
-  if (!printWindow) {
-    window.print()
-    return
-  }
-
-  printWindow.document.open()
-  printWindow.document.write(`<!doctype html>
-<html>
-<head>
-<meta charset="utf-8">
-<title>${escapeHtml(resolvedTitle.value || 'Function Report')}</title>
-<style>
-body{font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#111827;margin:28px}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
-h1{font-size:22px;margin:0 0 18px}
-@page{margin:18mm}
-</style>
-</head>
-<body><pre>${escapeHtml(report)}</pre></body>
-</html>`)
-  printWindow.document.close()
-  printWindow.focus()
-  printWindow.print()
-}
+const structuredReportCopyText = computed(() => buildStructuredReportText())
 
 const TreeNode = defineComponent({
   name: 'FunctionResultTreeNode',
@@ -1357,18 +1291,12 @@ const TreeNode = defineComponent({
   color: #ffffff;
 }
 
-.structured-raw-json {
+.raw-result-json {
   margin-top: 1rem;
   border: 1px solid var(--border-color, #dbe1ea);
   border-radius: 0.75rem;
   padding: 1rem;
   background: var(--surface-secondary, #f9fafb);
-}
-
-.report-action-button svg {
-  width: 1rem;
-  height: 1rem;
-  flex: 0 0 auto;
 }
 
 .direction-button:focus-visible {
@@ -1470,6 +1398,10 @@ const TreeNode = defineComponent({
 .result-table tbody tr:last-child td {
   border-bottom: none;
 }
+
+.semantic-success{color:#166534;background:#f0fdf4;font-weight:700}
+.semantic-warning{color:#92400e;background:#fffbeb;font-weight:700}
+.semantic-danger{color:#991b1b;background:#fef2f2;font-weight:700}
 
 .cell-object {
   min-width: 12rem;
