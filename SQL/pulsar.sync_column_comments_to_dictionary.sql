@@ -19,7 +19,6 @@ DECLARE
     v_table_oid OID;
     v_table_comment TEXT;
 
-    v_component_names_text TEXT;
     v_component_names TEXT[];
 
     v_segment TEXT;
@@ -34,9 +33,9 @@ DECLARE
     v_rows INTEGER;
 
     v_inserted INTEGER := 0;
-    v_updated INTEGER := 0;
     v_unchanged INTEGER := 0;
     v_skipped INTEGER := 0;
+    v_conflicts INTEGER := 0;
     v_total INTEGER := 0;
 
     v_summary TEXT;
@@ -89,19 +88,13 @@ BEGIN
     -- 4. Get generated component names
     ----------------------------------------------------------------
 
-    SELECT pulsar.fn_ccu_get_component_names(p_table_name)
-    INTO v_component_names_text;
-
-    IF v_component_names_text IS NOT NULL THEN
-
-        SELECT array_agg(DISTINCT btrim(x, E' \t\n\r()'))
-		INTO v_component_names
-		FROM unnest(
-		    string_to_array(v_component_names_text, ',')
-		) AS t(x)
-		WHERE btrim(x, E' \t\n\r()') <> '';
-
-    END IF;
+    SELECT ARRAY[
+        component.grid_component_name,
+        component.form_component_name,
+        component.page_key
+    ]
+    INTO v_component_names
+    FROM pulsar.fn_ccu_get_component_names(p_table_name) AS component;
 
     ----------------------------------------------------------------
     -- 5. Process column comments and generated components
@@ -186,6 +179,14 @@ BEGIN
                 v_comment,
                 '/'
             ) AS t(segment)
+            ORDER BY
+                CASE
+                    WHEN btrim(segment) ~ '[A-Za-z]'
+                     AND btrim(segment) !~
+                         U&'[\0621-\063A\0641-\064A\066E-\06D3\06FA-\06FC]'
+                    THEN 0
+                    ELSE 1
+                END
 
         LOOP
 
@@ -263,7 +264,29 @@ BEGIN
             reason := NULL;
 
             --------------------------------------------------------
-            -- 11. Try INSERT first
+            -- 11. Enforce English source before registering translations
+            --------------------------------------------------------
+
+            IF v_language_code = 'fa'
+               AND NOT EXISTS (
+                   SELECT 1
+                   FROM pulsar.translation_dictionary td
+                   WHERE td.item_code = v_item_code
+                     AND td.language_code = 'en'
+               ) THEN
+
+                operation := 'SKIPPED';
+                reason := 'ENGLISH_SOURCE_MISSING';
+
+                v_skipped := v_skipped + 1;
+                RETURN NEXT;
+
+                CONTINUE;
+
+            END IF;
+
+            --------------------------------------------------------
+            -- 12. Try INSERT first
             --------------------------------------------------------
 
             INSERT INTO pulsar.translation_dictionary
@@ -291,26 +314,26 @@ BEGIN
             ELSE
 
                 ----------------------------------------------------
-                -- 12. Update only when text has changed
+                -- 13. Preserve existing dictionary entries.
+                --     Report differing source values for review.
                 ----------------------------------------------------
 
-                UPDATE pulsar.translation_dictionary td
-                SET translated_text = v_segment
+                SELECT td.translated_text
+                INTO translated_text
+                FROM pulsar.translation_dictionary td
                 WHERE td.item_code = v_item_code
-                  AND td.language_code = v_language_code
-                  AND td.translated_text
-                      IS DISTINCT FROM v_segment;
+                  AND td.language_code = v_language_code;
 
-                GET DIAGNOSTICS v_rows = ROW_COUNT;
+                IF translated_text IS DISTINCT FROM v_segment THEN
 
-                IF v_rows > 0 THEN
-
-                    operation := 'UPDATE';
-                    v_updated := v_updated + 1;
+                    operation := 'CONFLICT';
+                    reason := 'EXISTING_DICTIONARY_VALUE_PRESERVED';
+                    v_conflicts := v_conflicts + 1;
 
                 ELSE
 
                     operation := 'UNCHANGED';
+                    reason := NULL;
                     v_unchanged := v_unchanged + 1;
 
                 END IF;
@@ -334,12 +357,12 @@ BEGIN
     ----------------------------------------------------------------
 
     v_summary := format(
-        'Schema=%s | Table=%s | Total=%s | Inserted=%s | Updated=%s | Unchanged=%s | Skipped=%s',
+        'Schema=%s | Table=%s | Total=%s | Inserted=%s | Conflicts=%s | Unchanged=%s | Skipped=%s',
         p_schema_name,
         p_table_name,
         v_total,
         v_inserted,
-        v_updated,
+        v_conflicts,
         v_unchanged,
         v_skipped
     );
@@ -360,4 +383,4 @@ ALTER FUNCTION pulsar.sync_column_comments_to_dictionary(text, text)
     OWNER TO postgres;
 
 COMMENT ON FUNCTION pulsar.sync_column_comments_to_dictionary(text, text)
-    IS 'Imported PostgreSQL function pulsar.sync_column_comments_to_dictionary';
+    IS 'Synchronize PostgreSQL table and column comments into the translation dictionary without overwriting existing entries. Registers English source entries before Persian translations and reports differing existing values as conflicts for review.';
