@@ -17,7 +17,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.database import get_async_session\nfrom core.audit_context import get_audited_session\nfrom general.auth.dependencies import get_current_user\nfrom general.permissions.service import require_permission\nfrom general.user.schemas.user import UserProfileResponse
+from core.database import get_async_session
+from core.audit_context import get_audited_session
+from general.auth.dependencies import get_current_user
+from general.permissions.service import require_permission
+from general.user.schemas.user import UserProfileResponse
 from general.translation.models import (
     TranslationDictionary
 )
