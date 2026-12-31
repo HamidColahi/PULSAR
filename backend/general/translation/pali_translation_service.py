@@ -145,6 +145,7 @@ class PaliTranslationService:
                 is_active = active_flag is True or str(active_flag).strip().lower() in {"true", "1", "active"}
             if code and code != "en" and is_active:
                 languages.append(code)
+        languages = sorted(set(languages))
         if not languages:
             raise PaliTranslationError("No active target languages are registered in pulsar.t_language.")
 
