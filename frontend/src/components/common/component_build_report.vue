@@ -12,6 +12,8 @@ In collaboration with GPT4 Chat Assistant: Bahram
       :title="componentName || 'Component build report'"
       display-type="table"
       :copy-text="serializeReport()"
+      :presentation="props.presentation"
+      :actions="props.actions"
       v-model="showRawOutput"
     />
     <pre v-if="showRawOutput" class="component-raw-json">{{ JSON.stringify(props.data, null, 2) }}</pre>
@@ -26,7 +28,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
     </header>
 
     <div class="summary-grid">
-      <article class="summary-card" :class="statusTone(summary?.status)">
+      <article class="summary-card" :class="resolveSemanticTone(summary?.status, 'status', props.presentation)">
         <span>Overall status</span><strong>{{ summary?.status || 'UNKNOWN' }}</strong>
         <small>{{ summary?.action || 'BUILD' }}</small>
       </article>
@@ -34,11 +36,11 @@ In collaboration with GPT4 Chat Assistant: Bahram
         <span>Component</span><strong class="component-value">{{ componentName || '—' }}</strong>
         <small>{{ summary?.object_type || 'COMPONENT' }}</small>
       </article>
-      <article class="summary-card">
+      <article class="summary-card" :class="resolveSemanticTone(summary?.risk_level, 'risk_level', props.presentation)">
         <span>Risk level</span><strong>{{ summary?.risk_level || '—' }}</strong>
         <small>Score: {{ summary?.risk_score ?? '—' }}</small>
       </article>
-      <article class="summary-card" :class="summary?.approval_required ? 'tone-warning' : 'tone-success'">
+      <article class="summary-card" :class="resolveSemanticTone(summary?.approval_required, 'approval_required', props.presentation)">
         <span>Approval</span><strong>{{ summary?.approval_required ? 'Required' : 'Not required' }}</strong>
         <small>Build governance</small>
       </article>
@@ -66,8 +68,8 @@ In collaboration with GPT4 Chat Assistant: Bahram
             <tr v-for="(row, index) in group.rows" :key="row.report_no + '-' + index">
               <td><div class="object-name">{{ row.object_key || '—' }}</div><small>{{ [row.object_type, row.item_type].filter(Boolean).join(' · ') }}</small></td>
               <td><span class="action-pill">{{ row.action || '—' }}</span></td>
-              <td><span class="status-pill" :class="statusTone(row.status)">{{ row.status || '—' }}</span></td>
-              <td><span class="risk-pill" :class="riskTone(row.risk_level)">{{ row.risk_level || '—' }}</span><small v-if="row.risk_score !== null">Score {{ row.risk_score }}</small></td>
+              <td><span class="status-pill" :class="resolveSemanticTone(row.status, 'status', props.presentation)">{{ row.status || '—' }}</span></td>
+              <td><span class="risk-pill" :class="resolveSemanticTone(row.risk_level, 'risk_level', props.presentation)">{{ row.risk_level || '—' }}</span><small v-if="row.risk_score !== null">Score {{ row.risk_score }}</small></td>
               <td class="details-cell">{{ row.details || '—' }}<small v-if="row.approval_required">Approval required</small></td>
             </tr>
           </tbody>
@@ -82,8 +84,13 @@ In collaboration with GPT4 Chat Assistant: Bahram
 <script setup>
 import { computed, ref } from 'vue'
 import ResultActionToolbar from '@/components/common/function_result_action_toolbar.vue'
+import { resolveSemanticTone } from '@/utils/function_result_presentation'
 
-const props = defineProps({ data: { type: Array, default: () => [] } })
+const props = defineProps({
+  data: { type: Array, default: () => [] },
+  presentation: { type: Object, default: () => ({}) },
+  actions: { type: [Array, Object], default: null }
+})
 const reportRoot = ref(null)
 const showRawOutput = ref(false)
 
@@ -129,20 +136,6 @@ const metrics = computed(() => {
   return matches.map(match => ({ label: match[1].replaceAll('_', ' '), value: match[2] }))
 })
 
-function statusTone(value) {
-  const status = String(value || '').toUpperCase()
-  if (['PASS', 'SUCCESS', 'COMPLETED', 'NO_APPROVAL_REQUIRED', 'UNCHANGED', 'APPLIED'].includes(status)) return 'tone-success'
-  if (['PARTIAL', 'WARN', 'WARNING', 'PROPOSED', 'PENDING'].includes(status)) return 'tone-warning'
-  if (['FAIL', 'ERROR', 'BLOCKED', 'REJECTED'].includes(status)) return 'tone-danger'
-  return 'tone-neutral'
-}
-function riskTone(value) {
-  const risk = String(value || '').toUpperCase()
-  if (risk === 'LOW') return 'tone-success'
-  if (risk === 'MEDIUM') return 'tone-warning'
-  if (risk === 'HIGH' || risk === 'CRITICAL') return 'tone-danger'
-  return 'tone-neutral'
-}
 function serializeReport() {
   return rows.value.map(row => [
     row.report_no, row.section, row.item_type, row.object_type, row.object_key,
