@@ -562,7 +562,13 @@ BEGIN
         v_translation_owner := left(p_schema_name || '.' || p_table_name, 50);
     END IF;
 
-    IF v_translation_source IS NOT NULL THEN
+    IF v_translation_source IS NOT NULL
+       AND EXISTS (
+           SELECT 1
+           FROM pulsar.dynamic_page dp
+           WHERE dp.page_key = v_page_name
+       )
+    THEN
         INSERT INTO pulsar.translation_dictionary
         (
             item_code,
@@ -948,7 +954,13 @@ END IF;
         v_translation_owner := left(p_schema_name || '.' || p_table_name, 50);
     END IF;
 
-    IF v_translation_source IS NOT NULL THEN
+    IF v_translation_source IS NOT NULL
+       AND EXISTS (
+           SELECT 1
+           FROM pulsar.dynamic_page dp
+           WHERE dp.page_key = v_page_name
+       )
+    THEN
         INSERT INTO pulsar.translation_dictionary
         (
             item_code,
