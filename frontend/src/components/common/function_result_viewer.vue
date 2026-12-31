@@ -543,7 +543,8 @@ function unwrapComponentBuildRows(value) {
     if (Array.isArray(row)) return row
     if (!row || typeof row !== 'object') return row
 
-    const functionRow = row[props.display?.metadata?.function_name || 'fn_build_component']
+    const functionName = props.display?.metadata?.function_name
+    const functionRow = functionName ? row[functionName] : undefined
     if (Array.isArray(functionRow)) return functionRow
     if (functionRow && typeof functionRow === 'object') return functionRow
 
