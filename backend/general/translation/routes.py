@@ -364,10 +364,30 @@ async def delete_dictionary_entry(
 ):
     """Delete exactly one dictionary row by its primary key."""
     await _authorize_dictionary_manager(current_user, session)
+    entry_result = await session.execute(
+        text("""
+            SELECT item_code, language_code
+            FROM pulsar.translation_dictionary
+            WHERE id = :entry_id
+        """),
+        {"entry_id": entry_id},
+    )
+    entry = entry_result.mappings().first()
     result = await session.execute(
         text("DELETE FROM pulsar.translation_dictionary WHERE id = :entry_id"),
         {"entry_id": entry_id},
     )
+    if entry:
+        await session.execute(text("""
+            DELETE FROM pulsar.t_translation_ai_control
+            WHERE item_code = :item_code AND language_code = :language_code
+        """), {"item_code": entry["item_code"], "language_code": entry["language_code"]})
+        await session.execute(text("""
+            UPDATE pulsar.t_translation_ai_suggestion
+            SET state = 'STALE', updated_at = CURRENT_TIMESTAMP
+            WHERE item_code = :item_code AND language_code = :language_code
+              AND state = 'PENDING'
+        """), {"item_code": entry["item_code"], "language_code": entry["language_code"]})
     await session.commit()
     if result.rowcount == 0:
         raise HTTPException(status_code=404, detail="Dictionary entry was not found.")
