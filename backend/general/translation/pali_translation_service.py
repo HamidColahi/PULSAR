@@ -38,14 +38,13 @@ def _extract_json(value: Any) -> dict:
     if isinstance(value, dict):
         if isinstance(value.get("translations"), list):
             return value
-        for key in ("response", "content", "text", "message", "output"):
-            nested = value.get(key)
+        for nested in value.values():
             if isinstance(nested, (dict, str)):
                 try:
                     parsed = _extract_json(nested)
                     if parsed.get("translations") is not None:
                         return parsed
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, PaliTranslationError):
                     pass
         raise PaliTranslationError("Pali Translator returned an unexpected object.")
 
@@ -226,9 +225,12 @@ class PaliTranslationService:
                         for row in payload["translations"]
                         if isinstance(row, dict) and isinstance(row.get("item_code"), str)
                     }
-                    if set(translated) != set(item_codes):
+                    if (
+                        len(payload["translations"]) != len(item_codes)
+                        or set(translated) != set(item_codes)
+                    ):
                         raise PaliTranslationError(
-                            f"Incomplete or unexpected AI response for language {language_code}."
+                            f"Incomplete, duplicated, or unexpected AI response for language {language_code}."
                         )
 
                     for item in batch:
