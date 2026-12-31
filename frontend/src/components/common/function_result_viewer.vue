@@ -544,15 +544,41 @@ const data = computed(() => {
   return source
 })
 
-const isComponentBuildReport = computed(() => {
-  const value = data.value
-  if (!Array.isArray(value) || !value.length) return false
-  const first = value[0]
+function parseReportCandidate(value) {
+  if (typeof value !== 'string') return value
+  const candidate = value.trim()
+  if (!candidate.startsWith('[') && !candidate.startsWith('{')) return value
+  try {
+    return JSON.parse(candidate)
+  } catch {
+    return value
+  }
+}
+
+function isComponentBuildRows(value) {
+  const rows = parseReportCandidate(value)
+  if (!Array.isArray(rows) || !rows.length) return false
+  const first = rows[0]
   const section = Array.isArray(first) ? first[1] : first?.section
   const itemType = Array.isArray(first) ? first[2] : first?.item_type
   return String(section || '').trim().toUpperCase() === 'SUMMARY' &&
     String(itemType || '').trim().toUpperCase() === 'COMPONENT'
+}
+
+const componentBuildReportData = computed(() => {
+  // Prefer the formatted payload, but retain the raw function result as a
+  // fallback when output metadata supplies a different display data shape.
+  const candidates = [
+    data.value,
+    props.result,
+    props.display?.data
+  ]
+  return candidates.find(isComponentBuildRows) ?? null
 })
+
+const isComponentBuildReport = computed(() => (
+  componentBuildReportData.value !== null
+))
 
 const displayType = computed(() => {
   const configuredType = props.display?.display_type
