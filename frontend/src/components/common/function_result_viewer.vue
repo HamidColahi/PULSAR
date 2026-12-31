@@ -131,7 +131,7 @@ Change Verification: BAH-RAM-FRV-20261231-02
                     :key="column.field"
                     :class="[
                       isComplexValue(row[column.field]) ? 'cell-object' : '',
-                      resolveSemanticTone(row[column.field], column.field, resultPresentationDefinition.value)
+                      resolveSemanticTone(row[column.field], column.field, resultPresentationDefinition)
                     ]"
                   >
                     <pre
