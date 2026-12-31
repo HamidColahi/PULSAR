@@ -125,16 +125,26 @@ class PaliTranslationService:
             raise PaliTranslationError("The resolved AI Avatar is not PULSAR_TRANSLATOR.")
 
         language_result = await self.session.execute(text("""
-            SELECT language_code
-            FROM pulsar.t_language
-            WHERE is_active IS TRUE
+            SELECT language_code, to_jsonb(language_row) AS metadata
+            FROM pulsar.t_language AS language_row
             ORDER BY language_code
         """))
-        languages = [
-            str(row[0]).strip().lower()
-            for row in language_result.all()
-            if row[0] and str(row[0]).strip().lower() != "en"
-        ]
+        languages = []
+        for row in language_result.mappings().all():
+            code = str(row["language_code"] or "").strip().lower()
+            metadata = row["metadata"] if isinstance(row["metadata"], dict) else {}
+            active_flag = metadata.get("is_active")
+            if active_flag is None:
+                state_value = metadata.get("c_state", metadata.get("state"))
+                if state_value is None:
+                    raise PaliTranslationError(
+                        "The active/inactive status of registered languages could not be determined."
+                    )
+                is_active = str(state_value).strip().upper() in {"ACTIVE", "A", "TRUE", "1"}
+            else:
+                is_active = active_flag is True or str(active_flag).strip().lower() in {"true", "1", "active"}
+            if code and code != "en" and is_active:
+                languages.append(code)
         if not languages:
             raise PaliTranslationError("No active target languages are registered in pulsar.t_language.")
 
