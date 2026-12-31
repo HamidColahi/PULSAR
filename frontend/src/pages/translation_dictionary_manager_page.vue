@@ -13,18 +13,33 @@
         <p class="mt-1 text-xs text-muted">{{ labels.subtitle }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <button type="button" class="inline-flex items-center gap-2 rounded-lg border border-primary/40 px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/5 disabled:opacity-50" :disabled="syncingLabels" :title="labels.syncIndependentLabels" :aria-label="labels.syncIndependentLabels" @click="syncIndependentLabels">
-          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 7V4h3M20 17v3h-3M5.6 14.5A7 7 0 0 0 18.4 17M18.4 9.5A7 7 0 0 0 5.6 7"/>
-            <path d="M8 10h8M8 13h5"/>
+        <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-primary/40 text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50" :disabled="syncingLabels" :title="labels.synchronizeDictionary" :aria-label="labels.synchronizeDictionary" @click="synchronizeDictionary">
+          <svg v-if="!syncingLabels" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 7v5h-5M4 17v-5h5"/>
+            <path d="M5.6 9A7 7 0 0 1 18 6l2 1M4 17l2-1a7 7 0 0 0 12.4-3"/>
           </svg>
-          <span>{{ syncingLabels ? labels.scanningLabels : labels.syncIndependentLabels }}</span>
+          <svg v-else viewBox="0 0 24 24" class="h-5 w-5 animate-spin" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.64 5.64l2.12 2.12M16.24 16.24l2.12 2.12M18.36 5.64l-2.12 2.12M7.76 16.24l-2.12 2.12"/>
+          </svg>
         </button>
         <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs text-label hover:border-primary" @click="router.push('/dashboard')">← {{ labels.dashboard }}</button>
         <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs text-label hover:border-primary" :disabled="loading" @click="loadEntries">{{ labels.refresh }}</button>
       </div>
     </header>
 
+    <section v-if="syncingLabels || syncProgress" class="space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-4" role="status" aria-live="polite">
+      <div class="flex items-center justify-between gap-3">
+        <span class="text-xs font-semibold text-label">{{ syncProgress?.message || labels.preparingDictionary }}</span>
+        <span class="text-xs font-bold tabular-nums text-primary">{{ syncProgress?.percent ?? 0 }}%</span>
+      </div>
+      <div class="h-2 overflow-hidden rounded-full bg-border">
+        <div class="h-full rounded-full bg-primary transition-[width] duration-300" :style="{ width: (syncProgress?.percent ?? 0) + '%' }"></div>
+      </div>
+      <div class="flex items-center justify-between text-[10px] text-muted">
+        <span>{{ syncProgress?.current_object || syncProgress?.phase || labels.preparingDictionary }}</span>
+        <span v-if="syncProgress?.total">{{ syncProgress.completed }} / {{ syncProgress.total }}</span>
+      </div>
+    </section>
     <div v-if="error" class="rounded-xl border border-rose-500/30 bg-rose-500/5 px-3 py-2 text-xs text-rose-600" role="alert">{{ error }}</div>
     <div v-if="notice" class="rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-700" role="status">{{ notice }}</div>
 
@@ -109,6 +124,7 @@ import { useRouter } from 'vue-router'
 import axios from '@/utils/axiosInstance'
 import { language, languageMeta } from '@/stores/uiStore'
 import { useTranslation } from '@/composables/useTranslation'
+import { getAuthToken } from '@/utils/authToken'
 
 const router = useRouter()
 const { translate } = useTranslation()
@@ -121,6 +137,7 @@ const contextFilter = ref('')
 const loading = ref(false)
 const saving = ref(false)
 const syncingLabels = ref(false)
+const syncProgress = ref(null)
 const syncReport = ref(null)
 const error = ref('')
 const notice = ref('')
@@ -135,11 +152,11 @@ const defaults = {
   editEntry: 'Edit entry', newEntry: 'New entry', selectLanguage: 'Select language', owner: 'Owner table', form: 'Form / component',
   content: 'Localized content', save: 'Save entry', saving: 'Saving...', note: 'Runtime lookup remains a direct item_code + language_code lookup. AI translation is an authoring-time operation and never runs during page rendering.',
   saved: 'Dictionary entry saved.', deleted: 'Dictionary entry deleted.', confirmDelete: 'Delete this language-specific entry?',
-  syncIndependentLabels: 'Scan source labels', scanningLabels: 'Scanning source...', syncReport: 'Independent label synchronization',
+  synchronizeDictionary: 'Synchronize dictionary', preparingDictionary: 'Preparing dictionary synchronization...', syncIndependentLabels: 'Synchronize dictionary', scanningLabels: 'Synchronizing...', syncReport: 'Dictionary synchronization',
   sourceFilesScanned: 'source files scanned', discoveredLabels: 'Discovered labels', insertedLabels: 'New English entries',
   alreadyRegistered: 'Already registered', conflictingLabels: 'Conflicts', conflictDetails: 'Conflicting English source text needs review.',
   syncPolicy: 'Only missing English LABEL entries are inserted. Existing translations are never overwritten.',
-  syncComplete: 'Independent source labels synchronized.'
+  syncComplete: 'Dictionary synchronization finished.'
 }
 const labels = reactive({ ...defaults })
 async function loadLabels() {
@@ -186,17 +203,62 @@ async function loadEntries() {
     loading.value = false
   }
 }
-async function syncIndependentLabels() {
+async function synchronizeDictionary() {
+  if (syncingLabels.value) return
   syncingLabels.value = true
+  syncProgress.value = { percent: 0, phase: 'preparing', message: labels.preparingDictionary, completed: 0, total: 0 }
   error.value = ''
   notice.value = ''
+  syncReport.value = null
   try {
-    const result = await axios.post('/utils/dictionary/sync-independent-labels')
-    syncReport.value = result.data
-    notice.value = labels.syncComplete || 'Independent source labels synchronized.'
+    const token = getAuthToken()
+    const response = await fetch(new URL('utils/dictionary/synchronize', axios.defaults.baseURL || 'http://localhost:8000/'), {
+      method: 'POST',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        Accept: 'application/x-ndjson'
+      }
+    })
+    if (!response.ok || !response.body) {
+      let detail = 'Dictionary synchronization could not be started.'
+      try {
+        const payload = await response.json()
+        detail = payload.detail || detail
+      } catch (_) {}
+      throw new Error(detail)
+    }
+
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    let finalEvent = null
+    while (true) {
+      const { value, done } = await reader.read()
+      buffer += decoder.decode(value || new Uint8Array(), { stream: !done })
+      const lines = buffer.split('\\n')
+      buffer = lines.pop() || ''
+      for (const line of lines) {
+        if (!line.trim()) continue
+        const event = JSON.parse(line)
+        syncProgress.value = event
+        if (['completed', 'completed_with_errors', 'failed'].includes(event.status)) finalEvent = event
+      }
+      if (done) break
+    }
+    if (buffer.trim()) {
+      finalEvent = JSON.parse(buffer)
+      syncProgress.value = finalEvent
+    }
+    if (!finalEvent || finalEvent.status === 'failed') {
+      throw new Error(finalEvent?.error || finalEvent?.message || 'Dictionary synchronization failed.')
+    }
+    syncReport.value = finalEvent.summary || null
+    notice.value = finalEvent.status === 'completed_with_errors'
+      ? 'Dictionary synchronization finished with some errors. Review the report.'
+      : (labels.syncComplete || 'Dictionary synchronization finished.')
     await loadEntries()
   } catch (err) {
-    error.value = errorMessage(err, 'Source labels could not be synchronized.')
+    error.value = errorMessage(err, 'Dictionary synchronization failed.')
   } finally {
     syncingLabels.value = false
   }
