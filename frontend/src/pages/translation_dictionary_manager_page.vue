@@ -51,11 +51,12 @@
         </div>
         <button type="button" class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted hover:bg-panel hover:text-label focus:outline-none focus:ring-2 focus:ring-primary" title="Close scan report" aria-label="Close scan report" @click="syncReport = null">×</button>
       </div>
-      <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-label">{{ syncReport.discovered_labels }}</div><div class="text-[10px] text-muted">{{ labels.discoveredLabels }}</div></div>
         <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-emerald-600">{{ syncReport.inserted }}</div><div class="text-[10px] text-muted">{{ labels.insertedLabels }}</div></div>
         <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-label">{{ syncReport.already_registered }}</div><div class="text-[10px] text-muted">{{ labels.alreadyRegistered }}</div></div>
         <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-amber-600">{{ syncReport.conflicts.length }}</div><div class="text-[10px] text-muted">{{ labels.conflictingLabels }}</div></div>
+        <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-label">{{ syncReport.database_objects }}</div><div class="text-[10px] text-muted">Database tables</div></div>
       </div>
       <div v-if="syncReport.conflicts.length" class="space-y-2">
         <p class="text-xs font-semibold text-amber-700">{{ labels.conflictDetails }}</p>
@@ -65,6 +66,8 @@
         </div>
       </div>
       <p class="text-[10px] text-muted">{{ labels.syncPolicy }}</p>
+      <p v-if="syncReport.errors.length" class="text-xs font-semibold text-rose-600">{{ syncReport.errors.length }} database objects could not be synchronized.</p>
+      <p class="text-[10px] text-muted">Existing translations are preserved. Page/function titles and PostgreSQL views are outside this synchronization pass and require their dedicated source integration.</p>
     </section>
 
     <section class="grid gap-3 rounded-2xl border border-border bg-panel p-4 md:grid-cols-[minmax(0,1fr)_180px_180px_auto]">
@@ -235,7 +238,7 @@ async function synchronizeDictionary() {
     while (true) {
       const { value, done } = await reader.read()
       buffer += decoder.decode(value || new Uint8Array(), { stream: !done })
-      const lines = buffer.split('\\n')
+      const lines = buffer.split('\n')
       buffer = lines.pop() || ''
       for (const line of lines) {
         if (!line.trim()) continue
@@ -252,7 +255,18 @@ async function synchronizeDictionary() {
     if (!finalEvent || finalEvent.status === 'failed') {
       throw new Error(finalEvent?.error || finalEvent?.message || 'Dictionary synchronization failed.')
     }
-    syncReport.value = finalEvent.summary || null
+    const source = finalEvent.summary?.source_labels || {}
+    syncReport.value = {
+      scanned_files: source.scanned_files || 0,
+      discovered_labels: source.discovered_labels || 0,
+      inserted: finalEvent.summary?.inserted || 0,
+      already_registered: source.already_registered || 0,
+      conflicts: source.conflicts || [],
+      database_objects: finalEvent.summary?.database_objects || 0,
+      unchanged: finalEvent.summary?.unchanged || 0,
+      skipped: finalEvent.summary?.skipped || 0,
+      errors: finalEvent.summary?.errors || []
+    }
     notice.value = finalEvent.status === 'completed_with_errors'
       ? 'Dictionary synchronization finished with some errors. Review the report.'
       : (labels.syncComplete || 'Dictionary synchronization finished.')
