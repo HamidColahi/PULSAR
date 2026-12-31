@@ -8,7 +8,10 @@
 # Author: MHKolahi@gmail.com
 # In collaboration with GPT4 Chat Assistant: Bahram
 # =============================================================
+import json
+
 from fastapi import (
+    StreamingResponse,
     APIRouter,
     Depends,
     Query,
@@ -322,3 +325,137 @@ async def sync_independent_dictionary_labels(
     await session.commit()
     return report
 
+
+
+@router.post("/dictionary/synchronize")
+async def synchronize_dictionary(
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Stream progress while synchronizing supported source labels and database comments."""
+    await _authorize_dictionary_manager(current_user, session)
+
+    async def progress_stream():
+        completed = 0
+        summary = {
+            "source_labels": None,
+            "database_objects": 0,
+            "inserted": 0,
+            "conflicts": 0,
+            "unchanged": 0,
+            "skipped": 0,
+            "errors": [],
+        }
+
+        def event(**payload):
+            return json.dumps(payload, ensure_ascii=False) + "\\n"
+
+        try:
+            yield event(
+                status="started", phase="preparing", completed=0, total=0,
+                percent=0, message="Preparing dictionary synchronization."
+            )
+
+            label_report = await scan_and_register_independent_labels(session)
+            await session.commit()
+            summary["source_labels"] = label_report
+            summary["inserted"] += int(label_report.get("inserted", 0))
+            completed += 1
+            yield event(
+                status="progress", phase="source_labels", completed=completed,
+                total=1, percent=5,
+                message="Frontend source labels synchronized.",
+                details=label_report,
+            )
+
+            objects_result = await session.execute(text("""
+                SELECT c_schema_name, c_object_name
+                FROM pulsar.t_data_model
+                WHERE upper(coalesce(c_model_type, '')) = 'TABLE'
+                  AND upper(coalesce(c_state, 'ACTIVE')) = 'ACTIVE'
+                  AND NULLIF(c_schema_name, '') IS NOT NULL
+                  AND NULLIF(c_object_name, '') IS NOT NULL
+                ORDER BY c_schema_name, c_object_name
+            """))
+            objects = [dict(row) for row in objects_result.mappings().all()]
+            total = len(objects) + 1
+
+            yield event(
+                status="progress", phase="database_comments", completed=1,
+                total=total, percent=5,
+                message=f"Synchronizing comments for {len(objects)} registered tables."
+            )
+
+            for item in objects:
+                schema_name = item["c_schema_name"]
+                table_name = item["c_object_name"]
+                try:
+                    result = await session.execute(
+                        text("""
+                            SELECT item_code, language_code, translated_text,
+                                   operation, source_type, reason
+                            FROM pulsar.sync_column_comments_to_dictionary(
+                                :schema_name, :table_name
+                            )
+                        """),
+                        {"schema_name": schema_name, "table_name": table_name},
+                    )
+                    rows = [dict(row) for row in result.mappings().all()]
+                    await session.commit()
+                    summary["database_objects"] += 1
+                    for row in rows:
+                        operation = str(row.get("operation") or "").upper()
+                        if operation == "INSERT":
+                            summary["inserted"] += 1
+                        elif operation == "CONFLICT":
+                            summary["conflicts"] += 1
+                        elif operation == "UNCHANGED":
+                            summary["unchanged"] += 1
+                        elif operation == "SKIPPED":
+                            summary["skipped"] += 1
+                except Exception as exc:
+                    await session.rollback()
+                    summary["errors"].append({
+                        "object": f"{schema_name}.{table_name}",
+                        "message": str(exc)[:1000],
+                    })
+
+                completed += 1
+                percent = min(99, int((completed / total) * 100))
+                yield event(
+                    status="progress", phase="database_comments",
+                    completed=completed, total=total, percent=percent,
+                    message=f"Processed {schema_name}.{table_name}.",
+                    current_object=f"{schema_name}.{table_name}",
+                    summary=summary,
+                )
+
+            final_status = "completed" if not summary["errors"] else "completed_with_errors"
+            yield event(
+                status=final_status, phase="complete", completed=total,
+                total=total, percent=100,
+                message="Dictionary synchronization finished.",
+                summary=summary,
+                scope={
+                    "frontend_static_labels": True,
+                    "registered_database_tables_and_column_comments": True,
+                    "dynamic_page_and_function_titles": "Synchronized by the component build workflow, not rebuilt by this operation.",
+                    "views": "Not yet supported by sync_column_comments_to_dictionary.",
+                    "translations": "Existing dictionary values are preserved; source conflicts are reported, never overwritten.",
+                },
+            )
+        except Exception as exc:
+            await session.rollback()
+            yield event(
+                status="failed", phase="error", completed=completed,
+                total=0, percent=100,
+                message="Dictionary synchronization failed.",
+                error=str(exc)[:2000],
+                summary=summary,
+            )
+
+    return StreamingResponse(
+        progress_stream(),
+        media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
