@@ -60,18 +60,18 @@
         <span v-if="aiProgress?.total">{{ aiProgress.completed }} / {{ aiProgress.total }}</span>
       </div>
     </section>
-    <section v-if="aiReport" class="space-y-3 rounded-xl border border-violet-500/20 bg-violet-500/5 p-4" aria-live="polite">
+    <section v-if="aiReport || paliSuggestions.length" class="space-y-3 rounded-xl border border-violet-500/20 bg-violet-500/5 p-4" aria-live="polite">
       <div class="flex items-center justify-between gap-3">
         <h2 class="text-sm font-semibold text-label">{{ labels.paliReport }}</h2>
         <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-panel" :aria-label="labels.closeReport" @click="aiReport = null">×</button>
       </div>
-      <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div v-if="aiReport" class="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-label">{{ aiReport.source_items }}</div><div class="text-[10px] text-muted">{{ labels.paliSourceItems }}</div></div>
         <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-emerald-600">{{ aiReport.inserted }}</div><div class="text-[10px] text-muted">{{ labels.paliInserted }}</div></div>
         <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-violet-600">{{ aiReport.ai_updated }}</div><div class="text-[10px] text-muted">{{ labels.paliUpdated }}</div></div>
         <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-amber-600">{{ aiReport.suggestions }}</div><div class="text-[10px] text-muted">{{ labels.paliSuggestions }}</div></div>
       </div>
-      <p class="text-[10px] text-muted">{{ labels.paliSafety }}</p>
+      <p v-if="aiReport" class="text-[10px] text-muted">{{ labels.paliSafety }}</p>
       <div v-if="paliSuggestions.length" class="space-y-2">
         <h3 class="text-xs font-semibold text-label">{{ labels.paliPendingSuggestions }} ({{ paliSuggestions.length }})</h3>
         <article v-for="suggestion in paliSuggestions" :key="suggestion.item_code + ':' + suggestion.language_code" class="space-y-2 rounded-lg border border-border bg-panel p-3 text-xs">
