@@ -4,7 +4,7 @@ Description: Generic metadata-driven renderer for PostgreSQL Panel Function resu
 Author: MHKolahi@gmail.com
 In collaboration with GPT4 Chat Assistant: Bahram
 Last Modified: 2026-12-31 (Asia/Baku)
-Change Verification: BAH-RAM-FRV-20261231-01
+Change Verification: BAH-RAM-FRV-20261231-02
 -->
 
 <template>
@@ -556,25 +556,51 @@ function parseReportCandidate(value) {
   }
 }
 
-function isComponentBuildRows(value) {
+function unwrapComponentBuildRows(value) {
   const rows = parseReportCandidate(value)
-  if (!Array.isArray(rows) || !rows.length) return false
-  const first = rows[0]
+  if (!Array.isArray(rows) || !rows.length) return null
+
+  // Panel Function adapters may wrap each TABLE row in an object keyed by
+  // the function name, e.g. { fn_build_component: [report_no, section, ...] }.
+  const unwrapped = rows.map(row => {
+    if (Array.isArray(row)) return row
+    if (!row || typeof row !== 'object') return row
+
+    const functionRow = row[props.display?.metadata?.function_name || 'fn_build_component']
+    if (Array.isArray(functionRow)) return functionRow
+    if (functionRow && typeof functionRow === 'object') return functionRow
+
+    const values = Object.values(row)
+    if (values.length === 1 && Array.isArray(values[0])) return values[0]
+    return row
+  })
+
+  const first = unwrapped[0]
   const section = Array.isArray(first) ? first[1] : first?.section
   const itemType = Array.isArray(first) ? first[2] : first?.item_type
-  return String(section || '').trim().toUpperCase() === 'SUMMARY' &&
-    String(itemType || '').trim().toUpperCase() === 'COMPONENT'
+
+  if (
+    String(section || '').trim().toUpperCase() !== 'SUMMARY' ||
+    String(itemType || '').trim().toUpperCase() !== 'COMPONENT'
+  ) return null
+
+  return unwrapped
 }
 
 const componentBuildReportData = computed(() => {
-  // Prefer the formatted payload, but retain the raw function result as a
-  // fallback when output metadata supplies a different display data shape.
+  // Accept both normalized TABLE rows and the function-keyed adapter payload.
   const candidates = [
     data.value,
     props.result,
     props.display?.data
   ]
-  return candidates.find(isComponentBuildRows) ?? null
+
+  for (const candidate of candidates) {
+    const rows = unwrapComponentBuildRows(candidate)
+    if (rows) return rows
+  }
+
+  return null
 })
 
 const isComponentBuildReport = computed(() => (
