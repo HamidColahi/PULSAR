@@ -536,7 +536,7 @@ async def maintain_dictionary_translations(
                 user_id=str(current_user.id),
                 client_ip=request.client.host if request.client else None,
             ):
-                yield json.dumps(payload, ensure_ascii=False) + "\\n"
+                yield json.dumps(payload, ensure_ascii=False) + "\n"
         except PaliTranslationError as exc:
             yield json.dumps({
                 "status": "failed",
