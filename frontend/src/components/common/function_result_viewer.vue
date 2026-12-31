@@ -26,7 +26,7 @@ Change Verification: BAH-RAM-FRV-20261231-02
           :title="resolvedTitle"
           :display-type="displayType"
           :copy-text="displayType === 'structured_report' ? structuredReportCopyText : ''"
-          :presentation="resultPresentationDefinition"
+          :presentation="resultToolbarPresentation"
           :actions="resultActionConfig"
           v-model="showRawOutput"
         />
@@ -632,6 +632,11 @@ const resultPresentationDefinition = computed(() => (
 ))
 
 const structuredReportDefinition = computed(() => resultPresentationDefinition.value)
+
+const resultToolbarPresentation = computed(() => ({
+  ...resultPresentationDefinition.value,
+  columns: props.display?.columns || resultPresentationDefinition.value?.columns
+}))
 
 const resultActionConfig = computed(() => (
   resultPresentationDefinition.value?.toolbar?.actions ??
