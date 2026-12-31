@@ -13,6 +13,15 @@
         <p class="mt-1 text-xs text-muted">{{ labels.subtitle }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-violet-500/40 text-violet-600 transition hover:bg-violet-500/10 disabled:cursor-not-allowed disabled:opacity-50" :disabled="syncingLabels || maintainingTranslations" :title="labels.paliMaintenance" :aria-label="labels.paliMaintenance" @click="maintainTranslations">
+          <svg v-if="!maintainingTranslations" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"/>
+            <path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/>
+          </svg>
+          <svg v-else viewBox="0 0 24 24" class="h-5 w-5 animate-spin" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>
+          </svg>
+        </button>
         <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-primary/40 text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50" :disabled="syncingLabels" :title="labels.synchronizeDictionary" :aria-label="labels.synchronizeDictionary" @click="synchronizeDictionary">
           <svg v-if="!syncingLabels" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M20 7v5h-5M4 17v-5h5"/>
@@ -38,6 +47,34 @@
       <div class="flex items-center justify-between text-[10px] text-muted">
         <span>{{ syncProgress?.current_object || syncProgress?.phase || labels.preparingDictionary }}</span>
         <span v-if="syncProgress?.total">{{ syncProgress.completed }} / {{ syncProgress.total }}</span>
+      </div>
+    </section>
+    <section v-if="maintainingTranslations || aiProgress" class="space-y-2 rounded-xl border border-violet-500/20 bg-violet-500/5 p-4" role="status" aria-live="polite">
+      <div class="flex items-center justify-between gap-3">
+        <span class="text-xs font-semibold text-label">{{ aiProgress?.message || labels.paliPreparing }}</span>
+        <span class="text-xs font-bold tabular-nums text-violet-600">{{ aiProgress?.percent ?? 0 }}%</span>
+      </div>
+      <div class="h-2 overflow-hidden rounded-full bg-border"><div class="h-full rounded-full bg-violet-500 transition-[width] duration-300" :style="{ width: (aiProgress?.percent ?? 0) + '%' }"></div></div>
+      <div class="flex items-center justify-between text-[10px] text-muted">
+        <span>{{ aiProgress?.current_language || aiProgress?.phase || labels.paliPreparing }}</span>
+        <span v-if="aiProgress?.total">{{ aiProgress.completed }} / {{ aiProgress.total }}</span>
+      </div>
+    </section>
+    <section v-if="aiReport" class="space-y-3 rounded-xl border border-violet-500/20 bg-violet-500/5 p-4" aria-live="polite">
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="text-sm font-semibold text-label">{{ labels.paliReport }}</h2>
+        <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-panel" :aria-label="labels.closeReport" @click="aiReport = null">×</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-label">{{ aiReport.source_items }}</div><div class="text-[10px] text-muted">{{ labels.paliSourceItems }}</div></div>
+        <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-emerald-600">{{ aiReport.inserted }}</div><div class="text-[10px] text-muted">{{ labels.paliInserted }}</div></div>
+        <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-violet-600">{{ aiReport.ai_updated }}</div><div class="text-[10px] text-muted">{{ labels.paliUpdated }}</div></div>
+        <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-amber-600">{{ aiReport.suggestions }}</div><div class="text-[10px] text-muted">{{ labels.paliSuggestions }}</div></div>
+      </div>
+      <p class="text-[10px] text-muted">{{ labels.paliSafety }}</p>
+      <div v-if="aiReport.errors?.length" class="space-y-1 text-xs text-rose-600">
+        <p class="font-semibold">{{ aiReport.errors.length }} {{ labels.paliBatchErrors }}</p>
+        <p v-for="(item, index) in aiReport.errors" :key="index">{{ item.language_code }} · {{ item.message }}</p>
       </div>
     </section>
     <div v-if="error" class="rounded-xl border border-rose-500/30 bg-rose-500/5 px-3 py-2 text-xs text-rose-600" role="alert">{{ error }}</div>
@@ -140,7 +177,7 @@ const languageFilter = ref('')
 const contextFilter = ref('')
 const loading = ref(false)
 const saving = ref(false)
-const syncingLabels = ref(false)
+const syncingLabels = ref(false)\nconst maintainingTranslations = ref(false)\nconst aiProgress = ref(null)\nconst aiReport = ref(null)
 const syncProgress = ref(null)
 const syncReport = ref(null)
 const error = ref('')
@@ -160,7 +197,7 @@ const defaults = {
   sourceFilesScanned: 'source files scanned', discoveredLabels: 'Discovered labels', insertedLabels: 'New English entries',
   alreadyRegistered: 'Already registered', conflictingLabels: 'Conflicts', conflictDetails: 'Conflicting English source text needs review.',
   syncPolicy: 'Only missing English LABEL entries are inserted. Existing translations are never overwritten.',
-  syncComplete: 'Dictionary synchronization finished.'
+  syncComplete: 'Dictionary synchronization finished.',\n  paliMaintenance: 'Pali: complete and review all active language translations',\n  paliPreparing: 'Pali is preparing multilingual translation maintenance...',\n  paliReport: 'Pali translation maintenance report',\n  paliSourceItems: 'English source items',\n  paliInserted: 'New translations',\n  paliUpdated: 'AI-managed corrections',\n  paliSuggestions: 'Review suggestions',\n  paliSafety: 'Existing human-managed translations are never overwritten. Pali-generated corrections for these entries are stored as review suggestions. Runtime lookup never calls AI.',\n  paliBatchErrors: 'translation batches need attention',\n  closeReport: 'Close report'
 }
 const labels = reactive({ ...defaults })
 async function loadLabels() {
@@ -290,6 +327,63 @@ async function synchronizeDictionary() {
     error.value = errorMessage(err, 'Dictionary synchronization failed.')
   } finally {
     syncingLabels.value = false
+  }
+}
+
+async function maintainTranslations() {
+  if (maintainingTranslations.value || syncingLabels.value) return
+  maintainingTranslations.value = true
+  aiProgress.value = { percent: 0, phase: 'preparing', message: labels.paliPreparing, completed: 0, total: 0 }
+  aiReport.value = null
+  error.value = ''
+  notice.value = ''
+  try {
+    const token = getAuthToken()
+    const response = await fetch(new URL('utils/dictionary/maintain-translations', axios.defaults.baseURL || 'http://localhost:8000/'), {
+      method: 'POST',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        Accept: 'application/x-ndjson'
+      }
+    })
+    if (!response.ok || !response.body) {
+      let detail = 'Pali translation maintenance could not be started.'
+      try { const payload = await response.json(); detail = payload.detail || detail } catch (_) {}
+      throw new Error(detail)
+    }
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    let finalEvent = null
+    while (true) {
+      const { value, done } = await reader.read()
+      buffer += decoder.decode(value || new Uint8Array(), { stream: !done })
+      const parts = buffer.split('\\n')
+      buffer = parts.pop() || ''
+      for (const line of parts) {
+        if (!line.trim()) continue
+        const event = JSON.parse(line)
+        aiProgress.value = event
+        if (['completed', 'completed_with_errors', 'failed'].includes(event.status)) finalEvent = event
+      }
+      if (done) break
+    }
+    if (buffer.trim()) {
+      finalEvent = JSON.parse(buffer)
+      aiProgress.value = finalEvent
+    }
+    if (!finalEvent || finalEvent.status === 'failed') {
+      throw new Error(finalEvent?.message || finalEvent?.error || 'Pali translation maintenance failed.')
+    }
+    aiReport.value = finalEvent.summary || {}
+    notice.value = finalEvent.status === 'completed_with_errors'
+      ? 'Pali finished with some batch errors. Review the report.'
+      : 'Pali multilingual translation maintenance finished.'
+    await loadEntries()
+  } catch (err) {
+    error.value = errorMessage(err, 'Pali translation maintenance failed.')
+  } finally {
+    maintainingTranslations.value = false
   }
 }
 
