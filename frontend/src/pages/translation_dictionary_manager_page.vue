@@ -87,7 +87,7 @@
       <div class="overflow-hidden rounded-2xl border border-border bg-panel">
         <div class="flex items-center justify-between border-b border-border px-4 py-3">
           <h2 class="text-sm font-semibold text-label">{{ labels.entries }}</h2>
-          <span class="text-[10px] text-muted">{{ entries.length }} {{ labels.loaded }}</span>
+          <span class="text-[10px] text-muted">{{ entries.length }} {{ labels.loaded }} {{ totalEntries }}</span>
         </div>
         <div v-if="loading" class="p-8 text-center text-xs text-muted">{{ labels.loading }}</div>
         <div v-else-if="!entries.length" class="p-8 text-center text-xs text-muted">{{ labels.empty }}</div>
@@ -133,6 +133,7 @@ const router = useRouter()
 const { translate } = useTranslation()
 const isRtl = computed(() => languageMeta.value?.is_rtl === true)
 const entries = ref([])
+const totalEntries = ref(0)
 const languages = ref([])
 const search = ref('')
 const languageFilter = ref('')
@@ -188,8 +189,22 @@ async function loadEntries() {
       }
     })
     entries.value = Array.isArray(result.data) ? result.data : []
+    try {
+      const countResult = await axios.get('/utils/dictionary/count', {
+        params: {
+          search: search.value,
+          language_code: languageFilter.value || undefined,
+          context_type: contextFilter.value || undefined
+        }
+      })
+      totalEntries.value = Number(countResult.data?.total ?? entries.value.length)
+    } catch (countErr) {
+      totalEntries.value = entries.value.length
+      error.value = errorMessage(countErr, 'The total dictionary entry count could not be loaded.')
+    }
   } catch (err) {
     entries.value = []
+    totalEntries.value = 0
     error.value = errorMessage(err, 'Dictionary entries could not be loaded.')
   }
 
