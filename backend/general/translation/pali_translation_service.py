@@ -90,7 +90,18 @@ class PaliTranslationService:
         def event(**payload):
             return payload
 
-        # Resolve the dedicated role before changing any dictionary row.
+        # Resolve exactly one dedicated role before changing any dictionary row.
+        definition_count = await self.session.execute(text("""
+            SELECT COUNT(*)
+            FROM pulsar.t_ai_definition
+            WHERE c_definition_code = :definition_code
+              AND c_enabled IS TRUE
+              AND upper(c_state) = 'ACTIVE'
+        """), {"definition_code": TRANSLATOR_DEFINITION_CODE})
+        if int(definition_count.scalar_one() or 0) != 1:
+            raise PaliTranslationError(
+                "Exactly one active PULSAR_TRANSLATOR AI Avatar definition is required."
+            )
         try:
             resolved = await self.avatar.resolve(TRANSLATOR_DEFINITION_CODE)
         except AIAvatarServiceError as exc:
@@ -219,6 +230,7 @@ class PaliTranslationService:
                         include_history=False,
                     )
                     conversation_id = response.get("conversation_id")
+                    await set_audit_context(self.session, user_id, client_ip)
                     payload = _extract_json(response.get("response"))
                     translated = {
                         row.get("item_code"): row
