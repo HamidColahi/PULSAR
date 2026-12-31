@@ -74,7 +74,7 @@
       <p v-if="aiReport" class="text-[10px] text-muted">{{ labels.paliSafety }}</p>
       <div v-if="paliSuggestions.length" class="space-y-2">
         <h3 class="text-xs font-semibold text-label">{{ labels.paliPendingSuggestions }} ({{ paliSuggestions.length }})</h3>
-        <article v-for="suggestion in paliSuggestions" :key="suggestion.item_code + ':' + suggestion.language_code" class="space-y-2 rounded-lg border border-border bg-panel p-3 text-xs">
+        <article v-for="suggestion in paliSuggestions" :key="suggestion.suggestion_id" class="space-y-2 rounded-lg border border-border bg-panel p-3 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-label">{{ suggestion.item_code }}</strong><span class="text-muted">{{ suggestion.language_code }} · {{ suggestion.confidence ?? '—' }}</span></div>
           <div><span class="font-semibold text-muted">{{ labels.paliCurrent }}:</span><p class="mt-1 whitespace-pre-wrap text-label">{{ suggestion.current_text }}</p></div>
           <div><span class="font-semibold text-violet-600">{{ labels.paliProposed }}:</span><p class="mt-1 whitespace-pre-wrap text-label">{{ suggestion.proposed_text }}</p></div>
@@ -375,6 +375,7 @@ async function loadPaliSuggestions() {
 async function decidePaliSuggestion(suggestion, action) {
   try {
     const result = await axios.post('/utils/dictionary/ai-suggestions/decision', {
+      suggestion_id: suggestion.suggestion_id,
       item_code: suggestion.item_code,
       language_code: suggestion.language_code,
       action
