@@ -3,7 +3,8 @@ File: Pulsar/frontend/src/components/common/function_result_viewer.vue
 Description: Generic metadata-driven renderer for PostgreSQL Panel Function results.
 Author: MHKolahi@gmail.com
 In collaboration with GPT4 Chat Assistant: Bahram
-Last Modified: 2026-12-11 (Asia/Baku)
+Last Modified: 2026-12-31 (Asia/Baku)
+Change Verification: BAH-RAM-FRV-20261231-01
 -->
 
 <template>
