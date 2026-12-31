@@ -646,7 +646,7 @@ async def decide_pali_translation_suggestion(
             WHERE suggestion_id = :suggestion_id
         """), {"suggestion_id": payload.suggestion_id})
         await session.commit()
-        return {"decision": "REJECTED", "item_code": payload.item_code, "language_code": payload.language_code.lower()}
+        return {"decision": "REJECTED", "item_code": payload.item_code, "language_code": payload.language_code.strip().lower()}
 
     source_result = await session.execute(text("""
         SELECT translated_text FROM pulsar.translation_dictionary
@@ -654,8 +654,8 @@ async def decide_pali_translation_suggestion(
     """), {"item_code": payload.item_code})
     current_result = await session.execute(text("""
         SELECT translated_text FROM pulsar.translation_dictionary
-        WHERE suggestion_id = :suggestion_id
-    """), {"suggestion_id": payload.suggestion_id})
+        WHERE item_code = :item_code AND language_code = :language_code
+    """), {"item_code": payload.item_code, "language_code": payload.language_code.strip().lower()})
     source_text = source_result.scalar_one_or_none()
     current_text = current_result.scalar_one_or_none()
 
@@ -688,7 +688,7 @@ async def decide_pali_translation_suggestion(
     await session.execute(text("""
         UPDATE pulsar.t_translation_ai_suggestion
         SET state = 'APPLIED', updated_at = CURRENT_TIMESTAMP
-        WHERE item_code = :item_code AND language_code = :language_code
-    """), {"item_code": payload.item_code, "language_code": payload.language_code.lower()})
+        WHERE suggestion_id = :suggestion_id
+    """), {"suggestion_id": payload.suggestion_id})
     await session.commit()
     return {"decision": "APPLIED", "item_code": payload.item_code, "language_code": payload.language_code.lower()}
