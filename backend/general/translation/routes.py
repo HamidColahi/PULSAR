@@ -238,6 +238,38 @@ async def list_dictionary_entries(
     return [dict(row) for row in result.mappings().all()]
 
 
+@router.get("/dictionary/count")
+async def count_dictionary_entries(
+    search: str = Query(default="", max_length=255),
+    language_code: str | None = Query(default=None, max_length=10),
+    context_type: str | None = Query(default=None, max_length=50),
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Return the total number of dictionary entries matching the active filters."""
+    await _authorize_dictionary_manager(current_user, session)
+    result = await session.execute(
+        text("""
+            SELECT COUNT(*)
+            FROM pulsar.translation_dictionary
+            WHERE (:search = ''
+                   OR item_code ILIKE '%' || :search || '%'
+                   OR translated_text ILIKE '%' || :search || '%'
+                   OR COALESCE(form_name, '') ILIKE '%' || :search || '%')
+              AND (CAST(:language_code AS VARCHAR) IS NULL
+                   OR language_code = CAST(:language_code AS VARCHAR))
+              AND (CAST(:context_type AS VARCHAR) IS NULL
+                   OR context_type = CAST(:context_type AS VARCHAR))
+        """),
+        {
+            "search": search.strip(),
+            "language_code": language_code,
+            "context_type": context_type,
+        },
+    )
+    return {"total": int(result.scalar_one() or 0)}
+
+
 @router.get("/dictionary/languages")
 async def list_dictionary_languages(
     current_user: UserProfileResponse = Depends(get_current_user),
