@@ -40,7 +40,10 @@ watch(currentLanguage, async language => {
   }
   const entries = await Promise.all(Object.entries(keys).map(async ([name, key]) => [name, await translate(key, language)]))
   if (language === currentLanguage.value) {
-    labels.value = Object.fromEntries(entries.map(([name, value]) => [name, value || ({ copy: 'Copy result', print: 'Print result', rawJson: 'Raw JSON' }[name])]))
+    labels.value = Object.fromEntries(entries.map(([name, value]) => {
+      const fallback = { copy: 'Copy result', print: 'Print result', rawJson: 'Raw JSON' }[name]
+      return [name, !value || value === keys[name] ? fallback : value]
+    }))
   }
 }, { immediate: true })
 
@@ -126,4 +129,5 @@ function printResult() {
 .result-action:hover,.result-action.active{border-color:var(--chart-color,#2563eb);background:var(--hover-background,#eff6ff);color:var(--chart-color,#1d4ed8)}
 .result-action svg{width:1rem;height:1rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .result-action:focus-visible{outline:2px solid var(--chart-color,#2563eb);outline-offset:2px}
+@media print{.result-action-toolbar{display:none!important}}
 </style>
