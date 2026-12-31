@@ -179,7 +179,7 @@ function printSection(group) {
   const body = selected.map(row => '<tr>' + [
     row.object_key, row.action, row.status, row.risk_level, row.details
   ].map(value => '<td>' + escapeHtml(value ?? '—') + '</td>').join('') + '</tr>').join('')
-  const popup = window.open('', '_blank', 'noopener,noreferrer,width=1100,height=800')
+  const popup = window.open('', '_blank', 'width=1100,height=800')
   if (!popup) return
   popup.document.write('<!doctype html><html><head><title>' + escapeHtml(title) + '</title><style>body{font:13px Arial,sans-serif;color:#172033;padding:28px}h1{font-size:20px}table{width:100%;border-collapse:collapse}th,td{padding:9px;border:1px solid #dbe2ea;text-align:left;vertical-align:top}th{background:#eef2f7}tr:nth-child(even){background:#f8fafc}</style></head><body><h1>' + escapeHtml(title) + '</h1><table><thead><tr><th>Object</th><th>Action</th><th>Status</th><th>Risk</th><th>Details</th></tr></thead><tbody>' + body + '</tbody></table></body></html>')
   popup.document.close()
