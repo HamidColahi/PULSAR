@@ -11,13 +11,13 @@
 import json
 
 from fastapi import (
-    StreamingResponse,
     APIRouter,
     Depends,
     Query,
     HTTPException,
     Request,
 )
+from starlette.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
