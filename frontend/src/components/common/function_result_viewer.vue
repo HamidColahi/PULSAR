@@ -405,6 +405,13 @@ const props = defineProps({
 const paliAnalystEnabled = ref(false)
 const showRawOutput = ref(false)
 
+watch(
+  [() => props.result, () => props.display],
+  () => {
+    showRawOutput.value = false
+  }
+)
+
 const hasPaliAnalyst = computed(() => {
   const managerId = Number(props.display?.metadata?.avatar_manager_id)
   const outputConfigId = Number(props.display?.metadata?.output_config_id)
