@@ -543,7 +543,7 @@ async def maintain_dictionary_translations(
                 "phase": "configuration_or_validation",
                 "percent": 100,
                 "message": str(exc),
-            }, ensure_ascii=False) + "\\n"
+            }, ensure_ascii=False) + "\n"
         except Exception as exc:
             await session.rollback()
             yield json.dumps({
@@ -552,7 +552,7 @@ async def maintain_dictionary_translations(
                 "percent": 100,
                 "message": "Pali translation maintenance failed.",
                 "error": str(exc)[:2000],
-            }, ensure_ascii=False) + "\\n"
+            }, ensure_ascii=False) + "\n"
 
     return StreamingResponse(
         progress_stream(),
