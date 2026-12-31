@@ -1303,3 +1303,6 @@ $BODY$;
 
 ALTER FUNCTION pulsar.fn_build_component(text, text, text, boolean, boolean, jsonb)
     OWNER TO postgres;
+
+COMMENT ON FUNCTION pulsar.fn_build_component(text, text, text, boolean, boolean, jsonb)
+    IS 'Analyzes and applies metadata-driven component builds, including authoring-time English title synchronization for dynamic pages and panel-executable functions.';
