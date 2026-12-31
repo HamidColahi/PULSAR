@@ -331,7 +331,7 @@ async def save_dictionary_entry(
                 (item_code, language_code, management_mode, translation_hash)
             VALUES
                 (:item_code, :language_code, 'HUMAN_MANAGED',
-                 encode(digest(:translated_text, 'sha256'), 'hex'))
+                 NULL)
             ON CONFLICT (item_code, language_code)
             DO UPDATE SET
                 management_mode = 'HUMAN_MANAGED',
