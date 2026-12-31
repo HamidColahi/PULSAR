@@ -53,8 +53,8 @@ def _extract_json(value: Any) -> dict:
         raise PaliTranslationError("Pali Translator returned an unsupported response.")
 
     candidate = value.strip()
-    candidate = re.sub(r"^\`\`\`(?:json)?\\s*", "", candidate, flags=re.IGNORECASE)
-    candidate = re.sub(r"\\s*\`\`\`$", "", candidate)
+    candidate = re.sub(r"^```(?:json)?\s*", "", candidate, flags=re.IGNORECASE)
+    candidate = re.sub(r"\s*```$", "", candidate)
     try:
         parsed = json.loads(candidate)
     except (TypeError, ValueError) as exc:
