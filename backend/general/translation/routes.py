@@ -32,6 +32,7 @@ from general.translation.models import (
 )
 from core.error_logging import log_runtime_error
 from general.translation.source_label_sync import scan_and_register_independent_labels
+from general.translation.pali_translation_service import PaliTranslationService, PaliTranslationError
 
 router = APIRouter(
     prefix="/utils",
@@ -324,6 +325,25 @@ async def save_dictionary_entry(
             "form_name": payload.form_name.strip() if payload.form_name else None,
         },
     )
+    await session.execute(
+        text("""
+            INSERT INTO pulsar.t_translation_ai_control
+                (item_code, language_code, management_mode, translation_hash)
+            VALUES
+                (:item_code, :language_code, 'HUMAN_MANAGED',
+                 encode(digest(:translated_text, 'sha256'), 'hex'))
+            ON CONFLICT (item_code, language_code)
+            DO UPDATE SET
+                management_mode = 'HUMAN_MANAGED',
+                translation_hash = EXCLUDED.translation_hash,
+                updated_at = CURRENT_TIMESTAMP
+        """),
+        {
+            "item_code": payload.item_code.strip(),
+            "language_code": language,
+            "translated_text": payload.translated_text,
+        },
+    )
     await session.commit()
     return {"saved": True, "item_code": payload.item_code.strip(), "language_code": language}
 
@@ -491,6 +511,48 @@ async def synchronize_dictionary(
                 error=str(exc)[:2000],
                 summary=summary,
             )
+
+    return StreamingResponse(
+        progress_stream(),
+        media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+
+@router.post("/dictionary/maintain-translations")
+async def maintain_dictionary_translations(
+    request: Request,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Run Pali translation completion and quality maintenance for all active languages."""
+    await _authorize_dictionary_manager(current_user, session)
+    service = PaliTranslationService(session)
+
+    async def progress_stream():
+        try:
+            async for payload in service.run(
+                user_id=str(current_user.id),
+                client_ip=request.client.host if request.client else None,
+            ):
+                yield json.dumps(payload, ensure_ascii=False) + "\\n"
+        except PaliTranslationError as exc:
+            yield json.dumps({
+                "status": "failed",
+                "phase": "configuration_or_validation",
+                "percent": 100,
+                "message": str(exc),
+            }, ensure_ascii=False) + "\\n"
+        except Exception as exc:
+            await session.rollback()
+            yield json.dumps({
+                "status": "failed",
+                "phase": "error",
+                "percent": 100,
+                "message": "Pali translation maintenance failed.",
+                "error": str(exc)[:2000],
+            }, ensure_ascii=False) + "\\n"
 
     return StreamingResponse(
         progress_stream(),
