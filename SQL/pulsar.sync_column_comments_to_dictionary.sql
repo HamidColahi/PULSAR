@@ -24,6 +24,7 @@ DECLARE
     v_segment TEXT;
     v_item_code TEXT;
     v_comment TEXT;
+    v_existing_text TEXT;
     v_language_code TEXT;
     v_source_type TEXT;
 
@@ -319,12 +320,12 @@ BEGIN
                 ----------------------------------------------------
 
                 SELECT td.translated_text
-                INTO translated_text
+                INTO v_existing_text
                 FROM pulsar.translation_dictionary td
                 WHERE td.item_code = v_item_code
                   AND td.language_code = v_language_code;
 
-                IF translated_text IS DISTINCT FROM v_segment THEN
+                IF v_existing_text IS DISTINCT FROM v_segment THEN
 
                     operation := 'CONFLICT';
                     reason := 'EXISTING_DICTIONARY_VALUE_PRESERVED';
