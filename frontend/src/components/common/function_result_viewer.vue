@@ -127,7 +127,7 @@ Change Verification: BAH-RAM-FRV-20261231-01
       <template v-else>
         <ComponentBuildReport
           v-if="isComponentBuildReport"
-          :data="data"
+          :data="componentBuildReportData"
         />
 
         <div
