@@ -72,6 +72,19 @@
         <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-amber-600">{{ aiReport.suggestions }}</div><div class="text-[10px] text-muted">{{ labels.paliSuggestions }}</div></div>
       </div>
       <p class="text-[10px] text-muted">{{ labels.paliSafety }}</p>
+      <div v-if="paliSuggestions.length" class="space-y-2">
+        <h3 class="text-xs font-semibold text-label">{{ labels.paliPendingSuggestions }} ({{ paliSuggestions.length }})</h3>
+        <article v-for="suggestion in paliSuggestions" :key="suggestion.item_code + ':' + suggestion.language_code" class="space-y-2 rounded-lg border border-border bg-panel p-3 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-label">{{ suggestion.item_code }}</strong><span class="text-muted">{{ suggestion.language_code }} · {{ suggestion.confidence ?? '—' }}</span></div>
+          <div><span class="font-semibold text-muted">{{ labels.paliCurrent }}:</span><p class="mt-1 whitespace-pre-wrap text-label">{{ suggestion.current_text }}</p></div>
+          <div><span class="font-semibold text-violet-600">{{ labels.paliProposed }}:</span><p class="mt-1 whitespace-pre-wrap text-label">{{ suggestion.proposed_text }}</p></div>
+          <p v-if="suggestion.reason" class="text-muted">{{ labels.paliReason }}: {{ suggestion.reason }}</p>
+          <div class="flex justify-end gap-2">
+            <button type="button" class="rounded-md border border-border px-3 py-1.5 text-muted hover:text-label" @click="decidePaliSuggestion(suggestion, 'REJECT')">{{ labels.paliReject }}</button>
+            <button type="button" class="rounded-md bg-violet-600 px-3 py-1.5 font-semibold text-white hover:opacity-90" @click="decidePaliSuggestion(suggestion, 'APPLY')">{{ labels.paliApply }}</button>
+          </div>
+        </article>
+      </div>
       <div v-if="aiReport.errors?.length" class="space-y-1 text-xs text-rose-600">
         <p class="font-semibold">{{ aiReport.errors.length }} {{ labels.paliBatchErrors }}</p>
         <p v-for="(item, index) in aiReport.errors" :key="index">{{ item.language_code }} · {{ item.message }}</p>
@@ -181,6 +194,7 @@ const syncingLabels = ref(false)
 const maintainingTranslations = ref(false)
 const aiProgress = ref(null)
 const aiReport = ref(null)
+const paliSuggestions = ref([])
 const syncProgress = ref(null)
 const syncReport = ref(null)
 const error = ref('')
@@ -210,7 +224,13 @@ const defaults = {
   paliSuggestions: 'Review suggestions',
   paliSafety: 'Existing human-managed translations are never overwritten. Pali-generated corrections for these entries are stored as review suggestions. Runtime lookup never calls AI.',
   paliBatchErrors: 'translation batches need attention',
-  closeReport: 'Close report'
+  closeReport: 'Close report',
+  paliPendingSuggestions: 'Pending translation corrections',
+  paliCurrent: 'Current',
+  paliProposed: 'Pali proposal',
+  paliReason: 'Reason',
+  paliApply: 'Apply',
+  paliReject: 'Reject'
 }
 const labels = reactive({ ...defaults })
 async function loadLabels() {
@@ -343,6 +363,34 @@ async function synchronizeDictionary() {
   }
 }
 
+async function loadPaliSuggestions() {
+  try {
+    const result = await axios.get('/utils/dictionary/ai-suggestions', { params: { limit: 250 } })
+    paliSuggestions.value = Array.isArray(result.data) ? result.data : []
+  } catch (err) {
+    error.value = errorMessage(err, 'Pali translation suggestions could not be loaded.')
+  }
+}
+
+async function decidePaliSuggestion(suggestion, action) {
+  try {
+    const result = await axios.post('/utils/dictionary/ai-suggestions/decision', {
+      item_code: suggestion.item_code,
+      language_code: suggestion.language_code,
+      action
+    })
+    if (result.data?.decision === 'STALE') {
+      notice.value = 'The source or current translation changed. The suggestion was marked stale.'
+    } else {
+      notice.value = action === 'APPLY' ? 'Pali correction applied.' : 'Pali correction rejected.'
+    }
+    await loadPaliSuggestions()
+    await loadEntries()
+  } catch (err) {
+    error.value = errorMessage(err, 'The Pali suggestion decision could not be saved.')
+  }
+}
+
 async function maintainTranslations() {
   if (maintainingTranslations.value || syncingLabels.value) return
   maintainingTranslations.value = true
@@ -393,6 +441,7 @@ async function maintainTranslations() {
       ? 'Pali finished with some batch errors. Review the report.'
       : 'Pali multilingual translation maintenance finished.'
     await loadEntries()
+    await loadPaliSuggestions()
   } catch (err) {
     error.value = errorMessage(err, 'Pali translation maintenance failed.')
   } finally {
@@ -429,5 +478,5 @@ async function removeEntry(entry) {
   } catch (err) { error.value = errorMessage(err, 'Dictionary entry could not be deleted.') }
 }
 watch(language, loadLabels)
-onMounted(async () => { await loadLabels(); await loadEntries() })
+onMounted(async () => { await loadLabels(); await loadEntries(); await loadPaliSuggestions() })
 </script>
