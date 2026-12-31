@@ -112,10 +112,9 @@ function printResult() {
   const rows = Array.isArray(props.data) ? props.data : [props.data]
   const isTable = props.displayType === 'table' && rows.every(row => row && typeof row === 'object' && !Array.isArray(row))
   const columns = isTable ? columnsFor(rows) : []
-  const content = isTable
-    ? '<table><thead><tr>' + columns.map(column => '<th>' + escapeHtml(column) + '</th>').join('') + '</tr></thead><tbody>' +
+  const printableText = (props.copyText || valueText(props.data))\n    .replace(/^#{1,6}\\s+/gm, '')\n    .replace(/\\*\\*(.*?)\\*\\*/g, '$1')\n    .replace(/^\\s*[-*]\\s+/gm, '• ')\n  const content = isTable\n    ? '<table><thead><tr>' + columns.map(column => '<th>' + escapeHtml(column) + '</th>').join('') + '</tr></thead><tbody>' +
       rows.map(row => '<tr>' + columns.map(column => '<td>' + escapeHtml(valueText(row?.[column])) + '</td>').join('') + '</tr>').join('') + '</tbody></table>'
-    : '<pre>' + escapeHtml(props.copyText || valueText(props.data)) + '</pre>'
+    : '<pre>' + escapeHtml(printableText) + '</pre>'
   popup.document.open()
   popup.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + escapeHtml(props.title || 'Function result') + '</title><style>body{font:13px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172033;padding:24px;direction:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}table{width:100%;border-collapse:collapse;table-layout:auto}th,td{padding:8px;border:1px solid #dbe2ea;text-align:start;vertical-align:top;overflow-wrap:anywhere}th{background:#eef2f7}tr:nth-child(even){background:#f8fafc}@page{margin:15mm}thead{display:table-header-group}tr{break-inside:avoid}</style></head><body><h1>' + escapeHtml(props.title || 'Function result') + '</h1>' + content + '</body></html>')
   popup.document.close()
