@@ -187,6 +187,14 @@ class DictionaryEntryRequest(BaseModel):
     form_name: str | None = Field(default=None, max_length=100)
 
 
+class TranslationSuggestionDecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    item_code: str = Field(min_length=1, max_length=255)
+    language_code: str = Field(min_length=2, max_length=10)
+    action: str = Field(min_length=5, max_length=10)
+
+
 async def _authorize_dictionary_manager(
     current_user: UserProfileResponse,
     session: AsyncSession,
@@ -559,3 +567,102 @@ async def maintain_dictionary_translations(
         media_type="application/x-ndjson",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+
+@router.get("/dictionary/ai-suggestions")
+async def list_pali_translation_suggestions(
+    limit: int = Query(default=250, ge=1, le=500),
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """List pending Pali corrections for human-managed dictionary entries."""
+    await _authorize_dictionary_manager(current_user, session)
+    result = await session.execute(text("""
+        SELECT item_code, language_code, source_text, current_text,
+               proposed_text, confidence, reason, state
+        FROM pulsar.t_translation_ai_suggestion
+        WHERE state = 'PENDING'
+        ORDER BY language_code, item_code
+        LIMIT :limit
+    """), {"limit": limit})
+    return [dict(row) for row in result.mappings().all()]
+
+
+@router.post("/dictionary/ai-suggestions/decision")
+async def decide_pali_translation_suggestion(
+    payload: TranslationSuggestionDecisionRequest,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Apply or reject one Pali suggestion after verifying its source snapshot."""
+    await _authorize_dictionary_manager(current_user, session)
+    action = payload.action.strip().upper()
+    if action not in {"APPLY", "REJECT"}:
+        raise HTTPException(status_code=422, detail="Action must be APPLY or REJECT.")
+
+    result = await session.execute(text("""
+        SELECT item_code, language_code, source_text, current_text,
+               proposed_text, state
+        FROM pulsar.t_translation_ai_suggestion
+        WHERE item_code = :item_code
+          AND language_code = :language_code
+        FOR UPDATE
+    """), {"item_code": payload.item_code, "language_code": payload.language_code.lower()})
+    suggestion = result.mappings().first()
+    if not suggestion or suggestion["state"] != "PENDING":
+        raise HTTPException(status_code=404, detail="Pending Pali suggestion was not found.")
+
+    if action == "REJECT":
+        await session.execute(text("""
+            UPDATE pulsar.t_translation_ai_suggestion
+            SET state = 'REJECTED', updated_at = CURRENT_TIMESTAMP
+            WHERE item_code = :item_code AND language_code = :language_code
+        """), {"item_code": payload.item_code, "language_code": payload.language_code.lower()})
+        await session.commit()
+        return {"decision": "REJECTED", "item_code": payload.item_code, "language_code": payload.language_code.lower()}
+
+    source_result = await session.execute(text("""
+        SELECT translated_text FROM pulsar.translation_dictionary
+        WHERE item_code = :item_code AND language_code = 'en'
+    """), {"item_code": payload.item_code})
+    current_result = await session.execute(text("""
+        SELECT translated_text FROM pulsar.translation_dictionary
+        WHERE item_code = :item_code AND language_code = :language_code
+    """), {"item_code": payload.item_code, "language_code": payload.language_code.lower()})
+    source_text = source_result.scalar_one_or_none()
+    current_text = current_result.scalar_one_or_none()
+
+    if source_text != suggestion["source_text"] or current_text != suggestion["current_text"]:
+        await session.execute(text("""
+            UPDATE pulsar.t_translation_ai_suggestion
+            SET state = 'STALE', updated_at = CURRENT_TIMESTAMP
+            WHERE item_code = :item_code AND language_code = :language_code
+        """), {"item_code": payload.item_code, "language_code": payload.language_code.lower()})
+        await session.commit()
+        return {"decision": "STALE", "item_code": payload.item_code, "language_code": payload.language_code.lower()}
+
+    await session.execute(text("""
+        UPDATE pulsar.translation_dictionary
+        SET translated_text = :proposed_text
+        WHERE item_code = :item_code AND language_code = :language_code
+    """), {
+        "proposed_text": suggestion["proposed_text"],
+        "item_code": payload.item_code,
+        "language_code": payload.language_code.lower(),
+    })
+    await session.execute(text("""
+        INSERT INTO pulsar.t_translation_ai_control
+            (item_code, language_code, management_mode)
+        VALUES (:item_code, :language_code, 'HUMAN_MANAGED')
+        ON CONFLICT (item_code, language_code)
+        DO UPDATE SET management_mode = 'HUMAN_MANAGED',
+                      updated_at = CURRENT_TIMESTAMP
+    """), {"item_code": payload.item_code, "language_code": payload.language_code.lower()})
+    await session.execute(text("""
+        UPDATE pulsar.t_translation_ai_suggestion
+        SET state = 'APPLIED', updated_at = CURRENT_TIMESTAMP
+        WHERE item_code = :item_code AND language_code = :language_code
+    """), {"item_code": payload.item_code, "language_code": payload.language_code.lower()})
+    await session.commit()
+    return {"decision": "APPLIED", "item_code": payload.item_code, "language_code": payload.language_code.lower()}
