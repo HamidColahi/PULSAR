@@ -6,7 +6,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
 -->
 
 <template>
-  <section ref="reportRoot" class="component-build-report">
+  <section class="component-build-report">
     <ResultActionToolbar
       :data="rows"
       :title="componentName || 'Component build report'"
@@ -93,7 +93,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import ResultActionToolbar from '@/components/common/function_result_action_toolbar.vue'
 import { resolveSemanticTone } from '@/utils/function_result_presentation'
 
@@ -102,8 +102,9 @@ const props = defineProps({
   presentation: { type: Object, default: () => ({}) },
   actions: { type: [Array, Object], default: null }
 })
-const reportRoot = ref(null)
 const showRawOutput = ref(false)
+
+watch(() => props.data, () => { showRawOutput.value = false })
 
 function normalizeRow(value) {
   if (Array.isArray(value)) {
