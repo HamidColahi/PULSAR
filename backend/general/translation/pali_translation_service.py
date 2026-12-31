@@ -1,0 +1,386 @@
+# =============================================================
+# File:
+# Pulsar/backend/general/translation/pali_translation_service.py
+#
+# Description:
+# Metadata-driven, authoring-time multilingual dictionary maintenance
+#
+# Author: MHKolahi@gmail.com
+# In collaboration with GPT4 Chat Assistant: Bahram
+# =============================================================
+
+import hashlib
+import json
+import re
+from typing import Any, AsyncIterator
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ai_avatar.service import AIAvatarService, AIAvatarServiceError
+from core.audit_context import set_audit_context
+
+
+TRANSLATOR_DEFINITION_CODE = "PULSAR_TRANSLATOR"
+AI_BATCH_SIZE = 8
+
+
+class PaliTranslationError(Exception):
+    """Represent a controlled Pali translation maintenance error."""
+
+
+def _digest(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _extract_json(value: Any) -> dict:
+    """Extract the structured translation payload from an Avatar response."""
+    if isinstance(value, dict):
+        if isinstance(value.get("translations"), list):
+            return value
+        for key in ("response", "content", "text", "message", "output"):
+            nested = value.get(key)
+            if isinstance(nested, (dict, str)):
+                try:
+                    parsed = _extract_json(nested)
+                    if parsed.get("translations") is not None:
+                        return parsed
+                except (TypeError, ValueError):
+                    pass
+        raise PaliTranslationError("Pali Translator returned an unexpected object.")
+
+    if not isinstance(value, str):
+        raise PaliTranslationError("Pali Translator returned an unsupported response.")
+
+    candidate = value.strip()
+    candidate = re.sub(r"^\`\`\`(?:json)?\\s*", "", candidate, flags=re.IGNORECASE)
+    candidate = re.sub(r"\\s*\`\`\`$", "", candidate)
+    try:
+        parsed = json.loads(candidate)
+    except (TypeError, ValueError) as exc:
+        raise PaliTranslationError("Pali Translator did not return valid JSON.") from exc
+
+    if not isinstance(parsed, dict) or not isinstance(parsed.get("translations"), list):
+        raise PaliTranslationError("Pali Translator response must contain a translations array.")
+    return parsed
+
+
+class PaliTranslationService:
+    """Complete missing translations and safely maintain AI-owned translations."""
+
+    def __init__(self, session: AsyncSession):
+        self.session = session
+        self.avatar = AIAvatarService(session)
+
+    async def run(
+        self,
+        user_id: str,
+        client_ip: str | None,
+    ) -> AsyncIterator[dict]:
+        summary = {
+            "source_items": 0,
+            "target_languages": 0,
+            "translation_pairs": 0,
+            "inserted": 0,
+            "ai_updated": 0,
+            "suggestions": 0,
+            "unchanged": 0,
+            "errors": [],
+        }
+
+        def event(**payload):
+            return payload
+
+        # Resolve the dedicated role before changing any dictionary row.
+        try:
+            resolved = await self.avatar.resolve(TRANSLATOR_DEFINITION_CODE)
+        except AIAvatarServiceError as exc:
+            raise PaliTranslationError(
+                "Pali Translator is not configured. Activate the PULSAR_TRANSLATOR "
+                "AI Avatar definition and configure its model, operation, prompt, "
+                "context, policy, and presentation before running this action."
+            ) from exc
+
+        if resolved["definition"]["c_definition_code"] != TRANSLATOR_DEFINITION_CODE:
+            raise PaliTranslationError("The resolved AI Avatar is not PULSAR_TRANSLATOR.")
+
+        language_result = await self.session.execute(text("""
+            SELECT language_code
+            FROM pulsar.t_language
+            WHERE is_active IS TRUE
+            ORDER BY language_code
+        """))
+        languages = [
+            str(row[0]).strip().lower()
+            for row in language_result.all()
+            if row[0] and str(row[0]).strip().lower() != "en"
+        ]
+        if not languages:
+            raise PaliTranslationError("No active target languages are registered in pulsar.t_language.")
+
+        source_result = await self.session.execute(text("""
+            SELECT item_code, translated_text, context_type,
+                   owner_column_table, form_name
+            FROM pulsar.translation_dictionary
+            WHERE language_code = 'en'
+              AND NULLIF(BTRIM(translated_text), '') IS NOT NULL
+            ORDER BY item_code
+        """))
+        sources = [dict(row) for row in source_result.mappings().all()]
+        summary["source_items"] = len(sources)
+        summary["target_languages"] = len(languages)
+        summary["translation_pairs"] = len(sources) * len(languages)
+
+        if not sources:
+            yield event(
+                status="completed", phase="complete", completed=0, total=0,
+                percent=100, message="No English source entries were found.",
+                summary=summary,
+            )
+            return
+
+        total_batches = sum(
+            (len(sources) + AI_BATCH_SIZE - 1) // AI_BATCH_SIZE
+            for _ in languages
+        )
+        completed_batches = 0
+
+        yield event(
+            status="progress", phase="preparing", completed=0,
+            total=total_batches, percent=0,
+            message=f"Preparing {summary['translation_pairs']} translation pairs "
+                    f"across {len(languages)} active languages.",
+            summary=summary,
+        )
+
+        for language_code in languages:
+            conversation_id = None
+            for offset in range(0, len(sources), AI_BATCH_SIZE):
+                batch = sources[offset:offset + AI_BATCH_SIZE]
+                item_codes = [item["item_code"] for item in batch]
+
+                target_result = await self.session.execute(text("""
+                    SELECT item_code, translated_text
+                    FROM pulsar.translation_dictionary
+                    WHERE language_code = :language_code
+                      AND item_code = ANY(:item_codes)
+                """), {"language_code": language_code, "item_codes": item_codes})
+                current_values = {
+                    row["item_code"]: row["translated_text"]
+                    for row in target_result.mappings().all()
+                }
+
+                control_result = await self.session.execute(text("""
+                    SELECT item_code, management_mode, source_hash, translation_hash
+                    FROM pulsar.t_translation_ai_control
+                    WHERE language_code = :language_code
+                      AND item_code = ANY(:item_codes)
+                """), {"language_code": language_code, "item_codes": item_codes})
+                controls = {
+                    row["item_code"]: dict(row)
+                    for row in control_result.mappings().all()
+                }
+
+                prompt_items = []
+                for item in batch:
+                    prompt_items.append({
+                        "item_code": item["item_code"],
+                        "source_text": item["translated_text"],
+                        "context_type": item.get("context_type"),
+                        "owner_column_table": item.get("owner_column_table"),
+                        "form_name": item.get("form_name"),
+                        "current_translation": current_values.get(item["item_code"]),
+                    })
+
+                instruction = (
+                    "You are PULSAR's professional multilingual software localization specialist. "
+                    "Translate and review every supplied item into the requested target language. "
+                    "The English source is authoritative. Interpret item_code, context_type, "
+                    "owner_column_table and form_name as semantic context; do not translate keys. "
+                    "Preserve placeholders, interpolation tokens, HTML/XML tags, format strings, "
+                    "identifiers, punctuation semantics and technical terminology. Do not invent "
+                    "meaning. For existing translations, return the corrected target text only when "
+                    "the current translation is inaccurate, incomplete, unnatural, or inconsistent; "
+                    "otherwise return it unchanged. Return ONLY valid JSON in this exact shape: "
+                    '{"translations":[{"item_code":"...","translated_text":"...","confidence":0.0,'
+                    '"reason":"brief reason"}]}. Include every input item exactly once. "
+                    "Do not include markdown fences or commentary.\n\n'
+                    f"TARGET_LANGUAGE_CODE: {language_code}\n"
+                    f"ITEMS: {json.dumps(prompt_items, ensure_ascii=False)}"
+                )
+
+                try:
+                    response = await self.avatar.chat(
+                        definition_code=TRANSLATOR_DEFINITION_CODE,
+                        user_message=instruction,
+                        user_id=user_id,
+                        context_variables={},
+                        conversation_id=conversation_id,
+                        new_conversation=conversation_id is None,
+                        include_history=False,
+                    )
+                    conversation_id = response.get("conversation_id")
+                    payload = _extract_json(response.get("response"))
+                    translated = {
+                        row.get("item_code"): row
+                        for row in payload["translations"]
+                        if isinstance(row, dict) and isinstance(row.get("item_code"), str)
+                    }
+                    if set(translated) != set(item_codes):
+                        raise PaliTranslationError(
+                            f"Incomplete or unexpected AI response for language {language_code}."
+                        )
+
+                    for item in batch:
+                        item_code = item["item_code"]
+                        ai_row = translated[item_code]
+                        proposed = ai_row.get("translated_text")
+                        if not isinstance(proposed, str) or not proposed.strip():
+                            raise PaliTranslationError(
+                                f"Empty translation returned for {item_code}/{language_code}."
+                            )
+                        proposed = proposed.strip()
+                        source_hash = _digest(item["translated_text"])
+                        proposed_hash = _digest(proposed)
+                        current = current_values.get(item_code)
+                        control = controls.get(item_code)
+
+                        if current is None:
+                            inserted = await self.session.execute(text("""
+                                INSERT INTO pulsar.translation_dictionary
+                                    (item_code, language_code, translated_text,
+                                     context_type, owner_column_table, form_name)
+                                VALUES
+                                    (:item_code, :language_code, :translated_text,
+                                     :context_type, :owner_column_table, :form_name)
+                                ON CONFLICT (item_code, language_code) DO NOTHING
+                                RETURNING item_code
+                            """), {
+                                "item_code": item_code,
+                                "language_code": language_code,
+                                "translated_text": proposed,
+                                "context_type": item.get("context_type"),
+                                "owner_column_table": item.get("owner_column_table"),
+                                "form_name": item.get("form_name"),
+                            })
+                            if inserted.scalar_one_or_none():
+                                await self.session.execute(text("""
+                                    INSERT INTO pulsar.t_translation_ai_control
+                                        (item_code, language_code, management_mode,
+                                         source_hash, translation_hash)
+                                    VALUES (:item_code, :language_code, 'AI_MANAGED',
+                                            :source_hash, :translation_hash)
+                                    ON CONFLICT (item_code, language_code) DO NOTHING
+                                """), {
+                                    "item_code": item_code,
+                                    "language_code": language_code,
+                                    "source_hash": source_hash,
+                                    "translation_hash": proposed_hash,
+                                })
+                                summary["inserted"] += 1
+                            else:
+                                summary["unchanged"] += 1
+                            continue
+
+                        is_ai_managed = (
+                            control
+                            and control["management_mode"] == "AI_MANAGED"
+                            and control["translation_hash"] == _digest(current)
+                        )
+                        if is_ai_managed:
+                            if proposed != current:
+                                await self.session.execute(text("""
+                                    UPDATE pulsar.translation_dictionary
+                                    SET translated_text = :translated_text
+                                    WHERE item_code = :item_code
+                                      AND language_code = :language_code
+                                """), {
+                                    "translated_text": proposed,
+                                    "item_code": item_code,
+                                    "language_code": language_code,
+                                })
+                                await self.session.execute(text("""
+                                    UPDATE pulsar.t_translation_ai_control
+                                    SET source_hash = :source_hash,
+                                        translation_hash = :translation_hash,
+                                        updated_at = CURRENT_TIMESTAMP
+                                    WHERE item_code = :item_code
+                                      AND language_code = :language_code
+                                      AND management_mode = 'AI_MANAGED'
+                                """), {
+                                    "source_hash": source_hash,
+                                    "translation_hash": proposed_hash,
+                                    "item_code": item_code,
+                                    "language_code": language_code,
+                                })
+                                summary["ai_updated"] += 1
+                            else:
+                                summary["unchanged"] += 1
+                        elif proposed != current:
+                            await self.session.execute(text("""
+                                INSERT INTO pulsar.t_translation_ai_suggestion
+                                    (item_code, language_code, source_text,
+                                     current_text, proposed_text, confidence,
+                                     reason, state)
+                                VALUES
+                                    (:item_code, :language_code, :source_text,
+                                     :current_text, :proposed_text, :confidence,
+                                     :reason, 'PENDING')
+                                ON CONFLICT (item_code, language_code)
+                                DO UPDATE SET
+                                    source_text = EXCLUDED.source_text,
+                                    current_text = EXCLUDED.current_text,
+                                    proposed_text = EXCLUDED.proposed_text,
+                                    confidence = EXCLUDED.confidence,
+                                    reason = EXCLUDED.reason,
+                                    updated_at = CURRENT_TIMESTAMP
+                                WHERE pulsar.t_translation_ai_suggestion.state = 'PENDING'
+                            """), {
+                                "item_code": item_code,
+                                "language_code": language_code,
+                                "source_text": item["translated_text"],
+                                "current_text": current,
+                                "proposed_text": proposed,
+                                "confidence": ai_row.get("confidence"),
+                                "reason": str(ai_row.get("reason") or "")[:2000],
+                            })
+                            summary["suggestions"] += 1
+                        else:
+                            summary["unchanged"] += 1
+
+                    await self.session.commit()
+                    await set_audit_context(self.session, user_id, client_ip)
+
+                except Exception as exc:
+                    await self.session.rollback()
+                    await set_audit_context(self.session, user_id, client_ip)
+                    summary["errors"].append({
+                        "language_code": language_code,
+                        "offset": offset,
+                        "message": str(exc)[:1000],
+                    })
+
+                completed_batches += 1
+                yield event(
+                    status="progress", phase="translation",
+                    completed=completed_batches, total=total_batches,
+                    percent=min(99, int(completed_batches * 100 / total_batches)),
+                    message=f"Processed {language_code}: "
+                            f"{min(offset + len(batch), len(sources))}/{len(sources)} English entries.",
+                    current_language=language_code,
+                    summary=summary,
+                )
+
+        final_status = "completed" if not summary["errors"] else "completed_with_errors"
+        yield event(
+            status=final_status, phase="complete",
+            completed=total_batches, total=total_batches, percent=100,
+            message="Pali multilingual dictionary maintenance finished.",
+            summary=summary,
+            policy={
+                "missing_translations": "Inserted as AI_MANAGED entries.",
+                "ai_managed_translations": "Corrected automatically when their stored hash proves they were not manually edited.",
+                "existing_manual_translations": "Never overwritten; proposed corrections are stored as PENDING suggestions.",
+                "runtime": "No AI calls are made during translation lookup or page rendering.",
+            },
+        )
