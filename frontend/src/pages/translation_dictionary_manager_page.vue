@@ -22,7 +22,7 @@
             <path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>
           </svg>
         </button>
-        <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-primary/40 text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50" :disabled="syncingLabels" :title="labels.synchronizeDictionary" :aria-label="labels.synchronizeDictionary" @click="synchronizeDictionary">
+        <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-primary/40 text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50" :disabled="syncingLabels || maintainingTranslations" :title="labels.synchronizeDictionary" :aria-label="labels.synchronizeDictionary" @click="synchronizeDictionary">
           <svg v-if="!syncingLabels" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M20 7v5h-5M4 17v-5h5"/>
             <path d="M5.6 9A7 7 0 0 1 18 6l2 1M4 17l2-1a7 7 0 0 0 12.4-3"/>
@@ -177,7 +177,10 @@ const languageFilter = ref('')
 const contextFilter = ref('')
 const loading = ref(false)
 const saving = ref(false)
-const syncingLabels = ref(false)\nconst maintainingTranslations = ref(false)\nconst aiProgress = ref(null)\nconst aiReport = ref(null)
+const syncingLabels = ref(false)
+const maintainingTranslations = ref(false)
+const aiProgress = ref(null)
+const aiReport = ref(null)
 const syncProgress = ref(null)
 const syncReport = ref(null)
 const error = ref('')
@@ -197,7 +200,8 @@ const defaults = {
   sourceFilesScanned: 'source files scanned', discoveredLabels: 'Discovered labels', insertedLabels: 'New English entries',
   alreadyRegistered: 'Already registered', conflictingLabels: 'Conflicts', conflictDetails: 'Conflicting English source text needs review.',
   syncPolicy: 'Only missing English LABEL entries are inserted. Existing translations are never overwritten.',
-  syncComplete: 'Dictionary synchronization finished.',\n  paliMaintenance: 'Pali: complete and review all active language translations',\n  paliPreparing: 'Pali is preparing multilingual translation maintenance...',\n  paliReport: 'Pali translation maintenance report',\n  paliSourceItems: 'English source items',\n  paliInserted: 'New translations',\n  paliUpdated: 'AI-managed corrections',\n  paliSuggestions: 'Review suggestions',\n  paliSafety: 'Existing human-managed translations are never overwritten. Pali-generated corrections for these entries are stored as review suggestions. Runtime lookup never calls AI.',\n  paliBatchErrors: 'translation batches need attention',\n  closeReport: 'Close report'
+  syncComplete: 'Dictionary synchronization finished.',
+  paliMaintenance: 'Pali: complete and review all active language translations',\n  paliPreparing: 'Pali is preparing multilingual translation maintenance...',\n  paliReport: 'Pali translation maintenance report',\n  paliSourceItems: 'English source items',\n  paliInserted: 'New translations',\n  paliUpdated: 'AI-managed corrections',\n  paliSuggestions: 'Review suggestions',\n  paliSafety: 'Existing human-managed translations are never overwritten. Pali-generated corrections for these entries are stored as review suggestions. Runtime lookup never calls AI.',\n  paliBatchErrors: 'translation batches need attention',\n  closeReport: 'Close report'
 }
 const labels = reactive({ ...defaults })
 async function loadLabels() {
@@ -358,7 +362,7 @@ async function maintainTranslations() {
     while (true) {
       const { value, done } = await reader.read()
       buffer += decoder.decode(value || new Uint8Array(), { stream: !done })
-      const parts = buffer.split('\\n')
+      const parts = buffer.split('\n')
       buffer = parts.pop() || ''
       for (const line of parts) {
         if (!line.trim()) continue
