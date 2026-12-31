@@ -12,7 +12,7 @@
         <h1 class="mt-1 text-xl font-bold text-label">{{ labels.title }}</h1>
         <p class="mt-1 text-xs text-muted">{{ labels.subtitle }}</p>
       </div>
-      <button class="rounded-lg border border-border px-3 py-2 text-xs text-label hover:border-primary" :disabled="loading" @click="loadEntries">{{ labels.refresh }}</button>
+      <div class="flex items-center gap-2"><button type="button" class="rounded-lg border border-border px-3 py-2 text-xs text-label hover:border-primary" @click="router.push('/dashboard')">← {{ labels.dashboard }}</button><button type="button" class="rounded-lg border border-border px-3 py-2 text-xs text-label hover:border-primary" :disabled="loading" @click="loadEntries">{{ labels.refresh }}</button></div>
     </header>
 
     <div v-if="error" class="rounded-xl border border-rose-500/30 bg-rose-500/5 px-3 py-2 text-xs text-rose-600" role="alert">{{ error }}</div>
@@ -71,10 +71,12 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import axios from '@/utils/axiosInstance'
 import { language, languageMeta } from '@/stores/uiStore'
 import { useTranslation } from '@/composables/useTranslation'
 
+const router = useRouter()
 const { translate } = useTranslation()
 const isRtl = computed(() => languageMeta.value?.is_rtl === true)
 const entries = ref([])
@@ -91,7 +93,7 @@ const contexts = computed(() => [...new Set(entries.value.map(item => item.conte
 const form = reactive({ item_code: '', language_code: '', translated_text: '', context_type: '', owner_column_table: '', form_name: '' })
 const defaults = {
   title: 'Language & Content Dictionary', subtitle: 'Manage localized content with explicit semantic context.',
-  refresh: 'Refresh', search: 'Search keys, text or form...', allLanguages: 'All languages', allContexts: 'All contexts',
+  refresh: 'Refresh', dashboard: 'Back to dashboard', search: 'Search keys, text or form...', allLanguages: 'All languages', allContexts: 'All contexts',
   searchAction: 'Search', entries: 'Dictionary entries', loaded: 'loaded', loading: 'Loading...', empty: 'No dictionary entries found.',
   key: 'Content key', language: 'Language', context: 'Content type', actions: 'Actions', edit: 'Edit', delete: 'Delete',
   editEntry: 'Edit entry', newEntry: 'New entry', selectLanguage: 'Select language', owner: 'Owner table', form: 'Form / component',
@@ -105,19 +107,43 @@ async function loadLabels() {
     if (value && value !== 'dictionary.' + key) labels[key] = value
   }
 }
+function errorMessage(err, fallback) {
+  const detail = err?.response?.data?.detail
+  if (typeof detail === 'string' && detail.trim()) return detail
+  if (detail && typeof detail === 'object') return detail.message || JSON.stringify(detail)
+  return err?.message || fallback
+}
+
 async function loadEntries() {
-  loading.value = true; error.value = ''
+  loading.value = true
+  error.value = ''
   try {
-    const [result, langResult] = await Promise.all([
-      axios.get('/utils/dictionary', { params: { search: search.value, language_code: languageFilter.value || undefined, context_type: contextFilter.value || undefined, limit: 250 } }),
-      axios.get('/utils/dictionary/languages')
-    ])
+    const result = await axios.get('/utils/dictionary', {
+      params: {
+        search: search.value,
+        language_code: languageFilter.value || undefined,
+        context_type: contextFilter.value || undefined,
+        limit: 250
+      }
+    })
     entries.value = Array.isArray(result.data) ? result.data : []
-    languages.value = Array.isArray(langResult.data) ? langResult.data : []
-    if (!form.language_code && languages.value.length) form.language_code = languages.value.includes(language.value) ? language.value : languages.value[0]
   } catch (err) {
-    error.value = err?.response?.data?.detail || 'Dictionary entries could not be loaded.'
-  } finally { loading.value = false }
+    entries.value = []
+    error.value = errorMessage(err, 'Dictionary entries could not be loaded.')
+  }
+
+  // Language options are auxiliary; their failure must not hide successfully loaded entries.
+  try {
+    const langResult = await axios.get('/utils/dictionary/languages')
+    languages.value = Array.isArray(langResult.data) ? langResult.data : []
+    if (!form.language_code && languages.value.length) {
+      form.language_code = languages.value.includes(language.value) ? language.value : languages.value[0]
+    }
+  } catch (err) {
+    if (!error.value) error.value = errorMessage(err, 'Dictionary language options could not be loaded.')
+  } finally {
+    loading.value = false
+  }
 }
 function editEntry(entry) {
   editingId.value = entry.id
@@ -134,7 +160,7 @@ async function saveEntry() {
     notice.value = labels.saved
     resetForm()
     await loadEntries()
-  } catch (err) { error.value = err?.response?.data?.detail || 'Dictionary entry could not be saved.' }
+  } catch (err) { error.value = errorMessage(err, 'Dictionary entry could not be saved.') }
   finally { saving.value = false }
 }
 async function removeEntry(entry) {
@@ -145,7 +171,7 @@ async function removeEntry(entry) {
     notice.value = labels.deleted
     if (editingId.value === entry.id) resetForm()
     await loadEntries()
-  } catch (err) { error.value = err?.response?.data?.detail || 'Dictionary entry could not be deleted.' }
+  } catch (err) { error.value = errorMessage(err, 'Dictionary entry could not be deleted.') }
 }
 watch(language, loadLabels)
 onMounted(async () => { await loadLabels(); await loadEntries() })

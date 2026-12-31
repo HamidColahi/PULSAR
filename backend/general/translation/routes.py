@@ -11,7 +11,8 @@
 from fastapi import (
     APIRouter,
     Depends,
-    Query
+    Query,
+    HTTPException,
 )
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, text
