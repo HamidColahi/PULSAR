@@ -522,6 +522,35 @@ BEGIN
      * report-only and do not require APPLY approval.
      */
     IF v_actionable_change_count = 0 THEN
+
+
+
+        SELECT coalesce(
+            jsonb_agg(to_jsonb(p) ORDER BY p.check_no),
+            '[]'::jsonb
+        )
+        INTO v_post_validation
+		FROM pulsar.fn_ccu_validate_post_build(
+			v_design || jsonb_build_object(
+				'grid_name', v_grid_name,
+				'form_name', v_form_name,
+				'page_key', v_page_name,
+				'schema_name', p_schema_name,
+				'table_name', p_table_name,
+				'primary_key', v_primary_key
+			)
+		) p        
+		WHERE upper(coalesce(p.check_code, '')) NOT IN (
+            'FIELD_DOMAIN_CONFIG', 'C_STATE', 'TRANSLATION_DICTIONARY'
+        );
+
+        SELECT EXISTS (
+            SELECT 1
+            FROM jsonb_array_elements(v_post_validation) x
+            WHERE upper(coalesce(x ->> 'status', '')) IN ('FAIL', 'ERROR', 'BLOCKED')
+        )
+        INTO v_post_failed;
+
     /*
      * Register the English title using the explicit dynamic_page type.
      *
@@ -572,7 +601,13 @@ BEGIN
         v_translation_owner := left(p_schema_name || '.' || p_table_name, 50);
     END IF;
 
-    IF v_translation_source IS NOT NULL THEN
+    IF NOT v_post_failed
+       AND NOT EXISTS (
+           SELECT 1
+           FROM jsonb_array_elements(coalesce(v_apply_results, '[]'::jsonb)) result
+           WHERE upper(coalesce(result ->> 'status', '')) IN ('BLOCKED', 'SKIPPED', 'ERROR', 'FAIL')
+       )
+       AND v_translation_source IS NOT NULL THEN
         INSERT INTO pulsar.translation_dictionary
         (
             item_code,
@@ -594,33 +629,6 @@ BEGIN
         ON CONFLICT (item_code, language_code)
         DO NOTHING;
     END IF;
-
-
-        SELECT coalesce(
-            jsonb_agg(to_jsonb(p) ORDER BY p.check_no),
-            '[]'::jsonb
-        )
-        INTO v_post_validation
-		FROM pulsar.fn_ccu_validate_post_build(
-			v_design || jsonb_build_object(
-				'grid_name', v_grid_name,
-				'form_name', v_form_name,
-				'page_key', v_page_name,
-				'schema_name', p_schema_name,
-				'table_name', p_table_name,
-				'primary_key', v_primary_key
-			)
-		) p        
-		WHERE upper(coalesce(p.check_code, '')) NOT IN (
-            'FIELD_DOMAIN_CONFIG', 'C_STATE', 'TRANSLATION_DICTIONARY'
-        );
-
-        SELECT EXISTS (
-            SELECT 1
-            FROM jsonb_array_elements(v_post_validation) x
-            WHERE upper(coalesce(x ->> 'status', '')) IN ('FAIL', 'ERROR', 'BLOCKED')
-        )
-        INTO v_post_failed;
 
         RETURN QUERY
         SELECT
@@ -917,6 +925,49 @@ END IF;
         v_apply_changes
     ) a;
 
+
+
+    /*
+     * Mandatory post-build validation.
+     *
+     * Validate the normalized Desired State, not the outer
+     * fn_ccu_get_design result row.
+     */
+    SELECT coalesce(
+        jsonb_agg(
+            to_jsonb(v)
+            ORDER BY v.check_no
+        ),
+        '[]'::jsonb
+    )
+    INTO v_post_validation
+	FROM pulsar.fn_ccu_validate_post_build(
+	    v_design || jsonb_build_object(
+	        'grid_name', v_grid_name,
+	        'form_name', v_form_name,
+	        'page_key', v_page_name,
+	        'schema_name', p_schema_name,
+	        'table_name', p_table_name,
+	        'primary_key', v_primary_key
+	    )
+	) v    
+    WHERE upper(coalesce(v.check_code, '')) NOT IN (
+        'FIELD_DOMAIN_CONFIG', 'C_STATE', 'TRANSLATION_DICTIONARY'
+    );
+
+    SELECT EXISTS
+    (
+        SELECT 1
+        FROM jsonb_array_elements(v_post_validation) x
+        WHERE upper(coalesce(x ->> 'status', '')) IN
+        (
+            'FAIL',
+            'ERROR',
+            'BLOCKED'
+        )
+    )
+    INTO v_post_failed;
+
     /*
      * Register the English title using the explicit dynamic_page type.
      *
@@ -967,7 +1018,13 @@ END IF;
         v_translation_owner := left(p_schema_name || '.' || p_table_name, 50);
     END IF;
 
-    IF v_translation_source IS NOT NULL THEN
+    IF NOT v_post_failed
+       AND NOT EXISTS (
+           SELECT 1
+           FROM jsonb_array_elements(coalesce(v_apply_results, '[]'::jsonb)) result
+           WHERE upper(coalesce(result ->> 'status', '')) IN ('BLOCKED', 'SKIPPED', 'ERROR', 'FAIL')
+       )
+       AND v_translation_source IS NOT NULL THEN
         INSERT INTO pulsar.translation_dictionary
         (
             item_code,
@@ -989,47 +1046,6 @@ END IF;
         ON CONFLICT (item_code, language_code)
         DO NOTHING;
     END IF;
-
-    /*
-     * Mandatory post-build validation.
-     *
-     * Validate the normalized Desired State, not the outer
-     * fn_ccu_get_design result row.
-     */
-    SELECT coalesce(
-        jsonb_agg(
-            to_jsonb(v)
-            ORDER BY v.check_no
-        ),
-        '[]'::jsonb
-    )
-    INTO v_post_validation
-	FROM pulsar.fn_ccu_validate_post_build(
-	    v_design || jsonb_build_object(
-	        'grid_name', v_grid_name,
-	        'form_name', v_form_name,
-	        'page_key', v_page_name,
-	        'schema_name', p_schema_name,
-	        'table_name', p_table_name,
-	        'primary_key', v_primary_key
-	    )
-	) v    
-    WHERE upper(coalesce(v.check_code, '')) NOT IN (
-        'FIELD_DOMAIN_CONFIG', 'C_STATE', 'TRANSLATION_DICTIONARY'
-    );
-
-    SELECT EXISTS
-    (
-        SELECT 1
-        FROM jsonb_array_elements(v_post_validation) x
-        WHERE upper(coalesce(x ->> 'status', '')) IN
-        (
-            'FAIL',
-            'ERROR',
-            'BLOCKED'
-        )
-    )
-    INTO v_post_failed;
 
     /*
      * Remaining post-build issues are reported instead of aborting the
