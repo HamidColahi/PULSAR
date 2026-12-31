@@ -35,11 +35,21 @@ def _digest(value: str) -> str:
 
 def _extract_json(value: Any) -> dict:
     """Extract the structured translation payload from an Avatar response."""
+    if isinstance(value, list):
+        for nested in value:
+            try:
+                parsed = _extract_json(nested)
+                if parsed.get("translations") is not None:
+                    return parsed
+            except (TypeError, ValueError, PaliTranslationError):
+                continue
+        raise PaliTranslationError("Pali Translator response did not contain a translations object.")
+
     if isinstance(value, dict):
         if isinstance(value.get("translations"), list):
             return value
         for nested in value.values():
-            if isinstance(nested, (dict, str)):
+            if isinstance(nested, (dict, list, str)):
                 try:
                     parsed = _extract_json(nested)
                     if parsed.get("translations") is not None:
