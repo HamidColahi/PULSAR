@@ -16,13 +16,14 @@ from fastapi import (
     Depends,
     Query,
     HTTPException,
+    Request,
 )
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_async_session
-from core.audit_context import get_audited_session
+from core.audit_context import get_audited_session, set_audit_context
 from general.auth.dependencies import get_current_user
 from general.permissions.service import require_permission
 from general.user.schemas.user import UserProfileResponse
@@ -329,6 +330,7 @@ async def sync_independent_dictionary_labels(
 
 @router.post("/dictionary/synchronize")
 async def synchronize_dictionary(
+    request: Request,
     current_user: UserProfileResponse = Depends(get_current_user),
     session: AsyncSession = Depends(get_audited_session),
 ):
@@ -358,6 +360,7 @@ async def synchronize_dictionary(
 
             label_report = await scan_and_register_independent_labels(session)
             await session.commit()
+            await set_audit_context(session, str(current_user.id), request.client.host if request.client else None)
             summary["source_labels"] = label_report
             summary["inserted"] += int(label_report.get("inserted", 0))
             completed += 1
@@ -402,6 +405,7 @@ async def synchronize_dictionary(
                     )
                     rows = [dict(row) for row in result.mappings().all()]
                     await session.commit()
+                    await set_audit_context(session, str(current_user.id), request.client.host if request.client else None)
                     summary["database_objects"] += 1
                     for row in rows:
                         operation = str(row.get("operation") or "").upper()
@@ -415,6 +419,7 @@ async def synchronize_dictionary(
                             summary["skipped"] += 1
                 except Exception as exc:
                     await session.rollback()
+                    await set_audit_context(session, str(current_user.id), request.client.host if request.client else None)
                     summary["errors"].append({
                         "object": f"{schema_name}.{table_name}",
                         "message": str(exc)[:1000],
@@ -446,6 +451,7 @@ async def synchronize_dictionary(
             )
         except Exception as exc:
             await session.rollback()
+            await set_audit_context(session, str(current_user.id), request.client.host if request.client else None)
             yield event(
                 status="failed", phase="error", completed=completed,
                 total=0, percent=100,
