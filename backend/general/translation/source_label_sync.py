@@ -29,7 +29,6 @@ _SOURCE_ROOT = (
 _SOURCE_EXTENSIONS = {".vue", ".js", ".jsx", ".ts", ".tsx"}
 
 # Supported authoring contract:
-
 # t('stable.key', 'English source text')
 # Dynamic keys and dynamic fallback expressions are intentionally ignored.
 _STATIC_LABEL_CALL = re.compile(
