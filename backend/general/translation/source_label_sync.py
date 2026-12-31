@@ -14,6 +14,7 @@ from __future__ import annotations
 import ast
 import json
 import re
+import unicodedata
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -28,12 +29,12 @@ _SOURCE_ROOT = (
 _SOURCE_EXTENSIONS = {".vue", ".js", ".jsx", ".ts", ".tsx"}
 
 # Supported authoring contract:
-# translate('stable.key', 'English source text')
+
 # t('stable.key', 'English source text')
 # Dynamic keys and dynamic fallback expressions are intentionally ignored.
 _STATIC_LABEL_CALL = re.compile(
     r"""
-    (?:\btranslate|\bt)\s*\(\s*
+    \bt\s*\(\s*
     (?:
         '(?P<key_single>(?:\\.|[^'\\])*)'
         |
@@ -49,8 +50,6 @@ _STATIC_LABEL_CALL = re.compile(
     re.VERBOSE | re.DOTALL,
 )
 
-_ARABIC_SCRIPT = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]")
-
 
 def _decode_source_string(value: str, quote: str) -> str:
     """Decode a JavaScript-style quoted literal using Python-compatible escapes."""
@@ -58,12 +57,10 @@ def _decode_source_string(value: str, quote: str) -> str:
 
 
 def _is_english_source_text(value: str) -> bool:
-    """Reject empty or Arabic-script fallback text from the English source set."""
-    return bool(
-        value
-        and value.strip()
-        and any(char.isalpha() for char in value)
-        and not _ARABIC_SCRIPT.search(value)
+    """Accept only source strings whose alphabetic characters use the Latin script."""
+    letters = [char for char in value if char.isalpha()]
+    return bool(letters) and all(
+        unicodedata.name(char, "").startswith("LATIN") for char in letters
     )
 
 
