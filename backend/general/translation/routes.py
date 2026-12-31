@@ -350,7 +350,7 @@ async def synchronize_dictionary(
         }
 
         def event(**payload):
-            return json.dumps(payload, ensure_ascii=False) + "\\n"
+            return json.dumps(payload, ensure_ascii=False) + "\n"
 
         try:
             yield event(
