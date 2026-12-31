@@ -87,7 +87,7 @@
       <div class="overflow-hidden rounded-2xl border border-border bg-panel">
         <div class="flex items-center justify-between border-b border-border px-4 py-3">
           <h2 class="text-sm font-semibold text-label">{{ labels.entries }}</h2>
-          <span class="text-[10px] text-muted">{{ entries.length }} {{ labels.loaded }} {{ totalEntries }}</span>
+          <span class="text-[10px] text-muted">{{ entries.length }} / {{ totalEntries }} {{ labels.entries }}</span>
         </div>
         <div v-if="loading" class="p-8 text-center text-xs text-muted">{{ labels.loading }}</div>
         <div v-else-if="!entries.length" class="p-8 text-center text-xs text-muted">{{ labels.empty }}</div>
