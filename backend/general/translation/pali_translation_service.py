@@ -215,8 +215,8 @@ class PaliTranslationService:
                     "the current translation is inaccurate, incomplete, unnatural, or inconsistent; "
                     "otherwise return it unchanged. Return ONLY valid JSON in this exact shape: "
                     '{"translations":[{"item_code":"...","translated_text":"...","confidence":0.0,'
-                    '"reason":"brief reason"}]}. Include every input item exactly once. "
-                    "Do not include markdown fences or commentary.\n\n'
+                    '"reason":"brief reason"}]}. Include every input item exactly once. '
+                    "Do not include markdown fences or commentary.\n\n"
                     f"TARGET_LANGUAGE_CODE: {language_code}\n"
                     f"ITEMS: {json.dumps(prompt_items, ensure_ascii=False)}"
                 )
