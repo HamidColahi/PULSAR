@@ -71,6 +71,7 @@
         <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-violet-600">{{ aiReport.ai_updated }}</div><div class="text-[10px] text-muted">{{ labels.paliUpdated }}</div></div>
         <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-amber-600">{{ aiReport.suggestions }}</div><div class="text-[10px] text-muted">{{ labels.paliSuggestions }}</div></div>
       </div>
+      <p v-if="aiReport" class="text-[10px] text-muted">{{ aiReport.translation_pairs }} {{ labels.paliPairs }} · {{ labels.paliTargets }}: {{ aiReport.target_language_codes?.join(', ') }}</p>
       <p v-if="aiReport" class="text-[10px] text-muted">{{ labels.paliSafety }}</p>
       <div v-if="paliSuggestions.length" class="space-y-2">
         <h3 class="text-xs font-semibold text-label">{{ labels.paliPendingSuggestions }} ({{ paliSuggestions.length }})</h3>
@@ -222,6 +223,8 @@ const defaults = {
   paliInserted: 'New translations',
   paliUpdated: 'AI-managed corrections',
   paliSuggestions: 'Review suggestions',
+  paliPairs: 'Translation pairs',
+  paliTargets: 'Active target languages',
   paliSafety: 'Existing human-managed translations are never overwritten. Pali-generated corrections for these entries are stored as review suggestions. Runtime lookup never calls AI.',
   paliBatchErrors: 'translation batches need attention',
   closeReport: 'Close report',
