@@ -6,13 +6,13 @@ In collaboration with GPT4 Chat Assistant: Bahram
 -->
 <template>
   <div class="result-action-toolbar" role="toolbar">
-    <button type="button" class="result-action" :title="labels.copy" :aria-label="labels.copy" @click="copyResult">
+    <button v-if="actionEnabled('copy')" type="button" class="result-action" :title="labels.copy" :aria-label="labels.copy" @click="copyResult">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>
     </button>
-    <button type="button" class="result-action" :title="labels.print" :aria-label="labels.print" @click="printResult">
+    <button v-if="actionEnabled('print')" type="button" class="result-action" :title="labels.print" :aria-label="labels.print" @click="printResult">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>
     </button>
-    <button v-if="showRawToggle" type="button" class="result-action json-action" :class="{ active: modelValue }" :aria-pressed="modelValue" :title="labels.rawJson" @click="$emit('update:modelValue', !modelValue)">JSON</button>
+    <button v-if="showRawToggle && actionEnabled('raw_json')" type="button" class="result-action json-action" :class="{ active: modelValue }" :aria-pressed="modelValue" :title="labels.rawJson" @click="$emit('update:modelValue', !modelValue)">JSON</button>
   </div>
 </template>
 <script setup>
@@ -26,6 +26,7 @@ const props = defineProps({
   copyText: { type: String, default: '' },
   modelValue: { type: Boolean, default: false },
   showRawToggle: { type: Boolean, default: true },
+  actions: { type: [Array, Object], default: null },
   presentation: { type: Object, default: () => ({}) }
 })
 defineEmits(['update:modelValue'])
@@ -42,6 +43,15 @@ watch(currentLanguage, async language => {
     labels.value = Object.fromEntries(entries.map(([name, value]) => [name, value || ({ copy: 'Copy result', print: 'Print result', rawJson: 'Raw JSON' }[name])]))
   }
 }, { immediate: true })
+
+function actionEnabled(action) {
+  const configured = props.actions ?? props.presentation?.toolbar?.actions ?? props.presentation?.actions
+  if (Array.isArray(configured)) return configured.includes(action)
+  if (configured && typeof configured === 'object' && Object.prototype.hasOwnProperty.call(configured, action)) {
+    return configured[action] === true
+  }
+  return true
+}
 
 function valueText(value) {
   if (value === null || value === undefined) return ''
