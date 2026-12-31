@@ -100,6 +100,8 @@ Change Verification: BAH-RAM-FRV-20261231-02
         <ComponentBuildReport
           v-else-if="isComponentBuildReport"
           :data="componentBuildReportData"
+          :presentation="resultPresentationDefinition"
+          :actions="resultActionConfig"
         />
 
         <div
