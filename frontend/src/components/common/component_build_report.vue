@@ -59,6 +59,17 @@ In collaboration with GPT4 Chat Assistant: Bahram
           <div><h3>{{ group.label }}</h3><small>{{ group.rows.length }} item(s)</small></div>
         </div>
 
+        <div class="report-actions">
+          <ResultActionToolbar
+            :data="group.rows"
+            :title="group.label"
+            display-type="table"
+            :copy-text="serializeRows(group.rows)"
+            :presentation="props.presentation"
+            :actions="props.actions"
+            :show-raw-toggle="false"
+          />
+        </div>
       </header>
 
       <div class="report-table-wrap">
@@ -136,12 +147,16 @@ const metrics = computed(() => {
   return matches.map(match => ({ label: match[1].replaceAll('_', ' '), value: match[2] }))
 })
 
-function serializeReport() {
-  return rows.value.map(row => [
+function serializeRows(sourceRows) {
+  return sourceRows.map(row => [
     row.report_no, row.section, row.item_type, row.object_type, row.object_key,
     row.action, row.status, row.severity, row.risk_level, row.risk_score,
     row.approval_required, row.details
   ].map(value => String(value ?? '').replace(/[\\t\\r\\n]+/g, ' ')).join('\\t')).join('\\n')
+}
+
+function serializeReport() {
+  return serializeRows(rows.value)
 }
 
 </script>
