@@ -352,6 +352,7 @@ class PaliTranslationService:
                                      :current_text, :proposed_text, :confidence,
                                      :reason, 'PENDING')
                                 ON CONFLICT (item_code, language_code)
+                                WHERE state = 'PENDING'
                                 DO UPDATE SET
                                     source_text = EXCLUDED.source_text,
                                     current_text = EXCLUDED.current_text,
