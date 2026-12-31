@@ -215,8 +215,10 @@ async def list_dictionary_entries(
                    OR item_code ILIKE '%' || :search || '%'
                    OR translated_text ILIKE '%' || :search || '%'
                    OR COALESCE(form_name, '') ILIKE '%' || :search || '%')
-              AND (:language_code IS NULL OR language_code = :language_code)
-              AND (:context_type IS NULL OR context_type = :context_type)
+              AND (CAST(:language_code AS VARCHAR) IS NULL
+                   OR language_code = CAST(:language_code AS VARCHAR))
+              AND (CAST(:context_type AS VARCHAR) IS NULL
+                   OR context_type = CAST(:context_type AS VARCHAR))
             ORDER BY item_code, language_code
             LIMIT :limit OFFSET :offset
         """),
