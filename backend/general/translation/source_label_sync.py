@@ -59,11 +59,17 @@ def _decode_source_string(value: str, quote: str) -> str:
 
 def _is_english_source_text(value: str) -> bool:
     """Reject empty or Arabic-script fallback text from the English source set."""
-    return bool(value and value.strip() and any(char.isalpha() for char in value)
-                and not _ARABIC_SCRIPT.search(value))
+    return bool(
+        value
+        and value.strip()
+        and any(char.isalpha() for char in value)
+        and not _ARABIC_SCRIPT.search(value)
+    )
 
 
-def _discover_source_labels(source_root: Path) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]], int]:
+def _discover_source_labels(
+    source_root: Path,
+) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]], int]:
     """Collect stable key/fallback pairs and report keys with conflicting source text."""
     occurrences: dict[str, list[dict[str, str]]] = defaultdict(list)
     scanned_files = 0
