@@ -116,7 +116,8 @@ function printResult() {
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/\*\*(.*?)\*\*/g, '$1')
     .replace(/^\s*[-*]\s+/gm, '• ')
-  const content = isTable\n    ? '<table><thead><tr>' + columns.map(column => '<th>' + escapeHtml(column) + '</th>').join('') + '</tr></thead><tbody>' +
+  const content = isTable
+    ? '<table><thead><tr>' + columns.map(column => '<th>' + escapeHtml(column) + '</th>').join('') + '</tr></thead><tbody>' +
       rows.map(row => '<tr>' + columns.map(column => '<td>' + escapeHtml(valueText(row?.[column])) + '</td>').join('') + '</tr>').join('') + '</tbody></table>'
     : '<pre>' + escapeHtml(printableText) + '</pre>'
   popup.document.open()
