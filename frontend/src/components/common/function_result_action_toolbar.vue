@@ -112,7 +112,11 @@ function printResult() {
   const rows = Array.isArray(props.data) ? props.data : [props.data]
   const isTable = props.displayType === 'table' && rows.every(row => row && typeof row === 'object' && !Array.isArray(row))
   const columns = isTable ? columnsFor(rows) : []
-  const printableText = (props.copyText || valueText(props.data))\n    .replace(/^#{1,6}\\s+/gm, '')\n    .replace(/\\*\\*(.*?)\\*\\*/g, '$1')\n    .replace(/^\\s*[-*]\\s+/gm, '• ')\n  const content = isTable\n    ? '<table><thead><tr>' + columns.map(column => '<th>' + escapeHtml(column) + '</th>').join('') + '</tr></thead><tbody>' +
+  const printableText = (props.copyText || valueText(props.data))
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/^\s*[-*]\s+/gm, '• ')
+  const content = isTable\n    ? '<table><thead><tr>' + columns.map(column => '<th>' + escapeHtml(column) + '</th>').join('') + '</tr></thead><tbody>' +
       rows.map(row => '<tr>' + columns.map(column => '<td>' + escapeHtml(valueText(row?.[column])) + '</td>').join('') + '</tr>').join('') + '</tbody></table>'
     : '<pre>' + escapeHtml(printableText) + '</pre>'
   popup.document.open()
