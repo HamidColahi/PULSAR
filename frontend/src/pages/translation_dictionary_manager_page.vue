@@ -1,0 +1,152 @@
+<!--
+ File: frontend/src/pages/translation_dictionary_manager_page.vue
+ Description: Authorized multilingual dictionary management workspace
+ Author: MHKolahi@gmail.com
+ In collaboration with GPT4 Chat Assistant: Bahram
+-->
+<template>
+  <main class="mx-auto w-full max-w-7xl space-y-4 p-4 sm:p-6" :dir="isRtl ? 'rtl' : 'ltr'">
+    <header class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">PULSAR · LCMS</p>
+        <h1 class="mt-1 text-xl font-bold text-label">{{ labels.title }}</h1>
+        <p class="mt-1 text-xs text-muted">{{ labels.subtitle }}</p>
+      </div>
+      <button class="rounded-lg border border-border px-3 py-2 text-xs text-label hover:border-primary" :disabled="loading" @click="loadEntries">{{ labels.refresh }}</button>
+    </header>
+
+    <div v-if="error" class="rounded-xl border border-rose-500/30 bg-rose-500/5 px-3 py-2 text-xs text-rose-600" role="alert">{{ error }}</div>
+    <div v-if="notice" class="rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-700" role="status">{{ notice }}</div>
+
+    <section class="grid gap-3 rounded-2xl border border-border bg-panel p-4 md:grid-cols-[minmax(0,1fr)_180px_180px_auto]">
+      <input v-model="search" type="search" class="rounded-lg border border-border bg-panel px-3 py-2 text-sm text-label" :placeholder="labels.search" @keydown.enter="loadEntries" />
+      <select v-model="languageFilter" class="rounded-lg border border-border bg-panel px-3 py-2 text-sm text-label">
+        <option value="">{{ labels.allLanguages }}</option>
+        <option v-for="code in languages" :key="code" :value="code">{{ code }}</option>
+      </select>
+      <select v-model="contextFilter" class="rounded-lg border border-border bg-panel px-3 py-2 text-sm text-label">
+        <option value="">{{ labels.allContexts }}</option>
+        <option v-for="value in contexts" :key="value" :value="value">{{ value }}</option>
+      </select>
+      <button class="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:opacity-90" @click="loadEntries">{{ labels.searchAction }}</button>
+    </section>
+
+    <section class="grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(320px,.7fr)]">
+      <div class="overflow-hidden rounded-2xl border border-border bg-panel">
+        <div class="flex items-center justify-between border-b border-border px-4 py-3">
+          <h2 class="text-sm font-semibold text-label">{{ labels.entries }}</h2>
+          <span class="text-[10px] text-muted">{{ entries.length }} {{ labels.loaded }}</span>
+        </div>
+        <div v-if="loading" class="p-8 text-center text-xs text-muted">{{ labels.loading }}</div>
+        <div v-else-if="!entries.length" class="p-8 text-center text-xs text-muted">{{ labels.empty }}</div>
+        <div v-else class="max-h-[65vh] overflow-auto">
+          <table class="w-full text-start text-xs">
+            <thead class="sticky top-0 bg-panel text-muted"><tr><th class="p-3 text-start">{{ labels.key }}</th><th class="p-3 text-start">{{ labels.language }}</th><th class="p-3 text-start">{{ labels.context }}</th><th class="p-3 text-start">{{ labels.actions }}</th></tr></thead>
+            <tbody>
+              <tr v-for="entry in entries" :key="entry.id" class="border-t border-border hover:bg-primary/5">
+                <td class="max-w-[260px] p-3"><div class="truncate font-semibold text-label" :title="entry.item_code">{{ entry.item_code }}</div><div class="mt-1 max-w-[300px] truncate text-muted">{{ entry.translated_text }}</div></td>
+                <td class="p-3 text-label">{{ entry.language_code }}</td>
+                <td class="p-3 text-muted">{{ entry.context_type || '—' }}</td>
+                <td class="whitespace-nowrap p-3"><button class="text-primary hover:underline" @click="editEntry(entry)">{{ labels.edit }}</button><button class="ms-3 text-rose-600 hover:underline" @click="removeEntry(entry)">{{ labels.delete }}</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <form class="space-y-3 rounded-2xl border border-border bg-panel p-4" @submit.prevent="saveEntry">
+        <div class="flex items-center justify-between"><h2 class="text-sm font-semibold text-label">{{ editingId ? labels.editEntry : labels.newEntry }}</h2><button v-if="editingId" type="button" class="text-xs text-primary" @click="resetForm">{{ labels.newEntry }}</button></div>
+        <label class="block space-y-1"><span class="text-xs text-muted">{{ labels.key }}</span><input v-model.trim="form.item_code" required maxlength="255" class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label" /></label>
+        <label class="block space-y-1"><span class="text-xs text-muted">{{ labels.language }}</span><select v-model="form.language_code" required class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label"><option value="">{{ labels.selectLanguage }}</option><option v-for="code in languages" :key="code" :value="code">{{ code }}</option></select></label>
+        <label class="block space-y-1"><span class="text-xs text-muted">{{ labels.context }}</span><input v-model.trim="form.context_type" maxlength="50" class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label" placeholder="UI_LABEL / FIELD_GUIDANCE / MESSAGE" /></label>
+        <label class="block space-y-1"><span class="text-xs text-muted">{{ labels.owner }}</span><input v-model.trim="form.owner_column_table" maxlength="50" class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label" /></label>
+        <label class="block space-y-1"><span class="text-xs text-muted">{{ labels.form }}</span><input v-model.trim="form.form_name" maxlength="100" class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label" /></label>
+        <label class="block space-y-1"><span class="text-xs text-muted">{{ labels.content }}</span><textarea v-model="form.translated_text" required maxlength="100000" rows="11" class="w-full rounded-lg border border-border bg-panel px-3 py-2 text-xs text-label" /></label>
+        <button type="submit" class="w-full rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white disabled:opacity-50" :disabled="saving">{{ saving ? labels.saving : labels.save }}</button>
+      </form>
+    </section>
+    <p class="text-[10px] text-muted">{{ labels.note }}</p>
+  </main>
+</template>
+
+<script setup>
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import axios from '@/utils/axiosInstance'
+import { language, languageMeta } from '@/stores/uiStore'
+import { useTranslation } from '@/composables/useTranslation'
+
+const { translate } = useTranslation()
+const isRtl = computed(() => languageMeta.value?.is_rtl === true)
+const entries = ref([])
+const languages = ref([])
+const search = ref('')
+const languageFilter = ref('')
+const contextFilter = ref('')
+const loading = ref(false)
+const saving = ref(false)
+const error = ref('')
+const notice = ref('')
+const editingId = ref(null)
+const contexts = computed(() => [...new Set(entries.value.map(item => item.context_type).filter(Boolean))].sort())
+const form = reactive({ item_code: '', language_code: '', translated_text: '', context_type: '', owner_column_table: '', form_name: '' })
+const defaults = {
+  title: 'Language & Content Dictionary', subtitle: 'Manage localized content with explicit semantic context.',
+  refresh: 'Refresh', search: 'Search keys, text or form...', allLanguages: 'All languages', allContexts: 'All contexts',
+  searchAction: 'Search', entries: 'Dictionary entries', loaded: 'loaded', loading: 'Loading...', empty: 'No dictionary entries found.',
+  key: 'Content key', language: 'Language', context: 'Content type', actions: 'Actions', edit: 'Edit', delete: 'Delete',
+  editEntry: 'Edit entry', newEntry: 'New entry', selectLanguage: 'Select language', owner: 'Owner table', form: 'Form / component',
+  content: 'Localized content', save: 'Save entry', saving: 'Saving...', note: 'Runtime lookup remains a direct item_code + language_code lookup. AI translation is an authoring-time operation and never runs during page rendering.',
+  saved: 'Dictionary entry saved.', deleted: 'Dictionary entry deleted.', confirmDelete: 'Delete this language-specific entry?'
+}
+const labels = reactive({ ...defaults })
+async function loadLabels() {
+  for (const key of Object.keys(defaults)) {
+    const value = await translate('dictionary.' + key, language.value)
+    if (value && value !== 'dictionary.' + key) labels[key] = value
+  }
+}
+async function loadEntries() {
+  loading.value = true; error.value = ''
+  try {
+    const [result, langResult] = await Promise.all([
+      axios.get('/utils/dictionary', { params: { search: search.value, language_code: languageFilter.value || undefined, context_type: contextFilter.value || undefined, limit: 250 } }),
+      axios.get('/utils/dictionary/languages')
+    ])
+    entries.value = Array.isArray(result.data) ? result.data : []
+    languages.value = Array.isArray(langResult.data) ? langResult.data : []
+    if (!form.language_code && languages.value.length) form.language_code = languages.value.includes(language.value) ? language.value : languages.value[0]
+  } catch (err) {
+    error.value = err?.response?.data?.detail || 'Dictionary entries could not be loaded.'
+  } finally { loading.value = false }
+}
+function editEntry(entry) {
+  editingId.value = entry.id
+  Object.assign(form, { item_code: entry.item_code, language_code: entry.language_code, translated_text: entry.translated_text, context_type: entry.context_type || '', owner_column_table: entry.owner_column_table || '', form_name: entry.form_name || '' })
+}
+function resetForm() {
+  editingId.value = null
+  Object.assign(form, { item_code: '', language_code: languages.value[0] || '', translated_text: '', context_type: '', owner_column_table: '', form_name: '' })
+}
+async function saveEntry() {
+  saving.value = true; error.value = ''; notice.value = ''
+  try {
+    await axios.put('/utils/dictionary', { ...form })
+    notice.value = labels.saved
+    resetForm()
+    await loadEntries()
+  } catch (err) { error.value = err?.response?.data?.detail || 'Dictionary entry could not be saved.' }
+  finally { saving.value = false }
+}
+async function removeEntry(entry) {
+  if (!window.confirm(labels.confirmDelete)) return
+  error.value = ''; notice.value = ''
+  try {
+    await axios.delete('/utils/dictionary/' + entry.id)
+    notice.value = labels.deleted
+    if (editingId.value === entry.id) resetForm()
+    await loadEntries()
+  } catch (err) { error.value = err?.response?.data?.detail || 'Dictionary entry could not be deleted.' }
+}
+watch(language, loadLabels)
+onMounted(async () => { await loadLabels(); await loadEntries() })
+</script>

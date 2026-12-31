@@ -17,5 +17,6 @@ class TranslationDictionary(Base):
     language_code = Column(String(10), nullable=False)
     translated_text = Column(Text, nullable=False)
 
-    # context_type = Column(String(50), nullable=True)
-    # form_name = Column(String(50), nullable=True)
+    context_type = Column(String(50), nullable=True)
+    owner_column_table = Column(String(50), nullable=True)
+    form_name = Column(String(100), nullable=True)

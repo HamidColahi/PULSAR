@@ -13,11 +13,11 @@ from fastapi import (
     Depends,
     Query
 )
-from pydantic import BaseModel
-from sqlalchemy import select
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.database import get_async_session
+from core.database import get_async_session\nfrom core.audit_context import get_audited_session\nfrom general.auth.dependencies import get_current_user\nfrom general.permissions.service import require_permission\nfrom general.user.schemas.user import UserProfileResponse
 from general.translation.models import (
     TranslationDictionary
 )
@@ -157,3 +157,146 @@ async def get_translation(
 # 6. This route does not interpret primary_key.
 # 7. This route does not interpret where_clause.
 # 8. This route does not create or resolve parm[n].
+
+
+# =============================================================
+# Authorized Dictionary Management
+# =============================================================
+DICTIONARY_MANAGE_PERMISSION = "TRANSLATION.DICTIONARY.MANAGE"
+
+
+class DictionaryEntryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    item_code: str = Field(min_length=1, max_length=255)
+    language_code: str = Field(min_length=2, max_length=10)
+    translated_text: str = Field(min_length=1, max_length=100000)
+    context_type: str | None = Field(default=None, max_length=50)
+    owner_column_table: str | None = Field(default=None, max_length=50)
+    form_name: str | None = Field(default=None, max_length=100)
+
+
+async def _authorize_dictionary_manager(
+    current_user: UserProfileResponse,
+    session: AsyncSession,
+) -> None:
+    if not current_user.is_active:
+        raise HTTPException(status_code=403, detail="Your account is inactive.")
+    await require_permission(
+        session,
+        str(current_user.id),
+        DICTIONARY_MANAGE_PERMISSION,
+    )
+
+
+@router.get("/dictionary")
+async def list_dictionary_entries(
+    search: str = Query(default="", max_length=255),
+    language_code: str | None = Query(default=None, max_length=10),
+    context_type: str | None = Query(default=None, max_length=50),
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Return a bounded, searchable dictionary page for authorized administrators."""
+    await _authorize_dictionary_manager(current_user, session)
+    result = await session.execute(
+        text("""
+            SELECT id, item_code, language_code, translated_text,
+                   context_type, owner_column_table, form_name
+            FROM pulsar.translation_dictionary
+            WHERE (:search = ''
+                   OR item_code ILIKE '%' || :search || '%'
+                   OR translated_text ILIKE '%' || :search || '%'
+                   OR COALESCE(form_name, '') ILIKE '%' || :search || '%')
+              AND (:language_code IS NULL OR language_code = :language_code)
+              AND (:context_type IS NULL OR context_type = :context_type)
+            ORDER BY item_code, language_code
+            LIMIT :limit OFFSET :offset
+        """),
+        {
+            "search": search.strip(),
+            "language_code": language_code,
+            "context_type": context_type,
+            "limit": limit,
+            "offset": offset,
+        },
+    )
+    return [dict(row) for row in result.mappings().all()]
+
+
+@router.get("/dictionary/languages")
+async def list_dictionary_languages(
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Return registered language codes already represented in the dictionary."""
+    await _authorize_dictionary_manager(current_user, session)
+    result = await session.execute(text("""
+        SELECT DISTINCT language_code
+        FROM pulsar.translation_dictionary
+        ORDER BY language_code
+    """))
+    return [row[0] for row in result.all()]
+
+
+@router.put("/dictionary")
+async def save_dictionary_entry(
+    payload: DictionaryEntryRequest,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Upsert one language-specific content item without changing other languages."""
+    await _authorize_dictionary_manager(current_user, session)
+    language = payload.language_code.strip().lower()
+    language_result = await session.execute(
+        text("SELECT 1 FROM pulsar.t_language WHERE language_code = :code LIMIT 1"),
+        {"code": language},
+    )
+    if language_result.scalar_one_or_none() is None:
+        raise HTTPException(status_code=422, detail="The selected language is not registered.")
+    await session.execute(
+        text("""
+            INSERT INTO pulsar.translation_dictionary
+                (item_code, language_code, translated_text,
+                 context_type, owner_column_table, form_name)
+            VALUES
+                (:item_code, :language_code, :translated_text,
+                 :context_type, :owner_column_table, :form_name)
+            ON CONFLICT (item_code, language_code)
+            DO UPDATE SET
+                translated_text = EXCLUDED.translated_text,
+                context_type = EXCLUDED.context_type,
+                owner_column_table = EXCLUDED.owner_column_table,
+                form_name = EXCLUDED.form_name
+        """),
+        {
+            "item_code": payload.item_code.strip(),
+            "language_code": language,
+            "translated_text": payload.translated_text,
+            "context_type": payload.context_type.strip() if payload.context_type else None,
+            "owner_column_table": payload.owner_column_table.strip() if payload.owner_column_table else None,
+            "form_name": payload.form_name.strip() if payload.form_name else None,
+        },
+    )
+    await session.commit()
+    return {"saved": True, "item_code": payload.item_code.strip(), "language_code": language}
+
+
+@router.delete("/dictionary/{entry_id}")
+async def delete_dictionary_entry(
+    entry_id: int,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Delete exactly one dictionary row by its primary key."""
+    await _authorize_dictionary_manager(current_user, session)
+    result = await session.execute(
+        text("DELETE FROM pulsar.translation_dictionary WHERE id = :entry_id"),
+        {"entry_id": entry_id},
+    )
+    await session.commit()
+    if result.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Dictionary entry was not found.")
+    return {"deleted": True, "id": entry_id}

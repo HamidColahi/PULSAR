@@ -87,6 +87,12 @@ const routes = [
     }
   },
   {
+    path: '/administration/dictionary',
+    name: 'translation-dictionary-manager',
+    component: () => import('@/pages/translation_dictionary_manager_page.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
     path: '/developer/field-guidance',
     name: 'field-guidance-designer',
     component: () => import('@/pages/field_guidance_designer_page.vue'),
