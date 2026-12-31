@@ -160,6 +160,7 @@ class PaliTranslationService:
         sources = [dict(row) for row in source_result.mappings().all()]
         summary["source_items"] = len(sources)
         summary["target_languages"] = len(languages)
+        summary["target_language_codes"] = languages
         summary["translation_pairs"] = len(sources) * len(languages)
 
         if not sources:
