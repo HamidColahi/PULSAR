@@ -129,7 +129,7 @@ Change Verification: BAH-RAM-FRV-20261231-02
                     :key="column.field"
                     :class="[
                       isComplexValue(row[column.field]) ? 'cell-object' : '',
-                      semanticCellTone(row[column.field], column.field)
+                      resolveSemanticTone(row[column.field], column.field, resultPresentationDefinition.value)
                     ]"
                   >
                     <pre
@@ -363,6 +363,7 @@ import PaliAnalystPanel from '@/components/tools/pali_analyst_panel.vue'
 import StructuredReportRenderer from '@/components/common/structured_report_renderer.vue'
 import ComponentBuildReport from '@/components/common/component_build_report.vue'
 import ResultActionToolbar from '@/components/common/function_result_action_toolbar.vue'
+import { resolveSemanticTone } from '@/utils/function_result_presentation'
 
 const { translate, currentLanguage } = useTranslation()
 
@@ -931,27 +932,6 @@ const resolvedError = computed(() => {
   return translations.value[errorCode] || errorCode
 })
 
-function semanticCellTone(value, field) {
-  const definition = resultPresentationDefinition.value?.semantic_fields?.[field]
-  const token = String(value ?? '').trim().toUpperCase()
-  const configuredTone = definition && typeof definition === 'object'
-    ? definition[token] || definition.default
-    : null
-  if (configuredTone) return `semantic-${String(configuredTone).toLowerCase()}`
-
-  const fieldName = String(field || '').toLowerCase()
-  if (/risk|severity/.test(fieldName)) {
-    if (['LOW', 'INFO', 'INFORMATIONAL'].includes(token)) return 'semantic-success'
-    if (['MEDIUM', 'MODERATE', 'WARNING'].includes(token)) return 'semantic-warning'
-    if (['HIGH', 'CRITICAL', 'SEVERE'].includes(token)) return 'semantic-danger'
-  }
-  if (/status|state|result/.test(fieldName)) {
-    if (['SUCCESS', 'PASS', 'PASSED', 'ACTIVE', 'APPLIED', 'COMPLETED', 'UNCHANGED'].includes(token)) return 'semantic-success'
-    if (['WARNING', 'WARN', 'PENDING', 'PROPOSED', 'PARTIAL', 'APPROVAL_REQUIRED'].includes(token)) return 'semantic-warning'
-    if (['ERROR', 'FAIL', 'FAILED', 'BLOCKED', 'REJECTED'].includes(token)) return 'semantic-danger'
-  }
-  return ''
-}
 
 function resolveColumnTitle(column) {
   const translationKey =
@@ -1407,9 +1387,10 @@ const TreeNode = defineComponent({
   border-bottom: none;
 }
 
-.semantic-success{color:#166534;background:#f0fdf4;font-weight:700}
-.semantic-warning{color:#92400e;background:#fffbeb;font-weight:700}
-.semantic-danger{color:#991b1b;background:#fef2f2;font-weight:700}
+.tone-success{color:#166534;background:#f0fdf4;font-weight:700}
+.tone-warning{color:#92400e;background:#fffbeb;font-weight:700}
+.tone-danger{color:#991b1b;background:#fef2f2;font-weight:700}
+.tone-info{color:#0f766e;background:#f0fdfa;font-weight:700}
 
 .cell-object {
   min-width: 12rem;
