@@ -183,6 +183,7 @@ async function selectPage(page) {
 }
 
 async function loadComponentGuidance() {
+  fieldRequest += 1
   const request = ++componentRequest
   if (!selectedPageKey.value || !componentName.value || !fieldMode.value || !languageCode.value) {
     componentGuidance.value = ''
