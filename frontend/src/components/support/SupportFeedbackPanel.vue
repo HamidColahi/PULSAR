@@ -46,8 +46,8 @@ In collaboration with GPT4 Chat Assistant: Bahram
         </div>
         <div v-if="captureStatus" class="text-xs text-muted">{{ captureStatus }}</div>
         <div v-if="imagePreview" class="relative inline-block max-w-full">
-          <img :src="imagePreview" alt="Attachment preview" class="max-h-56 max-w-full rounded-lg border border-border object-contain" />
-          <button type="button" class="support-remove-image" aria-label="Remove image" @click="clearImage">×</button>
+          <img :src="imagePreview"  :alt="tr('support.attachment_preview')" class="max-h-56 max-w-full rounded-lg border border-border object-contain" />
+          <button type="button" class="support-remove-image"  :aria-label="tr('support.remove_image')" @click="clearImage">×</button>
         </div>
         <div class="flex justify-end">
           <button class="support-primary" :disabled="sending || !reportText.trim()" @click="submitReport">
@@ -58,8 +58,8 @@ In collaboration with GPT4 Chat Assistant: Bahram
       </div>
 
       <div v-else-if="!isInbox" class="max-h-[65vh] space-y-2 overflow-y-auto p-5">
-        <div v-if="loading" class="py-8 text-center text-sm text-muted">Loading reports…</div>
-        <div v-else-if="!myReports.length" class="py-8 text-center text-sm text-muted">No reports have been submitted.</div>
+        <div v-if="loading" class="py-8 text-center text-sm text-muted">{{ tr('support.loading_reports') }}</div>
+        <div v-else-if="!myReports.length" class="py-8 text-center text-sm text-muted">{{ tr('support.no_reports') }}</div>
         <button
           v-for="item in myReports"
           :key="item.request_id"
@@ -83,13 +83,13 @@ In collaboration with GPT4 Chat Assistant: Bahram
         </div>
         <p class="whitespace-pre-wrap text-sm text-label">{{ selectedReport.report_text }}</p>
         <div v-for="item in reportAttachmentUrls" :key="item.attachment_id" class="mt-3">
-          <img :src="item.url" alt="Report attachment" class="max-h-56 max-w-full rounded-lg border border-border object-contain" />
+          <img :src="item.url"  :alt="tr('support.report_attachment')" class="max-h-56 max-w-full rounded-lg border border-border object-contain" />
         </div>
         <div v-if="selectedReport.response_text" class="mt-4 rounded-lg bg-surface p-3">
           <strong class="text-xs text-label">{{ tr('support.response') }}</strong>
           <p class="mt-2 whitespace-pre-wrap text-sm text-label">{{ selectedReport.response_text }}</p>
           <div v-for="item in responseAttachmentUrls" :key="item.attachment_id" class="mt-3">
-            <img :src="item.url" alt="Support attachment" class="max-h-56 max-w-full rounded-lg border border-border object-contain" />
+            <img :src="item.url"  :alt="tr('support.support_attachment')" class="max-h-56 max-w-full rounded-lg border border-border object-contain" />
           </div>
         </div>
         <div v-if="selectedReport.request_status === 'ANSWERED'" class="mt-3 flex justify-end">
@@ -99,10 +99,10 @@ In collaboration with GPT4 Chat Assistant: Bahram
 
       <div v-if="isInbox" class="grid min-h-[420px] grid-cols-1 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div class="max-h-[65vh] space-y-2 overflow-y-auto border-b border-border p-3 md:border-b-0 md:border-r">
-          <div v-if="loading" class="py-8 text-center text-sm text-muted">Loading inbox…</div>
-          <div v-else-if="!inbox.length" class="py-8 text-center text-sm text-muted">The inbox is empty.</div>
+          <div v-if="loading" class="py-8 text-center text-sm text-muted">{{ tr('support.inbox.loading') }}</div>
+          <div v-else-if="!inbox.length" class="py-8 text-center text-sm text-muted">{{ tr('support.inbox.empty') }}</div>
           <button v-for="item in inbox" :key="item.request_id" class="support-list-item" @click="openInboxReport(item)">
-            <strong class="text-xs text-label">#{{ item.request_no }} · {{ item.request_status }}</strong>
+            <strong class="text-xs text-label">#{{ item.request_no }} · {{ statusLabel(item.request_status) }}</strong>
             <p class="mt-1 text-left text-xs text-muted">{{ item.owner_email }}</p>
             <p class="mt-1 line-clamp-2 text-left text-sm text-muted">{{ item.report_text }}</p>
           </button>
@@ -128,7 +128,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
             <template v-else>
               <textarea v-model="responseText" rows="4" class="support-textarea"  :placeholder="tr('support.response.placeholder')" @paste="handlePaste"></textarea>
               <div v-if="imagePreview" class="relative inline-block max-w-full">
-                <img :src="imagePreview" alt="Response attachment preview" class="max-h-40 max-w-full rounded-lg border border-border object-contain" />
+                <img :src="imagePreview"  :alt="tr('support.attachment_preview')" class="max-h-40 max-w-full rounded-lg border border-border object-contain" />
                 <button type="button" class="support-remove-image" @click="clearImage">×</button>
               </div>
               <div class="flex justify-end">
@@ -158,8 +158,8 @@ import { useTranslation } from '@/composables/useTranslation'
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   mode: { type: String, default: 'user' },
-  pageKey: { type: String, default: '' },
-  pageTitle: { type: String, default: '' },
+  pageKey: { type: String, default: ' },
+  pageTitle: { type: String, default: ' },
   pageContext: { type: Object, default: () => ({}) }
 })
 const emit = defineEmits(['update:modelValue'])
@@ -179,20 +179,20 @@ const translationKeys = [
   'support.attachment_preview', 'support.remove_image', 'support.report_attachment',
   'support.support_attachment', 'support.status.OPEN', 'support.status.IN_PROGRESS',
   'support.status.ANSWERED', 'support.status.CLOSED',
-  'support.screenshot.unavailable'',
-  'support.screenshot.preparing'',
-  'support.screenshot.encoding_failed'',
-  'support.screenshot.too_large'',
-  'support.screenshot.prepared'',
-  'support.image.invalid_type'',
-  'support.image.too_large'',
-  'support.error.send_report'',
-  'support.error.load_reports'',
-  'support.error.open_report'',
-  'support.error.archive_report'',
-  'support.error.load_inbox'',
-  'support.error.send_response'',
-  'support.error.change_status''
+  'support.screenshot.unavailable',
+  'support.screenshot.preparing',
+  'support.screenshot.encoding_failed',
+  'support.screenshot.too_large',
+  'support.screenshot.prepared',
+  'support.image.invalid_type',
+  'support.image.too_large',
+  'support.error.send_report',
+  'support.error.load_reports',
+  'support.error.open_report',
+  'support.error.archive_report',
+  'support.error.load_inbox',
+  'support.error.send_response',
+  'support.error.change_status'
 ]
 
 async function loadTranslations() {
@@ -209,27 +209,27 @@ watch(currentLanguage, loadTranslations, { immediate: true })
 
 const isInbox = computed(() => props.mode === 'inbox')
 const activeTab = ref('new')
-const reportText = ref('')
-const responseText = ref('')
+const reportText = ref(')
+const responseText = ref(')
 const selectedReport = ref(null)
 const myReports = ref([])
 const inbox = ref([])
 const imageFile = ref(null)
-const imagePreview = ref('')
+const imagePreview = ref(')
 const sending = ref(false)
 const loading = ref(false)
-const errorMessage = ref('')
+const errorMessage = ref(')
 const attachmentUrls = ref([])
 const reportAttachmentUrls = computed(() => attachmentUrls.value.filter(item => item.request_id))
 const responseAttachmentUrls = computed(() => attachmentUrls.value.filter(item => item.response_id))
-const captureStatus = ref('')
+const captureStatus = ref(')
 
 function close() {
   emit('update:modelValue', false)
 }
 function clearImage() {
   if (imagePreview.value) URL.revokeObjectURL(imagePreview.value)
-  imagePreview.value = ''
+  imagePreview.value = '
   imageFile.value = null
 }
 function clearAttachmentUrls() {
@@ -294,7 +294,7 @@ function setImage(file) {
   clearImage()
   imageFile.value = file
   imagePreview.value = URL.createObjectURL(file)
-  errorMessage.value = ''
+  errorMessage.value = '
 }
 function handlePaste(event) {
   const items = [...(event.clipboardData?.items || [])]
@@ -307,17 +307,17 @@ function handlePaste(event) {
   }
 }
 function formatDate(value) {
-  if (!value) return ''
+  if (!value) return '
   const locale = currentLanguage.value === 'fa' ? 'fa-IR' : currentLanguage.value || undefined
   return new Date(value).toLocaleString(locale)
 }
 
 function statusLabel(status) {
-  return tr(`support.status.${String(status || '').toUpperCase()}`) || status
+  return tr(`support.status.${String(status || ').toUpperCase()}`) || status
 }
 async function submitReport() {
   sending.value = true
-  errorMessage.value = ''
+  errorMessage.value = '
   try {
     const form = new FormData()
     form.append('report_text', reportText.value.trim())
@@ -326,7 +326,7 @@ async function submitReport() {
     form.append('page_context', JSON.stringify(props.pageContext || {}))
     if (imageFile.value) form.append('image', imageFile.value, imageFile.value.name || 'pasted-image.png')
     await axios.post('/support/requests', form)
-    reportText.value = ''
+    reportText.value = '
     clearImage()
     activeTab.value = 'mine'
     await loadMine()
@@ -339,7 +339,7 @@ async function submitReport() {
 async function loadMine() {
   activeTab.value = 'mine'
   loading.value = true
-  errorMessage.value = ''
+  errorMessage.value = '
   try {
     const response = await axios.get('/support/requests')
     myReports.value = response.data || []
@@ -374,7 +374,7 @@ async function archiveReport() {
 }
 async function loadInbox() {
   loading.value = true
-  errorMessage.value = ''
+  errorMessage.value = '
   try {
     const response = await axios.get('/support/inbox')
     inbox.value = response.data || []
@@ -389,7 +389,7 @@ async function openInboxReport(item) {
     const response = await axios.get(`/support/requests/${item.request_id}`)
     selectedReport.value = response.data
     await loadAttachmentUrls(response.data.attachments)
-    responseText.value = ''
+    responseText.value = '
     clearImage()
   } catch (error) {
     errorMessage.value = error.response?.data?.detail || tr('support.error.open_report')
@@ -397,13 +397,13 @@ async function openInboxReport(item) {
 }
 async function submitResponse() {
   sending.value = true
-  errorMessage.value = ''
+  errorMessage.value = '
   try {
     const form = new FormData()
     form.append('response_text', responseText.value.trim())
     if (imageFile.value) form.append('image', imageFile.value, imageFile.value.name || 'support-image.png')
     await axios.post(`/support/requests/${selectedReport.value.request_id}/response`, form)
-    responseText.value = ''
+    responseText.value = '
     clearImage()
     await openInboxReport(selectedReport.value)
     await loadInbox()
@@ -425,14 +425,14 @@ async function changeStatus(status) {
 watch(() => props.modelValue, open => {
   if (!open) {
     selectedReport.value = null
-    errorMessage.value = ''
+    errorMessage.value = '
     clearImage()
     clearAttachmentUrls()
     return
   }
   if (isInbox.value) loadInbox()
   else {
-    captureStatus.value = ''
+    captureStatus.value = '
     void capturePageScreenshot()
   }
 })
