@@ -289,12 +289,15 @@ function getFieldMeta(field) {
 
 function getControlType(field) {
   const meta = getFieldMeta(field)
+  const rawType = String(
+    meta.control_type || meta.type || 'text'
+  ).trim()
 
-  return (
-    meta.control_type ||
-    meta.type ||
-    'text'
-  )
+  const normalizedType = rawType.toUpperCase()
+
+  return normalizedType === 'DDLB' || normalizedType === 'DDDW'
+    ? normalizedType
+    : rawType.toLowerCase()
 }
 
 function isDateField(field) {
@@ -308,19 +311,15 @@ function isDateField(field) {
 function isDropdown(field) {
   const meta = getFieldMeta(field)
 
-  const domainControlType =
-    String(
-      meta.domain_control_type || ''
-    ).toUpperCase()
+  const controlType = String(
+    getControlType(field)
+  ).trim().toUpperCase()
 
-  if (domainControlType) {
-    return domainControlType === 'DDLB'
-  }
+  const domainControlType = String(
+    meta.domain_control_type || ''
+  ).trim().toUpperCase()
 
-  return (
-    meta.is_ddlistbox === true ||
-    getControlType(field) === 'ddlistbox'
-  )
+  return controlType === 'DDLB' || domainControlType === 'DDLB'
 }
 
 
