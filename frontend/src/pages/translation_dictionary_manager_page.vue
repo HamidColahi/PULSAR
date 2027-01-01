@@ -116,7 +116,7 @@
         <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-violet-600">{{ aiReport.ai_updated }}</div><div class="text-[10px] text-muted">{{ labels.paliUpdated }}</div></div>
         <div class="rounded-lg border border-border bg-panel p-3"><div class="text-lg font-bold text-amber-600">{{ aiReport.suggestions }}</div><div class="text-[10px] text-muted">{{ labels.paliSuggestions }}</div></div>
       </div>
-      <p v-if="aiReport" class="text-[10px] text-muted">{{ aiReport.translation_pairs }} {{ labels.paliPairs }} · {{ labels.paliTargets }}: {{ aiReport.target_language_codes?.join(', ') }}</p>
+      <p v-if="aiReport" class="text-[10px] text-muted">{{ labels.paliRunMode }}: {{ aiReport.processing_mode === 'review_all' ? labels.paliReviewAll : labels.paliMissingOnly }} · {{ aiReport.translation_pairs }} {{ labels.paliPairs }} · {{ labels.paliTargets }}: {{ aiReport.target_language_codes?.join(', ') }}</p>
       <p v-if="aiReport" class="text-[10px] text-muted">{{ labels.paliSafety }}</p>
       <div v-if="paliSuggestions.length" class="space-y-2">
         <h3 class="text-xs font-semibold text-label">{{ labels.paliPendingSuggestions }} ({{ paliSuggestions.length }})</h3>
@@ -271,6 +271,7 @@ const defaults = {
   paliTargetSelection: 'Pali target languages',
   paliTargetHint: 'Select only the languages that Pali should process in this run.',
   paliProcessingMode: 'Pali processing scope',
+  paliRunMode: 'Run mode',
   paliProcessingHint: 'Choose how much translation work Pali should perform for the selected languages.',
   paliMissingOnly: 'Translate missing entries only',
   paliMissingOnlyHint: 'Default and recommended: only English items without an existing translation in the selected language are sent to AI.',
