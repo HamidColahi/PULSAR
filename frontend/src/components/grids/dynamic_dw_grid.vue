@@ -677,12 +677,15 @@ function isDDLB(meta) {
     return false
   }
 
-  return (
-    String(
-      meta.domain_control_type || ''
-    ).toUpperCase() === 'DDLB' ||
-    meta.is_ddlistbox === true
-  )
+  const controlType = String(
+    meta.control_type || meta.type || ''
+  ).trim().toUpperCase()
+
+  const domainControlType = String(
+    meta.domain_control_type || ''
+  ).trim().toUpperCase()
+
+  return controlType === 'DDLB' || domainControlType === 'DDLB'
 }
 
 const ddlistboxFields = computed(() => {
