@@ -51,6 +51,7 @@ COMMIT;
 SELECT
     operation.c_operation_code,
     operation.c_parameters->'runtime_limits' AS runtime_limits,
+    operation.c_parameters->'pali_execution' AS pali_execution,
     operation.c_parameters->'request_template'->'options' AS ollama_options,
     operation.c_parameters->'request_template'->>'keep_alive' AS keep_alive
 FROM pulsar.t_ai_operation AS operation
