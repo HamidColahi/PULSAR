@@ -9,6 +9,7 @@
 # In collaboration with GPT4 Chat Assistant: Bahram
 # =============================================================
 import json
+import psutil
 
 from fastapi import (
     APIRouter,
@@ -32,7 +33,10 @@ from general.translation.models import (
 )
 from core.error_logging import log_runtime_error
 from general.translation.source_label_sync import scan_and_register_independent_labels
-from general.translation.pali_translation_service import PaliTranslationService, PaliTranslationError
+from general.translation.pali_translation_service import (
+    PaliTranslationService, PaliTranslationError,
+    register_run, request_stop, finish_run,
+)
 
 router = APIRouter(
     prefix="/utils",
@@ -552,42 +556,88 @@ async def synchronize_dictionary(
 @router.post("/dictionary/maintain-translations")
 async def maintain_dictionary_translations(
     request: Request,
+    task_id: str = Query(..., min_length=8, max_length=100),
     current_user: UserProfileResponse = Depends(get_current_user),
     session: AsyncSession = Depends(get_audited_session),
 ):
-    """Run Pali translation completion and quality maintenance for all active languages."""
+    """Run low-pressure Pali translation maintenance with live progress."""
     await _authorize_dictionary_manager(current_user, session)
     service = PaliTranslationService(session)
+    stop_event = register_run(task_id)
 
     async def progress_stream():
         try:
             async for payload in service.run(
                 user_id=str(current_user.id),
                 client_ip=request.client.host if request.client else None,
+                stop_event=stop_event,
             ):
                 yield json.dumps(payload, ensure_ascii=False) + "\n"
         except PaliTranslationError as exc:
             yield json.dumps({
-                "status": "failed",
-                "phase": "configuration_or_validation",
-                "percent": 100,
-                "message": str(exc),
+                "status": "failed", "phase": "configuration_or_validation",
+                "percent": 100, "message": str(exc),
             }, ensure_ascii=False) + "\n"
         except Exception as exc:
             await session.rollback()
             yield json.dumps({
-                "status": "failed",
-                "phase": "error",
-                "percent": 100,
+                "status": "failed", "phase": "error", "percent": 100,
                 "message": "Pali translation maintenance failed.",
                 "error": str(exc)[:2000],
             }, ensure_ascii=False) + "\n"
+        finally:
+            finish_run(task_id)
 
     return StreamingResponse(
-        progress_stream(),
-        media_type="application/x-ndjson",
+        progress_stream(), media_type="application/x-ndjson",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@router.post("/dictionary/maintain-translations/stop")
+async def stop_dictionary_translation_maintenance(
+    task_id: str = Query(..., min_length=8, max_length=100),
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Request a safe stop after the current Ollama inference batch."""
+    await _authorize_dictionary_manager(current_user, session)
+    return {"accepted": request_stop(task_id), "task_id": task_id}
+
+
+@router.get("/dictionary/system-metrics")
+async def dictionary_system_metrics(
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Return host, backend and locally visible Ollama resource usage."""
+    await _authorize_dictionary_manager(current_user, session)
+    process = psutil.Process()
+    memory = psutil.virtual_memory()
+    ollama_cpu = 0.0
+    ollama_memory = 0
+    ollama_processes = 0
+    for candidate in psutil.process_iter(["name", "memory_info"]):
+        try:
+            name = (candidate.info.get("name") or "").lower()
+            if "ollama" in name:
+                ollama_processes += 1
+                ollama_cpu += candidate.cpu_percent(interval=None)
+                info = candidate.info.get("memory_info")
+                if info:
+                    ollama_memory += info.rss
+        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+            continue
+    return {
+        "host_cpu_percent": psutil.cpu_percent(interval=None),
+        "host_memory_percent": memory.percent,
+        "host_memory_available_mb": round(memory.available / (1024 * 1024), 1),
+        "backend_cpu_percent": process.cpu_percent(interval=None),
+        "backend_memory_mb": round(process.memory_info().rss / (1024 * 1024), 1),
+        "ollama_cpu_percent": round(ollama_cpu, 1),
+        "ollama_memory_mb": round(ollama_memory / (1024 * 1024), 1),
+        "ollama_processes": ollama_processes,
+    }
 
 
 
