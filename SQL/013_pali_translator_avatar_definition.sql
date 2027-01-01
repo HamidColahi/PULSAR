@@ -51,12 +51,13 @@ BEGIN
 
     IF v_provider_id IS NULL THEN
         INSERT INTO pulsar.t_ai_provider (
-            c_provider_code, c_title, c_api_base_url, c_api_key_ref,
+            c_provider_code, c_title, c_runtime_code, c_api_base_url, c_api_key_ref,
             c_description, c_state, c_avatar_manager_id
         )
         VALUES (
             'PULSAR_TRANSLATOR_OLLAMA',
             'Pali Translator Ollama Provider',
+            'OLLAMA',
             'http://localhost:11434',
             NULL,
             'Local Ollama provider dedicated to Pali Translator.',
@@ -358,9 +359,6 @@ BEGIN
     END IF;
 END;
 $migration$;
-
-COMMENT ON TABLE pulsar.t_ai_provider IS
-    'AI Provider registry; PULSAR_TRANSLATOR_OLLAMA is a dedicated Pali Translator provider configuration.';
 
 COMMIT;
 
