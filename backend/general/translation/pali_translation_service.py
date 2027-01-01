@@ -119,6 +119,7 @@ class PaliTranslationService:
         user_id: str,
         client_ip: str | None,
         target_language_codes: list[str],
+        processing_mode: str = "missing_only",
         stop_event: asyncio.Event | None = None,
     ) -> AsyncIterator[dict]:
         summary = {
@@ -211,6 +212,11 @@ class PaliTranslationService:
         active_languages = sorted(set(languages))
         if not active_languages:
             raise PaliTranslationError("No active target languages are registered in pulsar.t_language.")
+        processing_mode = str(processing_mode or "missing_only").strip().lower()
+        if processing_mode not in {"missing_only", "review_all"}:
+            raise PaliTranslationError("Unsupported Pali processing mode.")
+        summary["processing_mode"] = processing_mode
+
         requested_languages = sorted({str(code or "").strip().lower() for code in (target_language_codes or []) if str(code or "").strip()})
         if not requested_languages:
             raise PaliTranslationError("Select at least one active target language before starting Pali.")
@@ -231,20 +237,49 @@ class PaliTranslationService:
         summary["source_items"] = len(sources)
         summary["target_languages"] = len(languages)
         summary["target_language_codes"] = languages
-        summary["translation_pairs"] = len(sources) * len(languages)
 
-        if not sources:
+        sources_by_language = {}
+        for language_code in languages:
+            if processing_mode == "missing_only":
+                eligible_result = await self.session.execute(text("""
+                    SELECT source.item_code, source.translated_text, source.context_type,
+                           source.owner_column_table, source.form_name
+                    FROM pulsar.translation_dictionary AS source
+                    WHERE source.language_code = 'en'
+                      AND NULLIF(BTRIM(source.translated_text), '') IS NOT NULL
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM pulsar.translation_dictionary AS target
+                          WHERE target.item_code = source.item_code
+                            AND target.language_code = :language_code
+                            AND NULLIF(BTRIM(target.translated_text), '') IS NOT NULL
+                      )
+                    ORDER BY source.item_code
+                """), {"language_code": language_code})
+                language_sources = [dict(row) for row in eligible_result.mappings().all()]
+            else:
+                language_sources = sources
+            sources_by_language[language_code] = language_sources
+
+        summary["eligible_items_by_language"] = {
+            code: len(items) for code, items in sources_by_language.items()
+        }
+        summary["translation_pairs"] = sum(len(items) for items in sources_by_language.values())
+        total_batches = sum(
+            (len(items) + batch_size - 1) // batch_size
+            for items in sources_by_language.values()
+        )
+
+        if total_batches == 0:
             yield event(
                 status="completed", phase="complete", completed=0, total=0,
-                percent=100, message="No English source entries were found.",
+                percent=100,
+                message=("All selected target languages already have translations."
+                         if processing_mode == "missing_only"
+                         else "No English source entries were found."),
                 summary=summary,
             )
             return
-
-        total_batches = sum(
-            (len(sources) + batch_size - 1) // batch_size
-            for _ in languages
-        )
         completed_batches = 0
         started_at = time.monotonic()
         recent_batch_seconds: list[float] = []
@@ -259,7 +294,8 @@ class PaliTranslationService:
 
         for language_code in languages:
             conversation_id = None
-            for offset in range(0, len(sources), batch_size):
+            language_sources = sources_by_language[language_code]
+            for offset in range(0, len(language_sources), batch_size):
                 if stop_event and stop_event.is_set():
                     yield event(
                         status="cancelled", phase="cancelled",
@@ -310,7 +346,7 @@ class PaliTranslationService:
                 if batch_cooldown_seconds:
                     await asyncio.sleep(batch_cooldown_seconds)
                 batch_started_at = time.monotonic()
-                batch = sources[offset:offset + batch_size]
+                batch = language_sources[offset:offset + batch_size]
                 item_codes = [item["item_code"] for item in batch]
 
                 target_result = await self.session.execute(text("""
@@ -543,7 +579,7 @@ class PaliTranslationService:
                     completed=completed_batches, total=total_batches,
                     percent=min(99, int(completed_batches * 100 / total_batches)),
                     message=f"Processed {language_code}: "
-                            f"{min(offset + len(batch), len(sources))}/{len(sources)} English entries.",
+                            f"{min(offset + len(batch), len(language_sources))}/{len(language_sources)} eligible English entries.",
                     current_language=language_code,
                     elapsed_seconds=round(elapsed, 1),
                     eta_seconds=int((average_batch_seconds + batch_cooldown_seconds) * remaining_batches),
