@@ -113,7 +113,7 @@
           </div>
         </article>
       </div>
-      <div v-if="aiReport.errors?.length" class="space-y-1 text-xs text-rose-600">
+      <div v-if="aiReport?.errors?.length" class="space-y-1 text-xs text-rose-600">
         <p class="font-semibold">{{ aiReport.errors.length }} {{ labels.paliBatchErrors }}</p>
         <p v-for="(item, index) in aiReport.errors" :key="index">{{ item.language_code }} · {{ item.message }}</p>
       </div>
