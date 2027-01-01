@@ -34,6 +34,8 @@ async def get_config_options(
                 ComponentsConfig.visible_in_search,
 
                 ComponentsConfig.is_readonly,
+                ComponentsConfig.field_edit_policy,
+                ComponentsConfig.default_value_source,
                 ComponentsConfig.grid_editable,
                 ComponentsConfig.default_value,
                 ComponentsConfig.label_color,
@@ -115,6 +117,8 @@ async def get_config_options(
                     "visible_in_search": row.visible_in_search,
 
                     "is_readonly": row.is_readonly,
+                    "field_edit_policy": row.field_edit_policy or "DEFAULT",
+                    "default_value_source": row.default_value_source or ("CONSTANT" if row.default_value is not None else "NONE"),
                     "grid_editable": bool(row.grid_editable),
                     "default_value": row.default_value,
                     "label_color": row.label_color,
