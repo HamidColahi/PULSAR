@@ -61,6 +61,7 @@
         <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliHostCpu }}: {{ systemMetrics?.host_cpu_percent ?? '—' }}%</div>
         <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliHostMemory }}: {{ systemMetrics?.host_memory_percent ?? '—' }}%</div>
         <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliAvailableMemory }}: {{ systemMetrics?.host_memory_available_mb ?? '—' }} MB</div>
+        <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliBackendCpu }}: {{ systemMetrics?.backend_cpu_percent ?? '—' }}%</div>
         <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliBackendMemory }}: {{ systemMetrics?.backend_memory_mb ?? '—' }} MB</div>
         <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliOllamaCpu }}: {{ systemMetrics?.ollama_cpu_percent ?? '—' }}%</div>
         <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliOllamaMemory }}: {{ systemMetrics?.ollama_memory_mb ?? '—' }} MB</div>
@@ -228,7 +229,7 @@ const defaults = {
   paliMaintenance: 'Pali: complete and review all active language translations',
   paliStop: 'Stop Pali safely', paliElapsed: 'Elapsed', paliRemaining: 'Estimated remaining',
   paliHostCpu: 'Host CPU', paliHostMemory: 'Host RAM', paliAvailableMemory: 'Available RAM',
-  paliBackendMemory: 'Backend RAM', paliOllamaCpu: 'Ollama CPU', paliOllamaMemory: 'Ollama RAM',
+  paliBackendCpu: 'Backend CPU', paliBackendMemory: 'Backend RAM', paliOllamaCpu: 'Ollama CPU', paliOllamaMemory: 'Ollama RAM',
   paliPreparing: 'Pali is preparing multilingual translation maintenance...',
   paliReport: 'Pali translation maintenance report',
   paliSourceItems: 'English source items',
