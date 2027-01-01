@@ -9,7 +9,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
     class="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-3"
     @click.self="close"
   >
-    <section class="support-panel w-full max-w-2xl overflow-hidden rounded-2xl border border-border bg-panel shadow-2xl">
+    <section class="support-panel flex max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-panel shadow-2xl">
       <header class="flex items-center justify-between border-b border-border px-5 py-4">
         <div>
           <h2 class="text-base font-semibold text-label">
@@ -22,6 +22,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
         <button class="support-close" type="button"  :aria-label="tr('support.close')" @click="close">×</button>
       </header>
 
+      <div class="min-h-0 flex-1 overflow-y-auto">
       <div v-if="errorMessage" class="mx-5 mt-4 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
         {{ errorMessage }}
       </div>
@@ -97,8 +98,8 @@ In collaboration with GPT4 Chat Assistant: Bahram
         </div>
       </div>
 
-      <div v-if="isInbox" class="grid min-h-[420px] grid-cols-1 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <div class="max-h-[65vh] space-y-2 overflow-y-auto border-b border-border p-3 md:border-b-0 md:border-r">
+      <div v-if="isInbox" class="grid h-full min-h-0 grid-cols-1 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <div class="h-full min-h-0 space-y-2 overflow-y-auto border-b border-border p-3 md:border-b-0 md:border-r">
           <div v-if="loading" class="py-8 text-center text-sm text-muted">{{ tr('support.inbox.loading') }}</div>
           <div v-else-if="!inbox.length" class="py-8 text-center text-sm text-muted">{{ tr('support.inbox.empty') }}</div>
           <button v-for="item in inbox" :key="item.request_id" class="support-list-item" @click="openInboxReport(item)">
@@ -107,7 +108,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
             <p class="mt-1 line-clamp-2 text-left text-sm text-muted">{{ item.report_text }}</p>
           </button>
         </div>
-        <div class="space-y-3 p-4">
+        <div class="min-h-0 space-y-3 overflow-y-auto p-4">
           <div v-if="!selectedReport" class="flex h-full items-center justify-center text-center text-sm text-muted">{{ tr('support.inbox.select_report') }}</div>
           <template v-else>
             <div>
@@ -144,6 +145,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
             </div>
           </template>
         </div>
+      </div>
       </div>
     </section>
   </div>
