@@ -112,7 +112,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
           <template v-else>
             <div>
               <strong class="text-sm text-label">Report #{{ selectedReport.request_no }}</strong>
-              <p class="mt-1 text-xs text-muted">{{ selectedReport.owner_email }} · {{ selectedReport.page_key || 'No page context' }}</p>
+              <p class="mt-1 text-xs text-muted">{{ selectedReport.owner_email }} · {{ selectedReport.page_key || tr('support.no_page_context') }}</p>
             </div>
             <p class="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg bg-surface p-3 text-sm text-label">{{ selectedReport.report_text }}</p>
             <div v-for="item in reportAttachmentUrls" :key="item.attachment_id">
@@ -177,7 +177,7 @@ const translationKeys = [
   'support.response_recorded', 'support.response.placeholder', 'support.send_response',
   'support.mark_in_progress', 'support.close_report', 'support.reopen',
   'support.attachment_preview', 'support.remove_image', 'support.report_attachment',
-  'support.support_attachment', 'support.status.OPEN', 'support.status.IN_PROGRESS',
+  'support.support_attachment', 'support.no_page_context', 'support.status.OPEN', 'support.status.IN_PROGRESS',
   'support.status.ANSWERED', 'support.status.CLOSED',
   'support.screenshot.unavailable',
   'support.screenshot.preparing',
