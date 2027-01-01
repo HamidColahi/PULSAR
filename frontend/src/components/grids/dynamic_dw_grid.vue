@@ -688,7 +688,7 @@ function isDDLB(meta) {
   return controlType === 'DDLB' || domainControlType === 'DDLB'
 }
 
-const ddlistboxFields = computed(() => {
+const ddlbFields = computed(() => {
 
   const fieldMetadata =
     props.config?.fields || {}
@@ -812,7 +812,7 @@ function loadDomainOptions(fieldsToLoad) {
 }
 
 watch(
-  ddlistboxFields,
+  ddlbFields,
   fieldsToLoad => {
     loadDomainOptions(
       fieldsToLoad
@@ -3016,8 +3016,8 @@ Important Learning Points:
 1. Grid direction is derived from active language metadata.
 2. Date display uses the shared metadata-driven date formatter.
 3. Domain options are retrieved using physical field identity.
-4. DDLB fields are identified by domain_control_type.
-5. Legacy is_ddlistbox remains supported for API compatibility.
+4. DDLB fields are identified by canonical control metadata.
+5. DDLB option values are loaded from field_domain_values.
 6. Schema and table names are received through baseConfig.
 7. field_domain_values is the source of DDLB options.
 8. Translation is handled by the backend domain service.
