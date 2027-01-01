@@ -443,7 +443,7 @@ async function maintainTranslations() {
         if (!line.trim()) continue
         const event = JSON.parse(line)
         aiProgress.value = event
-        if (['completed', 'completed_with_errors', 'failed'].includes(event.status)) finalEvent = event
+        if (['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(event.status)) finalEvent = event
       }
       if (done) break
     }
