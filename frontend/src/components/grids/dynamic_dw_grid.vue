@@ -249,9 +249,63 @@ const {
 // --------------------------------------------------
 // Component Guidance
 // --------------------------------------------------
+const componentGuidanceContent = ref(
+  typeof props.config?.component_guidance === 'string'
+    ? props.config.component_guidance
+    : null
+)
+let componentGuidanceLoadSequence = 0
+
 const hasComponentGuidance = computed(() =>
-  typeof props.config?.component_guidance === 'string' &&
-  props.config.component_guidance.trim().length > 0
+  typeof componentGuidanceContent.value === 'string' &&
+  componentGuidanceContent.value.trim().length > 0
+)
+
+async function loadComponentGuidance() {
+  const request = ++componentGuidanceLoadSequence
+  const currentLanguage = lang.value
+  const component = componentName.value
+  const fieldMode = String(props.config?.field_mode || 'list').toLowerCase()
+  const pageKey = props.pageKey
+
+  if (!currentLanguage || !component || !pageKey) {
+    componentGuidanceContent.value = null
+    return
+  }
+
+  try {
+    const response = await axios.get('/config/component_config', {
+      params: {
+        component_name: component,
+        field_mode: fieldMode,
+        language_code: currentLanguage,
+        page_key: pageKey
+      }
+    })
+
+    if (
+      request !== componentGuidanceLoadSequence ||
+      currentLanguage !== lang.value ||
+      component !== componentName.value ||
+      pageKey !== props.pageKey
+    ) return
+
+    const configs = Array.isArray(response.data) ? response.data : []
+    componentGuidanceContent.value =
+      configs.find(item => typeof item?.component_guidance === 'string')
+        ?.component_guidance || null
+  } catch (err) {
+    if (request === componentGuidanceLoadSequence) {
+      componentGuidanceContent.value = null
+    }
+    console.error('dynamic_dw_grid: failed to load localized component guidance', err)
+  }
+}
+
+watch(
+  [lang, componentName, () => props.config?.field_mode, () => props.pageKey],
+  loadComponentGuidance,
+  { immediate: true }
 )
 
 function renderComponentGuidance(content) {
@@ -2471,7 +2525,7 @@ onBeforeUnmount(() => {
           <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary/15">ⓘ</span>
           <span>{{ translations.componentGuidance || 'Grid Guidance' }}</span>
         </div>
-        <div class="component-guidance-content max-w-none break-words text-sm leading-6 text-label" v-html="renderComponentGuidance(props.config?.component_guidance)"></div>
+        <div class="component-guidance-content max-w-none break-words text-sm leading-6 text-label" v-html="renderComponentGuidance(componentGuidanceContent)"></div>
       </section>
 
       <div v-if="inlineError" class="shrink-0 border-b px-3 py-2 text-xs text-red-600" style="border-color:var(--pulsar-level-border)" role="alert">
