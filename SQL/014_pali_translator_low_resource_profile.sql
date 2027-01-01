@@ -12,24 +12,29 @@ SET c_parameters =
     jsonb_set(
       jsonb_set(
         jsonb_set(
-        jsonb_set(
           jsonb_set(
             jsonb_set(
               jsonb_set(
-                COALESCE(operation.c_parameters, '{}'::jsonb),
-                '{runtime_limits,num_ctx}', '4096'::jsonb, true
+                jsonb_set(
+                  jsonb_set(
+                    COALESCE(operation.c_parameters, '{}'::jsonb),
+                    '{runtime_limits,num_ctx}', '4096'::jsonb, true
+                  ),
+                  '{runtime_limits,num_thread}', '2'::jsonb, true
+                ),
+                '{runtime_limits,num_predict}', '2048'::jsonb, true
               ),
-              '{runtime_limits,num_thread}', '2'::jsonb, true
+              '{request_template,options,num_ctx}', '4096'::jsonb, true
             ),
-            '{runtime_limits,num_predict}', '2048'::jsonb, true
+            '{request_template,options,num_thread}', '2'::jsonb, true
           ),
-          '{request_template,options,num_ctx}', '4096'::jsonb, true
+          '{request_template,options,num_predict}', '2048'::jsonb, true
         ),
-        '{request_template,options,num_thread}', '2'::jsonb, true
+        '{request_template,keep_alive}', '"1m"'::jsonb, true
       ),
-      '{request_template,options,num_predict}', '2048'::jsonb, true
-    ),
-    '{request_template,keep_alive}', '"1m"'::jsonb, true
+      '{pali_execution}',
+      '{"batch_size":4,"cooldown_seconds":2,"cpu_pressure_limit":88,"memory_pressure_limit":90}'::jsonb,
+      true
     )
 FROM pulsar.t_ai_definition_operation AS mapping
 JOIN pulsar.t_ai_definition AS definition
