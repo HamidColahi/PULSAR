@@ -307,7 +307,7 @@ function handlePaste(event) {
   }
 }
 function formatDate(value) {
-  if (!value) return '
+  if (!value) return ''
   const locale = currentLanguage.value === 'fa' ? 'fa-IR' : currentLanguage.value || undefined
   return new Date(value).toLocaleString(locale)
 }
