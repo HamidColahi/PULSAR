@@ -1135,10 +1135,10 @@ const formBaseApis = {
 }
 
 const formConfigApis = {
-  insert: useComponentConfig(derivedFormName || '', 'insert'),
-  view: useComponentConfig(derivedFormName || '', 'view'),
-  update: useComponentConfig(derivedFormName || '', 'update'),
-  delete: useComponentConfig(derivedFormName || '', 'delete')
+  insert: useComponentConfig(derivedFormName || '', 'insert', props.pageTitleKey),
+  view: useComponentConfig(derivedFormName || '', 'view', props.pageTitleKey),
+  update: useComponentConfig(derivedFormName || '', 'update', props.pageTitleKey),
+  delete: useComponentConfig(derivedFormName || '', 'delete', props.pageTitleKey)
 }
 
 const gridRuntimeConfig = computed(() => gridConfig.value || {})
