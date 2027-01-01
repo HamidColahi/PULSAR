@@ -55,6 +55,8 @@ class ComponentsConfig(Base):
     grid_max_width_px = Column(Integer, nullable=True)
 
     is_readonly = Column(Boolean, nullable=True)
+    field_edit_policy = Column(Text, nullable=False, server_default=text("'DEFAULT'"))
+    default_value_source = Column(Text, nullable=False, server_default=text("'NONE'"))
     grid_editable = Column(Boolean, nullable=False, default=False, server_default=text("false"))
 
     default_value = Column(Text, nullable=True)
