@@ -8,6 +8,9 @@ In collaboration with GPT4 Chat Assistant: Bahram
 =============================================== -->
 
 <script setup>
+import { marked } from 'marked'
+import DOMPurify from 'dompurify'
+
 import {
   ref,
   computed,
@@ -143,6 +146,7 @@ const emit = defineEmits([
 // --------------------------------------------------
 const filters = ref({})
 const translations = ref({})
+const componentGuidanceExpanded = ref(false)
 const domainOptionsMap = ref({})
 const domainOptionRefs = ref({})
 const selectedRowLocal = ref(null)
@@ -241,6 +245,24 @@ const {
   formatDate
 } = useDateFormat()
 
+
+// --------------------------------------------------
+// Component Guidance
+// --------------------------------------------------
+const hasComponentGuidance = computed(() =>
+  typeof props.config?.component_guidance === 'string' &&
+  props.config.component_guidance.trim().length > 0
+)
+
+function renderComponentGuidance(content) {
+  if (typeof content !== 'string' || !content.trim()) return ''
+  const html = marked.parse(content, { async: false, gfm: true, breaks: true })
+  return DOMPurify.sanitize(html, {
+    USE_PROFILES: { html: true },
+    FORBID_TAGS: ['style', 'iframe', 'object', 'embed'],
+    FORBID_ATTR: ['style']
+  })
+}
 
 // --------------------------------------------------
 // Row Selection
@@ -2124,6 +2146,15 @@ onBeforeUnmount(() => {
               'Records'
             }}
           </span>
+          <button
+            v-if="hasComponentGuidance"
+            type="button"
+            class="inline-flex h-7 w-7 items-center justify-center rounded-full border border-primary/40 bg-primary/5 text-sm font-semibold text-primary shadow-sm transition hover:bg-primary/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+            :title="componentGuidanceExpanded ? 'Hide Grid guidance' : 'Show Grid guidance'"
+            :aria-label="componentGuidanceExpanded ? 'Hide Grid guidance' : 'Show Grid guidance'"
+            :aria-expanded="componentGuidanceExpanded"
+            @click="componentGuidanceExpanded = !componentGuidanceExpanded"
+          >{{ componentGuidanceExpanded ? '−' : '+' }}</button>
 
         </div>
 
@@ -2424,6 +2455,20 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
+
+      <section
+        v-if="hasComponentGuidance && componentGuidanceExpanded"
+        class="shrink-0 border-b px-4 py-3"
+        style="border-color:var(--pulsar-level-border);background:color-mix(in srgb,var(--pulsar-level-accent) 7%,var(--pulsar-level-surface))"
+        :dir="isRtl ? 'rtl' : 'ltr'"
+        aria-live="polite"
+      >
+        <div class="mb-2 flex items-center gap-2 text-xs font-bold tracking-wide text-primary">
+          <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary/15">ⓘ</span>
+          <span>Grid Guidance</span>
+        </div>
+        <div class="component-guidance-content max-w-none break-words text-sm leading-6 text-label" v-html="renderComponentGuidance(props.config?.component_guidance)"></div>
+      </section>
 
       <div v-if="inlineError" class="shrink-0 border-b px-3 py-2 text-xs text-red-600" style="border-color:var(--pulsar-level-border)" role="alert">
         {{ inlineError }}
@@ -2781,6 +2826,36 @@ onBeforeUnmount(() => {
 
 
 <style scoped>
+.component-guidance-content :deep(h1),
+.component-guidance-content :deep(h2),
+.component-guidance-content :deep(h3) {
+  margin: 0.75rem 0 0.35rem;
+  font-weight: 700;
+}
+.component-guidance-content :deep(p) { margin: 0.35rem 0; }
+.component-guidance-content :deep(ol),
+.component-guidance-content :deep(ul) {
+  margin: 0.4rem 0;
+  padding-inline-start: 1.5rem;
+  list-style: revert;
+}
+.component-guidance-content :deep(table) {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+}
+.component-guidance-content :deep(th),
+.component-guidance-content :deep(td) {
+  border: 1px solid var(--border);
+  padding: 0.35rem 0.5rem;
+  text-align: start;
+}
+.component-guidance-content :deep(blockquote) {
+  border-inline-start: 3px solid var(--primary);
+  padding-inline-start: 0.75rem;
+  opacity: 0.9;
+}
+
 .pulsar-grid-header {
   background:
     linear-gradient(
