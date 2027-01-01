@@ -299,6 +299,22 @@ async def list_dictionary_languages(
     return [row[0] for row in result.all()]
 
 
+@router.get("/dictionary/target-languages")
+async def list_pali_target_languages(
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Return active non-English target languages available to Pali."""
+    await _authorize_dictionary_manager(current_user, session)
+    result = await session.execute(text("""
+        SELECT language_code, language_name, native_name, is_rtl
+        FROM pulsar.t_language
+        WHERE is_active IS TRUE AND lower(language_code) <> 'en'
+        ORDER BY display_order, language_code
+    """))
+    return [dict(row) for row in result.mappings().all()]
+
+
 @router.put("/dictionary")
 async def save_dictionary_entry(
     payload: DictionaryEntryRequest,
@@ -557,6 +573,7 @@ async def synchronize_dictionary(
 async def maintain_dictionary_translations(
     request: Request,
     task_id: str = Query(..., min_length=8, max_length=100),
+    language_codes: list[str] = Query(..., min_length=1),
     current_user: UserProfileResponse = Depends(get_current_user),
     session: AsyncSession = Depends(get_audited_session),
 ):
@@ -570,6 +587,7 @@ async def maintain_dictionary_translations(
             async for payload in service.run(
                 user_id=str(current_user.id),
                 client_ip=request.client.host if request.client else None,
+                target_language_codes=language_codes,
                 stop_event=stop_event,
             ):
                 yield json.dumps(payload, ensure_ascii=False) + "\n"
