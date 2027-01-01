@@ -74,6 +74,7 @@ export function useComponentConfig(
           firstRow.tbl_name ??
           null,
 
+        component_guidance: firstRow.component_guidance ?? null,
         fields,
         field_order: fieldOrder
       }
