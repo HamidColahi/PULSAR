@@ -301,7 +301,7 @@ BEGIN
         c_policy_id, c_ai_definition_id,
         c_history_retention_days, c_memory_retention_days,
         c_max_history_messages, c_max_memory_items,
-        c_max_memory_bytes, c_state
+        c_max_memory_bytes, c_state, c_avatar_manager_id
     )
     VALUES (
         gen_random_uuid(),
@@ -311,7 +311,8 @@ BEGIN
         1,
         1,
         1024,
-        'active'
+        'active',
+        v_manager_id
     );
 
     -- Contract validation: exactly one default model, operation and presentation,
