@@ -183,8 +183,7 @@ class PaliTranslationService:
             "cooldown_seconds": batch_cooldown_seconds,
             "cpu_pressure_limit": cpu_pressure_limit,
             "memory_pressure_limit": memory_pressure_limit,
-            "ollama_runtime_limits": resolved["operation"].get("operation_parameters", {}).get("runtime_limits")
-                if isinstance(resolved["operation"].get("operation_parameters"), dict) else None,
+            "ollama_runtime_limits": operation_parameters.get("runtime_limits"),
         }
 
         language_result = await self.session.execute(text("""
