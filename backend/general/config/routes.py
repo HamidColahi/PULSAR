@@ -28,7 +28,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_async_session
 from core.audit_context import get_audited_session
 from core.component_base import get_component_base
-from core.field_guidance import build_field_guidance_key
+from core.field_guidance import (
+    build_component_guidance_key,
+    build_field_guidance_key,
+)
 
 from general.config.models import (
     ComponentsConfig,
@@ -64,6 +67,7 @@ class ComponentFieldConfig(BaseModel):
 
     label: str | None = None
     guidance: str | None = None
+    component_guidance: str | None = None
 
     # Physical component identity.
     schema_name: str | None = None
@@ -131,6 +135,7 @@ async def read_component_config(
     component_name: str = Query(...),
     field_mode: str = Query(...),
     language_code: str | None = Query(None),
+    page_key: str | None = Query(None, min_length=1, max_length=255),
     db: AsyncSession = Depends(get_async_session),
 ):
     """
@@ -266,6 +271,42 @@ async def read_component_config(
         guidance_result = await db.execute(guidance_stmt)
         guidance_by_item_code = dict(guidance_result.all())
 
+    component_guidance = None
+    if language_code and page_key:
+        registration = await db.execute(
+            text("""
+                SELECT 1
+                FROM pulsar.dynamic_components
+                WHERE page_key = :page_key
+                  AND component_name = :component_name
+                  AND field_mode = :field_mode
+                LIMIT 1
+            """),
+            {
+                "page_key": page_key,
+                "component_name": component_name,
+                "field_mode": field_mode,
+            },
+        )
+        if registration.scalar_one_or_none() is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Component mode is not registered on the requested page.",
+            )
+
+        component_guidance_key = build_component_guidance_key(
+            component_name,
+            field_mode,
+            page_key,
+        )
+        component_guidance_result = await db.execute(
+            select(TranslationDictionary.translated_text).where(
+                TranslationDictionary.item_code == component_guidance_key,
+                TranslationDictionary.language_code == language_code,
+            )
+        )
+        component_guidance = component_guidance_result.scalar_one_or_none()
+
     configs = []
 
     for row in rows:
@@ -314,6 +355,11 @@ async def read_component_config(
                 field_name=config.field_name,
                 label=label,
                 guidance=guidance if guidance and guidance.strip() else None,
+                component_guidance=(
+                    component_guidance
+                    if component_guidance and component_guidance.strip()
+                    else None
+                ),
 
                 # Physical component identity.
                 schema_name=row.schema_name,
