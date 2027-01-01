@@ -98,7 +98,7 @@ async def get_config_options(
                 else None
             )
 
-            is_ddlistbox = (
+            is_ddlb = (
                 domain_control_type == "DDLB"
             )
 
@@ -128,7 +128,7 @@ async def get_config_options(
 
                     "domain_control_type": domain_control_type,
 
-                    "is_ddlistbox": is_ddlistbox,
+                    "is_ddlb": is_ddlb,
                     "is_dddw": is_dddw,
 
                     "dddw_select_sql": (
