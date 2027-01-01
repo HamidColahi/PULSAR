@@ -271,7 +271,7 @@ class PaliTranslationService:
                         cpu_percent=resources["cpu_percent"],
                         memory_percent=resources["memory_percent"],
                         elapsed_seconds=round(time.monotonic() - started_at, 1),
-                        eta_seconds=int(average * remaining) if average else None,
+                        eta_seconds=int((average + BATCH_COOLDOWN_SECONDS) * remaining + throttle_seconds) if average else None,
                         summary=summary,
                     )
                     await asyncio.sleep(RESOURCE_POLL_SECONDS)
@@ -515,7 +515,7 @@ class PaliTranslationService:
                             f"{min(offset + len(batch), len(sources))}/{len(sources)} English entries.",
                     current_language=language_code,
                     elapsed_seconds=round(elapsed, 1),
-                    eta_seconds=int(average_batch_seconds * remaining_batches),
+                    eta_seconds=int((average_batch_seconds + BATCH_COOLDOWN_SECONDS) * remaining_batches),
                     remaining_batches=remaining_batches,
                     summary=summary,
                 )
