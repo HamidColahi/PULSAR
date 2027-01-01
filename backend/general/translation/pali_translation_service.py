@@ -118,6 +118,7 @@ class PaliTranslationService:
         self,
         user_id: str,
         client_ip: str | None,
+        target_language_codes: list[str],
         stop_event: asyncio.Event | None = None,
     ) -> AsyncIterator[dict]:
         summary = {
@@ -207,9 +208,16 @@ class PaliTranslationService:
                 is_active = active_flag is True or str(active_flag).strip().lower() in {"true", "1", "active"}
             if code and code != "en" and is_active:
                 languages.append(code)
-        languages = sorted(set(languages))
-        if not languages:
+        active_languages = sorted(set(languages))
+        if not active_languages:
             raise PaliTranslationError("No active target languages are registered in pulsar.t_language.")
+        requested_languages = sorted({str(code or "").strip().lower() for code in (target_language_codes or []) if str(code or "").strip()})
+        if not requested_languages:
+            raise PaliTranslationError("Select at least one active target language before starting Pali.")
+        invalid_languages = sorted(set(requested_languages) - set(active_languages))
+        if invalid_languages:
+            raise PaliTranslationError("Selected target languages are inactive or not registered: " + ", ".join(invalid_languages))
+        languages = requested_languages
 
         source_result = await self.session.execute(text("""
             SELECT item_code, translated_text, context_type,
