@@ -1191,7 +1191,9 @@ async function loadTranslations() {
     ...Object.fromEntries(uiEntries),
     fieldMetadataInspector,
     fieldGuidance,
-    componentGuidance
+    componentGuidance: componentGuidance && componentGuidance !== 'component_guidance'
+      ? componentGuidance
+      : (currentLanguage === 'fa' ? 'راهنمای فرم' : 'Form Guidance')
   }
 }
 
