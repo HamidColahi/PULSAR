@@ -27,7 +27,8 @@ import { language } from '@/stores/uiStore.js'
 
 export function useComponentConfig(
   componentName,
-  fieldMode = 'list'
+  fieldMode = 'list',
+  pageKey = null
 ) {
   const config = ref(null)
   const loading = ref(false)
@@ -150,7 +151,8 @@ export function useComponentConfig(
           params: {
             component_name: componentName,
             field_mode: fieldMode,
-            language_code: language.value
+            language_code: language.value,
+            ...(pageKey ? { page_key: pageKey } : {})
           }
         }
       )
