@@ -183,13 +183,14 @@ async function selectPage(page) {
 }
 
 async function loadComponentGuidance() {
+  const request = ++componentRequest
   if (!selectedPageKey.value || !componentName.value || !fieldMode.value || !languageCode.value) {
     componentGuidance.value = ''
     componentGuidanceKey.value = ''
     markdown.value = ''
+    loading.value = false
     return
   }
-  const request = ++componentRequest
   loading.value = true
   errorMessage.value = ''
   successMessage.value = ''
@@ -220,6 +221,7 @@ async function loadComponentGuidance() {
 }
 
 async function loadFields() {
+  componentRequest += 1
   if (!componentName.value || !fieldMode.value || !languageCode.value) {
     fields.value = []
     fieldName.value = ''
