@@ -29,7 +29,7 @@ SET c_parameters =
       ),
       '{request_template,options,num_predict}', '2048'::jsonb, true
     ),
-    '{request_template,keep_alive}', '"2m"'::jsonb, true
+    '{request_template,keep_alive}', '"1m"'::jsonb, true
     )
 FROM pulsar.t_ai_definition_operation AS mapping
 JOIN pulsar.t_ai_definition AS definition
