@@ -703,7 +703,7 @@ onBeforeUnmount(() => {
 // 7. The active language is handled by useDomainOptions.
 // 8. Metadata changes reload the affected domain options.
 // 9. DDDW fields are not treated as DDLB fields.
-// 10. Legacy is_ddlistbox remains supported temporarily.
+// 10. DDLB detection uses canonical control metadata.
 // 11. Search filters remain synchronized with the parent.
 // 12. Date input behavior remains driven by language metadata.
 // 13. Domain option watchers are isolated in effect scopes.
