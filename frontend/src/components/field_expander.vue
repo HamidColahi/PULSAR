@@ -88,9 +88,41 @@ const localValue = ref(
 
 const directionOverride = ref(null)
 
+// Detect the first strong character direction in the actual field content.
+// Browser dir="auto" remains responsible for mixed-direction text layout.
+const directionSource = computed(() => {
+  return isEditable.value
+    ? localValue.value
+    : displayValue.value
+})
+
+const detectedIsRtl = computed(() => {
+  const value = directionSource.value || ''
+
+  for (const character of value) {
+    if (/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/u.test(character)) {
+      return true
+    }
+
+    if (/[A-Za-z\u00C0-\u02AF\u0370-\u058F]/u.test(character)) {
+      return false
+    }
+  }
+
+  return props.isRtl === true
+})
+
 const resolvedIsRtl = computed(
-  () => directionOverride.value ?? props.isRtl === true
+  () => directionOverride.value ?? detectedIsRtl.value
 )
+
+const resolvedDirection = computed(() => {
+  if (directionOverride.value === null) {
+    return 'auto'
+  }
+
+  return directionOverride.value ? 'rtl' : 'ltr'
+})
 
 const directionToggleTitle = computed(() => {
   if (language.value === 'fa') {
@@ -280,7 +312,7 @@ onBeforeUnmount(() => {
     <div
       v-if="open"
       :class="{ dark: darkMode }"
-      :dir="resolvedIsRtl ? 'rtl' : 'ltr'"
+      :dir="resolvedDirection"
       class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-[2px]"
       @mousedown.self="close"
     >
@@ -383,7 +415,7 @@ onBeforeUnmount(() => {
           <textarea
             v-if="isEditable && (!isMarkdown || !markdownPreview)"
             v-model="localValue"
-            :dir="resolvedIsRtl ? 'rtl' : 'ltr'"
+            :dir="resolvedDirection"
             class="min-h-[55vh] w-full resize-y rounded-xl border border-border bg-input p-3 text-start text-sm leading-6 text-input outline-none focus:border-primary"
             spellcheck="false"
             autofocus
@@ -391,14 +423,14 @@ onBeforeUnmount(() => {
 
           <article
             v-else-if="isMarkdown"
-            :dir="resolvedIsRtl ? 'rtl' : 'ltr'"
+            :dir="resolvedDirection"
             class="markdown-content min-h-[55vh] w-full break-words rounded-xl border border-border bg-input p-5 text-start text-sm leading-7 text-input"
             v-html="renderedMarkdown"
           />
 
           <div
             v-else
-            :dir="resolvedIsRtl ? 'rtl' : 'ltr'"
+            :dir="resolvedDirection"
             class="min-h-[55vh] w-full whitespace-pre-wrap break-words rounded-xl border border-border bg-input p-3 text-start text-sm leading-6 text-input"
           >
             {{ displayValue }}
@@ -494,8 +526,10 @@ Important Learning Points:
 5. View/list/delete modes are rendered as read-only content.
 6. Insert/update/edit modes use a large textarea editor.
 7. Long content has independent vertical scrolling.
-8. The component applies RTL/LTR explicitly from the field-level is_rtl metadata.
-9. Escape closes the viewer/editor.
-10. Ctrl+Enter saves editable content.
-11. The component is reusable by both Dynamic Grid and Dynamic Form.
+8. The component detects the first strong text direction and uses browser bidirectional auto-layout for mixed content.
+9. Field-level is_rtl metadata is used only when content has no strong direction.
+10. Manual RTL/LTR override takes precedence over automatic detection.
+11. Escape closes the viewer/editor.
+12. Ctrl+Enter saves editable content.
+13. The component is reusable by both Dynamic Grid and Dynamic Form.
 -->
