@@ -561,6 +561,15 @@ const primaryKeyFields = computed(
   )
 )
 
+const gridScopeFields = computed(
+  () => new Set([
+    ...(Array.isArray(props.config?.grid_scope_fields)
+      ? props.config.grid_scope_fields
+      : []),
+    ...Object.keys(props.config?.grid_scope_values || {})
+  ])
+)
+
 const showStateControl = computed(
   () =>
     props.mode === 'update' &&
@@ -949,21 +958,48 @@ function syncForm() {
 }
 
 function applyDefaultValues() {
-  const defaults = props.config?.default_values || {}
+  const fields = fieldMeta.value || {}
+  const legacyDefaults = props.config?.default_values || {}
+  const gridValues = props.config?.grid_scope_values || {}
+  const systemValues = props.config?.system_values || {}
 
-  Object.entries(defaults).forEach(
-    ([key, value]) => {
-      if (
-        form[key] === undefined ||
-        form[key] === null ||
-        form[key] === ''
-      ) {
-        form[key] = value === 'today'
-          ? new Date().toISOString().split('T')[0]
-          : value
-      }
+  Object.entries(fields).forEach(([field, meta]) => {
+    if (
+      form[field] !== undefined &&
+      form[field] !== null &&
+      form[field] !== ''
+    ) {
+      return
     }
-  )
+
+    const source = String(
+      meta?.default_value_source ||
+      (meta?.default_value !== undefined && meta?.default_value !== null
+        ? 'CONSTANT'
+        : (Object.prototype.hasOwnProperty.call(legacyDefaults, field)
+            ? 'CONSTANT'
+            : 'NONE'))
+    ).toUpperCase()
+
+    let value
+    if (source === 'GRID') {
+      value = gridValues[field]
+    } else if (source === 'SYSTEM') {
+      value = systemValues[field]
+    } else if (source === 'CONSTANT') {
+      value = meta?.default_value ?? legacyDefaults[field]
+    } else {
+      return
+    }
+
+    if (value === undefined || value === null || value === '') {
+      return
+    }
+
+    form[field] = value === 'today'
+      ? new Date().toISOString().split('T')[0]
+      : value
+  })
 }
 
 // --------------------------------------------------
@@ -981,8 +1017,29 @@ function getFieldMode(field) {
 }
 
 function isFieldReadonly(field) {
-  // Primary-key fields are immutable regardless of editable field metadata.
-  if (primaryKeyFields.value.has(field)) {
+  const mode = getFieldMode(field)
+  const fieldMode = String(props.mode || '').toLowerCase()
+  const policy = String(
+    fieldMeta.value?.[field]?.field_edit_policy || 'DEFAULT'
+  ).toUpperCase()
+
+  // Grid scope values are immutable in INSERT, even under FORCE_EDITABLE.
+  if (fieldMode === 'insert' && gridScopeFields.value.has(field)) {
+    return true
+  }
+
+  if (policy === 'FORCE_READONLY') {
+    return true
+  }
+
+  if (policy === 'FORCE_EDITABLE') {
+    return !['insert', 'update', 'edit'].includes(mode) ||
+      /^log_/i.test(field) ||
+      String(fieldMeta.value?.[field]?.default_value_source || '').toUpperCase() === 'SYSTEM'
+  }
+
+  // A primary-key field outside Grid scope may be entered by the user on INSERT.
+  if (primaryKeyFields.value.has(field) && fieldMode !== 'insert') {
     return true
   }
 
@@ -990,13 +1047,7 @@ function isFieldReadonly(field) {
     return true
   }
 
-  return ![
-    'insert',
-    'update',
-    'edit'
-  ].includes(
-    getFieldMode(field)
-  )
+  return !['insert', 'update', 'edit'].includes(mode)
 }
 
 function getFieldControlClass(field) {
@@ -1428,7 +1479,9 @@ watch(
 // 6. Domain labels are supplied by the backend.
 // 7. Language changes reload all domain options.
 // 8. Metadata changes update the domain configuration map.
-// 9. Readonly behavior belongs to field metadata.
+// 9. Readonly behavior follows field_edit_policy, Grid scope, and legacy metadata.
+// 10. Default initialization follows NONE, GRID, SYSTEM, or CONSTANT metadata.
+// 11. Grid scope values must be supplied explicitly by the Grid-to-Form host.
 // 10. Form validation is driven by field metadata.
 // 11. File controls are activated through control_type=file.
 // 12. Binary file values are kept outside the regular form state.
