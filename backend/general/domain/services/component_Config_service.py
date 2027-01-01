@@ -93,7 +93,7 @@ async def get_config_options(
         for row in rows:
 
             domain_control_type = (
-                row.domain_control_type.upper()
+                row.domain_control_type.strip().upper()
                 if row.domain_control_type
                 else None
             )
