@@ -50,6 +50,7 @@ const recordId = ref(null)
 const loading = ref(true)
 const error = ref(null)
 const formPrimaryKeyFields = ref([])
+const gridScopeValues = ref({})
 const cancelLabel = ref('Close')
 const configRefreshing = ref(false)
 let configLoadSequence = 0
@@ -74,7 +75,9 @@ const { resolveWhere } = useComponentWhere()
 
 const activeConfig = computed(() => ({
   ...(formConfig.value || {}),
-  primary_key_fields: [...formPrimaryKeyFields.value]
+  primary_key_fields: [...formPrimaryKeyFields.value],
+  grid_scope_values: { ...gridScopeValues.value },
+  grid_scope_fields: Object.keys(gridScopeValues.value)
 }))
 
 function parseObject(value) {
@@ -102,7 +105,6 @@ function queryParams(filters = {}) {
 }
 
 async function resolveFilters(mode) {
-  if (mode === 'insert') return {}
   const result = await resolveWhere({
     component_name: componentName,
     field_mode: mode,
@@ -138,7 +140,14 @@ async function initialize() {
     }
     formPrimaryKeyFields.value = Array.isArray(keyMetadata?.fields) ? keyMetadata.fields : []
     if (formMode.value === 'insert') {
-      record.value = { ...sourceRecord }
+      const scope = await resolveWhere({
+        component_name: componentName,
+        field_mode: 'insert',
+        selected_record: sourceRecord,
+        runtime_context: runtimeContext
+      })
+      gridScopeValues.value = scope?.filters || {}
+      record.value = { ...sourceRecord, ...gridScopeValues.value }
       recordId.value = null
     } else {
       if (!Object.keys(sourceRecord).length) throw new Error('A selected record is required for this Form mode')
