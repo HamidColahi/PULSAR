@@ -77,6 +77,7 @@ const activeConfig = computed(() => ({
   ...(formConfig.value || {}),
   primary_key_fields: [...formPrimaryKeyFields.value],
   grid_scope_values: { ...gridScopeValues.value },
+  system_values: { ...runtimeContext },
   grid_scope_fields: Object.keys(gridScopeValues.value)
 }))
 
