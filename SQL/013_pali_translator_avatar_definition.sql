@@ -129,9 +129,10 @@ BEGIN
     RETURNING c_ai_definition_id INTO v_definition_id;
 
     INSERT INTO pulsar.t_ai_definition_model (
-        c_ai_definition_id, c_ai_model_id, c_is_default, c_priority, c_state
+        c_ai_definition_id, c_ai_model_id, c_is_default, c_priority, c_state,
+        c_avatar_manager_id
     )
-    VALUES (v_definition_id, v_model_id, TRUE, 1, 'ACTIVE');
+    VALUES (v_definition_id, v_model_id, TRUE, 1, 'ACTIVE', v_manager_id);
 
     -- Dedicated operation. The response contract is validated again by PaliTranslationService.
     INSERT INTO pulsar.t_ai_operation (
@@ -196,9 +197,10 @@ BEGIN
     RETURNING c_ai_operation_id INTO v_operation_id;
 
     INSERT INTO pulsar.t_ai_definition_operation (
-        c_ai_definition_id, c_ai_operation_id, c_is_default, c_priority, c_state
+        c_ai_definition_id, c_ai_operation_id, c_is_default, c_priority, c_state,
+        c_avatar_manager_id
     )
-    VALUES (v_definition_id, v_operation_id, TRUE, 1, 'ACTIVE');
+    VALUES (v_definition_id, v_operation_id, TRUE, 1, 'ACTIVE', v_manager_id);
 
     INSERT INTO pulsar.t_ai_context (
         c_context_code, c_title, c_context_type, c_definition,
@@ -230,9 +232,10 @@ BEGIN
     RETURNING c_ai_context_id INTO v_context_id;
 
     INSERT INTO pulsar.t_ai_definition_context (
-        c_ai_definition_id, c_ai_context_id, c_required, c_priority, c_state
+        c_ai_definition_id, c_ai_context_id, c_required, c_priority, c_state,
+        c_avatar_manager_id
     )
-    VALUES (v_definition_id, v_context_id, TRUE, 1, 'ACTIVE');
+    VALUES (v_definition_id, v_context_id, TRUE, 1, 'ACTIVE', v_manager_id);
 
     INSERT INTO pulsar.t_ai_policy (
         c_policy_code, c_title, c_policy_type, c_definition,
@@ -262,9 +265,10 @@ BEGIN
     RETURNING c_ai_policy_id INTO v_policy_id;
 
     INSERT INTO pulsar.t_ai_definition_policy (
-        c_ai_definition_id, c_ai_policy_id, c_required, c_priority, c_state
+        c_ai_definition_id, c_ai_policy_id, c_required, c_priority, c_state,
+        c_avatar_manager_id
     )
-    VALUES (v_definition_id, v_policy_id, TRUE, 1, 'ACTIVE');
+    VALUES (v_definition_id, v_policy_id, TRUE, 1, 'ACTIVE', v_manager_id);
 
     INSERT INTO pulsar.t_ai_presentation (
         c_presentation_code, c_title, c_presentation_type, c_definition,
@@ -286,9 +290,10 @@ BEGIN
     RETURNING c_ai_presentation_id INTO v_presentation_id;
 
     INSERT INTO pulsar.t_ai_definition_presentation (
-        c_ai_definition_id, c_ai_presentation_id, c_is_default, c_priority, c_state
+        c_ai_definition_id, c_ai_presentation_id, c_is_default, c_priority, c_state,
+        c_avatar_manager_id
     )
-    VALUES (v_definition_id, v_presentation_id, TRUE, 1, 'ACTIVE');
+    VALUES (v_definition_id, v_presentation_id, TRUE, 1, 'ACTIVE', v_manager_id);
 
     -- AIAvatarService requires a valid active policy even though translation
     -- calls explicitly disable conversation-history inclusion.
