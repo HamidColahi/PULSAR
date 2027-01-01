@@ -158,7 +158,7 @@ import { useTranslation } from '@/composables/useTranslation'
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   mode: { type: String, default: 'user' },
-  pageKey: { type: String, default: ' },
+  pageKey: { type: String, default: '' },
   pageTitle: { type: String, default: ' },
   pageContext: { type: Object, default: () => ({}) }
 })
@@ -209,7 +209,7 @@ watch(currentLanguage, loadTranslations, { immediate: true })
 
 const isInbox = computed(() => props.mode === 'inbox')
 const activeTab = ref('new')
-const reportText = ref(')
+const reportText = ref('')
 const responseText = ref(')
 const selectedReport = ref(null)
 const myReports = ref([])
@@ -313,7 +313,7 @@ function formatDate(value) {
 }
 
 function statusLabel(status) {
-  return tr(`support.status.${String(status || ').toUpperCase()}`) || status
+  return tr(`support.status.${String(status || '').toUpperCase()}`) || status
 }
 async function submitReport() {
   sending.value = true
