@@ -13,14 +13,12 @@
         <p class="mt-1 text-xs text-muted">{{ labels.subtitle }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-violet-500/40 text-violet-600 transition hover:bg-violet-500/10 disabled:cursor-not-allowed disabled:opacity-50" :disabled="syncingLabels || maintainingTranslations" :title="labels.paliMaintenance" :aria-label="labels.paliMaintenance" @click="maintainTranslations">
+        <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl border transition disabled:cursor-not-allowed disabled:opacity-50" :class="maintainingTranslations ? 'border-rose-500/50 text-rose-600 hover:bg-rose-500/10' : 'border-violet-500/40 text-violet-600 hover:bg-violet-500/10'" :disabled="syncingLabels" :title="maintainingTranslations ? labels.paliStop : labels.paliMaintenance" :aria-label="maintainingTranslations ? labels.paliStop : labels.paliMaintenance" @click="maintainingTranslations ? stopPali() : maintainTranslations()">
           <svg v-if="!maintainingTranslations" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"/>
             <path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/>
           </svg>
-          <svg v-else viewBox="0 0 24 24" class="h-5 w-5 animate-spin" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-            <path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>
-          </svg>
+          <svg v-else viewBox="0 0 24 24" class="h-5 w-5" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
         </button>
         <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-primary/40 text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50" :disabled="syncingLabels || maintainingTranslations" :title="labels.synchronizeDictionary" :aria-label="labels.synchronizeDictionary" @click="synchronizeDictionary">
           <svg v-if="!syncingLabels" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -55,9 +53,17 @@
         <span class="text-xs font-bold tabular-nums text-violet-600">{{ aiProgress?.percent ?? 0 }}%</span>
       </div>
       <div class="h-2 overflow-hidden rounded-full bg-border"><div class="h-full rounded-full bg-violet-500 transition-[width] duration-300" :style="{ width: (aiProgress?.percent ?? 0) + '%' }"></div></div>
-      <div class="flex items-center justify-between text-[10px] text-muted">
-        <span>{{ aiProgress?.current_language || aiProgress?.phase || labels.paliPreparing }}</span>
-        <span v-if="aiProgress?.total">{{ aiProgress.completed }} / {{ aiProgress.total }}</span>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] text-muted">
+        <span>{{ aiProgress?.current_language || aiProgress?.phase || labels.paliPreparing }} · {{ labels.paliElapsed }}: {{ formatDuration(aiProgress?.elapsed_seconds) }}</span>
+        <span v-if="aiProgress?.total">{{ aiProgress.completed }} / {{ aiProgress.total }} · {{ labels.paliRemaining }}: {{ formatDuration(aiProgress?.eta_seconds) }}</span>
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-[10px] text-muted sm:grid-cols-3">
+        <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliHostCpu }}: {{ systemMetrics?.host_cpu_percent ?? '—' }}%</div>
+        <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliHostMemory }}: {{ systemMetrics?.host_memory_percent ?? '—' }}%</div>
+        <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliAvailableMemory }}: {{ systemMetrics?.host_memory_available_mb ?? '—' }} MB</div>
+        <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliBackendMemory }}: {{ systemMetrics?.backend_memory_mb ?? '—' }} MB</div>
+        <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliOllamaCpu }}: {{ systemMetrics?.ollama_cpu_percent ?? '—' }}%</div>
+        <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliOllamaMemory }}: {{ systemMetrics?.ollama_memory_mb ?? '—' }} MB</div>
       </div>
     </section>
     <section v-if="aiReport || paliSuggestions.length" class="space-y-3 rounded-xl border border-violet-500/20 bg-violet-500/5 p-4" aria-live="polite">
@@ -173,7 +179,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from '@/utils/axiosInstance'
 import { language, languageMeta } from '@/stores/uiStore'
@@ -193,6 +199,9 @@ const loading = ref(false)
 const saving = ref(false)
 const syncingLabels = ref(false)
 const maintainingTranslations = ref(false)
+const paliTaskId = ref('')
+const systemMetrics = ref(null)
+let metricsTimer = null
 const aiProgress = ref(null)
 const aiReport = ref(null)
 const paliSuggestions = ref([])
@@ -217,6 +226,9 @@ const defaults = {
   syncPolicy: 'Only missing English LABEL entries are inserted. Existing translations are never overwritten.',
   syncComplete: 'Dictionary synchronization finished.',
   paliMaintenance: 'Pali: complete and review all active language translations',
+  paliStop: 'Stop Pali safely', paliElapsed: 'Elapsed', paliRemaining: 'Estimated remaining',
+  paliHostCpu: 'Host CPU', paliHostMemory: 'Host RAM', paliAvailableMemory: 'Available RAM',
+  paliBackendMemory: 'Backend RAM', paliOllamaCpu: 'Ollama CPU', paliOllamaMemory: 'Ollama RAM',
   paliPreparing: 'Pali is preparing multilingual translation maintenance...',
   paliReport: 'Pali translation maintenance report',
   paliSourceItems: 'English source items',
@@ -332,7 +344,7 @@ async function synchronizeDictionary() {
         if (!line.trim()) continue
         const event = JSON.parse(line)
         syncProgress.value = event
-        if (['completed', 'completed_with_errors', 'failed'].includes(event.status)) finalEvent = event
+        if (['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(event.status)) finalEvent = event
       }
       if (done) break
     }
@@ -397,14 +409,16 @@ async function decidePaliSuggestion(suggestion, action) {
 
 async function maintainTranslations() {
   if (maintainingTranslations.value || syncingLabels.value) return
+  paliTaskId.value = globalThis.crypto?.randomUUID?.() || `pali-${Date.now()}-${Math.random().toString(16).slice(2)}`
   maintainingTranslations.value = true
+  startSystemMetrics()
   aiProgress.value = { percent: 0, phase: 'preparing', message: labels.paliPreparing, completed: 0, total: 0 }
   aiReport.value = null
   error.value = ''
   notice.value = ''
   try {
     const token = getAuthToken()
-    const response = await fetch(new URL('utils/dictionary/maintain-translations', axios.defaults.baseURL || 'http://localhost:8000/'), {
+    const response = await fetch(new URL(`utils/dictionary/maintain-translations?task_id=${encodeURIComponent(paliTaskId.value)}`, axios.defaults.baseURL || 'http://localhost:8000/'), {
       method: 'POST',
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -441,7 +455,8 @@ async function maintainTranslations() {
       throw new Error(finalEvent?.message || finalEvent?.error || 'Pali translation maintenance failed.')
     }
     aiReport.value = finalEvent.summary || {}
-    notice.value = finalEvent.status === 'completed_with_errors'
+    if (finalEvent.status === 'cancelled') notice.value = 'Pali stopped safely. Completed translations were preserved.'
+    else notice.value = finalEvent.status === 'completed_with_errors'
       ? 'Pali finished with some batch errors. Review the report.'
       : 'Pali multilingual translation maintenance finished.'
     await loadEntries()
@@ -450,7 +465,44 @@ async function maintainTranslations() {
     error.value = errorMessage(err, 'Pali translation maintenance failed.')
   } finally {
     maintainingTranslations.value = false
+    paliTaskId.value = ''
+    stopSystemMetrics()
   }
+}
+
+async function stopPali() {
+  if (!maintainingTranslations.value || !paliTaskId.value) return
+  try {
+    const result = await axios.post('/utils/dictionary/maintain-translations/stop', null, { params: { task_id: paliTaskId.value } })
+    notice.value = result.data?.accepted ? 'Pali stop requested. The current batch will finish first.' : 'Pali task is no longer active.'
+  } catch (err) {
+    error.value = errorMessage(err, 'Pali could not be stopped.')
+  }
+}
+
+function formatDuration(value) {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—'
+  const seconds = Math.max(0, Math.round(Number(value)))
+  if (seconds < 60) return `${seconds}s`
+  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`
+}
+
+async function refreshSystemMetrics() {
+  try {
+    const result = await axios.get('/utils/dictionary/system-metrics')
+    systemMetrics.value = result.data
+  } catch (_) {
+    systemMetrics.value = null
+  }
+}
+function startSystemMetrics() {
+  stopSystemMetrics()
+  refreshSystemMetrics()
+  metricsTimer = setInterval(refreshSystemMetrics, 5000)
+}
+function stopSystemMetrics() {
+  if (metricsTimer) clearInterval(metricsTimer)
+  metricsTimer = null
 }
 
 function editEntry(entry) {
@@ -482,5 +534,6 @@ async function removeEntry(entry) {
   } catch (err) { error.value = errorMessage(err, 'Dictionary entry could not be deleted.') }
 }
 watch(language, loadLabels)
+onBeforeUnmount(stopSystemMetrics)
 onMounted(async () => { await loadLabels(); await loadEntries(); await loadPaliSuggestions() })
 </script>
