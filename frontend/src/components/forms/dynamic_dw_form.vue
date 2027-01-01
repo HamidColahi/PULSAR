@@ -74,6 +74,15 @@ Modified: 2026-11-16 Asia/Baku
           </svg>
         </button>
 
+        <button
+          v-if="hasComponentGuidance"
+          type="button"
+          class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-primary/40 bg-primary/5 text-sm font-semibold text-primary shadow-sm transition hover:bg-primary/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          :title="componentGuidanceExpanded ? 'Hide form guidance' : 'Show form guidance'"
+          :aria-label="componentGuidanceExpanded ? 'Hide form guidance' : 'Show form guidance'"
+          :aria-expanded="componentGuidanceExpanded"
+          @click="componentGuidanceExpanded = !componentGuidanceExpanded"
+        >{{ componentGuidanceExpanded ? '−' : '+' }}</button>
         <span class="pulsar-status">
           {{ fieldOrder.length }}
           {{
@@ -84,6 +93,19 @@ Modified: 2026-11-16 Asia/Baku
         </span>
       </div>
     </div>
+
+    <section
+      v-if="hasComponentGuidance && componentGuidanceExpanded"
+      class="mb-3 rounded-xl border border-primary/25 bg-gradient-to-br from-primary/8 via-primary/5 to-transparent p-4 shadow-sm"
+      :dir="effectiveFormIsRtl ? 'rtl' : 'ltr'"
+      aria-live="polite"
+    >
+      <div class="mb-2 flex items-center gap-2 text-xs font-bold tracking-wide text-primary">
+        <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary/15">ⓘ</span>
+        <span>{{ translations.componentGuidance || 'Form Guidance' }}</span>
+      </div>
+      <div class="field-guidance-content component-guidance-content text-sm leading-6 text-label" v-html="renderFieldGuidance(props.config?.component_guidance)"></div>
+    </section>
 
     <dw_form_toolbar
       :mode="mode"
@@ -404,6 +426,7 @@ const selectedFiles = reactive({})
 const translations = ref({})
 const fileInputVersion = ref(0)
 const expandedGuidanceFields = ref(new Set())
+const componentGuidanceExpanded = ref(false)
 
 const expandedField = reactive({
   open: false,
@@ -551,6 +574,11 @@ const validationRules = computed(
 // --------------------------------------------------
 // Dynamic Field Guidance
 // --------------------------------------------------
+
+const hasComponentGuidance = computed(() =>
+  typeof props.config?.component_guidance === 'string' &&
+  props.config.component_guidance.trim().length > 0
+)
 
 function hasFieldGuidance(field) {
   return typeof fieldMeta.value[field]?.guidance === 'string' &&
@@ -1134,7 +1162,7 @@ async function loadTranslations() {
     'view', 'insert', 'update', 'delete', 'required_field',
     'invalid_url_format', 'max_length', 'existing_file', 'download_file',
     'file_too_large', 'invalid_file_type', 'no_file_selected',
-    'switch_to_ltr', 'switch_to_rtl'
+    'switch_to_ltr', 'switch_to_rtl', 'component_guidance'
   ]
 
   const fieldEntries = await Promise.all(
@@ -1161,7 +1189,8 @@ async function loadTranslations() {
     ...Object.fromEntries(fieldEntries),
     ...Object.fromEntries(uiEntries),
     fieldMetadataInspector,
-    fieldGuidance
+    fieldGuidance,
+    componentGuidance: await translate('component_guidance', currentLanguage, 'DefaultForm')
   }
 }
 
