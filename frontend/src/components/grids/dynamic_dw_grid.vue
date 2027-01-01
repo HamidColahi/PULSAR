@@ -246,6 +246,12 @@ const {
 } = useDateFormat()
 
 
+const componentName = computed(() => {
+  return props.config?.component_name ||
+    props.baseConfig?.component_name ||
+    ''
+})
+
 // --------------------------------------------------
 // Component Guidance
 // --------------------------------------------------
@@ -845,12 +851,6 @@ const filteredItems = computed(() => {
 // --------------------------------------------------
 // Supervisor and User Multi-Column Sorting
 // --------------------------------------------------
-const componentName = computed(() => {
-  return props.config?.component_name ||
-    props.baseConfig?.component_name ||
-    ''
-})
-
 const forcedSortSpec = ref([])
 
 function getSortMode(field) {
