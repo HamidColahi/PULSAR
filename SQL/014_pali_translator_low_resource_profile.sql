@@ -12,6 +12,7 @@ SET c_parameters =
     jsonb_set(
       jsonb_set(
         jsonb_set(
+        jsonb_set(
           jsonb_set(
             jsonb_set(
               jsonb_set(
