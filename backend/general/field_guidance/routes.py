@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.audit_context import get_audited_session
 from core.field_guidance import (
     SUPPORTED_FIELD_MODES,
+    build_component_guidance_key,
     build_field_guidance_key,
 )
 from general.auth.dependencies import get_current_user
@@ -54,6 +55,153 @@ class GuidanceDeleteRequest(BaseModel):
     field_name: str = Field(min_length=1, max_length=255)
     field_mode: str = Field(min_length=1, max_length=20)
     language_code: str = Field(min_length=2, max_length=10)
+
+class ComponentGuidanceSaveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    page_key: str = Field(min_length=1, max_length=160)
+    component_name: str = Field(min_length=1, max_length=255)
+    field_mode: str = Field(min_length=1, max_length=20)
+    language_code: str = Field(min_length=2, max_length=10)
+    markdown: str = Field(max_length=MAX_GUIDANCE_LENGTH)
+
+    @model_validator(mode="after")
+    def validate_markdown(self):
+        if not self.markdown.strip():
+            raise ValueError("Guidance content must not be empty. Use DELETE to remove it.")
+        return self
+
+
+class ComponentGuidanceDeleteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    page_key: str = Field(min_length=1, max_length=160)
+    component_name: str = Field(min_length=1, max_length=255)
+    field_mode: str = Field(min_length=1, max_length=20)
+    language_code: str = Field(min_length=2, max_length=10)
+
+
+async def _validate_component_identity(
+    session: AsyncSession,
+    page_key: str,
+    component_name: str,
+    field_mode: str,
+) -> str:
+    mode = str(field_mode or "").strip().lower()
+    if mode not in SUPPORTED_FIELD_MODES:
+        raise HTTPException(status_code=422, detail="Unsupported field mode.")
+
+    result = await session.execute(
+        text("""
+            SELECT 1
+            FROM pulsar.dynamic_components
+            WHERE page_key = :page_key
+              AND component_name = :component_name
+              AND field_mode = :field_mode
+            LIMIT 1
+        """),
+        {
+            "page_key": page_key,
+            "component_name": component_name,
+            "field_mode": mode,
+        },
+    )
+    if result.scalar_one_or_none() is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Component mode is not registered on the selected page.",
+        )
+
+    return build_component_guidance_key(component_name, mode, page_key)
+
+
+@router.get("/component")
+async def get_component_guidance(
+    page_key: str = Query(min_length=1, max_length=160),
+    component_name: str = Query(min_length=1, max_length=255),
+    field_mode: str = Query(min_length=1, max_length=20),
+    language_code: str = Query(min_length=2, max_length=10),
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Read localized page-scoped guidance for one registered Form or Grid."""
+    await _authorize_guidance_manager(current_user, session)
+    key = await _validate_component_identity(session, page_key, component_name, field_mode)
+    await _validate_language(session, language_code)
+    result = await session.execute(
+        select(TranslationDictionary.translated_text).where(
+            TranslationDictionary.item_code == key,
+            TranslationDictionary.language_code == language_code,
+        )
+    )
+    return {
+        "guidance_key": key,
+        "guidance": result.scalar_one_or_none(),
+    }
+
+
+@router.put("/component")
+async def save_component_guidance(
+    payload: ComponentGuidanceSaveRequest,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Create or update localized Markdown guidance for a registered Form or Grid."""
+    await _authorize_guidance_manager(current_user, session)
+    key = await _validate_component_identity(
+        session, payload.page_key, payload.component_name, payload.field_mode
+    )
+    await _validate_language(session, payload.language_code)
+    await session.execute(
+        text("""
+            INSERT INTO pulsar.translation_dictionary
+                (item_code, language_code, translated_text,
+                 context_type, owner_column_table, form_name)
+            VALUES
+                (:item_code, :language_code, :translated_text,
+                 'component_guidance', 'dynamic_components', :form_name)
+            ON CONFLICT (item_code, language_code)
+            DO UPDATE SET
+                translated_text = EXCLUDED.translated_text,
+                context_type = EXCLUDED.context_type,
+                owner_column_table = EXCLUDED.owner_column_table,
+                form_name = EXCLUDED.form_name
+        """),
+        {
+            "item_code": key,
+            "language_code": payload.language_code,
+            "translated_text": payload.markdown.strip(),
+            "form_name": payload.component_name,
+        },
+    )
+    await session.commit()
+    return {"item_code": key, "language_code": payload.language_code, "saved": True}
+
+
+@router.delete("/component")
+async def delete_component_guidance(
+    payload: ComponentGuidanceDeleteRequest,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_audited_session),
+):
+    """Delete one localized page-scoped component guidance entry."""
+    await _authorize_guidance_manager(current_user, session)
+    key = await _validate_component_identity(
+        session, payload.page_key, payload.component_name, payload.field_mode
+    )
+    await _validate_language(session, payload.language_code)
+    result = await session.execute(
+        text("""
+            DELETE FROM pulsar.translation_dictionary
+            WHERE item_code = :item_code
+              AND language_code = :language_code
+              AND context_type = 'component_guidance'
+        """),
+        {"item_code": key, "language_code": payload.language_code},
+    )
+    await session.commit()
+    return {"item_code": key, "language_code": payload.language_code, "deleted": result.rowcount > 0}
+
 
 
 async def _authorize_guidance_manager(
