@@ -84,8 +84,10 @@ class ComponentFieldConfig(BaseModel):
     visible_in_search: bool | None = None
 
     is_readonly: bool | None = None
+    field_edit_policy: Literal['DEFAULT', 'FORCE_READONLY', 'FORCE_EDITABLE'] = 'DEFAULT'
     grid_editable: bool = False
 
+    default_value_source: Literal['NONE', 'GRID', 'SYSTEM', 'CONSTANT'] = 'NONE'
     default_value: str | None = None
     label_color: str | None = None
     ordering_index: int | None = None
@@ -384,8 +386,10 @@ async def read_component_config(
                 grid_max_width_px=config.grid_max_width_px,
 
                 is_readonly=config.is_readonly,
+                field_edit_policy=(config.field_edit_policy or 'DEFAULT').upper(),
                 grid_editable=bool(config.grid_editable),
 
+                default_value_source=(config.default_value_source or ('CONSTANT' if config.default_value is not None else 'NONE')).upper(),
                 default_value=config.default_value,
                 label_color=config.label_color,
                 ordering_index=config.ordering_index,
