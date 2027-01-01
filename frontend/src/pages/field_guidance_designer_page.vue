@@ -21,6 +21,9 @@ const componentName = ref('')
 const fieldMode = ref('insert')
 const languageCode = ref(language.value || 'en')
 const fieldName = ref('')
+const guidanceScope = ref('field')
+const componentGuidance = ref('')
+const componentGuidanceKey = ref('')
 const markdown = ref('')
 const labels = ref({})
 const loading = ref(false)
@@ -69,7 +72,10 @@ const fallback = {
   update: 'Update',
   view: 'View',
   deleteMode: 'Delete',
-  list: 'List'
+  list: 'List',
+  target: 'Guidance target',
+  fieldTarget: 'Field',
+  componentTarget: 'Form / Grid'
 }
 const t = key => labels.value[key] && labels.value[key] !== 'field_guidance.designer.' + key
   ? labels.value[key]
@@ -85,8 +91,11 @@ const filteredPages = computed(() => {
 })
 const modes = computed(() => componentMeta.value?.field_modes || [])
 const selectedField = computed(() => fields.value.find(x => x.field_name === fieldName.value))
-const hasSavedGuidance = computed(() => Boolean(selectedField.value?.guidance?.trim()))
-const dirty = computed(() => markdown.value !== (selectedField.value?.guidance || ''))
+const currentGuidance = computed(() => guidanceScope.value === 'component'
+  ? componentGuidance.value
+  : (selectedField.value?.guidance || ''))
+const hasSavedGuidance = computed(() => Boolean(currentGuidance.value?.trim()))
+const dirty = computed(() => markdown.value !== currentGuidance.value)
 const previewHtml = computed(() => {
   if (!markdown.value.trim()) return ''
   const html = marked.parse(markdown.value, { async: false, gfm: true, breaks: true })
@@ -172,6 +181,40 @@ async function selectPage(page) {
   await loadComponents()
 }
 
+async function loadComponentGuidance() {
+  if (!selectedPageKey.value || !componentName.value || !fieldMode.value || !languageCode.value) {
+    componentGuidance.value = ''
+    componentGuidanceKey.value = ''
+    markdown.value = ''
+    return
+  }
+  loading.value = true
+  errorMessage.value = ''
+  successMessage.value = ''
+  try {
+    const response = await axios.get('/field-guidance/component', {
+      params: {
+        page_key: selectedPageKey.value,
+        component_name: componentName.value,
+        field_mode: fieldMode.value,
+        language_code: languageCode.value
+      }
+    })
+    componentGuidance.value = response.data?.guidance || ''
+    componentGuidanceKey.value = response.data?.guidance_key || ''
+    markdown.value = componentGuidance.value
+  } catch (error) {
+    componentGuidance.value = ''
+    componentGuidanceKey.value = ''
+    markdown.value = ''
+    errorMessage.value = error?.response?.status === 403
+      ? t('denied')
+      : (error?.response?.data?.detail || error?.message || 'Unable to load component guidance.')
+  } finally {
+    loading.value = false
+  }
+}
+
 async function loadFields() {
   if (!componentName.value || !fieldMode.value || !languageCode.value) {
     fields.value = []
@@ -211,31 +254,53 @@ async function loadFields() {
   }
 }
 
-watch([componentName, fieldMode, languageCode], loadFields)
+watch([componentName, fieldMode, languageCode, selectedPageKey], () => {
+  if (guidanceScope.value === 'component') loadComponentGuidance()
+  else loadFields()
+})
+watch(guidanceScope, () => {
+  if (guidanceScope.value === 'component') loadComponentGuidance()
+  else loadFields()
+})
 watch(languageCode, async () => {
   await loadPages()
   if (selectedPageKey.value) await loadComponents()
 })
-watch(fieldName, () => { markdown.value = selectedField.value?.guidance || '' })
+watch(fieldName, () => {
+  if (guidanceScope.value === 'field') markdown.value = selectedField.value?.guidance || ''
+})
 watch(language, async code => {
   languageCode.value = code
   await loadLabels()
 })
 
 async function saveGuidance() {
-  if (!fieldName.value || !markdown.value.trim()) return
+  if (!markdown.value.trim()) return
+  if (guidanceScope.value === 'field' && !fieldName.value) return
+  if (guidanceScope.value === 'component' && (!selectedPageKey.value || !componentName.value || !fieldMode.value)) return
   saving.value = true
   errorMessage.value = ''
   successMessage.value = ''
   try {
-    await axios.put('/field-guidance', {
-      component_name: componentName.value,
-      field_name: fieldName.value,
-      field_mode: fieldMode.value,
-      language_code: languageCode.value,
-      markdown: markdown.value
-    })
-    await loadFields()
+    if (guidanceScope.value === 'component') {
+      await axios.put('/field-guidance/component', {
+        page_key: selectedPageKey.value,
+        component_name: componentName.value,
+        field_mode: fieldMode.value,
+        language_code: languageCode.value,
+        markdown: markdown.value
+      })
+      await loadComponentGuidance()
+    } else {
+      await axios.put('/field-guidance', {
+        component_name: componentName.value,
+        field_name: fieldName.value,
+        field_mode: fieldMode.value,
+        language_code: languageCode.value,
+        markdown: markdown.value
+      })
+      await loadFields()
+    }
     successMessage.value = t('saved')
   } catch (error) {
     errorMessage.value = error?.response?.status === 403
@@ -247,21 +312,34 @@ async function saveGuidance() {
 }
 
 async function deleteGuidance() {
-  if (!fieldName.value || !hasSavedGuidance.value) return
+  if (!hasSavedGuidance.value) return
+  if (guidanceScope.value === 'field' && !fieldName.value) return
   if (!window.confirm(t('deleteConfirm'))) return
   deleting.value = true
   errorMessage.value = ''
   successMessage.value = ''
   try {
-    await axios.delete('/field-guidance', {
-      data: {
-        component_name: componentName.value,
-        field_name: fieldName.value,
-        field_mode: fieldMode.value,
-        language_code: languageCode.value
-      }
-    })
-    await loadFields()
+    if (guidanceScope.value === 'component') {
+      await axios.delete('/field-guidance/component', {
+        data: {
+          page_key: selectedPageKey.value,
+          component_name: componentName.value,
+          field_mode: fieldMode.value,
+          language_code: languageCode.value
+        }
+      })
+      await loadComponentGuidance()
+    } else {
+      await axios.delete('/field-guidance', {
+        data: {
+          component_name: componentName.value,
+          field_name: fieldName.value,
+          field_mode: fieldMode.value,
+          language_code: languageCode.value
+        }
+      })
+      await loadFields()
+    }
     successMessage.value = t('deleted')
   } catch (error) {
     errorMessage.value = error?.response?.status === 403
@@ -322,6 +400,13 @@ onMounted(async () => {
             </select>
           </label>
           <label class="flex min-w-0 flex-col gap-2 text-sm font-medium">
+            <span>{{ t('target') }}</span>
+            <select v-model="guidanceScope" class="rounded-xl border border-border bg-app px-3 py-2.5 text-sm outline-none focus:border-primary">
+              <option value="field">{{ t('fieldTarget') }}</option>
+              <option value="component">{{ t('componentTarget') }}</option>
+            </select>
+          </label>
+          <label class="flex min-w-0 flex-col gap-2 text-sm font-medium">
             <span>{{ t('language') }}</span>
             <select v-model="languageCode" class="rounded-xl border border-border bg-app px-3 py-2.5 text-sm outline-none focus:border-primary">
               <option v-for="item in activeLanguages" :key="item.language_code" :value="item.language_code">
@@ -329,7 +414,7 @@ onMounted(async () => {
               </option>
             </select>
           </label>
-          <label class="flex min-w-0 flex-col gap-2 text-sm font-medium">
+          <label v-if="guidanceScope === 'field'" class="flex min-w-0 flex-col gap-2 text-sm font-medium">
             <span>{{ t('field') }}</span>
             <select v-model="fieldName" :disabled="loading || !fields.length" class="rounded-xl border border-border bg-app px-3 py-2.5 text-sm outline-none focus:border-primary">
               <option value="">{{ t('chooseField') }}</option>
@@ -337,17 +422,17 @@ onMounted(async () => {
             </select>
           </label>
         </div>
-        <div v-if="selectedField" class="mt-4 rounded-xl border border-border bg-app/60 px-3 py-2.5">
+        <div v-if="guidanceScope === 'component' ? componentGuidanceKey : selectedField" class="mt-4 rounded-xl border border-border bg-app/60 px-3 py-2.5">
           <div class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ t('key') }}</div>
-          <code class="mt-1 block break-all text-xs text-primary">{{ selectedField.guidance_key }}</code>
+          <code class="mt-1 block break-all text-xs text-primary">{{ guidanceScope === 'component' ? componentGuidanceKey : selectedField.guidance_key }}</code>
         </div>
       </section>
 
-      <section v-if="selectedField" class="overflow-hidden rounded-2xl border border-border bg-panel shadow-sm">
+      <section v-if="guidanceScope === 'component' ? Boolean(componentGuidanceKey) : Boolean(selectedField)" class="overflow-hidden rounded-2xl border border-border bg-panel shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
           <div class="min-w-0">
-            <h2 class="truncate text-base font-semibold">{{ selectedField.label }}</h2>
-            <p class="mt-0.5 text-xs text-muted">{{ fieldName }} · {{ fieldMode }} · {{ languageCode }}</p>
+            <h2 class="truncate text-base font-semibold">{{ guidanceScope === 'component' ? (componentMeta?.component_title || componentName) : selectedField.label }}</h2>
+            <p class="mt-0.5 text-xs text-muted">{{ guidanceScope === 'component' ? 'Form / Grid' : fieldName }} · {{ fieldMode }} · {{ languageCode }}</p>
           </div>
           <span v-if="dirty" class="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">{{ t('unsaved') }}</span>
           <span v-else-if="hasSavedGuidance" class="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">{{ t('savedState') }}</span>
@@ -385,7 +470,7 @@ onMounted(async () => {
       <section v-else class="rounded-2xl border border-dashed border-border bg-panel px-5 py-12 text-center">
         <p v-if="loading" class="text-sm text-muted">{{ t('loading') }}</p>
         <p v-else-if="!components.length" class="text-sm text-muted">{{ t('noComponents') }}</p>
-        <p v-else-if="componentName && !fields.length" class="text-sm text-muted">{{ t('noFields') }}</p>
+        <p v-else-if="guidanceScope === 'field' && componentName && !fields.length" class="text-sm text-muted">{{ t('noFields') }}</p>
         <p v-else class="text-sm text-muted">{{ t('selectHint') }}</p>
       </section>
     </div>
