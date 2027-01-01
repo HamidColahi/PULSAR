@@ -67,6 +67,8 @@ VALUES
     ('support.report_attachment', 'fa', 'پیوست گزارش'),
     ('support.support_attachment', 'en', 'Support attachment'),
     ('support.support_attachment', 'fa', 'پیوست پاسخ پشتیبانی'),
+    ('support.no_page_context', 'en', 'No page context'),
+    ('support.no_page_context', 'fa', 'اطلاعات زمینه صفحه موجود نیست'),
     ('support.status.OPEN', 'en', 'Open'),
     ('support.status.OPEN', 'fa', 'باز'),
     ('support.status.IN_PROGRESS', 'en', 'In progress'),
