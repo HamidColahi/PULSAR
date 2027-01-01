@@ -159,7 +159,7 @@ const props = defineProps({
   modelValue: { type: Boolean, default: false },
   mode: { type: String, default: 'user' },
   pageKey: { type: String, default: '' },
-  pageTitle: { type: String, default: ' },
+  pageTitle: { type: String, default: '' },
   pageContext: { type: Object, default: () => ({}) }
 })
 const emit = defineEmits(['update:modelValue'])
@@ -210,19 +210,19 @@ watch(currentLanguage, loadTranslations, { immediate: true })
 const isInbox = computed(() => props.mode === 'inbox')
 const activeTab = ref('new')
 const reportText = ref('')
-const responseText = ref(')
+const responseText = ref('')
 const selectedReport = ref(null)
 const myReports = ref([])
 const inbox = ref([])
 const imageFile = ref(null)
-const imagePreview = ref(')
+const imagePreview = ref('')
 const sending = ref(false)
 const loading = ref(false)
-const errorMessage = ref(')
+const errorMessage = ref('')
 const attachmentUrls = ref([])
 const reportAttachmentUrls = computed(() => attachmentUrls.value.filter(item => item.request_id))
 const responseAttachmentUrls = computed(() => attachmentUrls.value.filter(item => item.response_id))
-const captureStatus = ref(')
+const captureStatus = ref('')
 
 function close() {
   emit('update:modelValue', false)
