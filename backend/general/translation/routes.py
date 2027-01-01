@@ -574,6 +574,7 @@ async def maintain_dictionary_translations(
     request: Request,
     task_id: str = Query(..., min_length=8, max_length=100),
     language_codes: list[str] = Query(..., min_length=1),
+    processing_mode: str = Query("missing_only", pattern="^(missing_only|review_all)$"),
     current_user: UserProfileResponse = Depends(get_current_user),
     session: AsyncSession = Depends(get_audited_session),
 ):
@@ -588,6 +589,7 @@ async def maintain_dictionary_translations(
                 user_id=str(current_user.id),
                 client_ip=request.client.host if request.client else None,
                 target_language_codes=language_codes,
+                processing_mode=processing_mode,
                 stop_event=stop_event,
             ):
                 yield json.dumps(payload, ensure_ascii=False) + "\n"
