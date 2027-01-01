@@ -223,9 +223,7 @@ Modified: 2026-11-16 Asia/Baku
           />
 
           <select
-            v-else-if="
-              ['ddlistbox', 'ddlb'].includes(fieldTypes[field])
-            "
+            v-else-if="fieldTypes[field] === 'DDLB'"
             v-model="form[field]"
             :disabled="isFieldReadonly(field)"
             :dir="getFieldDirection(field)"
@@ -520,11 +518,18 @@ const fieldTypes = computed(() => {
     fieldMeta.value
   ).forEach(
     ([field, meta]) => {
-      result[field] = String(
+      const rawType = String(
         meta?.control_type ||
         meta?.type ||
         'text'
-      ).trim().toLowerCase()
+      ).trim()
+
+      const normalizedType = rawType.toUpperCase()
+
+      result[field] = normalizedType === 'DDLB' ||
+        normalizedType === 'DDDW'
+        ? normalizedType
+        : rawType.toLowerCase()
     }
   )
 
@@ -654,15 +659,14 @@ function isObject(value) {
 
 function isDdlbField(meta) {
   const controlType = String(
-    meta?.control_type ||
-    meta?.type ||
-    ''
-  ).trim().toLowerCase()
+    meta?.control_type || meta?.type || ''
+  ).trim().toUpperCase()
 
-  return (
-    ['ddlistbox', 'ddlb'].includes(controlType) ||
-    meta?.is_ddlistbox === true
-  )
+  const domainControlType = String(
+    meta?.domain_control_type || ''
+  ).trim().toUpperCase()
+
+  return controlType === 'DDLB' || domainControlType === 'DDLB'
 }
 
 // --------------------------------------------------
