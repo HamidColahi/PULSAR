@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS pulsar.components_config
     visible_in_grid boolean DEFAULT true,
     visible_in_search boolean DEFAULT true,
     is_readonly boolean DEFAULT false,
+    field_edit_policy text NOT NULL DEFAULT 'DEFAULT',
+    default_value_source text NOT NULL DEFAULT 'NONE',
     grid_editable boolean NOT NULL DEFAULT false,
     default_value text COLLATE pg_catalog."default",
     label_color text COLLATE pg_catalog."default",
@@ -31,6 +33,9 @@ CREATE TABLE IF NOT EXISTS pulsar.components_config
         ON DELETE NO ACTION,
     CONSTRAINT chk_components_config_field_mode CHECK (field_mode = ANY (ARRAY['list'::text, 'view'::text, 'insert'::text, 'update'::text, 'delete'::text])),
     CONSTRAINT ck_components_config_file_size_positive CHECK (max_file_size_bytes IS NULL OR max_file_size_bytes > 0),
+    CONSTRAINT ck_components_config_field_edit_policy CHECK (field_edit_policy = ANY (ARRAY['DEFAULT'::text, 'FORCE_READONLY'::text, 'FORCE_EDITABLE'::text])),
+    CONSTRAINT ck_components_config_default_value_source CHECK (default_value_source = ANY (ARRAY['NONE'::text, 'GRID'::text, 'SYSTEM'::text, 'CONSTANT'::text])),
+    CONSTRAINT ck_components_config_constant_default_required CHECK (default_value_source <> 'CONSTANT' OR default_value IS NOT NULL),
     CONSTRAINT components_config_field_sort_check CHECK (field_sort = ANY (ARRAY[0, 1, 2, 3])),
     CONSTRAINT components_config_field_sort_order_check CHECK ((field_sort = ANY (ARRAY[0, 1])) AND field_sort_order IS NULL OR (field_sort = ANY (ARRAY[2, 3])) AND field_sort_order > 0),
     CONSTRAINT components_config_grid_max_width_positive CHECK (grid_max_width_px IS NULL OR grid_max_width_px <= 2000),
@@ -70,6 +75,12 @@ COMMENT ON COLUMN pulsar.components_config.visible_in_search
 
 COMMENT ON COLUMN pulsar.components_config.is_readonly
     IS 'Determines whether the field is read-only / تعیین می‌کند که فیلد فقط خواندنی باشد';
+
+COMMENT ON COLUMN pulsar.components_config.field_edit_policy
+    IS 'Field edit policy: DEFAULT, FORCE_READONLY, or FORCE_EDITABLE. Grid-scope protection has higher precedence';
+
+COMMENT ON COLUMN pulsar.components_config.default_value_source
+    IS 'Field initialization source: NONE, GRID, SYSTEM, or CONSTANT';
 
 COMMENT ON COLUMN pulsar.components_config.grid_editable
     IS 'Allows direct editing of this field in the Grid when page UPDATE access is granted / امکان ویرایش مستقیم فیلد در گرید در صورت داشتن مجوز UPDATE صفحه';
