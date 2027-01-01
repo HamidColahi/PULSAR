@@ -1125,7 +1125,7 @@ const {
 const {
   config: gridConfig,
   fetchConfig: fetchGridConfig
-} = useComponentConfig(derivedGridName || '', props.gridFieldMode)
+} = useComponentConfig(derivedGridName || '', props.gridFieldMode, props.pageTitleKey)
 
 const formBaseApis = {
   insert: useComponentBase(derivedFormName || '', 'insert'),
