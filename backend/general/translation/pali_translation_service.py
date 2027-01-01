@@ -441,7 +441,7 @@ class PaliTranslationService:
                         current = current_values.get(item_code)
                         control = controls.get(item_code)
 
-                        if current is None:
+                        if current is None or not str(current).strip():
                             inserted = await self.session.execute(text("""
                                 INSERT INTO pulsar.translation_dictionary
                                     (item_code, language_code, translated_text,
@@ -449,7 +449,12 @@ class PaliTranslationService:
                                 VALUES
                                     (:item_code, :language_code, :translated_text,
                                      :context_type, :owner_column_table, :form_name)
-                                ON CONFLICT (item_code, language_code) DO NOTHING
+                                ON CONFLICT (item_code, language_code) DO UPDATE
+                                SET translated_text = EXCLUDED.translated_text,
+                                    context_type = EXCLUDED.context_type,
+                                    owner_column_table = EXCLUDED.owner_column_table,
+                                    form_name = EXCLUDED.form_name
+                                WHERE NULLIF(BTRIM(pulsar.translation_dictionary.translated_text), '') IS NULL
                                 RETURNING item_code
                             """), {
                                 "item_code": item_code,
