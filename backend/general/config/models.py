@@ -62,8 +62,9 @@ class ComponentsConfig(Base):
     default_value = Column(Text, nullable=True)
     label_color = Column(Text, nullable=True)
 
-    # UI control type, such as text, numeric, or date.
-    # This is not the DDLB/DDDW domain control type.
+    # Canonical UI control identifier. DDLB and DDDW are also
+    # domain-control identifiers; ordinary controls use their
+    # lowercase UI type names (text, date, checkbox, etc.).
     control_type = Column(Text, nullable=True)
     accepted_mime_types = Column(ARRAY(Text), nullable=True)
     max_file_size_bytes = Column(BigInteger, nullable=True)
