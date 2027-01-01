@@ -9,7 +9,11 @@
 # In collaboration with GPT4 Chat Assistant: Bahram
 # =============================================================
 
+import asyncio
 import hashlib
+import os
+import time
+import psutil
 import json
 import re
 from typing import Any, AsyncIterator
@@ -22,7 +26,41 @@ from core.audit_context import set_audit_context
 
 
 TRANSLATOR_DEFINITION_CODE = "PULSAR_TRANSLATOR"
-AI_BATCH_SIZE = 8
+AI_BATCH_SIZE = max(1, min(4, int(os.getenv("PALI_AI_BATCH_SIZE", "4"))))
+BATCH_COOLDOWN_SECONDS = max(0.0, float(os.getenv("PALI_BATCH_COOLDOWN_SECONDS", "2")))
+CPU_PRESSURE_LIMIT = float(os.getenv("PALI_CPU_PRESSURE_LIMIT", "88"))
+MEMORY_PRESSURE_LIMIT = float(os.getenv("PALI_MEMORY_PRESSURE_LIMIT", "90"))
+RESOURCE_POLL_SECONDS = 3
+_ACTIVE_RUNS: dict[str, asyncio.Event] = {}
+
+
+def register_run(task_id: str) -> asyncio.Event:
+    if task_id in _ACTIVE_RUNS:
+        raise PaliTranslationError("A Pali task with this identifier is already active.")
+    stop_event = asyncio.Event()
+    _ACTIVE_RUNS[task_id] = stop_event
+    return stop_event
+
+
+def request_stop(task_id: str) -> bool:
+    stop_event = _ACTIVE_RUNS.get(task_id)
+    if stop_event is None:
+        return False
+    stop_event.set()
+    return True
+
+
+def finish_run(task_id: str) -> None:
+    _ACTIVE_RUNS.pop(task_id, None)
+
+
+def _resource_snapshot() -> dict:
+    memory = psutil.virtual_memory()
+    return {
+        "cpu_percent": psutil.cpu_percent(interval=None),
+        "memory_percent": memory.percent,
+        "memory_available_mb": round(memory.available / (1024 * 1024), 1),
+    }
 
 
 class PaliTranslationError(Exception):
@@ -85,6 +123,7 @@ class PaliTranslationService:
         self,
         user_id: str,
         client_ip: str | None,
+        stop_event: asyncio.Event | None = None,
     ) -> AsyncIterator[dict]:
         summary = {
             "source_items": 0,
@@ -176,6 +215,8 @@ class PaliTranslationService:
             for _ in languages
         )
         completed_batches = 0
+        started_at = time.monotonic()
+        recent_batch_seconds: list[float] = []
 
         yield event(
             status="progress", phase="preparing", completed=0,
@@ -188,6 +229,56 @@ class PaliTranslationService:
         for language_code in languages:
             conversation_id = None
             for offset in range(0, len(sources), AI_BATCH_SIZE):
+                if stop_event and stop_event.is_set():
+                    yield event(
+                        status="cancelled", phase="cancelled",
+                        completed=completed_batches, total=total_batches,
+                        percent=min(99, int(completed_batches * 100 / total_batches)),
+                        message="Pali stopped safely. Completed batches were preserved.",
+                        elapsed_seconds=round(time.monotonic() - started_at, 1),
+                        eta_seconds=0, summary=summary,
+                    )
+                    return
+
+                throttle_seconds = 0
+                while True:
+                    resources = _resource_snapshot()
+                    under_pressure = (
+                        resources["cpu_percent"] >= CPU_PRESSURE_LIMIT
+                        or resources["memory_percent"] >= MEMORY_PRESSURE_LIMIT
+                    )
+                    if not under_pressure:
+                        break
+                    if stop_event and stop_event.is_set():
+                        yield event(
+                            status="cancelled", phase="cancelled",
+                            completed=completed_batches, total=total_batches,
+                            percent=min(99, int(completed_batches * 100 / total_batches)),
+                            message="Pali stopped while waiting for system resources.",
+                            elapsed_seconds=round(time.monotonic() - started_at, 1),
+                            eta_seconds=0, summary=summary,
+                        )
+                        return
+                    throttle_seconds += RESOURCE_POLL_SECONDS
+                    recent = recent_batch_seconds[-8:]
+                    average = sum(recent) / len(recent) if recent else 0
+                    remaining = max(0, total_batches - completed_batches)
+                    yield event(
+                        status="progress", phase="resource_throttle",
+                        completed=completed_batches, total=total_batches,
+                        percent=min(99, int(completed_batches * 100 / total_batches)),
+                        message="Pali is pausing because CPU or memory pressure is high.",
+                        cpu_percent=resources["cpu_percent"],
+                        memory_percent=resources["memory_percent"],
+                        elapsed_seconds=round(time.monotonic() - started_at, 1),
+                        eta_seconds=int(average * remaining) if average else None,
+                        summary=summary,
+                    )
+                    await asyncio.sleep(RESOURCE_POLL_SECONDS)
+
+                if BATCH_COOLDOWN_SECONDS:
+                    await asyncio.sleep(BATCH_COOLDOWN_SECONDS)
+                batch_started_at = time.monotonic()
                 batch = sources[offset:offset + AI_BATCH_SIZE]
                 item_codes = [item["item_code"] for item in batch]
 
@@ -411,6 +502,11 @@ class PaliTranslationService:
                     })
 
                 completed_batches += 1
+                recent_batch_seconds.append(time.monotonic() - batch_started_at)
+                elapsed = time.monotonic() - started_at
+                recent = recent_batch_seconds[-8:]
+                average_batch_seconds = sum(recent) / len(recent)
+                remaining_batches = max(0, total_batches - completed_batches)
                 yield event(
                     status="progress", phase="translation",
                     completed=completed_batches, total=total_batches,
@@ -418,14 +514,30 @@ class PaliTranslationService:
                     message=f"Processed {language_code}: "
                             f"{min(offset + len(batch), len(sources))}/{len(sources)} English entries.",
                     current_language=language_code,
+                    elapsed_seconds=round(elapsed, 1),
+                    eta_seconds=int(average_batch_seconds * remaining_batches),
+                    remaining_batches=remaining_batches,
                     summary=summary,
                 )
+
+        if stop_event and stop_event.is_set():
+            yield event(
+                status="cancelled", phase="cancelled",
+                completed=completed_batches, total=total_batches,
+                percent=min(99, int(completed_batches * 100 / total_batches)),
+                message="Pali stopped safely. Completed batches were preserved.",
+                elapsed_seconds=round(time.monotonic() - started_at, 1),
+                eta_seconds=0, summary=summary,
+            )
+            return
 
         final_status = "completed" if not summary["errors"] else "completed_with_errors"
         yield event(
             status=final_status, phase="complete",
             completed=total_batches, total=total_batches, percent=100,
             message="Pali multilingual dictionary maintenance finished.",
+            elapsed_seconds=round(time.monotonic() - started_at, 1),
+            eta_seconds=0,
             summary=summary,
             policy={
                 "missing_translations": "Inserted as AI_MANAGED entries.",
