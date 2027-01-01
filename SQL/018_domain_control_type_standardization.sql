@@ -107,7 +107,8 @@ BEGIN
     SELECT COUNT(*)
     INTO v_noncanonical_count
     FROM pulsar.components_config
-    WHERE LOWER(BTRIM(control_type)) IN ('ddlistbox', 'ddlb');
+    WHERE UPPER(BTRIM(control_type)) = 'DDLISTBOX'
+       OR (UPPER(BTRIM(control_type)) = 'DDLB' AND control_type IS DISTINCT FROM 'DDLB');
 
     IF v_config_count <> 1 THEN
         RAISE EXCEPTION
