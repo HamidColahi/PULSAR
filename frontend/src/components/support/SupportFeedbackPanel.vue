@@ -229,7 +229,7 @@ function close() {
 }
 function clearImage() {
   if (imagePreview.value) URL.revokeObjectURL(imagePreview.value)
-  imagePreview.value = '
+  imagePreview.value = ''
   imageFile.value = null
 }
 function clearAttachmentUrls() {
@@ -294,7 +294,7 @@ function setImage(file) {
   clearImage()
   imageFile.value = file
   imagePreview.value = URL.createObjectURL(file)
-  errorMessage.value = '
+  errorMessage.value = ''
 }
 function handlePaste(event) {
   const items = [...(event.clipboardData?.items || [])]
@@ -317,7 +317,7 @@ function statusLabel(status) {
 }
 async function submitReport() {
   sending.value = true
-  errorMessage.value = '
+  errorMessage.value = ''
   try {
     const form = new FormData()
     form.append('report_text', reportText.value.trim())
@@ -326,7 +326,7 @@ async function submitReport() {
     form.append('page_context', JSON.stringify(props.pageContext || {}))
     if (imageFile.value) form.append('image', imageFile.value, imageFile.value.name || 'pasted-image.png')
     await axios.post('/support/requests', form)
-    reportText.value = '
+    reportText.value = ''
     clearImage()
     activeTab.value = 'mine'
     await loadMine()
@@ -339,7 +339,7 @@ async function submitReport() {
 async function loadMine() {
   activeTab.value = 'mine'
   loading.value = true
-  errorMessage.value = '
+  errorMessage.value = ''
   try {
     const response = await axios.get('/support/requests')
     myReports.value = response.data || []
@@ -374,7 +374,7 @@ async function archiveReport() {
 }
 async function loadInbox() {
   loading.value = true
-  errorMessage.value = '
+  errorMessage.value = ''
   try {
     const response = await axios.get('/support/inbox')
     inbox.value = response.data || []
@@ -389,7 +389,7 @@ async function openInboxReport(item) {
     const response = await axios.get(`/support/requests/${item.request_id}`)
     selectedReport.value = response.data
     await loadAttachmentUrls(response.data.attachments)
-    responseText.value = '
+    responseText.value = ''
     clearImage()
   } catch (error) {
     errorMessage.value = error.response?.data?.detail || tr('support.error.open_report')
@@ -397,13 +397,13 @@ async function openInboxReport(item) {
 }
 async function submitResponse() {
   sending.value = true
-  errorMessage.value = '
+  errorMessage.value = ''
   try {
     const form = new FormData()
     form.append('response_text', responseText.value.trim())
     if (imageFile.value) form.append('image', imageFile.value, imageFile.value.name || 'support-image.png')
     await axios.post(`/support/requests/${selectedReport.value.request_id}/response`, form)
-    responseText.value = '
+    responseText.value = ''
     clearImage()
     await openInboxReport(selectedReport.value)
     await loadInbox()
@@ -425,14 +425,14 @@ async function changeStatus(status) {
 watch(() => props.modelValue, open => {
   if (!open) {
     selectedReport.value = null
-    errorMessage.value = '
+    errorMessage.value = ''
     clearImage()
     clearAttachmentUrls()
     return
   }
   if (isInbox.value) loadInbox()
   else {
-    captureStatus.value = '
+    captureStatus.value = ''
     void capturePageScreenshot()
   }
 })
