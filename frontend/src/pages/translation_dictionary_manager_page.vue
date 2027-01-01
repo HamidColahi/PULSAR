@@ -13,7 +13,7 @@
         <p class="mt-1 text-xs text-muted">{{ labels.subtitle }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl border transition disabled:cursor-not-allowed disabled:opacity-50" :class="maintainingTranslations ? 'border-rose-500/50 text-rose-600 hover:bg-rose-500/10' : 'border-violet-500/40 text-violet-600 hover:bg-violet-500/10'" :disabled="syncingLabels" :title="maintainingTranslations ? labels.paliStop : labels.paliMaintenance" :aria-label="maintainingTranslations ? labels.paliStop : labels.paliMaintenance" @click="maintainingTranslations ? stopPali() : maintainTranslations()">
+        <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl border transition disabled:cursor-not-allowed disabled:opacity-50" :class="maintainingTranslations ? 'border-rose-500/50 text-rose-600 hover:bg-rose-500/10' : 'border-violet-500/40 text-violet-600 hover:bg-violet-500/10'" :disabled="syncingLabels || (!maintainingTranslations && !selectedTargetLanguages.length)" :title="maintainingTranslations ? labels.paliStop : labels.paliMaintenance" :aria-label="maintainingTranslations ? labels.paliStop : labels.paliMaintenance" @click="maintainingTranslations ? stopPali() : maintainTranslations()">
           <svg v-if="!maintainingTranslations" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"/>
             <path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/>
@@ -47,6 +47,22 @@
         <span v-if="syncProgress?.total">{{ syncProgress.completed }} / {{ syncProgress.total }}</span>
       </div>
     </section>
+    <section class="rounded-xl border border-border bg-panel/70 px-4 py-3">
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div><h2 class="text-xs font-semibold text-label">{{ labels.paliTargetSelection }}</h2><p class="mt-0.5 text-[10px] text-muted">{{ labels.paliTargetHint }}</p></div>
+        <div class="flex gap-2 text-[10px]">
+          <button type="button" class="text-primary hover:underline" :disabled="maintainingTranslations || !targetLanguages.length" @click="selectedTargetLanguages = targetLanguages.map(item => item.language_code)">{{ labels.paliSelectAll }}</button>
+          <button type="button" class="text-muted hover:underline" :disabled="maintainingTranslations" @click="selectedTargetLanguages = []">{{ labels.paliClear }}</button>
+        </div>
+      </div>
+      <div v-if="!targetLanguages.length" class="text-[11px] text-muted">{{ labels.paliNoTargets }}</div>
+      <div v-else class="flex flex-wrap gap-2">
+        <label v-for="item in targetLanguages" :key="item.language_code" class="inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs transition" :class="selectedTargetLanguages.includes(item.language_code) ? 'border-violet-500/50 bg-violet-500/10 text-violet-700' : 'border-border text-muted hover:border-violet-500/30'">
+          <input v-model="selectedTargetLanguages" type="checkbox" :value="item.language_code" :disabled="maintainingTranslations" class="accent-violet-600" />
+          <span class="font-semibold">{{ item.native_name || item.language_name }}</span><span class="text-[10px] opacity-70">{{ item.language_code }}</span>
+        </label>
+      </div>
+    </section>
     <section v-if="maintainingTranslations || aiProgress" class="space-y-2 rounded-xl border border-violet-500/20 bg-violet-500/5 p-4" role="status" aria-live="polite">
       <div class="flex items-center justify-between gap-3">
         <span class="text-xs font-semibold text-label">{{ aiProgress?.message || labels.paliPreparing }}</span>
@@ -57,14 +73,18 @@
         <span>{{ aiProgress?.current_language || aiProgress?.phase || labels.paliPreparing }} · {{ labels.paliElapsed }}: {{ formatDuration(aiProgress?.elapsed_seconds) }}</span>
         <span v-if="aiProgress?.total">{{ aiProgress.completed }} / {{ aiProgress.total }} · {{ labels.paliRemaining }}: {{ formatDuration(aiProgress?.eta_seconds) }}</span>
       </div>
-      <div class="grid grid-cols-2 gap-2 text-[10px] text-muted sm:grid-cols-3">
-        <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliHostCpu }}: {{ systemMetrics?.host_cpu_percent ?? '—' }}%</div>
-        <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliHostMemory }}: {{ systemMetrics?.host_memory_percent ?? '—' }}%</div>
-        <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliAvailableMemory }}: {{ systemMetrics?.host_memory_available_mb ?? '—' }} MB</div>
-        <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliBackendCpu }}: {{ systemMetrics?.backend_cpu_percent ?? '—' }}%</div>
-        <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliBackendMemory }}: {{ systemMetrics?.backend_memory_mb ?? '—' }} MB</div>
-        <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliOllamaCpu }}: {{ systemMetrics?.ollama_cpu_percent ?? '—' }}%</div>
-        <div class="rounded-md border border-border bg-panel px-2 py-1">{{ labels.paliOllamaMemory }}: {{ systemMetrics?.ollama_memory_mb ?? '—' }} MB</div>
+      <div class="grid grid-cols-2 gap-3">
+        <div v-for="metric in [{ key: 'cpu', label: labels.paliHostCpu, value: systemMetrics?.host_cpu_percent }, { key: 'ram', label: labels.paliHostMemory, value: systemMetrics?.host_memory_percent }]" :key="metric.key" class="rounded-lg border border-border/70 bg-panel px-3 py-2">
+          <div class="mb-1.5 flex items-center justify-between gap-2"><span class="text-[10px] font-medium text-muted">{{ metric.label }}</span><span class="text-xs font-semibold tabular-nums text-label">{{ metric.value == null ? '—' : Math.round(metric.value) + '%' }}</span></div>
+          <div class="h-1.5 overflow-hidden rounded-full bg-border/70"><div class="h-full rounded-full transition-[width] duration-500" :class="Number(metric.value) >= 85 ? 'bg-rose-500' : Number(metric.value) >= 70 ? 'bg-amber-400' : 'bg-emerald-500'" :style="{ width: Math.min(100, Math.max(0, Number(metric.value) || 0)) + '%' }"></div></div>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-x-4 gap-y-1 border-t border-border/60 pt-2 text-[10px] text-muted">
+        <span>{{ labels.paliAvailableMemory }}: <strong class="font-semibold text-label">{{ systemMetrics?.host_memory_available_mb ?? '—' }} MB</strong></span>
+        <span>{{ labels.paliBackendCpu }}: <strong class="font-semibold text-label">{{ systemMetrics?.backend_cpu_percent ?? '—' }}%</strong></span>
+        <span>{{ labels.paliBackendMemory }}: <strong class="font-semibold text-label">{{ systemMetrics?.backend_memory_mb ?? '—' }} MB</strong></span>
+        <span>{{ labels.paliOllamaCpu }}: <strong class="font-semibold text-label">{{ systemMetrics?.ollama_cpu_percent ?? '—' }}%</strong></span>
+        <span>{{ labels.paliOllamaMemory }}: <strong class="font-semibold text-label">{{ systemMetrics?.ollama_memory_mb ?? '—' }} MB</strong></span>
       </div>
     </section>
     <section v-if="aiReport || paliSuggestions.length" class="space-y-3 rounded-xl border border-violet-500/20 bg-violet-500/5 p-4" aria-live="polite">
@@ -193,6 +213,8 @@ const isRtl = computed(() => languageMeta.value?.is_rtl === true)
 const entries = ref([])
 const totalEntries = ref(0)
 const languages = ref([])
+const targetLanguages = ref([])
+const selectedTargetLanguages = ref([])
 const search = ref('')
 const languageFilter = ref('')
 const contextFilter = ref('')
@@ -226,7 +248,12 @@ const defaults = {
   alreadyRegistered: 'Already registered', conflictingLabels: 'Conflicts', conflictDetails: 'Conflicting English source text needs review.',
   syncPolicy: 'Only missing English LABEL entries are inserted. Existing translations are never overwritten.',
   syncComplete: 'Dictionary synchronization finished.',
-  paliMaintenance: 'Pali: complete and review all active language translations',
+  paliMaintenance: 'Pali: complete and review selected target languages',
+  paliTargetSelection: 'Pali target languages',
+  paliTargetHint: 'Select only the languages that Pali should process in this run.',
+  paliSelectAll: 'Select all',
+  paliClear: 'Clear',
+  paliNoTargets: 'No active non-English target languages are available.',
   paliStop: 'Stop Pali safely', paliElapsed: 'Elapsed', paliRemaining: 'Estimated remaining',
   paliHostCpu: 'Host CPU', paliHostMemory: 'Host RAM', paliAvailableMemory: 'Available RAM',
   paliBackendCpu: 'Backend CPU', paliBackendMemory: 'Backend RAM', paliOllamaCpu: 'Ollama CPU', paliOllamaMemory: 'Ollama RAM',
@@ -298,6 +325,10 @@ async function loadEntries() {
   try {
     const langResult = await axios.get('/utils/dictionary/languages')
     languages.value = Array.isArray(langResult.data) ? langResult.data : []
+    const targetResult = await axios.get('/utils/dictionary/target-languages')
+    targetLanguages.value = Array.isArray(targetResult.data) ? targetResult.data : []
+    const availableTargets = new Set(targetLanguages.value.map(item => item.language_code))
+    selectedTargetLanguages.value = selectedTargetLanguages.value.filter(code => availableTargets.has(code))
     if (!form.language_code && languages.value.length) {
       form.language_code = languages.value.includes(language.value) ? language.value : languages.value[0]
     }
@@ -410,6 +441,7 @@ async function decidePaliSuggestion(suggestion, action) {
 
 async function maintainTranslations() {
   if (maintainingTranslations.value || syncingLabels.value) return
+  if (!selectedTargetLanguages.value.length) { error.value = 'Select at least one target language before starting Pali.'; return }
   paliTaskId.value = globalThis.crypto?.randomUUID?.() || `pali-${Date.now()}-${Math.random().toString(16).slice(2)}`
   maintainingTranslations.value = true
   startSystemMetrics()
@@ -419,7 +451,10 @@ async function maintainTranslations() {
   notice.value = ''
   try {
     const token = getAuthToken()
-    const response = await fetch(new URL(`utils/dictionary/maintain-translations?task_id=${encodeURIComponent(paliTaskId.value)}`, axios.defaults.baseURL || 'http://localhost:8000/'), {
+    const requestUrl = new URL('utils/dictionary/maintain-translations', axios.defaults.baseURL || 'http://localhost:8000/')
+    requestUrl.searchParams.set('task_id', paliTaskId.value)
+    selectedTargetLanguages.value.forEach(code => requestUrl.searchParams.append('language_codes', code))
+    const response = await fetch(requestUrl, {
       method: 'POST',
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
