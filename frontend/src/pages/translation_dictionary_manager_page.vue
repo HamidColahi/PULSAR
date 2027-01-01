@@ -63,6 +63,24 @@
         </label>
       </div>
     </section>
+    <section class="rounded-xl border border-violet-500/20 bg-panel/70 px-4 py-3">
+      <h2 class="mb-1 text-xs font-semibold text-label">{{ labels.paliProcessingMode }}</h2>
+      <p class="mb-3 text-[10px] text-muted">{{ labels.paliProcessingHint }}</p>
+      <div class="flex flex-col gap-2 sm:flex-row">
+        <label class="flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-xs transition"
+          :class="paliProcessingMode === 'missing_only' ? 'border-violet-500/50 bg-violet-500/10 text-violet-700' : 'border-border text-muted'"
+        >
+          <input v-model="paliProcessingMode" type="radio" value="missing_only" :disabled="maintainingTranslations" class="mt-0.5 accent-violet-600" />
+          <span><strong class="block">{{ labels.paliMissingOnly }}</strong><span class="mt-0.5 block text-[10px] opacity-80">{{ labels.paliMissingOnlyHint }}</span></span>
+        </label>
+        <label class="flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-xs transition"
+          :class="paliProcessingMode === 'review_all' ? 'border-violet-500/50 bg-violet-500/10 text-violet-700' : 'border-border text-muted'"
+        >
+          <input v-model="paliProcessingMode" type="radio" value="review_all" :disabled="maintainingTranslations" class="mt-0.5 accent-violet-600" />
+          <span><strong class="block">{{ labels.paliReviewAll }}</strong><span class="mt-0.5 block text-[10px] opacity-80">{{ labels.paliReviewAllHint }}</span></span>
+        </label>
+      </div>
+    </section>
     <section v-if="maintainingTranslations || aiProgress" class="space-y-2 rounded-xl border border-violet-500/20 bg-violet-500/5 p-4" role="status" aria-live="polite">
       <div class="flex items-center justify-between gap-3">
         <span class="text-xs font-semibold text-label">{{ aiProgress?.message || labels.paliPreparing }}</span>
@@ -215,6 +233,7 @@ const totalEntries = ref(0)
 const languages = ref([])
 const targetLanguages = ref([])
 const selectedTargetLanguages = ref([])
+const paliProcessingMode = ref('missing_only')
 const search = ref('')
 const languageFilter = ref('')
 const contextFilter = ref('')
@@ -251,6 +270,12 @@ const defaults = {
   paliMaintenance: 'Pali: complete and review selected target languages',
   paliTargetSelection: 'Pali target languages',
   paliTargetHint: 'Select only the languages that Pali should process in this run.',
+  paliProcessingMode: 'Pali processing scope',
+  paliProcessingHint: 'Choose how much translation work Pali should perform for the selected languages.',
+  paliMissingOnly: 'Translate missing entries only',
+  paliMissingOnlyHint: 'Default and recommended: only English items without an existing translation in the selected language are sent to AI.',
+  paliReviewAll: 'Review all translations',
+  paliReviewAllHint: 'Send every English item for quality review. Use during off-peak hours.',
   paliSelectAll: 'Select all',
   paliClear: 'Clear',
   paliNoTargets: 'No active non-English target languages are available.',
@@ -453,6 +478,7 @@ async function maintainTranslations() {
     const token = getAuthToken()
     const requestUrl = new URL('utils/dictionary/maintain-translations', axios.defaults.baseURL || 'http://localhost:8000/')
     requestUrl.searchParams.set('task_id', paliTaskId.value)
+    requestUrl.searchParams.set('processing_mode', paliProcessingMode.value)
     selectedTargetLanguages.value.forEach(code => requestUrl.searchParams.append('language_codes', code))
     const response = await fetch(requestUrl, {
       method: 'POST',
