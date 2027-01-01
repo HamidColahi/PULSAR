@@ -281,7 +281,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
           type="button"
           class="pulsar-icon-button relative"
           :class="supportPageStatusClass"
-          aria-label="Support & Feedback"
+           :aria-label="supportButtonTitle"
           :title="supportPageStatusTitle"
           @click="supportPanelOpen = true"
         >
@@ -297,8 +297,8 @@ In collaboration with GPT4 Chat Assistant: Bahram
           v-if="isAuthenticated && canViewSupportInbox"
           type="button"
           class="pulsar-icon-button"
-          aria-label="Support Inbox"
-          title="Support Inbox"
+           :aria-label="supportInboxTitle"
+          :title="supportInboxTitle"
           @click="supportInboxOpen = true"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
@@ -531,6 +531,8 @@ let supportStatusRefreshHandle = null
 const canViewSourceTrace = ref(false)
 const documentationTitle = ref('PULSAR Documentation')
 const navigationTitle = ref('Navigation')
+const supportButtonTitle = ref('Support & Feedback')
+const supportInboxTitle = ref('Support Inbox')
 
 const colorIntensity = ref(
   Number(localStorage.getItem('colorIntensity')) || 3
@@ -567,15 +569,24 @@ const supportPageStatusClass = computed(() => ({
   'support-trigger-answered': supportPageStatus.value === 'ANSWERED'
 }))
 
-const supportPageStatusTitle = computed(() => {
-  const labels = {
-    OPEN: 'Support & Feedback — Report submitted',
-    IN_PROGRESS: 'Support & Feedback — Report is being processed',
-    ANSWERED: 'Support & Feedback — Support response available'
-  }
+const supportPageStatusTitle = ref('Support & Feedback')
 
-  return labels[supportPageStatus.value] || 'Support & Feedback'
-})
+async function updateSupportTitles() {
+  const lang = language.value
+  const [buttonTitle, inboxTitle, statusTitle] = await Promise.all([
+    translate('support.title', lang),
+    translate('support.inbox.title', lang),
+    translate(
+      supportPageStatus.value
+        ? `support.status.tooltip.${supportPageStatus.value}`
+        : 'support.title',
+      lang
+    )
+  ])
+  supportButtonTitle.value = buttonTitle
+  supportInboxTitle.value = inboxTitle
+  supportPageStatusTitle.value = statusTitle
+}
 
 const userEmail = computed(() => userIdentity.value?.email || 'userid')
 const userInitial = computed(() => userEmail.value.trim().charAt(0).toUpperCase() || '?')
@@ -923,6 +934,12 @@ watch(
 watch(
   () => language.value,
   updateNavigationTitle
+)
+
+watch(
+  [() => language.value, supportPageStatus],
+  updateSupportTitles,
+  { immediate: true }
 )
 
 watch(
