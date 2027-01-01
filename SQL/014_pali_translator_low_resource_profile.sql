@@ -33,7 +33,7 @@ SET c_parameters =
         '{request_template,keep_alive}', '"1m"'::jsonb, true
       ),
       '{pali_execution}',
-      '{"batch_size":4,"cooldown_seconds":2,"cpu_pressure_limit":88,"memory_pressure_limit":90}'::jsonb,
+      '{"batch_size":4,"cooldown_seconds":2,"cpu_pressure_limit":75,"memory_pressure_limit":88}'::jsonb,
       true
     )
 FROM pulsar.t_ai_definition_operation AS mapping
