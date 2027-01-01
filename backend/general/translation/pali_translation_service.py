@@ -11,7 +11,6 @@
 
 import asyncio
 import hashlib
-import os
 import time
 import psutil
 import json
@@ -26,10 +25,6 @@ from core.audit_context import set_audit_context
 
 
 TRANSLATOR_DEFINITION_CODE = "PULSAR_TRANSLATOR"
-AI_BATCH_SIZE = max(1, min(4, int(os.getenv("PALI_AI_BATCH_SIZE", "4"))))
-BATCH_COOLDOWN_SECONDS = max(0.0, float(os.getenv("PALI_BATCH_COOLDOWN_SECONDS", "2")))
-CPU_PRESSURE_LIMIT = float(os.getenv("PALI_CPU_PRESSURE_LIMIT", "88"))
-MEMORY_PRESSURE_LIMIT = float(os.getenv("PALI_MEMORY_PRESSURE_LIMIT", "90"))
 RESOURCE_POLL_SECONDS = 3
 _ACTIVE_RUNS: dict[str, asyncio.Event] = {}
 
@@ -163,6 +158,35 @@ class PaliTranslationService:
         if resolved["definition"]["c_definition_code"] != TRANSLATOR_DEFINITION_CODE:
             raise PaliTranslationError("The resolved AI Avatar is not PULSAR_TRANSLATOR.")
 
+        operation_parameters = resolved["operation"].get("operation_parameters") or {}
+        if isinstance(operation_parameters, str):
+            try:
+                operation_parameters = json.loads(operation_parameters)
+            except (TypeError, ValueError):
+                operation_parameters = {}
+        execution_profile = (
+            operation_parameters.get("pali_execution", {})
+            if isinstance(operation_parameters, dict) else {}
+        )
+        if not isinstance(execution_profile, dict):
+            execution_profile = {}
+        try:
+            batch_size = max(1, min(4, int(execution_profile.get("batch_size", 4))))
+            batch_cooldown_seconds = max(0.0, float(execution_profile.get("cooldown_seconds", 2)))
+            cpu_pressure_limit = min(99.0, max(50.0, float(execution_profile.get("cpu_pressure_limit", 88))))
+            memory_pressure_limit = min(99.0, max(60.0, float(execution_profile.get("memory_pressure_limit", 90))))
+        except (TypeError, ValueError) as exc:
+            raise PaliTranslationError("PULSAR_TRANSLATOR has an invalid low-resource execution profile.") from exc
+
+        summary["execution_profile"] = {
+            "batch_size": batch_size,
+            "cooldown_seconds": batch_cooldown_seconds,
+            "cpu_pressure_limit": cpu_pressure_limit,
+            "memory_pressure_limit": memory_pressure_limit,
+            "ollama_runtime_limits": resolved["operation"].get("operation_parameters", {}).get("runtime_limits")
+                if isinstance(resolved["operation"].get("operation_parameters"), dict) else None,
+        }
+
         language_result = await self.session.execute(text("""
             SELECT language_code, to_jsonb(language_row) AS metadata
             FROM pulsar.t_language AS language_row
@@ -211,7 +235,7 @@ class PaliTranslationService:
             return
 
         total_batches = sum(
-            (len(sources) + AI_BATCH_SIZE - 1) // AI_BATCH_SIZE
+            (len(sources) + batch_size - 1) // batch_size
             for _ in languages
         )
         completed_batches = 0
@@ -228,7 +252,7 @@ class PaliTranslationService:
 
         for language_code in languages:
             conversation_id = None
-            for offset in range(0, len(sources), AI_BATCH_SIZE):
+            for offset in range(0, len(sources), batch_size):
                 if stop_event and stop_event.is_set():
                     yield event(
                         status="cancelled", phase="cancelled",
@@ -244,8 +268,8 @@ class PaliTranslationService:
                 while True:
                     resources = _resource_snapshot()
                     under_pressure = (
-                        resources["cpu_percent"] >= CPU_PRESSURE_LIMIT
-                        or resources["memory_percent"] >= MEMORY_PRESSURE_LIMIT
+                        resources["cpu_percent"] >= cpu_pressure_limit
+                        or resources["memory_percent"] >= memory_pressure_limit
                     )
                     if not under_pressure:
                         break
@@ -271,15 +295,15 @@ class PaliTranslationService:
                         cpu_percent=resources["cpu_percent"],
                         memory_percent=resources["memory_percent"],
                         elapsed_seconds=round(time.monotonic() - started_at, 1),
-                        eta_seconds=int((average + BATCH_COOLDOWN_SECONDS) * remaining + throttle_seconds) if average else None,
+                        eta_seconds=int((average + batch_cooldown_seconds) * remaining + throttle_seconds) if average else None,
                         summary=summary,
                     )
                     await asyncio.sleep(RESOURCE_POLL_SECONDS)
 
-                if BATCH_COOLDOWN_SECONDS:
-                    await asyncio.sleep(BATCH_COOLDOWN_SECONDS)
+                if batch_cooldown_seconds:
+                    await asyncio.sleep(batch_cooldown_seconds)
                 batch_started_at = time.monotonic()
-                batch = sources[offset:offset + AI_BATCH_SIZE]
+                batch = sources[offset:offset + batch_size]
                 item_codes = [item["item_code"] for item in batch]
 
                 target_result = await self.session.execute(text("""
@@ -515,7 +539,7 @@ class PaliTranslationService:
                             f"{min(offset + len(batch), len(sources))}/{len(sources)} English entries.",
                     current_language=language_code,
                     elapsed_seconds=round(elapsed, 1),
-                    eta_seconds=int((average_batch_seconds + BATCH_COOLDOWN_SECONDS) * remaining_batches),
+                    eta_seconds=int((average_batch_seconds + batch_cooldown_seconds) * remaining_batches),
                     remaining_batches=remaining_batches,
                     summary=summary,
                 )
