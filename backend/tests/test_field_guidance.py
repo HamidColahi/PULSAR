@@ -50,7 +50,10 @@ def test_build_field_guidance_key_rejects_ambiguous_or_invalid_identity(
 
 from pydantic import ValidationError
 
-from general.field_guidance.routes import GuidanceSaveRequest
+from general.field_guidance.routes import (
+    ComponentGuidanceSaveRequest,
+    GuidanceSaveRequest,
+)
 
 
 def test_guidance_save_request_accepts_non_empty_markdown():
@@ -119,3 +122,25 @@ def test_build_component_guidance_key_rejects_ambiguous_identity(
     with pytest.raises(HTTPException) as error:
         build_component_guidance_key(component_name, field_mode, page_key)
     assert error.value.status_code == 400
+
+
+def test_component_guidance_save_request_requires_page_scoped_identity():
+    request = ComponentGuidanceSaveRequest(
+        page_key="cln_project_definition",
+        component_name="dw_cln_project_form",
+        field_mode="insert",
+        language_code="fa",
+        markdown="# راهنمای فرم",
+    )
+    assert request.page_key == "cln_project_definition"
+
+
+def test_component_guidance_save_request_rejects_empty_markdown():
+    with pytest.raises(ValidationError):
+        ComponentGuidanceSaveRequest(
+            page_key="cln_project_definition",
+            component_name="dw_cln_project_form",
+            field_mode="insert",
+            language_code="fa",
+            markdown="  ",
+        )
