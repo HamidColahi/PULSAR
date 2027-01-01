@@ -13,13 +13,13 @@ In collaboration with GPT4 Chat Assistant: Bahram
       <header class="flex items-center justify-between border-b border-border px-5 py-4">
         <div>
           <h2 class="text-base font-semibold text-label">
-            {{ isInbox ? 'Support Inbox' : 'Support & Feedback' }}
+            {{ isInbox ? tr('support.inbox.title') : tr('support.title') }}
           </h2>
           <p class="mt-1 text-xs text-muted">
-            {{ isInbox ? 'Review reports and record a formal response.' : 'Send a report to the PULSAR support team.' }}
+            {{ isInbox ? tr('support.inbox.subtitle') : tr('support.subtitle') }}
           </p>
         </div>
-        <button class="support-close" type="button" aria-label="Close" @click="close">×</button>
+        <button class="support-close" type="button"  :aria-label="tr('support.close')" @click="close">×</button>
       </header>
 
       <div v-if="errorMessage" class="mx-5 mt-4 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -27,8 +27,8 @@ In collaboration with GPT4 Chat Assistant: Bahram
       </div>
 
       <div v-if="!isInbox" class="flex gap-2 border-b border-border px-5 pt-3">
-        <button class="support-tab" :class="{ active: activeTab === 'new' }" @click="activeTab = 'new'">New report</button>
-        <button class="support-tab" :class="{ active: activeTab === 'mine' }" @click="loadMine">My reports</button>
+        <button class="support-tab" :class="{ active: activeTab === 'new' }" @click="activeTab = 'new'">{{ tr('support.new_report') }}</button>
+        <button class="support-tab" :class="{ active: activeTab === 'mine' }" @click="loadMine">{{ tr('support.my_reports') }}</button>
       </div>
 
       <div v-if="!isInbox && activeTab === 'new'" class="space-y-3 p-5">
@@ -37,11 +37,11 @@ In collaboration with GPT4 Chat Assistant: Bahram
           rows="5"
           maxlength="12000"
           class="support-textarea"
-          placeholder="Describe the issue, request, or feedback..."
+           :placeholder="tr('support.report.placeholder')"
           @paste="handlePaste"
         ></textarea>
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="text-xs text-muted">Paste an image with Ctrl+V / Cmd+V. A page screenshot may be prepared automatically.</div>
+          <div class="text-xs text-muted">{{ tr('support.paste_hint') }}</div>
           <span class="text-xs text-muted">{{ reportText.length }}/12000</span>
         </div>
         <div v-if="captureStatus" class="text-xs text-muted">{{ captureStatus }}</div>
@@ -51,7 +51,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
         </div>
         <div class="flex justify-end">
           <button class="support-primary" :disabled="sending || !reportText.trim()" @click="submitReport">
-            {{ sending ? 'Sending…' : 'Send report' }}
+            {{ sending ? tr('support.sending') : tr('support.send_report') }}
             <span aria-hidden="true">➤</span>
           </button>
         </div>
@@ -68,7 +68,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
           @click="openMyReport(item)"
         >
           <div class="flex items-center justify-between gap-3">
-            <strong class="text-sm text-label">#{{ item.request_no }} · {{ item.request_status }}</strong>
+            <strong class="text-sm text-label">#{{ item.request_no }} · {{ statusLabel(item.request_status) }}</strong>
             <span v-if="item.request_status === 'ANSWERED' && !item.seen_at" class="h-2 w-2 rounded-full bg-blue-500"></span>
           </div>
           <p class="mt-1 line-clamp-2 text-left text-sm text-muted">{{ item.report_text }}</p>
@@ -79,21 +79,21 @@ In collaboration with GPT4 Chat Assistant: Bahram
       <div v-if="selectedReport && !isInbox" class="border-t border-border p-5">
         <div class="mb-2 flex items-center justify-between">
           <strong class="text-sm text-label">Report #{{ selectedReport.request_no }}</strong>
-          <button class="text-xs text-muted underline" @click="selectedReport = null">Close details</button>
+          <button class="text-xs text-muted underline" @click="selectedReport = null">{{ tr('support.close_details') }}</button>
         </div>
         <p class="whitespace-pre-wrap text-sm text-label">{{ selectedReport.report_text }}</p>
         <div v-for="item in reportAttachmentUrls" :key="item.attachment_id" class="mt-3">
           <img :src="item.url" alt="Report attachment" class="max-h-56 max-w-full rounded-lg border border-border object-contain" />
         </div>
         <div v-if="selectedReport.response_text" class="mt-4 rounded-lg bg-surface p-3">
-          <strong class="text-xs text-label">Support response</strong>
+          <strong class="text-xs text-label">{{ tr('support.response') }}</strong>
           <p class="mt-2 whitespace-pre-wrap text-sm text-label">{{ selectedReport.response_text }}</p>
           <div v-for="item in responseAttachmentUrls" :key="item.attachment_id" class="mt-3">
             <img :src="item.url" alt="Support attachment" class="max-h-56 max-w-full rounded-lg border border-border object-contain" />
           </div>
         </div>
         <div v-if="selectedReport.request_status === 'ANSWERED'" class="mt-3 flex justify-end">
-          <button class="support-primary" @click="archiveReport">Archive report</button>
+          <button class="support-primary" @click="archiveReport">{{ tr('support.archive_report') }}</button>
         </div>
       </div>
 
@@ -108,7 +108,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
           </button>
         </div>
         <div class="space-y-3 p-4">
-          <div v-if="!selectedReport" class="flex h-full items-center justify-center text-center text-sm text-muted">Select a report to review.</div>
+          <div v-if="!selectedReport" class="flex h-full items-center justify-center text-center text-sm text-muted">{{ tr('support.inbox.select_report') }}</div>
           <template v-else>
             <div>
               <strong class="text-sm text-label">Report #{{ selectedReport.request_no }}</strong>
@@ -119,28 +119,28 @@ In collaboration with GPT4 Chat Assistant: Bahram
               <img :src="item.url" alt="Report attachment" class="max-h-40 max-w-full rounded-lg border border-border object-contain" />
             </div>
             <div v-if="selectedReport.response_text" class="rounded-lg border border-border p-3">
-              <strong class="text-xs text-label">Response already recorded</strong>
+              <strong class="text-xs text-label">{{ tr('support.response_recorded') }}</strong>
               <p class="mt-2 whitespace-pre-wrap text-sm text-label">{{ selectedReport.response_text }}</p>
               <div v-for="item in responseAttachmentUrls" :key="item.attachment_id" class="mt-2">
                 <img :src="item.url" alt="Support attachment" class="max-h-40 max-w-full rounded-lg border border-border object-contain" />
               </div>
             </div>
             <template v-else>
-              <textarea v-model="responseText" rows="4" class="support-textarea" placeholder="Write the support result..." @paste="handlePaste"></textarea>
+              <textarea v-model="responseText" rows="4" class="support-textarea"  :placeholder="tr('support.response.placeholder')" @paste="handlePaste"></textarea>
               <div v-if="imagePreview" class="relative inline-block max-w-full">
                 <img :src="imagePreview" alt="Response attachment preview" class="max-h-40 max-w-full rounded-lg border border-border object-contain" />
                 <button type="button" class="support-remove-image" @click="clearImage">×</button>
               </div>
               <div class="flex justify-end">
                 <button class="support-primary" :disabled="sending || !responseText.trim()" @click="submitResponse">
-                  {{ sending ? 'Sending…' : 'Send response' }}
+                  {{ sending ? tr('support.sending') : tr('support.send_response') }}
                 </button>
               </div>
             </template>
             <div class="flex flex-wrap gap-2 border-t border-border pt-3">
-              <button v-if="selectedReport.request_status === 'OPEN'" class="support-secondary" @click="changeStatus('IN_PROGRESS')">Mark in progress</button>
-              <button v-if="selectedReport.request_status !== 'CLOSED'" class="support-secondary" @click="changeStatus('CLOSED')">Close report</button>
-              <button v-if="selectedReport.request_status === 'CLOSED'" class="support-secondary" @click="changeStatus('OPEN')">Reopen</button>
+              <button v-if="selectedReport.request_status === 'OPEN'" class="support-secondary" @click="changeStatus('IN_PROGRESS')">{{ tr('support.mark_in_progress') }}</button>
+              <button v-if="selectedReport.request_status !== 'CLOSED'" class="support-secondary" @click="changeStatus('CLOSED')">{{ tr('support.close_report') }}</button>
+              <button v-if="selectedReport.request_status === 'CLOSED'" class="support-secondary" @click="changeStatus('OPEN')">{{ tr('support.reopen') }}</button>
             </div>
           </template>
         </div>
@@ -153,6 +153,7 @@ In collaboration with GPT4 Chat Assistant: Bahram
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import html2canvas from 'html2canvas'
 import axios from '@/utils/axiosInstance'
+import { useTranslation } from '@/composables/useTranslation'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -162,6 +163,49 @@ const props = defineProps({
   pageContext: { type: Object, default: () => ({}) }
 })
 const emit = defineEmits(['update:modelValue'])
+
+const { translate, currentLanguage } = useTranslation()
+const translations = ref({})
+let translationLoadVersion = 0
+
+const translationKeys = [
+  'support.title', 'support.inbox.title', 'support.subtitle', 'support.inbox.subtitle',
+  'support.close', 'support.new_report', 'support.my_reports', 'support.report.placeholder',
+  'support.paste_hint', 'support.sending', 'support.send_report', 'support.loading_reports',
+  'support.no_reports', 'support.close_details', 'support.response', 'support.archive_report',
+  'support.inbox.loading', 'support.inbox.empty', 'support.inbox.select_report',
+  'support.response_recorded', 'support.response.placeholder', 'support.send_response',
+  'support.mark_in_progress', 'support.close_report', 'support.reopen',
+  'support.attachment_preview', 'support.remove_image', 'support.report_attachment',
+  'support.support_attachment', 'support.status.OPEN', 'support.status.IN_PROGRESS',
+  'support.status.ANSWERED', 'support.status.CLOSED',
+  'support.screenshot.unavailable'',
+  'support.screenshot.preparing'',
+  'support.screenshot.encoding_failed'',
+  'support.screenshot.too_large'',
+  'support.screenshot.prepared'',
+  'support.image.invalid_type'',
+  'support.image.too_large'',
+  'support.error.send_report'',
+  'support.error.load_reports'',
+  'support.error.open_report'',
+  'support.error.archive_report'',
+  'support.error.load_inbox'',
+  'support.error.send_response'',
+  'support.error.change_status''
+]
+
+async function loadTranslations() {
+  const version = ++translationLoadVersion
+  const entries = await Promise.all(translationKeys.map(async key => [key, await translate(key, currentLanguage.value)]))
+  if (version === translationLoadVersion) translations.value = Object.fromEntries(entries)
+}
+
+function tr(key) {
+  return translations.value[key] || key
+}
+
+watch(currentLanguage, loadTranslations, { immediate: true })
 
 const isInbox = computed(() => props.mode === 'inbox')
 const activeTab = ref('new')
@@ -212,10 +256,10 @@ async function loadAttachmentUrls(items = []) {
 async function capturePageScreenshot() {
   if (isInbox.value || imageFile.value) return
   if (!document.querySelector('.pulsar-shell')) {
-    captureStatus.value = 'Automatic screenshot is unavailable. You can paste an image with Ctrl+V / Cmd+V.'
+    captureStatus.value = tr('support.screenshot.unavailable')
     return
   }
-  captureStatus.value = 'Preparing a page screenshot…'
+  captureStatus.value = tr('support.screenshot.preparing')
   try {
     await nextTick()
     const root = document.querySelector('.pulsar-shell')
@@ -229,22 +273,22 @@ async function capturePageScreenshot() {
         element.matches?.('input, textarea, select, [contenteditable="true"]')
     })
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.72))
-    if (!blob) throw new Error('Screenshot encoding failed.')
-    if (blob.size > 8 * 1024 * 1024) throw new Error('Screenshot exceeds the 8 MB attachment limit.')
+    if (!blob) throw new Error(tr('support.screenshot.encoding_failed'))
+    if (blob.size > 8 * 1024 * 1024) throw new Error(tr('support.screenshot.too_large'))
     setImage(new File([blob], 'page-screenshot.jpg', { type: 'image/jpeg' }))
-    captureStatus.value = 'Screenshot prepared. Review it before sending, or remove it.'
+    captureStatus.value = tr('support.screenshot.prepared')
   } catch {
-    captureStatus.value = 'Automatic screenshot is unavailable. You can paste an image with Ctrl+V / Cmd+V.'
+    captureStatus.value = tr('support.screenshot.unavailable')
   }
 }
 function setImage(file) {
   if (!file || !file.type?.startsWith('image/')) return
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-    errorMessage.value = 'Use a PNG, JPEG, or WEBP image.'
+    errorMessage.value = tr('support.image.invalid_type')
     return
   }
   if (file.size > 8 * 1024 * 1024) {
-    errorMessage.value = 'The image must be smaller than 8 MB.'
+    errorMessage.value = tr('support.image.too_large')
     return
   }
   clearImage()
@@ -263,7 +307,13 @@ function handlePaste(event) {
   }
 }
 function formatDate(value) {
-  return value ? new Date(value).toLocaleString() : ''
+  if (!value) return ''
+  const locale = currentLanguage.value === 'fa' ? 'fa-IR' : currentLanguage.value || undefined
+  return new Date(value).toLocaleString(locale)
+}
+
+function statusLabel(status) {
+  return tr(`support.status.${String(status || '').toUpperCase()}`) || status
 }
 async function submitReport() {
   sending.value = true
@@ -281,7 +331,7 @@ async function submitReport() {
     activeTab.value = 'mine'
     await loadMine()
   } catch (error) {
-    errorMessage.value = error.response?.data?.detail || 'The report could not be sent.'
+    errorMessage.value = error.response?.data?.detail || tr('support.error.send_report')
   } finally {
     sending.value = false
   }
@@ -294,7 +344,7 @@ async function loadMine() {
     const response = await axios.get('/support/requests')
     myReports.value = response.data || []
   } catch (error) {
-    errorMessage.value = error.response?.data?.detail || 'Reports could not be loaded.'
+    errorMessage.value = error.response?.data?.detail || tr('support.error.load_reports')
   } finally {
     loading.value = false
   }
@@ -309,7 +359,7 @@ async function openMyReport(item) {
       await loadMine()
     }
   } catch (error) {
-    errorMessage.value = error.response?.data?.detail || 'The report could not be opened.'
+    errorMessage.value = error.response?.data?.detail || tr('support.error.open_report')
   }
 }
 async function archiveReport() {
@@ -319,7 +369,7 @@ async function archiveReport() {
     selectedReport.value = null
     await loadMine()
   } catch (error) {
-    errorMessage.value = error.response?.data?.detail || 'The report could not be archived.'
+    errorMessage.value = error.response?.data?.detail || tr('support.error.archive_report')
   }
 }
 async function loadInbox() {
@@ -329,7 +379,7 @@ async function loadInbox() {
     const response = await axios.get('/support/inbox')
     inbox.value = response.data || []
   } catch (error) {
-    errorMessage.value = error.response?.data?.detail || 'The support inbox could not be loaded.'
+    errorMessage.value = error.response?.data?.detail || tr('support.error.load_inbox')
   } finally {
     loading.value = false
   }
@@ -342,7 +392,7 @@ async function openInboxReport(item) {
     responseText.value = ''
     clearImage()
   } catch (error) {
-    errorMessage.value = error.response?.data?.detail || 'The report could not be opened.'
+    errorMessage.value = error.response?.data?.detail || tr('support.error.open_report')
   }
 }
 async function submitResponse() {
@@ -358,7 +408,7 @@ async function submitResponse() {
     await openInboxReport(selectedReport.value)
     await loadInbox()
   } catch (error) {
-    errorMessage.value = error.response?.data?.detail || 'The response could not be sent.'
+    errorMessage.value = error.response?.data?.detail || tr('support.error.send_response')
   } finally {
     sending.value = false
   }
@@ -369,7 +419,7 @@ async function changeStatus(status) {
     await openInboxReport(selectedReport.value)
     await loadInbox()
   } catch (error) {
-    errorMessage.value = error.response?.data?.detail || 'The status could not be changed.'
+    errorMessage.value = error.response?.data?.detail || tr('support.error.change_status')
   }
 }
 watch(() => props.modelValue, open => {
