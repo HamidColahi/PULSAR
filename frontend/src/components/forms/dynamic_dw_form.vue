@@ -657,7 +657,7 @@ function isObject(value) {
   )
 }
 
-function isDdlbField(meta) {
+function isDDLBField(meta) {
   const controlType = String(
     meta?.control_type || meta?.type || ''
   ).trim().toUpperCase()
@@ -710,7 +710,7 @@ const domainConfigs = computed(() => {
   for (const field of fieldOrder.value) {
     const meta = fieldMeta.value[field] || {}
 
-    if (!isDdlbField(meta)) {
+    if (!isDDLBField(meta)) {
       continue
     }
 
