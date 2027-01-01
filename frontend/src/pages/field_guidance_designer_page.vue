@@ -33,11 +33,12 @@ const errorMessage = ref('')
 const successMessage = ref('')
 const previewVisible = ref(true)
 let fieldRequest = 0
+let componentRequest = 0
 let labelRequest = 0
 
 const fallback = {
   title: 'Field Guidance Designer',
-  subtitle: 'Create localized, metadata-bound guidance for dynamic form fields.',
+  subtitle: 'Create localized, metadata-bound guidance for dynamic Forms, Grids, and fields.',
   back: 'Back to Dashboard',
   page: 'Dashboard page',
   searchPages: 'Search pages by title or key...',
@@ -54,12 +55,12 @@ const fallback = {
   editor: 'Markdown editor',
   preview: 'Preview',
   previewEmpty: 'Nothing to preview yet.',
-  placeholder: 'Write field guidance in Markdown...',
+  placeholder: 'Write guidance in Markdown...',
   save: 'Save guidance',
   delete: 'Delete guidance',
   saved: 'Guidance saved successfully.',
   deleted: 'Guidance deleted successfully.',
-  deleteConfirm: 'Delete the guidance for this field and language?',
+  deleteConfirm: 'Delete this guidance for the selected target and language?',
   denied: 'You do not have permission to manage field guidance.',
   noComponents: 'No registered components with configured fields were found.',
   noFields: 'No fields are configured for this component and mode.',
@@ -188,6 +189,7 @@ async function loadComponentGuidance() {
     markdown.value = ''
     return
   }
+  const request = ++componentRequest
   loading.value = true
   errorMessage.value = ''
   successMessage.value = ''
@@ -200,10 +202,12 @@ async function loadComponentGuidance() {
         language_code: languageCode.value
       }
     })
+    if (request !== componentRequest) return
     componentGuidance.value = response.data?.guidance || ''
     componentGuidanceKey.value = response.data?.guidance_key || ''
     markdown.value = componentGuidance.value
   } catch (error) {
+    if (request !== componentRequest) return
     componentGuidance.value = ''
     componentGuidanceKey.value = ''
     markdown.value = ''
@@ -211,7 +215,7 @@ async function loadComponentGuidance() {
       ? t('denied')
       : (error?.response?.data?.detail || error?.message || 'Unable to load component guidance.')
   } finally {
-    loading.value = false
+    if (request === componentRequest) loading.value = false
   }
 }
 
