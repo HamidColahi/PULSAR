@@ -1177,9 +1177,10 @@ async function loadTranslations() {
       await translate(key, currentLanguage, 'DefaultForm')
     ])
   )
-  const [fieldMetadataInspector, fieldGuidance] = await Promise.all([
+  const [fieldMetadataInspector, fieldGuidance, componentGuidance] = await Promise.all([
     translate('pulsar.developer.fieldMetadataInspector', currentLanguage, 'Default'),
-    translate('field_guidance', currentLanguage, 'DefaultForm')
+    translate('field_guidance', currentLanguage, 'DefaultForm'),
+    translate('component_guidance', currentLanguage, 'DefaultForm')
   ])
 
   // Ignore responses from an older language or metadata revision.
@@ -1190,7 +1191,7 @@ async function loadTranslations() {
     ...Object.fromEntries(uiEntries),
     fieldMetadataInspector,
     fieldGuidance,
-    componentGuidance: await translate('component_guidance', currentLanguage, 'DefaultForm')
+    componentGuidance
   }
 }
 
