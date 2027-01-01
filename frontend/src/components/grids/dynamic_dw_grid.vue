@@ -1667,6 +1667,10 @@ async function loadTranslations() {
     lang.value,
     'Default'
   )
+  const componentGuidanceLabel = await translate('component_guidance', lang.value, 'DefaultForm')
+  result.componentGuidance = componentGuidanceLabel && componentGuidanceLabel !== 'component_guidance'
+    ? componentGuidanceLabel
+    : (lang.value === 'fa' ? 'راهنمای گرید' : 'Grid Guidance')
   translations.value = result
 
   const [
@@ -2150,8 +2154,8 @@ onBeforeUnmount(() => {
             v-if="hasComponentGuidance"
             type="button"
             class="inline-flex h-7 w-7 items-center justify-center rounded-full border border-primary/40 bg-primary/5 text-sm font-semibold text-primary shadow-sm transition hover:bg-primary/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-            :title="componentGuidanceExpanded ? 'Hide Grid guidance' : 'Show Grid guidance'"
-            :aria-label="componentGuidanceExpanded ? 'Hide Grid guidance' : 'Show Grid guidance'"
+            :title="componentGuidanceExpanded ? (lang === 'fa' ? 'بستن راهنمای گرید' : 'Hide Grid guidance') : (translations.componentGuidance || 'Grid Guidance')"
+            :aria-label="componentGuidanceExpanded ? (lang === 'fa' ? 'بستن راهنمای گرید' : 'Hide Grid guidance') : (translations.componentGuidance || 'Grid Guidance')"
             :aria-expanded="componentGuidanceExpanded"
             @click="componentGuidanceExpanded = !componentGuidanceExpanded"
           >{{ componentGuidanceExpanded ? '−' : '+' }}</button>
@@ -2465,7 +2469,7 @@ onBeforeUnmount(() => {
       >
         <div class="mb-2 flex items-center gap-2 text-xs font-bold tracking-wide text-primary">
           <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary/15">ⓘ</span>
-          <span>Grid Guidance</span>
+          <span>{{ translations.componentGuidance || 'Grid Guidance' }}</span>
         </div>
         <div class="component-guidance-content max-w-none break-words text-sm leading-6 text-label" v-html="renderComponentGuidance(props.config?.component_guidance)"></div>
       </section>
